@@ -1,132 +1,149 @@
-import React from 'react';
-import { User, Activity, FileText, AlertCircle, PlusCircle, Download } from 'lucide-react';
-import { cn } from '../lib/utils';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Search, Filter, PlayCircle, UserPlus, FileText } from 'lucide-react';
+import { useToast } from '../components/ui/ToastProvider';
+import NewPatientModal from '../components/patients/NewPatientModal';
+import MedicalRecordDrawer from '../components/patients/MedicalRecordDrawer';
 
 export default function PatientRecord() {
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Modal states
+  const [isNewPatientOpen, setIsNewPatientOpen] = useState(false);
+  const [selectedPatientRecord, setSelectedPatientRecord] = useState(null);
+
+  const patients = [
+    { id: '4920-1A', name: 'Michael Johnson', age: 45, gender: 'Male', lastVisit: 'Oct 12, 2026', status: 'Active' },
+    { id: '1102-3B', name: 'Sarah Smith', age: 34, gender: 'Female', lastVisit: 'Sep 28, 2026', status: 'Active' },
+    { id: '8839-4C', name: 'David Lee', age: 52, gender: 'Male', lastVisit: 'Aug 15, 2026', status: 'Inactive' },
+    { id: '5512-9D', name: 'Emily Chen', age: 28, gender: 'Female', lastVisit: 'Oct 10, 2026', status: 'Active' },
+    { id: '7721-2X', name: 'James Wilson', age: 61, gender: 'Male', lastVisit: 'Jul 04, 2026', status: 'Active' }
+  ];
+
+  const filteredPatients = patients.filter(p => 
+    p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    p.id.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <>
+      <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
+        <div className="flex justify-between items-end mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Patient Directory</h1>
+            <p className="text-slate-500 mt-1">Manage all registered patients across your practice.</p>
+          </div>
+          <button 
+            onClick={() => setIsNewPatientOpen(true)}
+            className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
+          >
+            <UserPlus size={20} />
+            Add New Patient
+          </button>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row gap-4 justify-between items-center">
+            <div className="relative w-full md:w-96">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <input 
+                type="text" 
+                placeholder="Search by patient name or ID..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/50 outline-none transition-all text-sm"
+              />
+            </div>
+            <button 
+              onClick={() => addToast('Advanced filters panel opened.', 'info')}
+              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors font-medium text-sm w-full md:w-auto justify-center shadow-sm"
+            >
+              <Filter size={16} />
+              Filter List
+            </button>
+          </div>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[800px]">
+              <thead>
+                <tr className="bg-white border-b border-slate-100 text-slate-500 text-xs uppercase tracking-wider">
+                  <th className="p-4 font-bold">Patient Name</th>
+                  <th className="p-4 font-bold">ID Number</th>
+                  <th className="p-4 font-bold">Age / Gender</th>
+                  <th className="p-4 font-bold">Last Visit</th>
+                  <th className="p-4 font-bold">Status</th>
+                  <th className="p-4 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPatients.length > 0 ? (
+                  filteredPatients.map((patient) => (
+                    <tr key={patient.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
+                            {patient.name.split(' ').map(n => n[0]).join('')}
+                          </div>
+                          <span className="font-bold text-slate-800">{patient.name}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 text-slate-600 font-medium text-sm">{patient.id}</td>
+                      <td className="p-4 text-slate-600 text-sm">{patient.age} yrs • {patient.gender}</td>
+                      <td className="p-4 text-slate-600 text-sm">{patient.lastVisit}</td>
+                      <td className="p-4">
+                        <span className={`px-2.5 py-1 rounded-md text-xs font-bold w-max block ${
+                          patient.status === 'Active' ? 'bg-success/10 text-success' : 'bg-slate-100 text-slate-500'
+                        }`}>
+                          {patient.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right">
+                        <div className="flex justify-end gap-2">
+                          <button 
+                            onClick={() => setSelectedPatientRecord(patient)}
+                            className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                            title="View Full Record"
+                          >
+                            <FileText size={18} />
+                          </button>
+                          <button 
+                            onClick={() => navigate(`/workspace/${patient.id}`)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all text-xs font-bold"
+                          >
+                            <PlayCircle size={14} /> Consult
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="6" className="p-8 text-center text-slate-500">
+                      No patients found matching "{searchQuery}"
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <NewPatientModal 
+        isOpen={isNewPatientOpen} 
+        onClose={() => setIsNewPatientOpen(false)} 
+      />
       
-      <div className="glass-panel p-8 flex flex-col md:flex-row gap-8 items-start">
-        <div className="w-24 h-24 rounded-full bg-slate-200 border-4 border-white shadow-md flex-shrink-0 flex items-center justify-center text-4xl font-bold text-slate-400">
-          MJ
-        </div>
-        
-        <div className="flex-1 w-full">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-800">Michael Johnson</h1>
-              <p className="text-slate-500 font-medium">Patient ID: 4920-1A • Male, 45 yrs</p>
-            </div>
-            <div className="flex gap-2">
-              <button className="px-4 py-2 bg-primary text-white rounded-xl shadow-sm hover:bg-primary/90 transition-colors font-medium text-sm flex items-center gap-2">
-                <FileText size={16} /> New Consultation
-              </button>
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
-            <div>
-              <p className="text-xs text-slate-400 font-medium">Blood Type</p>
-              <p className="font-bold text-slate-700">O Positive</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-400 font-medium">Height / Weight</p>
-              <p className="font-bold text-slate-700">180 cm / 78 kg</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-400 font-medium">Contact</p>
-              <p className="font-bold text-slate-700">+1 555-0198</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-400 font-medium">Emergency</p>
-              <p className="font-bold text-slate-700">Sarah J. (Wife)</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="space-y-6">
-          <div className="glass-panel p-6">
-            <h3 className="font-bold text-slate-800 flex items-center gap-2 mb-4">
-              <AlertCircle className="text-danger" size={20} />
-              Medical Alerts & Allergies
-            </h3>
-            <div className="space-y-2">
-              <div className="px-3 py-2 bg-danger/10 text-danger border border-danger/20 rounded-lg text-sm font-medium">
-                Allergic to Penicillin
-              </div>
-              <div className="px-3 py-2 bg-warning/10 text-warning-dark border border-warning/20 rounded-lg text-sm font-medium text-yellow-700">
-                Asthma
-              </div>
-            </div>
-          </div>
-          
-          <div className="glass-panel p-6">
-            <h3 className="font-bold text-slate-800 mb-4">Active Medications</h3>
-            <ul className="space-y-3">
-              <li className="flex justify-between items-center text-sm border-b border-slate-100 pb-2">
-                <div>
-                  <p className="font-bold text-slate-700">Lisinopril 10mg</p>
-                  <p className="text-slate-500 text-xs">1 tablet daily</p>
-                </div>
-                <span className="text-xs font-bold px-2 py-1 bg-green-100 text-green-700 rounded-md">Active</span>
-              </li>
-              <li className="flex justify-between items-center text-sm border-b border-slate-100 pb-2">
-                <div>
-                  <p className="font-bold text-slate-700">Atorvastatin 20mg</p>
-                  <p className="text-slate-500 text-xs">1 tablet at bedtime</p>
-                </div>
-                <span className="text-xs font-bold px-2 py-1 bg-green-100 text-green-700 rounded-md">Active</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="lg:col-span-2 glass-panel p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="font-bold text-slate-800 text-xl">Clinical Timeline</h3>
-            <div className="flex gap-2">
-              <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500">
-                <Download size={18} />
-              </button>
-            </div>
-          </div>
-          
-          <div className="relative pl-8 space-y-8 before:absolute before:inset-0 before:ml-4 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-200 before:to-transparent">
-            
-            <div className="relative">
-              <div className="absolute -left-[38px] top-1 w-5 h-5 rounded-full bg-white border-4 border-primary shadow-sm z-10" />
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <div className="flex justify-between mb-2">
-                  <span className="font-bold text-slate-700">Follow-up Consultation</span>
-                  <span className="text-xs font-medium text-slate-400">Oct 12, 2026</span>
-                </div>
-                <p className="text-sm text-slate-600 mb-3">Patient reports improved breathing. BP is stable at 120/80. Maintained current medication regimen.</p>
-                <div className="flex gap-2">
-                  <span className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-md">Dr. Connor</span>
-                  <span className="text-xs px-2 py-1 bg-slate-200 text-slate-600 rounded-md">SOAP Note</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="relative">
-              <div className="absolute -left-[38px] top-1 w-5 h-5 rounded-full bg-white border-4 border-secondary shadow-sm z-10" />
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <div className="flex justify-between mb-2">
-                  <span className="font-bold text-slate-700">Laboratory Results: CBC</span>
-                  <span className="text-xs font-medium text-slate-400">Sep 28, 2026</span>
-                </div>
-                <p className="text-sm text-slate-600 mb-3">Results within normal parameters. Slight elevation in LDL cholesterol.</p>
-                <button className="text-sm text-secondary font-medium hover:underline flex items-center gap-1">
-                  <FileText size={14} /> View PDF Report
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </div>
-    </div>
+      <MedicalRecordDrawer 
+        isOpen={!!selectedPatientRecord} 
+        onClose={() => setSelectedPatientRecord(null)}
+        patient={selectedPatientRecord}
+      />
+    </>
   );
 }
+
+
+

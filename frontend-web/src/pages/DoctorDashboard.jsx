@@ -60,7 +60,7 @@ export default function DoctorDashboard() {
             Find Patient
           </button>
           <button 
-            onClick={() => navigate('/consultations')}
+            onClick={() => navigate('/workspace/1102-3B')}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors shadow-sm font-medium"
           >
             <PlayCircle size={18} />
@@ -82,7 +82,10 @@ export default function DoctorDashboard() {
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-lg font-bold text-slate-800">Patient Volume Trend</h2>
-              <select className="bg-slate-50 border border-slate-200 text-sm rounded-lg py-1 px-2 text-slate-600 outline-none">
+              <select 
+                onChange={(e) => addToast(`Updated chart view to ${e.target.value}`, 'info')}
+                className="bg-slate-50 border border-slate-200 text-sm rounded-lg py-1 px-2 text-slate-600 outline-none"
+              >
                 <option>This Week</option>
                 <option>Last Week</option>
               </select>
@@ -145,7 +148,7 @@ export default function DoctorDashboard() {
             
             <button 
               onClick={() => addToast('Loading complete alert history...', 'info')}
-              className="w-full mt-4 py-2 text-sm text-primary font-medium hover:bg-primary/5 rounded-lg transition-colors"
+              className="w-full mt-4 py-2 text-sm text-primary font-bold hover:bg-primary/5 rounded-lg transition-colors"
             >
               View All Alerts
             </button>
@@ -156,3 +159,4 @@ export default function DoctorDashboard() {
     </div>
   );
 }
+
