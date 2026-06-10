@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { 
@@ -10,20 +10,36 @@ import {
   Settings, 
   LogOut,
   Bell,
-  Search
+  Search,
+  FileSignature
 } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/patients', label: 'Patients', icon: Users },
   { path: '/consultations', label: 'Consultations', icon: FileText },
-  { path: '/appointments', label: 'Appointments', icon: Calendar },
-  { path: '/laboratories', label: 'Laboratory', icon: FlaskConical },
+  { path: '/orders', label: 'Clinical Orders', icon: FileSignature },
+  { path: '/laboratories', label: 'Diagnostics', icon: FlaskConical },
+  { path: '/appointments', label: 'Scheduling', icon: Calendar },
 ];
 
 export default function DashboardLayout() {
   const { addToast } = useToast();
   const searchInputRef = useRef(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  const mockPatients = [
+    { id: '4920-1A', name: 'Michael Johnson', dob: '1980-05-12' },
+    { id: '1102-3B', name: 'Sarah Smith', dob: '1992-11-23' },
+    { id: '8839-4C', name: 'David Lee', dob: '1975-08-05' },
+    { id: '5512-9D', name: 'Emily Chen', dob: '2001-02-18' }
+  ];
+
+  const filteredPatients = mockPatients.filter(p => 
+    p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    p.id.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const handleSearchFocus = () => {
     if (searchInputRef.current) {
@@ -92,9 +108,42 @@ export default function DashboardLayout() {
               ref={searchInputRef}
               id="global-search-input"
               type="text" 
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setIsSearchOpen(true);
+              }}
+              onFocus={() => setIsSearchOpen(true)}
+              onBlur={() => setTimeout(() => setIsSearchOpen(false), 200)}
               placeholder="Search patients, results, ID..." 
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-transparent rounded-xl focus:bg-white focus:border-primary/30 focus:ring-4 focus:ring-primary/10 outline-none transition-all placeholder:text-slate-400"
             />
+            {isSearchOpen && searchQuery && (
+              <div className="absolute top-full left-0 w-full mt-2 bg-white border border-slate-100 rounded-xl shadow-lg z-50 overflow-hidden">
+                {filteredPatients.length > 0 ? (
+                  <div className="py-2">
+                    {filteredPatients.map(patient => (
+                      <button 
+                        key={patient.id}
+                        className="w-full text-left px-4 py-3 hover:bg-slate-50 flex flex-col transition-colors border-b border-slate-50 last:border-0"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setIsSearchOpen(false);
+                          addToast(`Navigating to patient: ${patient.name}`, 'info');
+                        }}
+                      >
+                        <span className="font-bold text-slate-800">{patient.name}</span>
+                        <span className="text-xs text-slate-500">ID: {patient.id} • DOB: {patient.dob}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="px-4 py-6 text-center text-slate-500 text-sm">
+                    No patients found matching "{searchQuery}"
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           
           <div className="flex items-center gap-6">

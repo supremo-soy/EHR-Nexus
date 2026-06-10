@@ -6,6 +6,7 @@ import PatientRecord from './pages/PatientRecord';
 import Consultation from './pages/Consultation';
 import Laboratory from './pages/Laboratory';
 import Appointments from './pages/Appointments';
+import Orders from './pages/Orders';
 
 import { ToastProvider } from './components/ui/ToastProvider';
 
@@ -18,6 +19,7 @@ function App() {
             <Route index element={<DoctorDashboard />} />
             <Route path="patients" element={<PatientRecord />} />
             <Route path="consultations" element={<Consultation />} />
+            <Route path="orders" element={<Orders />} />
             <Route path="laboratories" element={<Laboratory />} />
             <Route path="appointments" element={<Appointments />} />
           </Route>

@@ -90,13 +90,69 @@ export default function Consultation() {
             )}
             
             {activeTab === 'objective' && (
-              <div className="flex-1 flex items-center justify-center text-slate-400">Objective findings form</div>
+              <div className="flex-1 flex flex-col gap-4">
+                <label className="font-bold text-slate-700">Vitals & Physical Exam</label>
+                <div className="grid grid-cols-4 gap-4 mb-4">
+                  <div className="flex flex-col">
+                    <span className="text-xs text-slate-500 mb-1">Blood Pressure</span>
+                    <input type="text" placeholder="120/80" className="p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs text-slate-500 mb-1">Heart Rate</span>
+                    <input type="text" placeholder="72 bpm" className="p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs text-slate-500 mb-1">Temperature</span>
+                    <input type="text" placeholder="98.6 °F" className="p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs text-slate-500 mb-1">Weight</span>
+                    <input type="text" placeholder="185 lbs" className="p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+                  </div>
+                </div>
+                <textarea 
+                  className="flex-1 p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none resize-none"
+                  placeholder="Physical examination findings..."
+                />
+              </div>
             )}
+            
             {activeTab === 'assessment' && (
-              <div className="flex-1 flex items-center justify-center text-slate-400">Assessment form</div>
+              <div className="flex-1 flex flex-col">
+                <label className="font-bold text-slate-700 mb-2">Diagnosis & Assessment</label>
+                <textarea 
+                  className="flex-1 p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none resize-none"
+                  placeholder="Clinical assessment and primary diagnosis..."
+                />
+              </div>
             )}
+            
             {activeTab === 'plan' && (
-              <div className="flex-1 flex items-center justify-center text-slate-400">Plan and orders form</div>
+              <div className="flex-1 flex flex-col gap-6">
+                <div>
+                  <label className="font-bold text-slate-700 mb-2 block">Medications & Prescriptions</label>
+                  <div className="flex gap-2 mb-2">
+                    <input type="text" placeholder="Medication (e.g. Lisinopril)" className="flex-1 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+                    <input type="text" placeholder="Dosage (e.g. 10mg daily)" className="flex-1 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+                    <button className="px-4 py-2 bg-slate-800 text-white rounded-xl hover:bg-slate-700 transition-colors font-medium">Add</button>
+                  </div>
+                  <div className="p-4 rounded-xl border border-yellow-400/40 bg-yellow-50 flex items-start gap-3 mt-4">
+                     <Activity size={20} className="text-yellow-600 mt-0.5" />
+                     <div>
+                       <h4 className="text-sm font-bold text-slate-800">AI Safety Check Active</h4>
+                       <p className="text-xs text-slate-600">Enter medications to run automatic drug-drug interaction and allergy checks.</p>
+                     </div>
+                  </div>
+                </div>
+                
+                <div className="flex-1 flex flex-col">
+                  <label className="font-bold text-slate-700 mb-2 block">General Plan & Orders</label>
+                  <textarea 
+                    className="flex-1 p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none resize-none"
+                    placeholder="Dietary instructions, follow-up timelines, lab orders..."
+                  />
+                </div>
+              </div>
             )}
           </div>
         </div>
