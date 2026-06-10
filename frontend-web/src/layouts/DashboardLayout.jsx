@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { 
   LayoutDashboard, 
@@ -15,15 +15,16 @@ import {
 } from 'lucide-react';
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/patients', label: 'Patients', icon: Users },
-  { path: '/consultations', label: 'Consultations', icon: FileText },
-  { path: '/orders', label: 'Clinical Orders', icon: FileSignature },
-  { path: '/laboratories', label: 'Diagnostics', icon: FlaskConical },
-  { path: '/appointments', label: 'Scheduling', icon: Calendar },
+  { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/dashboard/patients', label: 'Patients', icon: Users },
+  { path: '/dashboard/consultations', label: 'Consultations', icon: FileText },
+  { path: '/dashboard/orders', label: 'Clinical Orders', icon: FileSignature },
+  { path: '/dashboard/laboratories', label: 'Diagnostics', icon: FlaskConical },
+  { path: '/dashboard/appointments', label: 'Scheduling', icon: Calendar },
 ];
 
 export default function DashboardLayout() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const searchInputRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,6 +53,7 @@ export default function DashboardLayout() {
   };
 
   const handleLogout = () => {
+    navigate('/');
     addToast('Successfully logged out.', 'success');
   };
   return (

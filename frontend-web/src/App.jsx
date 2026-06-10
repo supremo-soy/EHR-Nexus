@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
 import WorkspaceLayout from './layouts/WorkspaceLayout';
+import Login from './pages/Login';
 import DoctorDashboard from './pages/DoctorDashboard';
 import PatientRecord from './pages/PatientRecord';
 import Consultation from './pages/Consultation';
@@ -23,8 +24,11 @@ function App() {
     <ToastProvider>
       <Router>
         <Routes>
+          {/* Public Routes */}
+          <Route path="/" element={<Login />} />
+
           {/* Main Dashboard Layout */}
-          <Route path="/" element={<DashboardLayout />}>
+          <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<DoctorDashboard />} />
             <Route path="patients" element={<PatientRecord />} />
             <Route path="consultations" element={<Consultation />} />

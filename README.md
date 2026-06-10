@@ -4,7 +4,7 @@ A Smart Electronic Health Record with a Diagnostic Correlation Engine. This proj
 
 ## Prerequisites
 
-Before running the project, ensure everyone in your group has the following installed on their machines:
+Before running the project, ensure that you have the following installed on their machines:
 
 1. **Node.js** (v18 or higher) - Required for the frontend. [Download Node.js](https://nodejs.org/)
 2. **Python** (v3.9 or higher) - Required for the backend API. [Download Python](https://www.python.org/downloads/)
