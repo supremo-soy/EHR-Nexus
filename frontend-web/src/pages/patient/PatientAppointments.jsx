@@ -1,0 +1,174 @@
+import React, { useState } from 'react';
+import { useToast } from '../../components/ui/ToastProvider';
+import Modal from '../../components/ui/Modal';
+import { Calendar as CalendarIcon, Clock, Plus, CheckCircle, XCircle } from 'lucide-react';
+
+export default function PatientAppointments() {
+  const { addToast } = useToast();
+
+  const [appointments, setAppointments] = useState([
+    { id: 1, doctor: 'Dr. Sarah Connor', specialty: 'Internal Medicine', date: 'June 15, 2026', time: '10:00 AM', status: 'Confirmed' },
+    { id: 2, doctor: 'Dr. Emily Chen', specialty: 'Dermatology', date: 'July 02, 2026', time: '02:30 PM', status: 'Pending' }
+  ]);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formData, setFormData] = useState({ doctor: '', date: '', time: '', reason: '' });
+
+  const handleRequestSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.doctor || !formData.date || !formData.time) {
+      addToast('Please fill out all required fields.', 'error');
+      return;
+    }
+    
+    const newAppointment = {
+      id: Date.now(),
+      doctor: formData.doctor,
+      specialty: 'General Consultation',
+      date: new Date(formData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
+      time: formData.time,
+      status: 'Pending'
+    };
+
+    setAppointments([...appointments, newAppointment]);
+    setIsModalOpen(false);
+    setFormData({ doctor: '', date: '', time: '', reason: '' });
+    addToast('Appointment request submitted successfully!', 'success');
+  };
+
+  const handleCancel = (id) => {
+    setAppointments(appointments.filter(apt => apt.id !== id));
+    addToast('Appointment cancelled.', 'info');
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="flex justify-between items-end">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">My Appointments</h1>
+          <p className="text-slate-500 mt-1">Manage your upcoming visits and view past history.</p>
+        </div>
+        <button 
+          onClick={() => setIsModalOpen(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-sm font-medium"
+        >
+          <Plus size={18} />
+          Request New Appointment
+        </button>
+      </div>
+
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="p-6 border-b border-slate-100 bg-slate-50">
+          <h2 className="text-lg font-bold text-slate-800">Upcoming Appointments</h2>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {appointments.length === 0 && (
+            <div className="p-8 text-center text-slate-500">No upcoming appointments found.</div>
+          )}
+          {appointments.map((apt) => (
+            <div key={apt.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 flex-shrink-0">
+                  <CalendarIcon size={24} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-800">{apt.doctor}</h3>
+                  <p className="text-sm text-slate-500">{apt.specialty}</p>
+                  <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600">
+                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400" /> {apt.date}</span>
+                    <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400" /> {apt.time}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col items-end gap-3">
+                <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+                  apt.status === 'Confirmed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                }`}>
+                  {apt.status === 'Confirmed' ? <CheckCircle size={14} /> : <Clock size={14} />}
+                  {apt.status}
+                </span>
+                <div className="flex gap-2">
+                  <button className="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Reschedule</button>
+                  <button onClick={() => handleCancel(apt.id)} className="px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors">Cancel</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Request New Appointment" width="max-w-lg">
+        <form onSubmit={handleRequestSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1">Select Doctor</label>
+            <select 
+              value={formData.doctor}
+              onChange={(e) => setFormData({...formData, doctor: e.target.value})}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              required
+            >
+              <option value="">Choose a doctor...</option>
+              <option value="Dr. Sarah Connor">Dr. Sarah Connor - Internal Medicine</option>
+              <option value="Dr. Emily Chen">Dr. Emily Chen - Dermatology</option>
+              <option value="Dr. Michael Chang">Dr. Michael Chang - Cardiology</option>
+              <option value="Any Available">Any Available Doctor</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Preferred Date</label>
+              <input 
+                type="date"
+                value={formData.date}
+                onChange={(e) => setFormData({...formData, date: e.target.value})}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Preferred Time</label>
+              <select 
+                value={formData.time}
+                onChange={(e) => setFormData({...formData, time: e.target.value})}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                required
+              >
+                <option value="">Select time...</option>
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="11:30 AM">11:30 AM</option>
+                <option value="02:00 PM">02:00 PM</option>
+                <option value="04:00 PM">04:00 PM</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1">Reason for Visit (Optional)</label>
+            <textarea 
+              value={formData.reason}
+              onChange={(e) => setFormData({...formData, reason: e.target.value})}
+              rows="3"
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              placeholder="Briefly describe your symptoms or reason for visit..."
+            ></textarea>
+          </div>
+          <div className="pt-4 flex justify-end gap-3">
+            <button 
+              type="button" 
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button 
+              type="submit"
+              className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+            >
+              Submit Request
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

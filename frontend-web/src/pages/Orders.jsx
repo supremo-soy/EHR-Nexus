@@ -1,26 +1,90 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileSignature, Filter, Plus, Search, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { FileSignature, Filter, Plus, Search, CheckCircle2, Clock, AlertTriangle, ChevronUp, ChevronDown, User, Loader2 } from 'lucide-react';
 import { useToast } from '../components/ui/ToastProvider';
+import NewOrderModal from '../components/orders/NewOrderModal';
 
 export default function Orders() {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState('pending');
+  const [isNewOrderOpen, setIsNewOrderOpen] = useState(false);
 
-  const [orders, setOrders] = useState([
-    { id: 'ORD-8921', patient: 'Michael Johnson', type: 'Prescription', details: 'Lisinopril 10mg daily', status: 'pending', priority: 'Routine', date: 'Oct 12, 2026' },
-    { id: 'ORD-8922', patient: 'Sarah Smith', type: 'Lab Request', details: 'Comprehensive Metabolic Panel', status: 'pending', priority: 'Urgent', date: 'Oct 12, 2026' },
-    { id: 'ORD-8910', patient: 'David Lee', type: 'Referral', details: 'Cardiology Consult', status: 'completed', priority: 'Routine', date: 'Oct 11, 2026' },
-    { id: 'ORD-8905', patient: 'Emily Chen', type: 'Prescription', details: 'Amoxicillin 500mg TID', status: 'completed', priority: 'Routine', date: 'Oct 10, 2026' }
-  ]);
+  // Search, Filter, Sort state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+  const [sortField, setSortField] = useState('date');
+  const [sortDirection, setSortDirection] = useState('desc');
 
-  const handleSignOrder = (id) => {
-    setOrders(prev => prev.map(o => o.id === id ? { ...o, status: 'completed' } : o));
-    addToast(`Order ${id} successfully signed and routed.`, 'success');
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    import('../services/api').then(({ FrontendAPI }) => {
+      FrontendAPI.getOrders().then(res => {
+        if (isMounted) {
+          setOrders(res);
+          setLoading(false);
+        }
+      });
+    });
+    return () => { isMounted = false };
+  }, []);
+
+  const handleSignOrder = async (id) => {
+    try {
+      const { FrontendAPI } = await import('../services/api');
+      await FrontendAPI.updateOrder(id, { status: 'completed' });
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, status: 'completed' } : o));
+      addToast(`Order ${id} successfully signed and routed.`, 'success');
+    } catch (err) {
+      addToast(`Failed to sign order ${id}.`, 'error');
+    }
   };
 
-  const filteredOrders = orders.filter(o => activeTab === 'all' || o.status === activeTab);
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  let processedOrders = orders.filter(o => {
+    const matchesTab = activeTab === 'all' || o.status === activeTab;
+    
+    const query = searchQuery.toLowerCase();
+    const matchesSearch = 
+      String(o.patient || '').toLowerCase().includes(query) ||
+      String(o.id || '').toLowerCase().includes(query) ||
+      String(o.details || '').toLowerCase().includes(query);
+      
+    const matchesPriority = priorityFilter === 'All' || o.priority === priorityFilter;
+    const matchesType = typeFilter === 'All' || o.type === typeFilter;
+    
+    return matchesTab && matchesSearch && matchesPriority && matchesType;
+  });
+
+  processedOrders.sort((a, b) => {
+    const aVal = String(a[sortField] || '').toLowerCase();
+    const bVal = String(b[sortField] || '').toLowerCase();
+    if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+    if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  if (loading) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-slate-400 min-h-[60vh]">
+        <Loader2 className="animate-spin mb-4" size={32} />
+        <p className="font-medium">Loading Clinical Orders...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
@@ -34,7 +98,7 @@ export default function Orders() {
         
         <div className="flex gap-3">
           <button 
-            onClick={() => addToast('Opening New Order template...', 'info')}
+            onClick={() => setIsNewOrderOpen(true)}
             className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
           >
             <Plus size={20} />
@@ -67,15 +131,61 @@ export default function Orders() {
               <input 
                 type="text" 
                 placeholder="Search orders..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" 
               />
             </div>
-            <button 
-              onClick={() => addToast('Filters panel opened.', 'info')}
-              className="p-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors shadow-sm"
-            >
-              <Filter size={18} />
-            </button>
+            
+            <div className="relative">
+              <button 
+                onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
+                className="p-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors shadow-sm relative"
+              >
+                <Filter size={18} />
+                {(priorityFilter !== 'All' || typeFilter !== 'All') && (
+                  <span className="w-2 h-2 rounded-full bg-primary absolute top-1 right-1"></span>
+                )}
+              </button>
+
+              {isFilterMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-100 p-4 z-10 animate-in fade-in slide-in-from-top-2">
+                  <div className="mb-4">
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Priority</label>
+                    <select 
+                      value={priorityFilter}
+                      onChange={(e) => setPriorityFilter(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-sm outline-none"
+                    >
+                      <option value="All">All Priorities</option>
+                      <option value="Urgent">Urgent</option>
+                      <option value="Routine">Routine</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Type</label>
+                    <select 
+                      value={typeFilter}
+                      onChange={(e) => setTypeFilter(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-sm outline-none"
+                    >
+                      <option value="All">All Types</option>
+                      <option value="Medication">Medication</option>
+                      <option value="Laboratory">Laboratory</option>
+                      <option value="Imaging">Imaging</option>
+                    </select>
+                  </div>
+                  <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end">
+                    <button 
+                      onClick={() => { setPriorityFilter('All'); setTypeFilter('All'); }}
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                    >
+                      Clear Filters
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -84,23 +194,31 @@ export default function Orders() {
             <thead>
               <tr className="bg-white border-b border-slate-100 text-slate-500 text-xs uppercase tracking-wider">
                 <th className="p-4 font-bold">Order ID</th>
-                <th className="p-4 font-bold">Patient</th>
-                <th className="p-4 font-bold">Type & Details</th>
-                <th className="p-4 font-bold">Date</th>
-                <th className="p-4 font-bold">Priority</th>
+                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('patient')}>
+                  <div className="flex items-center gap-1">Patient {sortField === 'patient' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
+                </th>
+                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('type')}>
+                  <div className="flex items-center gap-1">Type & Details {sortField === 'type' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
+                </th>
+                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('date')}>
+                  <div className="flex items-center gap-1">Date {sortField === 'date' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
+                </th>
+                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('priority')}>
+                  <div className="flex items-center gap-1">Priority {sortField === 'priority' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
+                </th>
                 <th className="p-4 font-bold text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredOrders.length > 0 ? (
-                filteredOrders.map((order) => (
+              {processedOrders.length > 0 ? (
+                processedOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="p-4 font-medium text-slate-700 text-sm">{order.id}</td>
+                    <td className="p-4 font-medium text-slate-700 text-sm">{String(order.id).slice(0, 8)}</td>
                     <td className="p-4 font-bold text-slate-800">{order.patient}</td>
                     <td className="p-4">
                       <div className="flex flex-col">
                         <span className="font-bold text-slate-700 text-sm">{order.type}</span>
-                        <span className="text-slate-500 text-xs mt-0.5">{order.details}</span>
+                        <span className="text-slate-500 text-xs mt-0.5 max-w-[250px] truncate" title={order.details}>{order.details}</span>
                       </div>
                     </td>
                     <td className="p-4 text-slate-600 text-sm">{order.date}</td>
@@ -113,18 +231,27 @@ export default function Orders() {
                       </span>
                     </td>
                     <td className="p-4 text-right">
-                      {order.status === 'pending' ? (
+                      <div className="flex items-center justify-end gap-2">
                         <button 
-                          onClick={() => handleSignOrder(order.id)}
-                          className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-sm font-bold transition-colors"
+                          onClick={() => order.patientId ? navigate(`/workspace/${order.patientId}`) : addToast('Patient ID missing', 'error')}
+                          className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                          title="View Patient Chart"
                         >
-                          Review & Sign
+                          <User size={18} />
                         </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-success font-bold text-sm">
-                          <CheckCircle2 size={16} /> Signed
-                        </span>
-                      )}
+                        {order.status === 'pending' ? (
+                          <button 
+                            onClick={() => handleSignOrder(order.id)}
+                            className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
+                          >
+                            Sign
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-success font-bold text-sm px-4 py-2">
+                            <CheckCircle2 size={16} /> Signed
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -141,6 +268,14 @@ export default function Orders() {
           </table>
         </div>
       </div>
+
+      <NewOrderModal 
+        isOpen={isNewOrderOpen}
+        onClose={() => setIsNewOrderOpen(false)}
+        onOrderCreated={(newOrder) => {
+          setOrders(prev => [newOrder, ...prev]);
+        }}
+      />
     </div>
   );
 }

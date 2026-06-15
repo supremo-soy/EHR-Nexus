@@ -1,58 +1,320 @@
-const mockChartData = [
-  { name: 'Mon', patients: 12 },
-  { name: 'Tue', patients: 19 },
-  { name: 'Wed', patients: 15 },
-  { name: 'Thu', patients: 22 },
-  { name: 'Fri', patients: 18 },
-  { name: 'Sat', patients: 8 },
-  { name: 'Sun', patients: 5 },
-];
+import { auth } from '../lib/firebase';
 
-const mockAppointments = [
-  { id: 1, patient: 'Michael Johnson', time: '09:00 AM', type: 'Follow-up', status: 'confirmed' },
-  { id: 2, patient: 'Sarah Connor', time: '10:30 AM', type: 'Initial Consult', status: 'pending' },
-  { id: 3, patient: 'Robert Chen', time: '01:00 PM', type: 'Lab Review', status: 'confirmed' },
-  { id: 4, patient: 'Emily Davis', time: '02:45 PM', type: 'Follow-up', status: 'cancelled' },
-];
+const BASE_URL = 'http://localhost:5000/api';
 
-const mockLabs = [
-  { id: 'LAB-2026-001', patient: 'Michael Johnson', test: 'Complete Blood Count', date: '2026-10-12', status: 'ready', type: 'pdf' },
-  { id: 'LAB-2026-002', patient: 'Sarah Connor', test: 'Lipid Profile', date: '2026-10-12', status: 'processing', type: 'image' },
-  { id: 'LAB-2026-003', patient: 'James Wilson', test: 'Chest X-Ray', date: '2026-10-11', status: 'duplicate', type: 'image' },
-];
-
-const mockAlerts = [
-  { id: 1, type: 'critical', title: 'Critical Lab Value', patient: 'James Wilson (ID: 8492)', message: 'Elevated Creatinine (2.4 mg/dL) correlated with History of Hypertension. Potential CKD progression.', time: '10m ago' },
-  { id: 2, type: 'warning', title: 'Drug Interaction Risk', patient: 'Maria Garcia (ID: 3310)', message: 'Pending order for Warfarin conflicts with existing Ibuprofen prescription.', time: '1h ago' },
-  { id: 3, type: 'info', title: 'Result Ready', patient: 'Robert Chen (ID: 9921)', message: 'Lipid Profile results available. Values within normal range.', time: '2h ago' },
-];
-
-const mockDashboardStats = {
-  appointments: { value: "12", trend: "up", trendValue: "+ 14%" },
-  consultations: { value: "4", trend: "up", trendValue: "+ 5%" },
-  labResults: { value: "7", trend: "up", trendValue: "+ 2" },
-  activePatients: { value: "1,248", trend: "up", trendValue: "+ 1.2%" }
+const getAuthHeaders = async () => {
+  if (!auth.currentUser) return {};
+  const token = await auth.currentUser.getIdToken();
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  };
 };
 
-const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
 export const FrontendAPI = {
-  getDashboardData: async () => {
-    await delay(600);
-    return {
-      stats: mockDashboardStats,
-      chartData: mockChartData,
-      alerts: mockAlerts
-    };
+  getPatients: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/patients/`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch patients');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  getPatient: async (patientId) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/patients/${patientId}`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch patient');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  createPatient: async (patientData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/patients/`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(patientData)
+      });
+      if (!response.ok) throw new Error('Failed to create patient');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  getAppointments: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/appointments/`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch appointments');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
   },
   
-  getAppointments: async () => {
-    await delay(800);
-    return mockAppointments;
+  createAppointment: async (appointmentData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/appointments/`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(appointmentData)
+      });
+      if (!response.ok) throw new Error('Failed to create appointment');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  updateAppointment: async (appointmentId, updateData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/appointments/${appointmentId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(updateData)
+      });
+      if (!response.ok) throw new Error('Failed to update appointment');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  deleteAppointment: async (appointmentId) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/appointments/${appointmentId}`, {
+        method: 'DELETE',
+        headers
+      });
+      if (!response.ok) throw new Error('Failed to delete appointment');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+  
+  getConsultations: async (patientId) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/consultations/${patientId}`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch consultations');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  createConsultation: async (consultationData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/consultations/`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(consultationData)
+      });
+      if (!response.ok) throw new Error('Failed to create consultation');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  getDashboardData: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/dashboard`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch dashboard data');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return {
+        stats: {
+          appointments: { value: "0", trend: "up", trendValue: "+0%" },
+          consultations: { value: "0", trend: "up", trendValue: "+0%" },
+          labResults: { value: "0", trend: "up", trendValue: "+0" },
+          activePatients: { value: "0", trend: "up", trendValue: "+0%" }
+        },
+        chartData: [],
+        alerts: []
+      };
+    }
   },
   
   getLaboratoryResults: async () => {
-    await delay(700);
-    return mockLabs;
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/laboratory`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch laboratory results');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  uploadLabResult: async (labData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/laboratory`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(labData)
+      });
+      if (!response.ok) throw new Error('Failed to upload laboratory result');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  getOrders: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/orders`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch orders');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  createOrder: async (orderData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/orders`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(orderData)
+      });
+      if (!response.ok) throw new Error('Failed to create order');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  updateOrder: async (orderId, updateData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/orders/${orderId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(updateData)
+      });
+      if (!response.ok) throw new Error('Failed to update order');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  getProfile: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/profile`, { 
+        headers,
+        cache: 'no-store' 
+      });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`Profile fetch failed: ${response.status} ${text}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  updateProfile: async (profileData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/profile`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(profileData)
+      });
+      if (!response.ok) throw new Error('Failed to update profile');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  correlateDiagnostics: async (patient, history, current) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/ai/correlate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ patient, history, current })
+      });
+      if (!response.ok) throw new Error('Failed to correlate diagnostics');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return { correlations: [] };
+    }
+  },
+
+  checkMedications: async (newMedications, currentMedications, allergies) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/ai/medication-check`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          new_medications: newMedications,
+          current_medications: currentMedications,
+          allergies: allergies
+        })
+      });
+      if (!response.ok) throw new Error('Failed to check medications');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return { conflicts: [], is_safe: true };
+    }
+  },
+
+  getClinicalAlerts: async (patientData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/ai/alerts`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(patientData)
+      });
+      if (!response.ok) throw new Error('Failed to get clinical alerts');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return { alerts: [] };
+    }
   }
 };

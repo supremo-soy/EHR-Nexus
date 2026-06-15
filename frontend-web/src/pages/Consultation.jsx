@@ -1,15 +1,31 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlayCircle, Clock, CheckCircle2, User, FileText } from 'lucide-react';
+import { PlayCircle, Clock, CheckCircle2, User, FileText, Loader2 } from 'lucide-react';
+import { FrontendAPI } from '../services/api';
 
 export default function Consultation() {
   const navigate = useNavigate();
+  const [queue, setQueue] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const queue = [
-    { id: '1102-3B', name: 'Sarah Smith', time: '09:00 AM', status: 'waiting', type: 'Follow-up' },
-    { id: '4920-1A', name: 'Michael Johnson', time: '10:30 AM', status: 'waiting', type: 'Initial Consult' },
-    { id: '8839-4C', name: 'David Lee', time: '11:15 AM', status: 'completed', type: 'Test Results' }
-  ];
+  useEffect(() => {
+    let isMounted = true;
+    FrontendAPI.getAppointments().then(res => {
+      if (isMounted) {
+        setQueue(res);
+        setLoading(false);
+      }
+    });
+    return () => { isMounted = false; };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64 text-slate-400">
+        <Loader2 className="animate-spin" size={32} />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in duration-500">
@@ -26,7 +42,7 @@ export default function Consultation() {
             <Clock size={18} className="text-primary" />
             Today's Schedule
           </h2>
-          <span className="text-sm font-medium text-slate-500">2 Waiting</span>
+          <span className="text-sm font-medium text-slate-500">{queue.length} Waiting</span>
         </div>
         
         <div className="divide-y divide-slate-100">
@@ -37,7 +53,7 @@ export default function Consultation() {
                   <User size={24} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-800">{patient.name}</h3>
+                  <h3 className="text-lg font-bold text-slate-800">{patient.name || patient.patientName || patient.patient}</h3>
                   <div className="flex items-center gap-3 mt-1 text-sm text-slate-500">
                     <span className="flex items-center gap-1"><Clock size={14} /> {patient.time}</span>
                     <span className="flex items-center gap-1"><FileText size={14} /> {patient.type}</span>
@@ -52,7 +68,7 @@ export default function Consultation() {
                   </span>
                 ) : (
                   <button 
-                    onClick={() => navigate(`/workspace/${patient.id}`)}
+                    onClick={() => navigate(`/workspace/${patient.patientId || patient.id}/overview`)}
                     className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold opacity-90 group-hover:opacity-100"
                   >
                     <PlayCircle size={18} />
@@ -62,6 +78,14 @@ export default function Consultation() {
               </div>
             </div>
           ))}
+          
+          {queue.length === 0 && (
+            <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500">
+              <CheckCircle2 size={48} className="text-slate-300 mb-4" />
+              <p className="text-xl font-bold text-slate-700">No patients in the queue.</p>
+              <p className="mt-2 text-slate-500">You can add new appointments from the Appointments tab.</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

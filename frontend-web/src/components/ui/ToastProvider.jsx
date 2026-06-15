@@ -30,11 +30,11 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ addToast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+      <div className="fixed top-6 right-6 z-50 flex flex-col gap-2">
         {toasts.map((toast) => (
           <div 
             key={toast.id} 
-            className="animate-in slide-in-from-right-8 fade-in duration-300 flex items-center gap-3 bg-white border border-slate-200 shadow-lg px-4 py-3 rounded-xl min-w-[280px]"
+            className="animate-in slide-in-from-top-8 fade-in duration-300 flex items-center gap-3 bg-white border border-slate-200 shadow-lg px-4 py-3 rounded-xl min-w-[280px]"
           >
             {toast.type === 'success' && <CheckCircle2 className="text-success" size={20} />}
             {toast.type === 'error' && <AlertCircle className="text-danger" size={20} />}

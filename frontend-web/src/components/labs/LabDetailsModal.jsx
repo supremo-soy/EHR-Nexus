@@ -71,54 +71,47 @@ export default function LabDetailsModal({ isOpen, onClose, lab }) {
           </div>
 
           {/* Extracted Values */}
-          <div className="space-y-4 mb-8">
-            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2">Key Biomarkers</h3>
-            
-            <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
-              <div className="flex justify-between items-center p-3 border-b border-slate-200 bg-white">
-                <div>
-                  <p className="font-bold text-slate-800 text-sm">Hemoglobin</p>
-                  <p className="text-xs text-slate-500">Ref: 13.8 - 17.2 g/dL</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-800">14.5</span>
-                  <span className="text-xs text-success bg-success/10 px-2 py-0.5 rounded font-bold">Normal</span>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center p-3 border-b border-slate-200 bg-white">
-                <div>
-                  <p className="font-bold text-slate-800 text-sm">White Blood Cells</p>
-                  <p className="text-xs text-slate-500">Ref: 4.5 - 11.0 10^9/L</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-800">6.8</span>
-                  <span className="text-xs text-success bg-success/10 px-2 py-0.5 rounded font-bold">Normal</span>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center p-3 bg-danger/5">
-                <div>
-                  <p className="font-bold text-danger text-sm flex items-center gap-1"><AlertTriangle size={14}/> LDL Cholesterol</p>
-                  <p className="text-xs text-slate-500">Ref: &lt; 100 mg/dL</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-danger">142</span>
-                  <span className="text-xs text-danger bg-danger/10 px-2 py-0.5 rounded font-bold">High</span>
-                </div>
+          {lab.biomarkers && lab.biomarkers.length > 0 ? (
+            <div className="space-y-4 mb-8">
+              <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2">Key Biomarkers</h3>
+              
+              <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+                {lab.biomarkers.map((marker, idx) => (
+                  <div key={idx} className={`flex justify-between items-center p-3 border-b border-slate-200 ${marker.status === 'High' || marker.status === 'Low' ? 'bg-danger/5' : 'bg-white'}`}>
+                    <div>
+                      <p className={`font-bold text-sm flex items-center gap-1 ${marker.status === 'High' || marker.status === 'Low' ? 'text-danger' : 'text-slate-800'}`}>
+                        {(marker.status === 'High' || marker.status === 'Low') && <AlertTriangle size={14}/>} {marker.name}
+                      </p>
+                      <p className="text-xs text-slate-500">Ref: {marker.ref}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`font-bold ${marker.status === 'High' || marker.status === 'Low' ? 'text-danger' : 'text-slate-800'}`}>{marker.value}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded font-bold ${marker.status === 'High' || marker.status === 'Low' ? 'text-danger bg-danger/10' : 'text-success bg-success/10'}`}>
+                        {marker.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="mb-8 p-6 text-center border border-dashed border-slate-200 rounded-xl">
+              <FlaskConical className="mx-auto text-slate-300 mb-2" size={24} />
+              <p className="text-sm font-bold text-slate-500">No biomarkers extracted yet.</p>
+            </div>
+          )}
 
           {/* AI Impression */}
-          <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 mb-auto">
-            <h3 className="text-sm font-bold text-primary flex items-center gap-2 mb-2">
-              <CheckCircle2 size={16} /> Clinical Engine Impression
-            </h3>
-            <p className="text-sm text-slate-700 leading-relaxed">
-              Overall results are within normal limits with the exception of elevated LDL Cholesterol. Recommend reviewing lipid profile and discussing dietary changes or statin therapy during next consultation.
-            </p>
-          </div>
+          {lab.impression && (
+            <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 mb-auto">
+              <h3 className="text-sm font-bold text-primary flex items-center gap-2 mb-2">
+                <CheckCircle2 size={16} /> Clinical Engine Impression
+              </h3>
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {lab.impression}
+              </p>
+            </div>
+          )}
 
           {/* Action Button */}
           <button 

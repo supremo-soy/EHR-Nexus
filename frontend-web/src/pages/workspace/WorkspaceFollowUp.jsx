@@ -3,16 +3,76 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Calendar as CalendarIcon, Check } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 
+import { FrontendAPI } from '../../services/api';
+
 export default function WorkspaceFollowUp() {
-  const { patient } = useOutletContext();
+  const { patient, formData, ordersMeds, ordersLabs } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
   
   const [selectedDate, setSelectedDate] = useState('');
 
-  const handleFinish = () => {
-    addToast('Consultation workflow completed successfully.', 'success');
-    navigate('/');
+  const handleComplete = async () => {
+    try {
+      if (formData && (formData.subjective || formData.objective || formData.assessment || formData.plan)) {
+        await FrontendAPI.createConsultation({
+          patientId: patient.id,
+          soap: formData
+        });
+      }
+
+      // Update patient profile with new vitals and problems if any exist
+      if (formData && (formData.bp || formData.hr || formData.temp || formData.weight || formData.allergies || formData.problems)) {
+        const patientUpdate = {};
+        if (formData.bp || formData.hr || formData.temp || formData.weight) {
+          patientUpdate.vitals = {
+            ...patient.vitals,
+            bp: formData.bp || patient.vitals?.bp,
+            hr: formData.hr || patient.vitals?.hr,
+            temp: formData.temp || patient.vitals?.temp,
+            weight: formData.weight || patient.vitals?.weight
+          };
+        }
+        if (formData.allergies) {
+          patientUpdate.allergies = formData.allergies.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        if (formData.problems) {
+          patientUpdate.activeProblems = formData.problems.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        await FrontendAPI.updatePatient(patient.id, patientUpdate);
+      }
+      if (ordersMeds && ordersMeds.length > 0) {
+        for (const med of ordersMeds) {
+          await FrontendAPI.createOrder({
+            patientId: patient.id,
+            patient: patient.name,
+            type: 'Prescription',
+            details: `${med.name} ${med.dosage || ''}`,
+            priority: 'Routine',
+            status: 'pending'
+          });
+        }
+      }
+
+      if (ordersLabs && ordersLabs.length > 0) {
+        for (const lab of ordersLabs) {
+          await FrontendAPI.createOrder({
+            patientId: patient.id,
+            patient: patient.name,
+            type: 'Laboratory Request',
+            details: lab.name,
+            priority: lab.priority || 'Routine',
+            status: 'pending'
+          });
+        }
+      }
+
+      addToast('Consultation and Orders successfully saved to record.', 'success');
+      navigate('/dashboard');
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to save consultation records.', 'error');
+    }
   };
 
   return (
@@ -56,7 +116,7 @@ export default function WorkspaceFollowUp() {
             Go Back
           </button>
           <button 
-            onClick={handleFinish}
+            onClick={handleComplete}
             className="flex-1 px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
           >
             Complete Session

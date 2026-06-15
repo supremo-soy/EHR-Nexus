@@ -4,23 +4,61 @@ import { Activity, ArrowRight, Save } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 
 export default function WorkspaceConsultation() {
-  const { patient } = useOutletContext();
+  const { patient, formData, setFormData } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
-  
-  const [soapData, setSoapData] = useState({
-    subjective: 'Patient complains of severe headaches for the past 3 days, accompanied by slight nausea. Pain is throbbing and localized to the frontal region. Light sensitivity reported.',
-    objective: 'BP: 145/95 mmHg (elevated).\nHR: 88 bpm.\nTemp: 37.1 C.\nNo focal neurological deficits. Mild photophobia observed during examination.',
-    assessment: '',
-    plan: ''
-  });
 
   const handleChange = (e) => {
-    setSoapData({ ...soapData, [e.target.name]: e.target.value });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSave = () => {
     addToast('SOAP note saved to draft.', 'success');
+  };
+
+  const handleSignAndComplete = async () => {
+    if (!formData?.subjective && !formData?.objective && !formData?.assessment && !formData?.plan) {
+      addToast('Cannot sign an empty note.', 'error');
+      return;
+    }
+
+    addToast('Signing consultation...', 'info');
+    try {
+      const { FrontendAPI } = await import('../../services/api');
+      
+      // Update patient profile with new vitals and problems if any exist
+      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.allergies || formData.problems) {
+        const patientUpdate = {};
+        if (formData.bp || formData.hr || formData.temp || formData.weight) {
+          patientUpdate.vitals = {
+            ...patient.vitals,
+            bp: formData.bp || patient.vitals?.bp,
+            hr: formData.hr || patient.vitals?.hr,
+            temp: formData.temp || patient.vitals?.temp,
+            weight: formData.weight || patient.vitals?.weight
+          };
+        }
+        if (formData.allergies) {
+          patientUpdate.allergies = formData.allergies.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        if (formData.problems) {
+          patientUpdate.activeProblems = formData.problems.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        await FrontendAPI.updatePatient(patient.id, patientUpdate);
+      }
+
+      const submissionData = {
+        patientId: patient.id,
+        soap: formData
+      };
+      
+      await FrontendAPI.createConsultation(submissionData);
+      addToast('Consultation completed successfully!', 'success');
+      navigate('/dashboard/consultations');
+    } catch (e) {
+      console.error(e);
+      addToast('Failed to sign consultation.', 'error');
+    }
   };
 
   const handleRunEngine = () => {
@@ -37,11 +75,10 @@ export default function WorkspaceConsultation() {
         </div>
         <div className="flex gap-3">
           <button 
-            onClick={handleSave}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors shadow-sm font-medium"
+            onClick={handleSignAndComplete}
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors shadow-sm font-bold"
           >
-            <Save size={18} />
-            Save Draft
+            Sign & Complete
           </button>
           <button 
             onClick={handleRunEngine}
@@ -51,6 +88,44 @@ export default function WorkspaceConsultation() {
             Run Diagnostic Engine
             <ArrowRight size={18} className="ml-1" />
           </button>
+        </div>
+      </div>
+
+      {/* Vitals & Context Section */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
+        <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <Activity className="text-primary" size={20} />
+          Vitals & Context Updates
+        </h2>
+        
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+          <div>
+            <label className="text-xs font-bold text-slate-500 mb-1 block">Blood Pressure</label>
+            <input type="text" name="bp" value={formData?.bp || ''} onChange={handleChange} placeholder="120/80" className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-500 mb-1 block">Heart Rate</label>
+            <input type="text" name="hr" value={formData?.hr || ''} onChange={handleChange} placeholder="72 bpm" className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-500 mb-1 block">Temperature</label>
+            <input type="text" name="temp" value={formData?.temp || ''} onChange={handleChange} placeholder="98.6 °F" className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-500 mb-1 block">Weight</label>
+            <input type="text" name="weight" value={formData?.weight || ''} onChange={handleChange} placeholder="150 lbs" className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-bold text-slate-500 mb-1 block">Active Problems (comma-separated)</label>
+            <input type="text" name="problems" value={formData?.problems || ''} onChange={handleChange} placeholder="e.g. Type 2 Diabetes, Hypertension" className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-500 mb-1 block">Allergies (comma-separated)</label>
+            <input type="text" name="allergies" value={formData?.allergies || ''} onChange={handleChange} placeholder="e.g. Penicillin, Peanuts" className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none" />
+          </div>
         </div>
       </div>
 
@@ -64,7 +139,7 @@ export default function WorkspaceConsultation() {
           <p className="text-sm text-slate-500 mb-3">Patient's chief complaints and history of present illness.</p>
           <textarea 
             name="subjective"
-            value={soapData.subjective}
+            value={formData?.subjective || ''}
             onChange={handleChange}
             className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 resize-none min-h-[150px]"
             placeholder="Enter patient symptoms..."
@@ -80,7 +155,7 @@ export default function WorkspaceConsultation() {
           <p className="text-sm text-slate-500 mb-3">Measurable data, vital signs, physical exam findings.</p>
           <textarea 
             name="objective"
-            value={soapData.objective}
+            value={formData?.objective || ''}
             onChange={handleChange}
             className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 resize-none min-h-[150px]"
             placeholder="Enter objective findings..."
@@ -96,7 +171,7 @@ export default function WorkspaceConsultation() {
           <p className="text-sm text-slate-500 mb-3">Diagnosis or differential diagnoses based on findings.</p>
           <textarea 
             name="assessment"
-            value={soapData.assessment}
+            value={formData?.assessment || ''}
             onChange={handleChange}
             className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 resize-none min-h-[150px]"
             placeholder="Wait for Diagnostic Engine or enter manually..."
@@ -112,7 +187,7 @@ export default function WorkspaceConsultation() {
           <p className="text-sm text-slate-500 mb-3">Treatments, medications, and further testing required.</p>
           <textarea 
             name="plan"
-            value={soapData.plan}
+            value={formData?.plan || ''}
             onChange={handleChange}
             className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 resize-none min-h-[150px]"
             placeholder="Action plan will be finalized in Orders..."

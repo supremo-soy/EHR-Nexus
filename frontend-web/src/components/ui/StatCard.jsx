@@ -2,18 +2,34 @@ import React from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-export default function StatCard({ title, value, icon: Icon, trend, trendValue, className }) {
+export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default' }) {
   const isPositive = trend === 'up';
   const isNegative = trend === 'down';
   
+  const themeClasses = {
+    default: "bg-white border-slate-100",
+    blue: "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100",
+    purple: "bg-gradient-to-br from-purple-50 to-fuchsia-50 border-purple-100",
+    emerald: "bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100",
+    amber: "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100"
+  };
+
+  const iconColors = {
+    default: "bg-primary/10 text-primary",
+    blue: "bg-blue-500/10 text-blue-600",
+    purple: "bg-purple-500/10 text-purple-600",
+    emerald: "bg-emerald-500/10 text-emerald-600",
+    amber: "bg-amber-500/10 text-amber-600"
+  };
+
   return (
-    <div className={cn("bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between relative overflow-hidden group", className)}>
+    <div className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", themeClasses[colorTheme], className)}>
       <div className="flex justify-between items-start mb-4">
         <div>
           <p className="text-sm font-medium text-slate-500 mb-1">{title}</p>
           <h3 className="text-3xl font-bold text-slate-800 tracking-tight">{value}</h3>
         </div>
-        <div className="p-3 bg-primary/10 rounded-xl text-primary">
+        <div className={cn("p-3 rounded-xl", iconColors[colorTheme])}>
           <Icon size={20} />
         </div>
       </div>

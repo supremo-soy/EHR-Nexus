@@ -3,24 +3,61 @@ import { useNavigate } from 'react-router-dom';
 import { Activity, Mail, Lock, LogIn, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../components/ui/ToastProvider';
 
+import { useAuth } from '../context/AuthContext';
+import { FrontendAPI } from '../services/api';
+
 export default function Login() {
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { login } = useAuth();
   
-  const [email, setEmail] = useState('doctor@ehrnexus.com');
-  const [password, setPassword] = useState('nexusAdmin2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Simulate network request
-    setTimeout(() => {
+    try {
+      await login(email, password);
+      
+      // Fetch user profile to determine role
+      const profile = await FrontendAPI.getProfile();
+      const role = profile.role || 'Patient';
+      
+      if (role === 'Patient') {
+        addToast('Successfully logged in to Patient Portal.', 'success');
+        navigate('/patient');
+      } else if (role === 'Administrator' || role === 'Secretary') {
+        addToast(`Successfully logged in as ${role}.`, 'success');
+        navigate('/admin');
+      } else if (role === 'Healthcare Worker' || role === 'Doctor') {
+        addToast(`Successfully logged in as ${role}.`, 'success');
+        navigate('/dashboard');
+      } else {
+        addToast('Successfully logged in.', 'success');
+        navigate('/dashboard');
+      }
+    } catch (error) {
+      console.error(error);
+      let errorMessage = 'Failed to sign in. Please try again.';
+      
+      // Parse Firebase auth error codes
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+        errorMessage = 'Invalid email or password.';
+      } else if (error.code === 'auth/too-many-requests') {
+        errorMessage = 'Too many failed login attempts. Please try again later.';
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage = 'Please enter a valid email address.';
+      } else {
+        errorMessage = `System Error: ${error.message}`;
+      }
+      
+      addToast(errorMessage, 'error');
+    } finally {
       setIsLoading(false);
-      addToast('Successfully logged in. Welcome back!', 'success');
-      navigate('/dashboard');
-    }, 1000);
+    }
   };
 
   return (
@@ -41,7 +78,7 @@ export default function Login() {
           Sign in to your portal
         </h2>
         <p className="mt-2 text-center text-sm text-slate-600">
-          Or <a href="#" className="font-bold text-primary hover:text-primary/80 transition-colors">contact IT support</a> if you don't have an account
+          Sign in with your EHR NEXUS credentials
         </p>
       </div>
 

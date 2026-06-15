@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { PlayCircle, AlertTriangle, FileText, Calendar } from 'lucide-react';
 import PatientTimeline from '../../components/ui/PatientTimeline';
@@ -6,31 +6,37 @@ import PatientTimeline from '../../components/ui/PatientTimeline';
 export default function WorkspaceOverview() {
   const { patient } = useOutletContext();
   const navigate = useNavigate();
+  const [consultations, setConsultations] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    import('../../services/api').then(({ FrontendAPI }) => {
+      if (patient?.id) {
+        FrontendAPI.getConsultations(patient.id).then(res => {
+          if (isMounted) setConsultations(res);
+        });
+      }
+    });
+    return () => { isMounted = false; };
+  }, [patient?.id]);
 
   const timelineEvents = [
-    {
-      type: 'alert',
-      category: 'Critical Alert',
-      date: 'Today, 08:30 AM',
-      title: 'Elevated Blood Pressure',
-      description: 'Patient presented with 145/95 mmHg at triage. Monitor closely during consultation.',
-      doctor: 'Nurse Station'
-    },
-    {
-      type: 'lab',
-      category: 'Laboratory Results',
-      date: 'Oct 12, 2023',
-      title: 'Comprehensive Metabolic Panel',
-      description: 'Glucose levels slightly elevated (105 mg/dL). All other indicators within normal ranges.',
-      doctor: 'Lab Dept'
-    },
+    ...consultations.map(c => ({
+      type: 'consultation',
+      category: 'Consultation',
+      date: c.created_at ? new Date(c.created_at).toLocaleDateString() : 'Recent',
+      title: 'Clinical Encounter',
+      description: '',
+      soap: c.soap,
+      doctor: 'Dr. Connor'
+    })),
     {
       type: 'consultation',
-      category: 'General Checkup',
-      date: 'May 05, 2023',
-      title: 'Annual Physical Examination',
-      description: 'Patient reported occasional migraines. Prescribed mild pain relievers. Vitals stable.',
-      doctor: 'Dr. Robert Chen'
+      category: 'Registration',
+      date: patient.created_at ? new Date(patient.created_at).toLocaleDateString() : 'Recently',
+      title: 'Patient Registered',
+      description: 'Initial registration into the EHR Nexus system.',
+      doctor: 'Admin'
     }
   ];
 
@@ -70,14 +76,17 @@ export default function WorkspaceOverview() {
               Active Warnings
             </h3>
             <ul className="space-y-3">
-              <li className="flex gap-2 text-sm text-slate-700 bg-white p-3 rounded-lg border border-danger/10 shadow-sm">
-                <span className="font-bold text-danger">•</span>
-                Allergic to Penicillin - Severe rash
-              </li>
-              <li className="flex gap-2 text-sm text-slate-700 bg-white p-3 rounded-lg border border-danger/10 shadow-sm">
-                <span className="font-bold text-danger">•</span>
-                Elevated BP at triage today
-              </li>
+              {patient.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' ? patient.allergies.map((allergy, idx) => (
+                <li key={idx} className="flex gap-2 text-sm text-slate-700 bg-white p-3 rounded-lg border border-danger/10 shadow-sm">
+                  <span className="font-bold text-danger">•</span>
+                  Allergic to {allergy}
+                </li>
+              )) : (
+                <li className="flex gap-2 text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                  <span className="font-bold text-success">•</span>
+                  No known allergies or active warnings
+                </li>
+              )}
             </ul>
           </div>
 
@@ -87,14 +96,9 @@ export default function WorkspaceOverview() {
               Recent Documents
             </h3>
             <div className="space-y-3">
-              <button className="w-full text-left p-3 rounded-lg border border-slate-100 hover:border-primary/30 hover:bg-primary/5 transition-colors group">
-                <p className="font-semibold text-sm text-slate-700 group-hover:text-primary">Echocardiogram Report</p>
-                <p className="text-xs text-slate-400 mt-1">Uploaded Oct 10, 2023</p>
-              </button>
-              <button className="w-full text-left p-3 rounded-lg border border-slate-100 hover:border-primary/30 hover:bg-primary/5 transition-colors group">
-                <p className="font-semibold text-sm text-slate-700 group-hover:text-primary">Referral: Cardiology</p>
-                <p className="text-xs text-slate-400 mt-1">Uploaded Sep 15, 2023</p>
-              </button>
+              <div className="w-full text-center p-6 rounded-lg border border-dashed border-slate-200 text-slate-400 text-sm">
+                No recent documents available
+              </div>
             </div>
           </div>
         </div>

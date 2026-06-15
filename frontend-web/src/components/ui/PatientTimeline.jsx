@@ -24,8 +24,36 @@ export default function PatientTimeline({ events }) {
               <span className="text-sm font-medium text-slate-400">{event.date}</span>
             </div>
             <h4 className="font-bold text-slate-800 text-lg">{event.title}</h4>
-            <p className="text-slate-600 mt-2 text-sm leading-relaxed">{event.description}</p>
+            {event.description && <p className="text-slate-600 mt-2 text-sm leading-relaxed">{event.description}</p>}
             
+            {event.soap && (
+              <div className="mt-4 space-y-3 bg-slate-50 p-4 rounded-lg border border-slate-100 text-sm">
+                {event.soap.subjective && (
+                  <div>
+                    <span className="font-bold text-slate-700">Subjective:</span>
+                    <p className="text-slate-600 mt-0.5">{event.soap.subjective}</p>
+                  </div>
+                )}
+                {event.soap.objective && (
+                  <div>
+                    <span className="font-bold text-slate-700">Objective:</span>
+                    <p className="text-slate-600 mt-0.5">{event.soap.objective}</p>
+                  </div>
+                )}
+                {event.soap.assessment && (
+                  <div>
+                    <span className="font-bold text-slate-700">Assessment:</span>
+                    <p className="text-slate-600 mt-0.5">{event.soap.assessment}</p>
+                  </div>
+                )}
+                {event.soap.plan && (
+                  <div>
+                    <span className="font-bold text-slate-700">Plan:</span>
+                    <p className="text-slate-600 mt-0.5">{event.soap.plan}</p>
+                  </div>
+                )}
+              </div>
+            )}
             {event.doctor && (
               <div className="mt-4 pt-3 border-t border-slate-50 flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500">

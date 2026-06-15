@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
+import { useAuth } from '../context/AuthContext';
+import Modal from '../components/ui/Modal';
 import { 
   LayoutDashboard, 
   Users, 
@@ -11,7 +13,9 @@ import {
   LogOut,
   Bell,
   Search,
-  FileSignature
+  FileSignature,
+  X,
+  UserCircle
 } from 'lucide-react';
 
 const navItems = [
@@ -26,36 +30,51 @@ const navItems = [
 export default function DashboardLayout() {
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { currentUser } = useAuth();
   const searchInputRef = useRef(null);
+  
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  const mockPatients = [
-    { id: '4920-1A', name: 'Michael Johnson', dob: '1980-05-12' },
-    { id: '1102-3B', name: 'Sarah Smith', dob: '1992-11-23' },
-    { id: '8839-4C', name: 'David Lee', dob: '1975-08-05' },
-    { id: '5512-9D', name: 'Emily Chen', dob: '2001-02-18' }
-  ];
+  const [patients, setPatients] = useState([]);
+  const [profileData, setProfileData] = useState(null);
+  const [alerts, setAlerts] = useState([]);
 
-  const filteredPatients = mockPatients.filter(p => 
-    p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    p.id.toLowerCase().includes(searchQuery.toLowerCase())
+  React.useEffect(() => {
+    // Dynamically fetch real patients and profile
+    let isMounted = true;
+    import('../services/api').then(({ FrontendAPI }) => {
+      FrontendAPI.getPatients().then(res => {
+        if (isMounted) setPatients(res);
+      });
+      if (currentUser?.email) {
+        FrontendAPI.getProfile(currentUser.email).then(res => {
+          if (isMounted) setProfileData(res);
+        });
+      }
+      FrontendAPI.getDashboardData().then(res => {
+        if (isMounted && res.alerts) setAlerts(res.alerts);
+      });
+    });
+    return () => { isMounted = false };
+  }, [currentUser]);
+
+  const filteredPatients = patients.filter(p => 
+    String(p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+    String(p.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    String(p.firstName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    String(p.lastName || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  const handleSearchFocus = () => {
-    if (searchInputRef.current) {
-      searchInputRef.current.focus();
-    }
-  };
-
-  const handleSettings = () => {
-    addToast('Opening settings panel...', 'info');
-  };
 
   const handleLogout = () => {
     navigate('/');
     addToast('Successfully logged out.', 'success');
   };
+
   return (
     <div className="flex h-screen bg-[#F8FAFC]">
       <aside className="w-64 bg-white border-r border-slate-100 flex flex-col shadow-sm z-10">
@@ -71,6 +90,7 @@ export default function DashboardLayout() {
             <NavLink
               key={item.path}
               to={item.path}
+              end={item.path === '/dashboard'}
               className={({ isActive }) => `
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
                 ${isActive 
@@ -86,8 +106,8 @@ export default function DashboardLayout() {
         
         <div className="p-4 border-t border-slate-100">
           <button 
-            onClick={handleSettings}
-            className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:text-slate-900 w-full rounded-xl transition-colors font-medium"
+            onClick={() => setIsSettingsOpen(true)}
+            className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:text-slate-900 w-full rounded-xl transition-colors font-medium hover:bg-slate-50"
           >
             <Settings size={20} />
             Settings
@@ -131,11 +151,11 @@ export default function DashboardLayout() {
                         onClick={() => {
                           setSearchQuery('');
                           setIsSearchOpen(false);
-                          addToast(`Navigating to patient: ${patient.name}`, 'info');
+                          navigate(`/workspace/${patient.id}`);
                         }}
                       >
-                        <span className="font-bold text-slate-800">{patient.name}</span>
-                        <span className="text-xs text-slate-500">ID: {patient.id} • DOB: {patient.dob}</span>
+                        <span className="font-bold text-slate-800">{patient.name || `${patient.firstName} ${patient.lastName}`}</span>
+                        <span className="text-xs text-slate-500">ID: {patient.id?.substring(0,8) || 'N/A'} • DOB: {patient.dob || 'N/A'}</span>
                       </button>
                     ))}
                   </div>
@@ -150,19 +170,24 @@ export default function DashboardLayout() {
           
           <div className="flex items-center gap-6">
             <button 
-              onClick={() => addToast('You have 3 unread notifications.', 'info')}
+              onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
               className="relative p-2 text-slate-400 hover:text-slate-600 transition-colors rounded-full hover:bg-slate-50"
             >
               <Bell size={24} />
-              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-danger rounded-full ring-2 ring-white"></span>
+              {alerts.length > 0 && alerts[0].type !== 'success' && (
+                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-danger rounded-full ring-2 ring-white"></span>
+              )}
             </button>
-            <div className="flex items-center gap-3 border-l pl-6">
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+            <div 
+              className="flex items-center gap-3 border-l pl-6 cursor-pointer group"
+              onClick={() => setIsProfileOpen(true)}
+            >
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold group-hover:bg-primary/20 transition-colors">
                 SC
               </div>
-              <div>
-                <p className="text-sm font-bold text-slate-800">Dr. Sarah Connor</p>
-                <p className="text-xs text-slate-500">Internal Medicine</p>
+              <div className="hidden md:block text-left">
+                <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">{currentUser?.email || 'Dr. Sarah Connor'}</p>
+                <p className="text-xs text-slate-500 font-medium">{profileData?.specialty || 'Attending Physician'}</p>
               </div>
             </div>
           </div>
@@ -172,6 +197,102 @@ export default function DashboardLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Notifications Dropdown */}
+      {isNotificationsOpen && (
+        <div className="absolute top-20 right-8 w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
+          <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+            <h3 className="font-bold text-slate-800">Clinical Alerts</h3>
+            <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600"><X size={16}/></button>
+          </div>
+          <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+            {alerts.length > 0 ? alerts.map(alert => (
+              <div key={alert.id} className={`p-4 hover:bg-slate-50 transition-colors cursor-pointer border-l-4 ${alert.type === 'critical' ? 'border-l-danger' : alert.type === 'warning' ? 'border-l-warning' : 'border-l-success'}`}>
+                <p className="text-sm font-bold text-slate-800">{alert.title}</p>
+                <p className="text-xs text-slate-500 mt-1">{alert.message}</p>
+                <p className="text-xs text-primary font-bold mt-2">{alert.time}</p>
+              </div>
+            )) : (
+              <div className="p-4 text-center text-sm text-slate-500">No new alerts</div>
+            )}
+          </div>
+          <div className="p-3 border-t border-slate-100 text-center">
+            <button className="text-sm text-primary font-bold hover:text-primary/80">Mark all as read</button>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Modal */}
+      <Modal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} title="Doctor Profile" width="max-w-md">
+        <form className="p-6" onSubmit={async (e) => {
+          e.preventDefault();
+          const formData = new FormData(e.target);
+          const updatedProfile = {
+            email: currentUser?.email,
+            specialty: formData.get('specialty'),
+            license: formData.get('license'),
+            extension: formData.get('extension')
+          };
+          try {
+            const { FrontendAPI } = await import('../services/api');
+            const res = await FrontendAPI.updateProfile(updatedProfile);
+            setProfileData(res.profile);
+            setIsProfileOpen(false);
+            addToast('Profile updated successfully', 'success');
+          } catch (err) {
+            addToast('Failed to update profile', 'error');
+          }
+        }}>
+          <div className="flex flex-col items-center mb-6">
+            <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
+              <UserCircle size={48} />
+            </div>
+            <h2 className="text-xl font-bold text-slate-800">{currentUser?.email || 'Dr. Sarah Connor'}</h2>
+            <p className="text-sm text-slate-500">{profileData?.specialty || 'Internal Medicine'} • License: {profileData?.license || 'MD-49281'}</p>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Specialty</label>
+              <input type="text" name="specialty" defaultValue={profileData?.specialty || 'Internal Medicine'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">License Number</label>
+              <input type="text" name="license" defaultValue={profileData?.license || 'MD-49281'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Ext Number</label>
+              <input type="text" name="extension" defaultValue={profileData?.extension || 'x102'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
+            </div>
+            <button type="submit" className="w-full mt-4 py-2 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 transition-colors">
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Settings Modal */}
+      <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} title="Clinical Settings" width="max-w-md">
+        <div className="p-6 space-y-6">
+          <div>
+            <h3 className="font-bold text-slate-800 mb-3">Diagnostic Engine Preferences</h3>
+            <label className="flex items-center justify-between p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50">
+              <span className="text-sm font-medium text-slate-700">Auto-suggest Treatments</span>
+              <input type="checkbox" defaultChecked className="h-4 w-4 text-primary rounded" />
+            </label>
+            <label className="flex items-center justify-between p-3 border border-slate-200 rounded-lg mt-2 cursor-pointer hover:bg-slate-50">
+              <span className="text-sm font-medium text-slate-700">Highlight Critical Labs</span>
+              <input type="checkbox" defaultChecked className="h-4 w-4 text-primary rounded" />
+            </label>
+          </div>
+          <div>
+            <h3 className="font-bold text-slate-800 mb-3">Security</h3>
+            <button className="w-full py-2 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-colors">
+              Manage E-Prescribing PIN
+            </button>
+          </div>
+        </div>
+      </Modal>
+
     </div>
   );
 }

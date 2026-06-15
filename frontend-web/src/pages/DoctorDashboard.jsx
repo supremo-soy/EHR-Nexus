@@ -4,11 +4,13 @@ import StatCard from '../components/ui/StatCard';
 import { useToast } from '../components/ui/ToastProvider';
 import { Users, Calendar, Activity, FlaskConical, Clock, PlayCircle, Search, Loader2 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useAuth } from '../context/AuthContext';
 import { FrontendAPI } from '../services/api';
 
 export default function DoctorDashboard() {
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { currentUser } = useAuth();
   
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -48,7 +50,7 @@ export default function DoctorDashboard() {
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Overview</h1>
-          <p className="text-slate-500 mt-1">Welcome back, Dr. Connor. Here's what's happening today.</p>
+          <p className="text-slate-500 mt-1">Welcome back, {currentUser?.email || 'Dr. Connor'}. Here's what's happening today.</p>
         </div>
         
         <div className="flex gap-3">
@@ -60,7 +62,7 @@ export default function DoctorDashboard() {
             Find Patient
           </button>
           <button 
-            onClick={() => navigate('/workspace/1102-3B')}
+            onClick={() => navigate('/dashboard/consultations')}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors shadow-sm font-medium"
           >
             <PlayCircle size={18} />
@@ -69,11 +71,30 @@ export default function DoctorDashboard() {
         </div>
       </div>
 
+      {/* Recent Patients */}
+      {data.recentPatients && data.recentPatients.length > 0 && (
+        <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-2">
+          <span className="text-sm font-semibold text-slate-500 whitespace-nowrap">Recent Patients:</span>
+          {data.recentPatients.map(patient => (
+            <button 
+              key={`recent-${patient.id}`}
+              onClick={() => navigate(`/workspace/${patient.id}`)}
+              className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-full hover:bg-primary/5 hover:border-primary/30 transition-colors shrink-0"
+            >
+              <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                {patient.initials}
+              </div>
+              <span className="text-sm font-medium text-slate-700">{patient.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} trend={data.stats.appointments.trend} trendValue={data.stats.appointments.trendValue} />
-        <StatCard title="Pending Consultations" value={data.stats.consultations.value} icon={Clock} trend={data.stats.consultations.trend} trendValue={data.stats.consultations.trendValue} />
-        <StatCard title="New Lab Results" value={data.stats.labResults.value} icon={FlaskConical} trend={data.stats.labResults.trend} trendValue={data.stats.labResults.trendValue} />
-        <StatCard title="Active Patients" value={data.stats.activePatients.value} icon={Users} trend={data.stats.activePatients.trend} trendValue={data.stats.activePatients.trendValue} />
+        <StatCard title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} trend={data.stats.appointments.trend} trendValue={data.stats.appointments.trendValue} colorTheme="blue" />
+        <StatCard title="Pending Consultations" value={data.stats.consultations.value} icon={Clock} trend={data.stats.consultations.trend} trendValue={data.stats.consultations.trendValue} colorTheme="purple" />
+        <StatCard title="New Lab Results" value={data.stats.labResults.value} icon={FlaskConical} trend={data.stats.labResults.trend} trendValue={data.stats.labResults.trendValue} colorTheme="emerald" />
+        <StatCard title="Active Patients" value={data.stats.activePatients.value} icon={Users} trend={data.stats.activePatients.trend} trendValue={data.stats.activePatients.trendValue} colorTheme="amber" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -111,29 +132,64 @@ export default function DoctorDashboard() {
               </ResponsiveContainer>
             </div>
           </div>
+
+          {/* Up Next Queue */}
+          <div className="mt-8">
+            <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+              <Users size={20} className="text-primary" />
+              Up Next in Waiting Room
+            </h2>
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="divide-y divide-slate-100">
+                {data.upNext && data.upNext.length > 0 ? data.upNext.map((patient, index) => (
+                  <div key={patient.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
+                        {index + 1}
+                      </div>
+                      <div>
+                        <p className="font-bold text-slate-800">{patient.name}</p>
+                        <p className="text-xs text-slate-500">{patient.age} yrs • {patient.gender} • {patient.reason}</p>
+                      </div>
+                    </div>
+                    <button 
+                      onClick={() => navigate(`/workspace/${patient.id}`)}
+                      className="px-4 py-2 bg-primary/10 text-primary text-sm font-semibold rounded-xl hover:bg-primary hover:text-white transition-colors"
+                    >
+                      Start Consult
+                    </button>
+                  </div>
+                )) : (
+                  <div className="p-8 text-center text-slate-500">No patients waiting.</div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="lg:col-span-1">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <div className="bg-white/70 backdrop-blur-xl p-6 rounded-2xl shadow-sm border border-slate-200/60 sticky top-6">
             <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-              <Activity className="text-success" size={20} />
-              AI Diagnostic Alerts
+              <Activity className="text-indigo-500" size={20} />
+              AI Insights & Alerts
             </h2>
             
             <div className="space-y-4">
               {data.alerts.map(alert => (
                 <div 
                   key={alert.id} 
-                  className={`p-4 rounded-xl border ${
-                    alert.type === 'critical' ? 'border-danger/20 bg-danger/5' : 
-                    alert.type === 'warning' ? 'border-warning/20 bg-warning/5' : 
-                    'border-success/20 bg-success/5'
+                  className={`p-4 rounded-xl border transition-all hover:scale-[1.02] ${
+                    alert.type === 'critical' ? 'border-danger/30 bg-gradient-to-br from-white to-danger/5 shadow-sm' : 
+                    alert.type === 'warning' ? 'border-warning/30 bg-gradient-to-br from-white to-warning/5 shadow-sm' : 
+                    alert.type === 'insight' ? 'border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50 shadow-sm' :
+                    'border-success/30 bg-gradient-to-br from-white to-success/5 shadow-sm'
                   }`}
                 >
                   <div className="flex justify-between items-start mb-1">
                     <span className={`text-xs font-bold bg-white px-2 py-0.5 rounded shadow-sm ${
                       alert.type === 'critical' ? 'text-danger' : 
                       alert.type === 'warning' ? 'text-yellow-700' : 
+                      alert.type === 'insight' ? 'text-indigo-600' :
                       'text-success'
                     }`}>
                       {alert.title}
@@ -147,10 +203,10 @@ export default function DoctorDashboard() {
             </div>
             
             <button 
-              onClick={() => addToast('Loading complete alert history...', 'info')}
-              className="w-full mt-4 py-2 text-sm text-primary font-bold hover:bg-primary/5 rounded-lg transition-colors"
+              onClick={() => navigate('/dashboard/consultations')}
+              className="w-full mt-6 py-2.5 text-sm text-slate-600 font-bold bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors shadow-sm"
             >
-              View All Alerts
+              View All Insights
             </button>
           </div>
         </div>

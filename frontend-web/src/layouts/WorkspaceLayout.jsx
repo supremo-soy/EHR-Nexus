@@ -14,23 +14,56 @@ import {
 export default function WorkspaceLayout() {
   const navigate = useNavigate();
   const { patientId } = useParams();
+  const [patient, setPatient] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
 
-  // Mock patient data
-  const patient = {
-    id: patientId || '1102-3B',
-    name: 'Sarah Smith',
-    age: 34,
-    gender: 'Female',
-    dob: '1992-11-23',
-    bloodType: 'O+',
-    allergies: ['Penicillin', 'Peanuts'],
-    vitals: {
-      bp: '120/80',
-      hr: '72',
-      temp: '36.8°C',
-      weight: '65 kg'
-    }
-  };
+  const [formData, setFormData] = React.useState({
+    subjective: '',
+    objective: '',
+    assessment: '',
+    plan: ''
+  });
+
+  const [ordersMeds, setOrdersMeds] = React.useState([]);
+  const [ordersLabs, setOrdersLabs] = React.useState([]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    import('../services/api').then(({ FrontendAPI }) => {
+      FrontendAPI.getPatient(patientId)
+        .then(res => {
+          if (isMounted) {
+            setPatient({
+              ...res,
+              vitals: res.vitals || { bp: '120/80', hr: '72', temp: '36.8°C', weight: '65 kg' },
+              allergies: res.allergies || ['None Known']
+            });
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (isMounted) setLoading(false);
+        });
+    });
+    return () => { isMounted = false };
+  }, [patientId]);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-screen bg-[#F8FAFC]">
+        <div className="text-primary font-bold animate-pulse">Loading Patient Record...</div>
+      </div>
+    );
+  }
+
+  if (!patient) {
+    return (
+      <div className="flex flex-col justify-center items-center h-screen bg-[#F8FAFC]">
+        <h2 className="text-2xl font-bold text-slate-800">Patient Not Found</h2>
+        <button onClick={() => navigate('/dashboard/patients')} className="mt-4 text-primary font-bold">Return to Directory</button>
+      </div>
+    );
+  }
 
   const steps = [
     { path: `/workspace/${patient.id}/overview`, label: 'Overview', icon: User },
@@ -46,7 +79,7 @@ export default function WorkspaceLayout() {
       <aside className="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm z-10 shrink-0">
         <div className="p-4 border-b border-slate-100 flex items-center gap-3">
           <button 
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/dashboard')}
             className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
             title="Back to Dashboard"
           >
@@ -132,7 +165,7 @@ export default function WorkspaceLayout() {
       <main className="flex-1 overflow-y-auto relative bg-[#F8FAFC]">
         <div className="absolute inset-0 bg-gradient-to-b from-white/60 to-transparent h-64 pointer-events-none"></div>
         <div className="relative z-10 p-8 min-h-full">
-          <Outlet context={{ patient }} />
+          <Outlet context={{ patient, formData, setFormData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs }} />
         </div>
       </main>
     </div>

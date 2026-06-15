@@ -7,39 +7,62 @@ import {
   Pill,
   ArrowRight,
   ChevronRight,
-  ShieldAlert
+  ShieldAlert,
+  AlertCircle
 } from 'lucide-react';
+import { FrontendAPI } from '../../services/api';
+import { useToast } from '../../components/ui/ToastProvider';
 
 export default function DiagnosticEngine() {
-  const { patient } = useOutletContext();
+  const { patient, formData, setOrdersMeds, setOrdersLabs } = useOutletContext();
   const navigate = useNavigate();
+  const { addToast } = useToast();
+  const [correlations, setCorrelations] = useState([]);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsAnalyzing(false);
-    }, 2500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const correlations = [
-    {
-      condition: "Hypertensive Crisis / Severe Hypertension",
-      probability: 85,
-      confidence: "High",
-      matches: ["BP 145/95 mmHg", "Throbbing frontal headache", "Nausea"],
-      recommendedLabs: ["Basic Metabolic Panel", "Urinalysis (Protein)"],
-      recommendedMeds: ["Amlodipine 5mg", "Lisinopril 10mg"]
-    },
-    {
-      condition: "Migraine without aura",
-      probability: 60,
-      confidence: "Medium",
-      matches: ["Throbbing frontal headache", "Photophobia", "Nausea"],
-      recommendedLabs: [],
-      recommendedMeds: ["Sumatriptan 50mg", "Ibuprofen 400mg"]
+  const handleAddMed = (medName) => {
+    if (setOrdersMeds) {
+      setOrdersMeds(prev => [...prev, { name: medName }]);
+      addToast(`${medName} added to pending orders.`, 'success');
     }
-  ];
+  };
+
+  const handleAddLab = (labName) => {
+    if (setOrdersLabs) {
+      setOrdersLabs(prev => [...prev, { name: labName }]);
+      addToast(`${labName} added to pending lab requests.`, 'success');
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    const analyze = async () => {
+      try {
+        const history = await FrontendAPI.getConsultations(patient.id);
+        
+        // Pass the raw patient and form data to the backend adapter
+        const currentData = formData || {};
+        const result = await FrontendAPI.correlateDiagnostics(patient, history, currentData);
+        if (isMounted) {
+          setCorrelations(result.correlations || []);
+          setIsAnalyzing(false);
+        }
+      } catch (err) {
+        console.error(err);
+        if (isMounted) setIsAnalyzing(false);
+      }
+    };
+    
+    // Add small delay for realistic loading effect
+    const timer = setTimeout(() => {
+      analyze();
+    }, 1500);
+    
+    return () => { 
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [patient.id]);
 
   if (isAnalyzing) {
     return (
@@ -98,7 +121,7 @@ export default function DiagnosticEngine() {
       </div>
 
       <div className="space-y-6">
-        {correlations.map((item, idx) => (
+        {correlations.length > 0 ? correlations.map((item, idx) => (
           <div key={idx} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50/50">
               <div>
@@ -132,7 +155,10 @@ export default function DiagnosticEngine() {
                     {item.recommendedMeds.map((med, mIdx) => (
                       <li key={mIdx} className="flex justify-between items-center group">
                         <span className="text-sm font-medium text-slate-700">{med}</span>
-                        <button className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
+                        <button 
+                          onClick={() => handleAddMed(med)}
+                          className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center"
+                        >
                           Add to Orders <ChevronRight size={14} />
                         </button>
                       </li>
@@ -153,7 +179,10 @@ export default function DiagnosticEngine() {
                     {item.recommendedLabs.map((lab, lIdx) => (
                       <li key={lIdx} className="flex justify-between items-center group">
                         <span className="text-sm font-medium text-slate-700">{lab}</span>
-                        <button className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
+                        <button 
+                          onClick={() => handleAddLab(lab)}
+                          className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center"
+                        >
                           Order Test <ChevronRight size={14} />
                         </button>
                       </li>
@@ -165,7 +194,13 @@ export default function DiagnosticEngine() {
               </div>
             </div>
           </div>
-        ))}
+        )) : (
+          <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 bg-white rounded-2xl border border-slate-200">
+            <AlertCircle size={48} className="text-slate-300 mb-4" />
+            <p className="text-xl font-bold text-slate-700">No strong correlations found.</p>
+            <p className="mt-2 text-slate-500">The AI engine did not detect any significant patterns or clinical alerts based on the provided history and findings.</p>
+          </div>
+        )}
       </div>
     </div>
   );

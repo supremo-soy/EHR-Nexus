@@ -4,27 +4,31 @@ import { Pill, Microscope, FileSignature, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 
 export default function WorkspaceOrders() {
-  const { patient } = useOutletContext();
+  const { patient, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
 
-  const [medications, setMedications] = useState([
-    { id: 1, name: 'Amlodipine', dosage: '5mg', frequency: 'Once daily', duration: '30 days' },
-    { id: 2, name: 'Lisinopril', dosage: '10mg', frequency: 'Once daily', duration: '30 days' }
-  ]);
+  const handleAddMedication = () => {
+    const name = window.prompt("Enter Medication Name:");
+    if (name) {
+      setOrdersMeds([...ordersMeds, { id: Date.now(), name, dosage: '', frequency: 'As directed', duration: '30 days' }]);
+    }
+  };
 
-  const [labs, setLabs] = useState([
-    { id: 1, name: 'Basic Metabolic Panel', priority: 'Routine' },
-    { id: 2, name: 'Urinalysis (Protein)', priority: 'Stat' }
-  ]);
+  const handleAddLab = () => {
+    const name = window.prompt("Enter Lab Request Name:");
+    if (name) {
+      setOrdersLabs([...ordersLabs, { id: Date.now(), name, priority: 'Routine' }]);
+    }
+  };
 
   const handleComplete = () => {
     addToast('Orders signed and routed successfully.', 'success');
     navigate(`/workspace/${patient.id}/follow-up`);
   };
 
-  const removeMed = (id) => setMedications(medications.filter(m => m.id !== id));
-  const removeLab = (id) => setLabs(labs.filter(l => l.id !== id));
+  const removeMed = (id) => setOrdersMeds(ordersMeds.filter(m => m.id !== id));
+  const removeLab = (id) => setOrdersLabs(ordersLabs.filter(l => l.id !== id));
 
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -50,17 +54,20 @@ export default function WorkspaceOrders() {
               <Pill className="text-primary" size={24} />
               Prescriptions
             </h2>
-            <button className="text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors flex items-center gap-1 text-sm font-bold">
+            <button 
+              onClick={handleAddMedication}
+              className="text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors flex items-center gap-1 text-sm font-bold"
+            >
               <Plus size={16} /> Add New
             </button>
           </div>
           
           <div className="p-6 flex-1">
-            {medications.length === 0 ? (
+            {ordersMeds.length === 0 ? (
               <div className="text-center text-slate-400 py-8 italic">No medications ordered.</div>
             ) : (
               <ul className="space-y-4">
-                {medications.map(med => (
+                {ordersMeds.map(med => (
                   <li key={med.id} className="flex justify-between items-start p-4 rounded-xl border border-slate-100 bg-slate-50 group hover:border-primary/30 transition-colors">
                     <div>
                       <h4 className="font-bold text-slate-800 text-lg">{med.name} <span className="text-slate-500 text-base font-normal">{med.dosage}</span></h4>
@@ -86,17 +93,20 @@ export default function WorkspaceOrders() {
               <Microscope className="text-purple-600" size={24} />
               Laboratory Requests
             </h2>
-            <button className="text-purple-600 hover:bg-purple-600/10 p-2 rounded-lg transition-colors flex items-center gap-1 text-sm font-bold">
+            <button 
+              onClick={handleAddLab}
+              className="text-purple-600 hover:bg-purple-600/10 p-2 rounded-lg transition-colors flex items-center gap-1 text-sm font-bold"
+            >
               <Plus size={16} /> Add New
             </button>
           </div>
           
           <div className="p-6 flex-1">
-            {labs.length === 0 ? (
+            {ordersLabs.length === 0 ? (
               <div className="text-center text-slate-400 py-8 italic">No labs ordered.</div>
             ) : (
               <ul className="space-y-4">
-                {labs.map(lab => (
+                {ordersLabs.map(lab => (
                   <li key={lab.id} className="flex justify-between items-center p-4 rounded-xl border border-slate-100 bg-slate-50 group hover:border-purple-300 transition-colors">
                     <div>
                       <h4 className="font-bold text-slate-800">{lab.name}</h4>

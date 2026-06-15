@@ -1,10 +1,18 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Modal from '../ui/Modal';
 import { useNavigate } from 'react-router-dom';
 import { PlayCircle, Activity, FileText, Pill, AlertCircle, Calendar } from 'lucide-react';
+import { FrontendAPI } from '../../services/api';
 
 export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
   const navigate = useNavigate();
+  const [consultations, setConsultations] = useState([]);
+
+  useEffect(() => {
+    if (isOpen && patient?.id) {
+      FrontendAPI.getConsultations(patient.id).then(res => setConsultations(res)).catch(err => console.error(err));
+    }
+  }, [isOpen, patient]);
 
   if (!patient) return null;
 
@@ -46,19 +54,19 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 bg-white border border-slate-200 rounded-xl">
                 <p className="text-xs text-slate-500 font-bold mb-1">BP</p>
-                <p className="font-bold text-slate-800 text-lg">120/80 <span className="text-xs font-normal text-slate-400">mmHg</span></p>
+                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.bp || 'N/A'} <span className="text-xs font-normal text-slate-400">mmHg</span></p>
               </div>
               <div className="p-3 bg-white border border-slate-200 rounded-xl">
                 <p className="text-xs text-slate-500 font-bold mb-1">Heart Rate</p>
-                <p className="font-bold text-slate-800 text-lg">72 <span className="text-xs font-normal text-slate-400">bpm</span></p>
+                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.hr || 'N/A'} <span className="text-xs font-normal text-slate-400">bpm</span></p>
               </div>
               <div className="p-3 bg-white border border-slate-200 rounded-xl">
                 <p className="text-xs text-slate-500 font-bold mb-1">Temp</p>
-                <p className="font-bold text-slate-800 text-lg">98.6 <span className="text-xs font-normal text-slate-400">°F</span></p>
+                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.temp || 'N/A'} <span className="text-xs font-normal text-slate-400">°F</span></p>
               </div>
               <div className="p-3 bg-white border border-slate-200 rounded-xl">
                 <p className="text-xs text-slate-500 font-bold mb-1">Weight</p>
-                <p className="font-bold text-slate-800 text-lg">165 <span className="text-xs font-normal text-slate-400">lbs</span></p>
+                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.weight || 'N/A'} <span className="text-xs font-normal text-slate-400">lbs</span></p>
               </div>
             </div>
           </section>
@@ -70,8 +78,13 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
                 <AlertCircle className="text-danger" size={16} /> Active Problems
               </h3>
               <ul className="space-y-2">
-                <li className="p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700">Essential Hypertension</li>
-                <li className="p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700">Type 2 Diabetes Mellitus</li>
+                {patient.activeProblems && patient.activeProblems.length > 0 ? (
+                  patient.activeProblems.map((problem, i) => (
+                    <li key={i} className="p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700">{problem}</li>
+                  ))
+                ) : (
+                  <li className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 text-center">No active problems recorded.</li>
+                )}
               </ul>
             </section>
             
@@ -80,9 +93,15 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
                 <Pill className="text-warning-dark" size={16} /> Allergies
               </h3>
               <ul className="space-y-2">
-                <li className="p-3 bg-danger/5 border border-danger/20 rounded-xl text-sm font-bold text-danger flex justify-between">
-                  Penicillin <span className="text-xs font-medium bg-white px-2 py-0.5 rounded text-danger opacity-80">Severe</span>
-                </li>
+                {patient.allergies && patient.allergies.length > 0 ? (
+                  patient.allergies.map((allergy, i) => (
+                    <li key={i} className="p-3 bg-danger/5 border border-danger/20 rounded-xl text-sm font-bold text-danger flex justify-between">
+                      {allergy}
+                    </li>
+                  ))
+                ) : (
+                  <li className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 text-center">No known allergies.</li>
+                )}
               </ul>
             </section>
           </div>
@@ -95,31 +114,28 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
             
             <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-200 before:to-transparent">
               
-              <div className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-primary text-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10">
-                  <FileText size={16} />
-                </div>
-                <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-slate-800">Routine Follow-up</span>
-                    <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">Oct 12, 2026</span>
+              {consultations.length > 0 ? consultations.map((cons, idx) => (
+                <div key={cons.id} className={`relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group ${idx === 0 ? 'is-active' : ''}`}>
+                  <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white ${idx === 0 ? 'bg-primary text-white' : 'bg-slate-200 text-slate-500'} shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10`}>
+                    <FileText size={16} />
                   </div>
-                  <p className="text-sm text-slate-600 mt-2">Patient reported feeling well. Blood pressure controlled on current medication regimen. Labs ordered for next visit.</p>
-                </div>
-              </div>
-
-              <div className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-slate-200 text-slate-500 shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10">
-                  <FileText size={16} />
-                </div>
-                <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm opacity-70">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-slate-800">Sick Visit</span>
-                    <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Sep 28, 2026</span>
+                  <div className={`w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm ${idx !== 0 ? 'opacity-70' : ''}`}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-slate-800">Encounter Note</span>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${idx === 0 ? 'text-primary bg-primary/10' : 'text-slate-500 bg-slate-100'}`}>
+                        {new Date(cons.date || cons.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-600 mt-2 line-clamp-2">
+                      {cons.soap?.subjective || cons.soap?.objective || cons.soap?.assessment || cons.soap?.plan || 'No details recorded.'}
+                    </p>
                   </div>
-                  <p className="text-sm text-slate-600 mt-2">Presented with mild upper respiratory symptoms. Prescribed rest and hydration.</p>
                 </div>
-              </div>
+              )) : (
+                <div className="text-center py-6">
+                  <p className="text-sm text-slate-500">No previous encounters recorded.</p>
+                </div>
+              )}
 
             </div>
           </section>
