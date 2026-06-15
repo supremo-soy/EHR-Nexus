@@ -6,7 +6,7 @@ def initialize_firebase():
     """Initializes Firebase Admin SDK."""
     # Note: In a real environment, you'd use a real service account JSON.
     # For now, we will try to initialize with the default application credentials or check for the file.
-    cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'firebase-adminsdk.json')
+    cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'ehr-nexus-firebase-adminsdk-fbsvc-3e14345175.json')
     
     if os.path.exists(cred_path):
         cred = credentials.Certificate(cred_path)
@@ -28,8 +28,8 @@ def get_db():
 def verify_token(id_token):
     """Verifies a Firebase JWT token."""
     try:
-        decoded_token = auth.verify_id_token(id_token)
+        decoded_token = auth.verify_id_token(id_token, clock_skew_seconds=10)
         return decoded_token
     except Exception as e:
         print(f"Error verifying token: {e}")
-        return None
+        return str(e)

@@ -5,3 +5,12 @@ __pycache__/
 .env
 venv/
 env/
+
+# Machine Learning & Data
+datasets/*.csv
+datasets/*.json
+datasets/*.zip
+models/*.pt
+models/*.pkl
+models/*.h5
+*.ipynb_checkpoints/
