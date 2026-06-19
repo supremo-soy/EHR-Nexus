@@ -1,0 +1,52 @@
+import React from 'react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
+import { cn } from '../../lib/utils';
+
+export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default' }) {
+  const isPositive = trend === 'up';
+  const isNegative = trend === 'down';
+  
+  const themeClasses = {
+    default: "bg-white border-slate-100 dark:bg-slate-800 dark:border-slate-700",
+    blue: "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-blue-900/20 dark:to-indigo-900/20 dark:border-blue-800/50",
+    purple: "bg-gradient-to-br from-purple-50 to-fuchsia-50 border-purple-100 dark:from-purple-900/20 dark:to-fuchsia-900/20 dark:border-purple-800/50",
+    emerald: "bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 dark:from-emerald-900/20 dark:to-teal-900/20 dark:border-emerald-800/50",
+    amber: "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100 dark:from-amber-900/20 dark:to-orange-900/20 dark:border-amber-800/50"
+  };
+
+  const iconColors = {
+    default: "bg-primary/10 text-primary",
+    blue: "bg-blue-500/10 text-blue-600",
+    purple: "bg-purple-500/10 text-purple-600",
+    emerald: "bg-emerald-500/10 text-emerald-600",
+    amber: "bg-amber-500/10 text-amber-600"
+  };
+
+  return (
+    <div className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", themeClasses[colorTheme], className)}>
+      <div className="flex justify-between items-start mb-4">
+        <div>
+          <p className="text-sm font-medium text-slate-500 mb-1">{title}</p>
+          <h3 className="text-3xl font-bold text-slate-800 tracking-tight">{value}</h3>
+        </div>
+        <div className={cn("p-3 rounded-xl", iconColors[colorTheme])}>
+          <Icon size={20} />
+        </div>
+      </div>
+      
+      {trend && (
+        <div className="flex items-center gap-2 mt-2">
+          <span className={cn(
+            "flex items-center text-xs font-bold px-1.5 py-0.5 rounded-md",
+            isPositive && "text-success bg-success/10",
+            isNegative && "text-danger bg-danger/10"
+          )}>
+            {isPositive ? <TrendingUp size={12} className="mr-1" /> : <TrendingDown size={12} className="mr-1" />}
+            {trendValue}
+          </span>
+          <span className="text-xs text-slate-400">vs last month</span>
+        </div>
+      )}
+    </div>
+  );
+}

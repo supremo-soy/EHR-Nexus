@@ -1,0 +1,170 @@
+from flask import Blueprint, request, jsonify
+from firebase_admin import firestore
+import datetime
+from utils.auth import requires_auth, requires_role
+from utils.audit import log_action
+from utils.validators import validate_schema
+
+patients_bp = Blueprint('patients', __name__)
+db = firestore.client()
+
+@patients_bp.route('/', methods=['GET'])
+@requires_auth
+def get_patients():
+    """Retrieve all patients, optionally filtered by search term or status."""
+    try:
+        search_query = request.args.get('search', '').lower()
+        status_filter = request.args.get('status')
+        
+        patients_ref = db.collection('patients')
+        
+        query = patients_ref
+        
+        if search_query:
+            # Native prefix matching using name_lowercase
+            query = query.where('name_lowercase', '>=', search_query)\
+                         .where('name_lowercase', '<=', search_query + '\uf8ff')
+        
+        if status_filter:
+            query = query.where('status', '==', status_filter)
+            
+        # Hard limit to prevent bandwidth exhaustion
+        docs = query.limit(50).stream()
+            
+        patients = []
+        for doc in docs:
+            patient_data = doc.to_dict()
+            patient_data['id'] = doc.id
+            patients.append(patient_data)
+            
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        log_action(uid, user.get('email'), user.get('role'), 'READ_ALL_PATIENTS', 'patients')
+            
+        return jsonify(patients), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@patients_bp.route('/', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor', 'Secretary', 'Administrator'])
+def create_patient():
+    """Create a new patient."""
+    try:
+        data = request.json
+        
+        is_valid, error_msg = validate_schema(
+            data=data,
+            required_fields=['name', 'age', 'gender'],
+            type_map={'name': str, 'age': int, 'gender': str, 'contactNumber': str, 'allergies': list}
+        )
+        if not is_valid:
+            return jsonify({"status": "error", "message": error_msg}), 400
+            
+        new_patient = {
+            "name": data.get('name'),
+            "name_lowercase": data.get('name').lower() if data.get('name') else "",
+            "age": data.get('age'),
+            "gender": data.get('gender'),
+            "contactNumber": data.get('contactNumber', ''),
+            "status": data.get('status', 'Active'),
+            "lastVisit": "Never",
+            "created_at": firestore.SERVER_TIMESTAMP,
+            "updated_at": firestore.SERVER_TIMESTAMP
+        }
+        
+        # If an explicit ID is provided, use it, else let Firestore auto-generate
+        patient_id = data.get('id')
+        if patient_id:
+            db.collection('patients').document(patient_id).set(new_patient)
+            new_patient['id'] = patient_id
+        else:
+            update_time, doc_ref = db.collection('patients').add(new_patient)
+            new_patient['id'] = doc_ref.id
+            
+        # Prevent JSON serialization error for Sentinel object
+        response_data = new_patient.copy()
+        response_data.pop('created_at', None)
+        response_data.pop('updated_at', None)
+            
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        log_action(uid, user.get('email'), user.get('role'), 'CREATE_PATIENT', f"patients/{new_patient['id']}")
+
+        return jsonify({"status": "success", "patient": response_data}), 201
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@patients_bp.route('/<patient_id>', methods=['GET'])
+@requires_auth
+def get_patient(patient_id):
+    """Get a specific patient by ID."""
+    try:
+        doc_ref = db.collection('patients').document(patient_id)
+        doc = doc_ref.get()
+        if doc.exists:
+            patient_data = doc.to_dict()
+            patient_data['id'] = doc.id
+            
+            user = request.user
+            uid = user.get('uid', user.get('user_id', 'unknown'))
+            log_action(uid, user.get('email'), user.get('role'), 'READ_PATIENT', f"patients/{patient_id}")
+            
+            return jsonify(patient_data), 200
+        else:
+            return jsonify({"status": "error", "message": "Patient not found"}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@patients_bp.route('/<patient_id>', methods=['PUT'])
+@requires_auth
+@requires_role(['Doctor', 'Secretary', 'Administrator'])
+def update_patient(patient_id):
+    """Update a specific patient."""
+    try:
+        data = request.json
+        
+        is_valid, error_msg = validate_schema(
+            data=data,
+            type_map={'name': str, 'age': int, 'gender': str, 'contactNumber': str, 'allergies': list, 'status': str}
+        )
+        if not is_valid:
+            return jsonify({"status": "error", "message": error_msg}), 400
+            
+        data['updated_at'] = firestore.SERVER_TIMESTAMP
+        if 'name' in data:
+            data['name_lowercase'] = data['name'].lower()
+        
+        doc_ref = db.collection('patients').document(patient_id)
+        if doc_ref.get().exists:
+            doc_ref.update(data)
+            
+            user = request.user
+            uid = user.get('uid', user.get('user_id', 'unknown'))
+            log_action(uid, user.get('email'), user.get('role'), 'UPDATE_PATIENT', f"patients/{patient_id}")
+            
+            return jsonify({"status": "success", "message": "Patient updated successfully"}), 200
+        else:
+            return jsonify({"status": "error", "message": "Patient not found"}), 404
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@patients_bp.route('/<patient_id>', methods=['DELETE'])
+@requires_auth
+@requires_role(['Administrator'])
+def delete_patient(patient_id):
+    """Delete a patient."""
+    try:
+        db.collection('patients').document(patient_id).delete()
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        log_action(uid, user.get('email'), user.get('role'), 'DELETE_PATIENT', f"patients/{patient_id}")
+        return jsonify({"status": "success", "message": "Patient deleted successfully"}), 200
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500

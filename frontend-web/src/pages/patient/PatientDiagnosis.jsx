@@ -1,0 +1,99 @@
+import React, { useState, useEffect } from 'react';
+import { Stethoscope, Calendar, Clock, Activity, Loader2 } from 'lucide-react';
+import { FrontendAPI } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+
+export default function PatientDiagnosis() {
+  const { currentUser } = useAuth();
+  const [consultations, setConsultations] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (currentUser && currentUser.uid) {
+      FrontendAPI.getConsultations(currentUser.uid).then(res => {
+        if (isMounted) {
+          // Filter to only show completed consultations with an assessment
+          const completed = res.filter(c => c.status === 'completed' && c.assessment);
+          // Sort by date descending
+          completed.sort((a, b) => new Date(b.date) - new Date(a.date));
+          setConsultations(completed);
+          setLoading(false);
+        }
+      }).catch(err => {
+        console.error("Failed to load diagnosis history", err);
+        if (isMounted) setLoading(false);
+      });
+    } else {
+      if (isMounted) setLoading(false);
+    }
+    return () => { isMounted = false; };
+  }, [currentUser]);
+
+  if (loading) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-slate-400 min-h-[60vh]">
+        <Loader2 className="animate-spin mb-4" size={32} />
+        <p className="font-medium">Loading Diagnosis History...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-4xl mx-auto">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-800 tracking-tight flex items-center gap-3">
+          <Stethoscope className="text-primary" />
+          Clinical Diagnoses
+        </h1>
+        <p className="text-slate-500 mt-1">Review your finalized diagnoses and doctor's assessments.</p>
+      </div>
+
+      {consultations.length === 0 ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
+          <Activity className="mx-auto h-12 w-12 text-slate-300 mb-4" />
+          <h3 className="text-lg font-bold text-slate-800 mb-2">No Diagnoses Found</h3>
+          <p className="text-slate-500 max-w-md mx-auto">
+            You don't have any finalized clinical diagnoses yet.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {consultations.map((consultation) => (
+            <div key={consultation.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap justify-between items-center gap-4">
+                <div className="flex items-center gap-2 text-slate-600 font-medium">
+                  <Calendar size={16} className="text-primary" />
+                  {new Date(consultation.date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                </div>
+                {consultation.time && (
+                  <div className="flex items-center gap-2 text-slate-500 text-sm">
+                    <Clock size={14} />
+                    {consultation.time}
+                  </div>
+                )}
+              </div>
+              <div className="p-6">
+                <h3 className="text-lg font-bold text-slate-800 mb-4">Assessment</h3>
+                <div 
+                  className="prose prose-slate max-w-none bg-slate-50 rounded-xl p-4 border border-slate-100"
+                  dangerouslySetInnerHTML={{ __html: consultation.assessment }}
+                />
+                
+                {consultation.plan && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-bold text-slate-800 mb-4">Treatment Plan</h3>
+                    <div 
+                      className="prose prose-slate max-w-none"
+                      dangerouslySetInnerHTML={{ __html: consultation.plan }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

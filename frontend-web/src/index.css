@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-background text-slate-800 font-sans antialiased transition-colors duration-300 dark:bg-slate-900 dark:text-slate-200;
+  }
+}
+
+@layer utilities {
+  /* Glassmorphism utility */
+  .glass-panel {
+    @apply bg-white bg-opacity-70 backdrop-blur-md border border-white border-opacity-20 shadow-lg rounded-2xl dark:bg-slate-800 dark:bg-opacity-70 dark:border-slate-700;
+  }
+
+  /* Micro-animations */
+  .hover-lift {
+    @apply transition-transform duration-300 hover:-translate-y-1 hover:shadow-lg dark:hover:shadow-slate-800/50;
+  }
+}

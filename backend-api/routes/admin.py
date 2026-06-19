@@ -1,0 +1,105 @@
+from flask import Blueprint, jsonify, request
+from firebase_admin import auth as firebase_auth, firestore
+from utils.auth import requires_auth, requires_role
+from datetime import datetime
+
+admin_bp = Blueprint('admin', __name__)
+db = firestore.client()
+
+@admin_bp.route('/users', methods=['GET'])
+@requires_auth
+@requires_role(['Administrator'])
+def get_users():
+    try:
+        # Fetch from Firestore 'users' collection to get roles and info
+        users_ref = db.collection('users')
+        docs = users_ref.stream()
+        
+        users_list = []
+        for doc in docs:
+            user_data = doc.to_dict()
+            user_data['id'] = doc.id
+            # Handle non-serializable datetimes
+            if 'createdAt' in user_data and hasattr(user_data['createdAt'], 'timestamp'):
+                user_data['createdAt'] = user_data['createdAt'].timestamp() * 1000
+            elif 'createdAt' in user_data:
+                user_data['createdAt'] = str(user_data['createdAt'])
+                
+            users_list.append(user_data)
+            
+        return jsonify({
+            "status": "success",
+            "data": users_list
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@admin_bp.route('/users', methods=['POST'])
+@requires_auth
+@requires_role(['Administrator'])
+def create_user():
+    data = request.json
+    try:
+        email = data.get('email')
+        password = data.get('password')
+        role = data.get('role')
+        name = data.get('name')
+        
+        if not all([email, password, role, name]):
+            return jsonify({"status": "error", "message": "Missing required fields"}), 400
+            
+        # Create user in Firebase Auth
+        user_record = firebase_auth.create_user(
+            email=email,
+            password=password,
+            display_name=name
+        )
+        
+        # Set custom claims (optional but good practice)
+        firebase_auth.set_custom_user_claims(user_record.uid, {'role': role})
+        
+        # Add to Firestore
+        user_data = {
+            'uid': user_record.uid,
+            'email': email,
+            'name': name,
+            'role': role,
+            'createdAt': firestore.SERVER_TIMESTAMP,
+            'isActive': True
+        }
+        db.collection('users').document(user_record.uid).set(user_data)
+        
+        user_data['id'] = user_record.uid
+        user_data['createdAt'] = None # Remove non-serializable object for JSON response
+        
+        return jsonify({
+            "status": "success",
+            "message": f"User {email} created successfully",
+            "data": user_data
+        }), 201
+        
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@admin_bp.route('/users/<uid>', methods=['PATCH'])
+@requires_auth
+@requires_role(['Administrator'])
+def update_user(uid):
+    data = request.json
+    try:
+        updates = {}
+        if 'isActive' in data:
+            updates['isActive'] = data['isActive']
+            # Also disable/enable in Firebase Auth
+            firebase_auth.update_user(uid, disabled=not data['isActive'])
+            
+        if 'role' in data:
+            updates['role'] = data['role']
+            firebase_auth.set_custom_user_claims(uid, {'role': data['role']})
+            
+        if updates:
+            db.collection('users').document(uid).update(updates)
+            
+        return jsonify({"status": "success", "message": "User updated successfully"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500

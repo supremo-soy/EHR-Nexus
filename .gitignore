@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+venv/
+env/
+
+# Firebase Service Account Keys
+*firebase-adminsdk*.json
+serviceAccountKey.json
+
+# Node
+node_modules/
+dist/
+.DS_Store

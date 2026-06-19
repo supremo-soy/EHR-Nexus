@@ -1,0 +1,130 @@
+import React, { useState, useEffect } from 'react';
+import { FrontendAPI } from '../../services/api';
+import { Server, Users, Activity, ShieldCheck, Database, Cpu } from 'lucide-react';
+import StatCard from '../../components/ui/StatCard';
+
+export default function AdminDashboard() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiHealth, setApiHealth] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    
+    // Check API Health
+    fetch('http://127.0.0.1:5000/api/health')
+      .then(res => res.json())
+      .then(data => {
+        if (isMounted) setApiHealth(data.status === 'success');
+      })
+      .catch(() => {
+        if (isMounted) setApiHealth(false);
+      });
+
+    // Fetch total users
+    FrontendAPI.adminGetUsers()
+      .then(data => {
+        if (isMounted) setUsers(data);
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => { isMounted = false; };
+  }, []);
+
+  const totalUsers = users.length;
+  const activeDoctors = users.filter(u => u.role === 'Doctor' && u.isActive !== false).length;
+  const activeSecretaries = users.filter(u => u.role === 'Secretary' && u.isActive !== false).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">System Dashboard</h1>
+          <p className="text-slate-500">Overview of system health and access metrics</p>
+        </div>
+        <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl shadow-sm border border-slate-200">
+          <div className={`w-3 h-3 rounded-full ${apiHealth ? 'bg-emerald-500' : 'bg-red-500 animate-pulse'}`}></div>
+          <span className="text-sm font-bold text-slate-700">API Status: {apiHealth ? 'Operational' : 'Degraded'}</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard 
+          title="Total Users" 
+          value={loading ? "..." : totalUsers} 
+          icon={Users} 
+          trend="+12% this month"
+          color="bg-blue-500"
+        />
+        <StatCard 
+          title="Active Doctors" 
+          value={loading ? "..." : activeDoctors} 
+          icon={Activity} 
+          color="bg-emerald-500"
+        />
+        <StatCard 
+          title="Secretaries" 
+          value={loading ? "..." : activeSecretaries} 
+          icon={ShieldCheck} 
+          color="bg-amber-500"
+        />
+        <StatCard 
+          title="System Load" 
+          value="18%" 
+          icon={Cpu} 
+          trend="Stable"
+          color="bg-purple-500"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <Server className="text-blue-500" size={20}/> Server Infrastructure
+          </h2>
+          <div className="space-y-4">
+            <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+              <div>
+                <p className="font-bold text-slate-700">Main API Server</p>
+                <p className="text-sm text-slate-500">Flask • Port 5000</p>
+              </div>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Online</span>
+            </div>
+            <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+              <div>
+                <p className="font-bold text-slate-700">AI Diagnostic Engine</p>
+                <p className="text-sm text-slate-500">TensorFlow/Sklearn</p>
+              </div>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Ready</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <Database className="text-purple-500" size={20}/> Database Connectivity
+          </h2>
+          <div className="space-y-4">
+            <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl border border-slate-100">
+              <div>
+                <p className="font-bold text-slate-700">Firestore (Cloud)</p>
+                <p className="text-sm text-slate-500">Read/Write operations: 142/s</p>
+              </div>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Connected</span>
+            </div>
+            <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl border border-slate-100">
+              <div>
+                <p className="font-bold text-slate-700">Firebase Auth</p>
+                <p className="text-sm text-slate-500">Identity Provider</p>
+              </div>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Connected</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
