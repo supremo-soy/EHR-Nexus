@@ -57,6 +57,11 @@ venv\Scripts\activate
 # Install all required Python packages
 pip install -r requirements.txt
 
+# Configure Firebase
+# 1. Download your Firebase Service Account JSON key from the Firebase Console (Project Settings -> Service Accounts -> Generate new private key)
+# 2. Rename it to `firebase-adminsdk.json` and place it in the `backend-api` folder.
+# 3. Rename `.env.example` to `.env`.
+
 # Run the Flask backend
 python app.py
 ```
