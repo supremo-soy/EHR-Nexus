@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Calendar as CalendarIcon, Check } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
+import { useAuth } from '../../context/AuthContext';
 
 import { FrontendAPI } from '../../services/api';
 
@@ -9,9 +10,22 @@ export default function WorkspaceFollowUp() {
   const { patient, formData, ordersMeds, ordersLabs } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { currentUser, userRole } = useAuth();
+  
+  // We need to know who the current doctor is to assign the appointment
+  // The backend might already handle this, but let's send what we can.
   
   const [selectedDate, setSelectedDate] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const calculateDate = (range) => {
+    const d = new Date();
+    if (range === '1w') d.setDate(d.getDate() + 7);
+    if (range === '2w') d.setDate(d.getDate() + 14);
+    if (range === '1m') d.setMonth(d.getMonth() + 1);
+    if (range === '3m') d.setMonth(d.getMonth() + 3);
+    return d.toISOString().split('T')[0];
+  };
 
   const handleComplete = async () => {
     if (isSubmitting) return;
@@ -21,6 +35,20 @@ export default function WorkspaceFollowUp() {
         patientId: patient.id,
         soap: formData || { subjective: '', objective: '', assessment: '', plan: '' }
       });
+
+      // Create Follow-up Appointment if selected
+      if (selectedDate) {
+        await FrontendAPI.createAppointment({
+          patientId: patient.id,
+          patientName: patient.name,
+          doctorId: currentUser?.uid || 'unknown_doctor',
+          doctorName: currentUser?.displayName || currentUser?.email || 'Unknown Doctor',
+          date: calculateDate(selectedDate),
+          time: '09:00 AM', // default time for follow-up
+          type: 'Follow-up',
+          status: 'confirmed'
+        });
+      }
 
       // Update patient profile with new vitals and problems if any exist
       if (formData && (formData.bp || formData.hr || formData.temp || formData.weight || formData.allergies || formData.problems)) {

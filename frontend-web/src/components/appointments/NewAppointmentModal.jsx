@@ -6,11 +6,13 @@ import { useToast } from '../ui/ToastProvider';
 export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCreated }) {
   const { addToast } = useToast();
   const [patients, setPatients] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const [formData, setFormData] = useState({
     patientId: '',
     patientName: '',
+    doctorId: '',
     date: '',
     time: '',
     type: 'Routine Follow-up'
@@ -19,6 +21,7 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
   useEffect(() => {
     if (isOpen) {
       FrontendAPI.getPatients().then(res => setPatients(res)).catch(err => console.error(err));
+      FrontendAPI.getDoctors().then(res => setDoctors(res)).catch(err => console.error(err));
     }
   }, [isOpen]);
 
@@ -32,6 +35,7 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
     setLoading(true);
     try {
       const selectedPatient = patients.find(p => p.id === formData.patientId);
+      const selectedDoctor = doctors.find(d => d.id === formData.doctorId);
       
       // Convert 24h to AM/PM for backend
       let timeParts = formData.time.split(':');
@@ -45,6 +49,7 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
         ...formData,
         time: formattedTime,
         patientName: selectedPatient ? selectedPatient.name : 'Unknown Patient',
+        doctorName: selectedDoctor ? selectedDoctor.name : 'Unknown Doctor',
         status: 'confirmed'
       };
 
@@ -76,6 +81,21 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
             <option value="">-- Select a Patient --</option>
             {patients.map(p => (
               <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-1">Select Doctor *</label>
+          <select 
+            required
+            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none"
+            value={formData.doctorId}
+            onChange={(e) => setFormData({...formData, doctorId: e.target.value})}
+          >
+            <option value="">-- Select a Doctor --</option>
+            {doctors.map(d => (
+              <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>
         </div>

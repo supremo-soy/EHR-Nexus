@@ -4,12 +4,15 @@ import { Calendar as CalendarIcon, Clock, CheckCircle, XCircle, Search, List, Ch
 import { FrontendAPI } from '../../services/api';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import NewAppointmentModal from '../../components/appointments/NewAppointmentModal';
+import { Plus } from 'lucide-react';
 
 export default function SecretaryAppointments() {
   const { addToast } = useToast();
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isNewAppointmentOpen, setIsNewAppointmentOpen] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -58,6 +61,12 @@ export default function SecretaryAppointments() {
           <p className="text-slate-500 mt-1">Review requests, schedule patients, and manage calendars.</p>
         </div>
         <div className="flex gap-3">
+          <button 
+            onClick={() => setIsNewAppointmentOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors shadow-sm font-bold"
+          >
+            <Plus size={18} /> Book Appointment
+          </button>
           {view === 'list' && (
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -164,6 +173,14 @@ export default function SecretaryAppointments() {
           </div>
         </div>
       )}
+
+      <NewAppointmentModal 
+        isOpen={isNewAppointmentOpen}
+        onClose={() => setIsNewAppointmentOpen(false)}
+        onAppointmentCreated={(newApp) => {
+          addToast('Appointment booked successfully.', 'success');
+        }}
+      />
     </div>
   );
 }
