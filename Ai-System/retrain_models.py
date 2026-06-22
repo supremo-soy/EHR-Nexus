@@ -24,7 +24,7 @@ print("=" * 50)
 # The target is a Disease label.
 
 np.random.seed(42)
-n_samples = 2000
+n_samples = 100000
 
 diseases = [
     "Influenza", "Pneumonia", "Asthma", "Hypertension",
@@ -129,7 +129,7 @@ joblib.dump(encoder_gender, os.path.join(models_dir, "encoder_gender.pkl"))
 joblib.dump(encoder_bp, os.path.join(models_dir, "encoder_blood_pressure.pkl"))
 joblib.dump(encoder_chol, os.path.join(models_dir, "encoder_cholesterol_level.pkl"))
 
-print("\n✅ All 5 models saved to:", models_dir)
+print("\n[SUCCESS] All 5 models saved to:", models_dir)
 for f in os.listdir(models_dir):
     if f.endswith('.pkl'):
         size = os.path.getsize(os.path.join(models_dir, f))

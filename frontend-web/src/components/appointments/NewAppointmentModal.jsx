@@ -23,16 +23,10 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
       FrontendAPI.getPatients().then(res => setPatients(res)).catch(err => console.error(err));
       FrontendAPI.getDoctors().then(res => setDoctors(res)).catch(err => console.error(err));
       
-      const now = new Date();
-      // Adjust for local timezone offset before extracting ISO string
-      const localDate = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));
-      const currentDate = localDate.toISOString().split('T')[0];
-      const currentTime = now.toTimeString().split(' ')[0].substring(0, 5);
-      
       setFormData(prev => ({
         ...prev,
-        date: currentDate,
-        time: currentTime
+        date: new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0],
+        time: ''
       }));
     }
   }, [isOpen]);
@@ -49,17 +43,8 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
       const selectedPatient = patients.find(p => p.id === formData.patientId);
       const selectedDoctor = doctors.find(d => d.id === formData.doctorId);
       
-      // Convert 24h to AM/PM for backend
-      let timeParts = formData.time.split(':');
-      let hours = parseInt(timeParts[0]);
-      let ampm = hours >= 12 ? 'PM' : 'AM';
-      hours = hours % 12;
-      hours = hours ? hours : 12; 
-      let formattedTime = hours.toString().padStart(2, '0') + ':' + timeParts[1] + ' ' + ampm;
-
       const submissionData = {
         ...formData,
-        time: formattedTime,
         patientName: selectedPatient ? selectedPatient.name : 'Unknown Patient',
         doctorName: selectedDoctor ? selectedDoctor.name : 'Unknown Doctor',
         status: 'confirmed'
@@ -125,13 +110,19 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
           </div>
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1">Time *</label>
-            <input 
-              type="time" 
+            <select 
               required
-              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none bg-white"
               value={formData.time}
               onChange={(e) => setFormData({...formData, time: e.target.value})}
-            />
+            >
+              <option value="" disabled>Select time...</option>
+              <option value="09:00 AM">09:00 AM</option>
+              <option value="10:00 AM">10:00 AM</option>
+              <option value="11:30 AM">11:30 AM</option>
+              <option value="02:00 PM">02:00 PM</option>
+              <option value="04:00 PM">04:00 PM</option>
+            </select>
           </div>
         </div>
 

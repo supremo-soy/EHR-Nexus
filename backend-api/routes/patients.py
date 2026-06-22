@@ -133,6 +133,28 @@ def get_patient(patient_id):
             
             return jsonify(patient_data), 200
         else:
+            # Fallback: Check if they are a registered user without a clinical record yet
+            user_doc = db.collection('users').document(patient_id).get()
+            if user_doc.exists:
+                user_data = user_doc.to_dict()
+                if user_data.get('role') == 'Patient':
+                    # Auto-initialize clinical record
+                    patient_data = {
+                        "f_name": user_data.get('f_name', ''),
+                        "m_name": user_data.get('m_name', ''),
+                        "l_name": user_data.get('l_name', ''),
+                        "name": user_data.get('name', 'Unknown Patient'),
+                        "email": user_data.get('email', ''),
+                        "age": 30,
+                        "gender": "Unknown",
+                        "contactNumber": "",
+                        "allergies": ["None Known"],
+                        "status": "active"
+                    }
+                    db.collection('patients').document(patient_id).set(patient_data)
+                    patient_data['id'] = patient_id
+                    return jsonify(patient_data), 200
+            
             return jsonify({"status": "error", "message": "Patient not found"}), 404
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
