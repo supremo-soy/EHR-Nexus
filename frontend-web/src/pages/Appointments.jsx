@@ -11,7 +11,7 @@ export default function Appointments() {
   const [view, setView] = useState('daily');
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [currentDate, setCurrentDate] = useState(new Date('2026-06-15')); // Mock today to align with seed data
+  const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
     let isMounted = true;
@@ -57,7 +57,7 @@ export default function Appointments() {
   };
 
   const handleToday = () => {
-    setCurrentDate(new Date('2026-06-15'));
+    setCurrentDate(new Date());
   };
 
   const parseTimeToSlot = (timeStr) => {
@@ -69,8 +69,13 @@ export default function Appointments() {
     return `${hour12 < 10 ? '0' : ''}${hour12}:00 ${ampm}`;
   };
 
-  const currentDateStr = currentDate.toISOString().split('T')[0];
+  const currentDateStr = new Date(currentDate.getTime() - (currentDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
   const dailyAppointments = appointments.filter(app => app.date === currentDateStr);
+  
+  const realToday = new Date();
+  const isActuallyToday = currentDate.getDate() === realToday.getDate() && 
+                          currentDate.getMonth() === realToday.getMonth() && 
+                          currentDate.getFullYear() === realToday.getFullYear();
 
   const renderMonthlyView = () => {
     const year = currentDate.getFullYear();
@@ -187,7 +192,7 @@ export default function Appointments() {
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
           <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-              <CalendarIcon className="text-primary" /> {currentDateStr === '2026-06-15' ? 'Today, ' : ''}{currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              <CalendarIcon className="text-primary" /> {isActuallyToday ? 'Today, ' : ''}{currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
             </h2>
             <div className="flex items-center gap-2 text-sm text-slate-500 font-bold">
               <button onClick={handlePrevDay} className="px-3 py-1 hover:bg-slate-200 rounded-lg transition-colors">&lt; Prev</button>
