@@ -10,15 +10,16 @@ import { Plus } from 'lucide-react';
 export default function SecretaryAppointments() {
   const { addToast } = useToast();
 
-  const [requests, setRequests] = useState([]);
+  const [allAppointments, setAllAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isNewAppointmentOpen, setIsNewAppointmentOpen] = useState(false);
+  const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
     setLoading(true);
     const unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setRequests(data.filter(app => app.status === 'pending' || app.status === 'Pending Approval'));
+      setAllAppointments(data);
       setLoading(false);
     }, (err) => {
       console.error(err);
@@ -49,9 +50,25 @@ export default function SecretaryAppointments() {
     }
   };
 
-  // Dummy Calendar Data
+  const pendingRequests = allAppointments.filter(app => app.status === 'pending' || app.status === 'Pending Approval');
+  const scheduledAppointments = allAppointments.filter(app => app.status === 'confirmed');
+
+  const handlePrevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+  const handleNextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+  const handleToday = () => setCurrentDate(new Date());
+
   const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const calendarDays = Array.from({ length: 30 }, (_, i) => i + 1);
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const calendarDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  const emptyStart = Array.from({ length: firstDay }, (_, i) => i);
+  const totalCells = emptyStart.length + calendarDays.length;
+  const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+  const emptyEnd = Array.from({ length: remainingCells }, (_, i) => i);
+  
+  const realToday = new Date();
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -88,10 +105,10 @@ export default function SecretaryAppointments() {
             <h2 className="text-lg font-bold text-slate-800">Pending Requests</h2>
           </div>
           <div className="divide-y divide-slate-100">
-            {requests.length === 0 && (
+            {pendingRequests.length === 0 && (
               <div className="p-8 text-center text-slate-500">All caught up! No pending requests.</div>
             )}
-            {requests.map((req) => (
+            {pendingRequests.map((req) => (
               <div key={req.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 transition-colors">
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 rounded-xl bg-teal-50 flex items-center justify-center text-teal-600 flex-shrink-0">
@@ -123,15 +140,47 @@ export default function SecretaryAppointments() {
               </div>
             ))}
           </div>
+          
+          <div className="p-6 border-y border-slate-100 bg-slate-50 mt-8">
+            <h2 className="text-lg font-bold text-slate-800">Scheduled Appointments</h2>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {scheduledAppointments.length === 0 && (
+              <div className="p-8 text-center text-slate-500">No scheduled appointments.</div>
+            )}
+            {scheduledAppointments.map((app) => (
+              <div key={app.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 transition-colors border-l-4 border-emerald-500">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 flex-shrink-0">
+                    <CalendarIcon size={24} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-800">{app.patientName || app.patient}</h3>
+                    <p className="text-sm text-slate-500">With: {app.doctorName || app.doctor} • {app.type}</p>
+                    <div className="flex items-center gap-4 mt-2 text-sm font-bold text-emerald-600">
+                      <span className="flex items-center gap-1.5"><CalendarIcon size={14} /> {app.date}</span>
+                      <span className="flex items-center gap-1.5"><Clock size={14} /> {app.time}</span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <span className="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full">Confirmed</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-            <h2 className="text-lg font-bold text-slate-800">June 2026</h2>
+            <h2 className="text-lg font-bold text-slate-800">
+              {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+            </h2>
             <div className="flex gap-2">
-              <button className="p-2 text-slate-500 hover:bg-slate-200 rounded-lg transition-colors"><ChevronLeft size={20} /></button>
-              <button className="px-4 py-2 text-sm font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">Today</button>
-              <button className="p-2 text-slate-500 hover:bg-slate-200 rounded-lg transition-colors"><ChevronRight size={20} /></button>
+              <button onClick={handlePrevMonth} className="p-2 text-slate-500 hover:bg-slate-200 rounded-lg transition-colors"><ChevronLeft size={20} /></button>
+              <button onClick={handleToday} className="px-4 py-2 text-sm font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">Today</button>
+              <button onClick={handleNextMonth} className="p-2 text-slate-500 hover:bg-slate-200 rounded-lg transition-colors"><ChevronRight size={20} /></button>
             </div>
           </div>
           <div className="grid grid-cols-7 border-b border-slate-100 bg-white">
@@ -142,12 +191,17 @@ export default function SecretaryAppointments() {
             ))}
           </div>
           <div className="grid grid-cols-7 flex-1 min-h-[500px] bg-slate-50/50">
-            {/* Empty slots for start of month */}
-            <div className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50"></div>
+            {emptyStart.map((_, i) => (
+              <div key={`empty-start-${i}`} className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
+            ))}
             
             {calendarDays.map((day) => {
-              const hasEvent = day === 11 || day === 15 || day === 18;
-              const isToday = day === 11;
+              const currentCellDate = new Date(year, month, day);
+              const cellDateStr = new Date(currentCellDate.getTime() - (currentCellDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+              const dayAppointments = allAppointments.filter(app => app.date === cellDateStr);
+              
+              const isToday = day === realToday.getDate() && month === realToday.getMonth() && year === realToday.getFullYear();
+              
               return (
                 <div key={day} className={`border-r border-b border-slate-100 p-2 min-h-[100px] transition-colors hover:bg-slate-50 cursor-pointer ${isToday ? 'bg-teal-50/30' : 'bg-white'}`}>
                   <div className="flex justify-between items-start">
@@ -155,21 +209,30 @@ export default function SecretaryAppointments() {
                       {day}
                     </span>
                   </div>
-                  {hasEvent && (
+                  {dayAppointments.length > 0 && (
                     <div className="mt-2 space-y-1">
-                      {day === 11 && <div className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded border border-blue-200 font-medium truncate">10:00 - Michael J.</div>}
-                      {day === 11 && <div className="text-xs px-2 py-1 bg-purple-100 text-purple-700 rounded border border-purple-200 font-medium truncate">14:30 - Emily C.</div>}
-                      {day === 15 && <div className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded border border-blue-200 font-medium truncate">09:00 - David L.</div>}
-                      {day === 18 && <div className="text-xs px-2 py-1 bg-yellow-100 text-yellow-700 rounded border border-yellow-200 font-medium truncate">11:00 - Sarah S.</div>}
+                      {dayAppointments.slice(0, 3).map((app, idx) => (
+                        <div key={idx} className={`text-xs px-2 py-1 rounded border font-medium truncate ${
+                          app.status === 'confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 
+                          'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}>
+                          {app.time} - {app.patientName || app.patient}
+                        </div>
+                      ))}
+                      {dayAppointments.length > 3 && (
+                        <div className="text-xs text-center text-slate-500 font-medium">
+                          +{dayAppointments.length - 3} more
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               );
             })}
             
-            {/* Empty slots for end of month */}
-            <div className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-white"></div>
-            <div className="border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-white"></div>
+            {emptyEnd.map((_, i) => (
+              <div key={`empty-end-${i}`} className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
+            ))}
           </div>
         </div>
       )}
