@@ -55,15 +55,34 @@ def create_patient():
         
         is_valid, error_msg = validate_schema(
             data=data,
-            required_fields=['name', 'age', 'gender'],
-            type_map={'name': str, 'age': int, 'gender': str, 'contactNumber': str, 'allergies': list}
+            required_fields=['f_name', 'l_name', 'age', 'gender'],
+            type_map={'f_name': str, 'm_name': str, 'l_name': str, 'name': str, 'age': int, 'gender': str, 'contactNumber': str, 'allergies': list}
         )
         if not is_valid:
-            return jsonify({"status": "error", "message": error_msg}), 400
+            # Fallback for old tests / frontend calls that might still use 'name'
+            if 'name' in data and not ('f_name' in data and 'l_name' in data):
+                parts = data['name'].split()
+                data['f_name'] = parts[0] if parts else ""
+                data['l_name'] = parts[-1] if len(parts) > 1 else ""
+                data['m_name'] = " ".join(parts[1:-1]) if len(parts) > 2 else ""
+            else:
+                return jsonify({"status": "error", "message": error_msg}), 400
+                
+        f_name = data.get('f_name', '').strip()
+        m_name = data.get('m_name', '').strip()
+        l_name = data.get('l_name', '').strip()
+        
+        name_parts = [f_name]
+        if m_name: name_parts.append(m_name)
+        name_parts.append(l_name)
+        full_name = " ".join(name_parts)
             
         new_patient = {
-            "name": data.get('name'),
-            "name_lowercase": data.get('name').lower() if data.get('name') else "",
+            "f_name": f_name,
+            "m_name": m_name,
+            "l_name": l_name,
+            "name": full_name,  # Backwards compatibility
+            "name_lowercase": full_name.lower(),
             "age": data.get('age'),
             "gender": data.get('gender'),
             "contactNumber": data.get('contactNumber', ''),

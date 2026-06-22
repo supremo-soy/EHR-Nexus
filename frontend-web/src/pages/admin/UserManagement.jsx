@@ -47,7 +47,9 @@ export default function UserManagement() {
     setIsInviting(true);
     const formData = new FormData(e.target);
     const userData = {
-      name: formData.get('name'),
+      f_name: formData.get('f_name'),
+      m_name: formData.get('m_name'),
+      l_name: formData.get('l_name'),
       email: formData.get('email'),
       role: formData.get('role'),
       password: formData.get('password') // In a real app, this would be an invitation flow
@@ -177,9 +179,19 @@ export default function UserManagement() {
 
       <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Create Staff Account" width="max-w-md">
         <form onSubmit={handleInviteUser} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">Full Name</label>
-            <input required type="text" name="name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="Dr. Jane Doe" />
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="block text-sm font-bold text-slate-700 mb-1">First Name</label>
+              <input required type="text" name="f_name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="Jane" />
+            </div>
+            <div className="w-1/4">
+              <label className="block text-sm font-bold text-slate-700 mb-1">M.I.</label>
+              <input type="text" name="m_name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="A." />
+            </div>
+            <div className="flex-1">
+              <label className="block text-sm font-bold text-slate-700 mb-1">Last Name</label>
+              <input required type="text" name="l_name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="Doe" />
+            </div>
           </div>
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1">Email Address</label>

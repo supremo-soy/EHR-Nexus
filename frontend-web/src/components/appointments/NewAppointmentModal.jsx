@@ -22,6 +22,18 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
     if (isOpen) {
       FrontendAPI.getPatients().then(res => setPatients(res)).catch(err => console.error(err));
       FrontendAPI.getDoctors().then(res => setDoctors(res)).catch(err => console.error(err));
+      
+      const now = new Date();
+      // Adjust for local timezone offset before extracting ISO string
+      const localDate = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));
+      const currentDate = localDate.toISOString().split('T')[0];
+      const currentTime = now.toTimeString().split(' ')[0].substring(0, 5);
+      
+      setFormData(prev => ({
+        ...prev,
+        date: currentDate,
+        time: currentTime
+      }));
     }
   }, [isOpen]);
 

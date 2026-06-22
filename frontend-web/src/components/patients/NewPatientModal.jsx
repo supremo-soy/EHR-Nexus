@@ -7,7 +7,7 @@ import { FrontendAPI } from '../../services/api';
 export default function NewPatientModal({ isOpen, onClose }) {
   const { addToast } = useToast();
   const [formData, setFormData] = useState({
-    firstName: '', lastName: '', dob: '', gender: '', phone: '', email: '', address: '', provider: '', policy: ''
+    firstName: '', middleName: '', lastName: '', dob: '', gender: '', phone: '', email: '', address: '', provider: '', policy: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -22,7 +22,9 @@ export default function NewPatientModal({ isOpen, onClose }) {
       const age = new Date().getFullYear() - birthDate.getFullYear();
       
       const payload = {
-        name: `${formData.firstName} ${formData.lastName}`,
+        f_name: formData.firstName,
+        m_name: formData.middleName,
+        l_name: formData.lastName,
         age: isNaN(age) ? 0 : age,
         gender: formData.gender,
         contactNumber: formData.phone,
@@ -59,6 +61,10 @@ export default function NewPatientModal({ isOpen, onClose }) {
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">First Name *</label>
               <input required name="firstName" value={formData.firstName} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="John" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Middle Name</label>
+              <input name="middleName" value={formData.middleName} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="O." />
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Last Name *</label>

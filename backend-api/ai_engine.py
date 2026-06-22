@@ -153,9 +153,9 @@ class AIEngine:
                 'Fatigue': fatigue,
                 'Difficulty Breathing': diff_breath,
                 'Age': age,
-                'Gender': gender_encoded,
-                'Blood Pressure': bp_encoded,
-                'Cholesterol Level': chol_encoded,
+                'Gender_enc': gender_encoded,
+                'BP_enc': bp_encoded,
+                'Chol_enc': chol_encoded,
                 'Outcome Variable': outcome
             }])
             

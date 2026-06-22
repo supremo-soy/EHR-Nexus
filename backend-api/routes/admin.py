@@ -43,10 +43,31 @@ def create_user():
         email = data.get('email')
         password = data.get('password')
         role = data.get('role')
-        name = data.get('name')
         
-        if not all([email, password, role, name]):
-            return jsonify({"status": "error", "message": "Missing required fields"}), 400
+        f_name = data.get('f_name', '').strip()
+        m_name = data.get('m_name', '').strip()
+        l_name = data.get('l_name', '').strip()
+        
+        # Build backwards-compatible name
+        legacy_name = data.get('name', '')
+        if legacy_name:
+            legacy_name = legacy_name.strip()
+        if f_name and l_name:
+            name_parts = [f_name]
+            if m_name: name_parts.append(m_name)
+            name_parts.append(l_name)
+            name = " ".join(name_parts)
+        elif legacy_name:
+            name = legacy_name
+            parts = name.split()
+            f_name = parts[0] if parts else ""
+            l_name = parts[-1] if len(parts) > 1 else ""
+            m_name = " ".join(parts[1:-1]) if len(parts) > 2 else ""
+        else:
+            name = None
+        
+        if not all([email, password, role, name, f_name, l_name]):
+            return jsonify({"status": "error", "message": "Missing required fields (email, password, role, f_name, l_name)"}), 400
             
         # Create user in Firebase Auth
         user_record = firebase_auth.create_user(
@@ -62,7 +83,10 @@ def create_user():
         user_data = {
             'uid': user_record.uid,
             'email': email,
-            'name': name,
+            'f_name': f_name,
+            'm_name': m_name,
+            'l_name': l_name,
+            'name': name,  # For backwards compatibility with older system modules
             'role': role,
             'createdAt': firestore.SERVER_TIMESTAMP,
             'isActive': True
