@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../hooks/useNotifications';
 import Modal from '../components/ui/Modal';
 import { 
   LayoutDashboard, 
@@ -35,9 +36,19 @@ const navItems = [
 export default function DashboardLayout() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { currentUser } = useAuth();
+  const { currentUser, userRole, logout } = useAuth();
   const searchInputRef = useRef(null);
   
+  React.useEffect(() => {
+    if (userRole === 'Healthcare Worker') {
+      const path = window.location.pathname;
+      if (path === '/dashboard' || path === '/dashboard/' || path.startsWith('/dashboard/patients') || path.startsWith('/dashboard/consultations') || path.startsWith('/dashboard/orders') || path.startsWith('/dashboard/appointments')) {
+        navigate('/dashboard/laboratories', { replace: true });
+      }
+    }
+  }, [userRole, navigate]);
+  
+  const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   
@@ -91,10 +102,20 @@ export default function DashboardLayout() {
     String(p.firstName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     String(p.lastName || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
-
+  const getInitials = () => {
+    if (currentUser?.displayName) {
+      return currentUser.displayName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    }
+    return currentUser?.email ? currentUser.email.substring(0, 2).toUpperCase() : 'DR';
+  };
   const handleLogout = () => {
-    navigate('/');
-    addToast('Successfully logged out.', 'success');
+    logout().then(() => {
+      navigate('/');
+      addToast('Successfully logged out.', 'success');
+    }).catch(err => {
+      console.error(err);
+      navigate('/');
+    });
   };
 
   return (
@@ -108,7 +129,12 @@ export default function DashboardLayout() {
         </div>
         
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-          {navItems.map((item) => (
+          {navItems.filter(item => {
+            if (userRole === 'Healthcare Worker') {
+              return item.path === '/dashboard/laboratories';
+            }
+            return true;
+          }).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -203,8 +229,10 @@ export default function DashboardLayout() {
               className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               <Bell size={24} />
-              {alerts.length > 0 && alerts[0].type !== 'success' && (
-                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-danger rounded-full ring-2 ring-white dark:ring-slate-800"></span>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-danger rounded-full ring-2 ring-white dark:ring-slate-800 text-[10px] text-white flex items-center justify-center font-bold">
+                  {unreadCount}
+                </span>
               )}
             </button>
             <div 
@@ -212,10 +240,10 @@ export default function DashboardLayout() {
               onClick={() => setIsProfileOpen(true)}
             >
               <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold group-hover:bg-primary/20 transition-colors">
-                SC
+                {getInitials()}
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">{currentUser?.email || 'Dr. Sarah Connor'}</p>
+                <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</p>
                 <p className="text-xs text-slate-500 font-medium">{profileData?.specialty || 'Attending Physician'}</p>
               </div>
             </div>
@@ -231,22 +259,29 @@ export default function DashboardLayout() {
       {isNotificationsOpen && (
         <div className="absolute top-20 right-8 w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <h3 className="font-bold text-slate-800">Clinical Alerts</h3>
+            <h3 className="font-bold text-slate-800">System Notifications</h3>
             <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600"><X size={16}/></button>
           </div>
           <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
-            {alerts.length > 0 ? alerts.map(alert => (
-              <div key={alert.id} className={`p-4 hover:bg-slate-50 transition-colors cursor-pointer border-l-4 ${alert.type === 'critical' ? 'border-l-danger' : alert.type === 'warning' ? 'border-l-warning' : 'border-l-success'}`}>
-                <p className="text-sm font-bold text-slate-800">{alert.title}</p>
-                <p className="text-xs text-slate-500 mt-1">{alert.message}</p>
-                <p className="text-xs text-primary font-bold mt-2">{alert.time}</p>
-              </div>
-            )) : (
-              <div className="p-4 text-center text-sm text-slate-500">No new alerts</div>
+            {notifications.length > 0 ? (
+              notifications.map((n) => (
+                <div 
+                  key={n.id} 
+                  onClick={() => markAsRead(n.id)}
+                  className={`p-4 hover:bg-slate-50 transition-colors cursor-pointer border-l-4 ${
+                    n.read ? 'border-l-transparent opacity-60' : 'border-l-primary font-semibold'
+                  }`}
+                >
+                  <p className="text-sm text-slate-800">{n.title}</p>
+                  <p className="text-xs text-slate-500 mt-1">{n.message}</p>
+                </div>
+              ))
+            ) : (
+              <div className="p-8 text-center text-slate-400 text-sm">No new notifications</div>
             )}
           </div>
           <div className="p-3 border-t border-slate-100 text-center">
-            <button className="text-sm text-primary font-bold hover:text-primary/80">Mark all as read</button>
+            <button onClick={markAllRead} className="text-sm text-primary font-bold hover:text-primary/80">Mark all as read</button>
           </div>
         </div>
       )}
@@ -262,6 +297,14 @@ export default function DashboardLayout() {
             license: formData.get('license'),
             extension: formData.get('extension')
           };
+          if (userRole === 'Doctor') {
+            updatedProfile.availability = {
+              startTime: formData.get('avail_start') || '09:00',
+              endTime: formData.get('avail_end') || '17:00',
+              slotDuration: parseInt(formData.get('avail_duration') || '30', 10),
+              workingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+            };
+          }
           try {
             const { FrontendAPI } = await import('../services/api');
             const res = await FrontendAPI.updateProfile(updatedProfile);
@@ -276,7 +319,7 @@ export default function DashboardLayout() {
             <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
               <UserCircle size={48} />
             </div>
-            <h2 className="text-xl font-bold text-slate-800">{currentUser?.email || 'Dr. Sarah Connor'}</h2>
+            <h2 className="text-xl font-bold text-slate-800">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</h2>
             <p className="text-sm text-slate-500">{profileData?.specialty || 'Internal Medicine'} • License: {profileData?.license || 'MD-49281'}</p>
           </div>
           <div className="space-y-4">
@@ -292,6 +335,30 @@ export default function DashboardLayout() {
               <label className="block text-sm font-bold text-slate-700 mb-1">Ext Number</label>
               <input type="text" name="extension" defaultValue={profileData?.extension || 'x102'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
             </div>
+            {userRole === 'Doctor' && (
+              <div className="pt-4 border-t border-slate-100">
+                <h3 className="text-sm font-bold text-slate-700 mb-2">Availability Settings</h3>
+                <div className="grid grid-cols-2 gap-3 mb-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Start Time</label>
+                    <input type="time" name="avail_start" defaultValue={profileData?.availability?.startTime || '09:00'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">End Time</label>
+                    <input type="time" name="avail_end" defaultValue={profileData?.availability?.endTime || '17:00'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Slot Duration</label>
+                  <select name="avail_duration" defaultValue={profileData?.availability?.slotDuration || '30'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none text-sm">
+                    <option value="15">15 Minutes</option>
+                    <option value="30">30 Minutes</option>
+                    <option value="45">45 Minutes</option>
+                    <option value="60">60 Minutes</option>
+                  </select>
+                </div>
+              </div>
+            )}
             <button type="submit" className="w-full mt-4 py-2 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 transition-colors">
               Save Changes
             </button>

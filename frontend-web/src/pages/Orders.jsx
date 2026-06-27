@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { FileSignature, Filter, Plus, Search, CheckCircle2, Clock, AlertTriangle, ChevronUp, ChevronDown, User, Loader2 } from 'lucide-react';
 import { useToast } from '../components/ui/ToastProvider';
 import NewOrderModal from '../components/orders/NewOrderModal';
+import Skeleton from '../components/ui/Skeleton';
+import EmptyState from '../components/ui/EmptyState';
 
 export default function Orders() {
   const navigate = useNavigate();
@@ -79,9 +81,9 @@ export default function Orders() {
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-slate-400 min-h-[60vh]">
-        <Loader2 className="animate-spin mb-4" size={32} />
-        <p className="font-medium">Loading Clinical Orders...</p>
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <Skeleton.StatCard count={3} />
+        <Skeleton.Table rows={6} cols={6} />
       </div>
     );
   }
@@ -257,10 +259,12 @@ export default function Orders() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="6" className="p-12 text-center flex flex-col items-center justify-center text-slate-500">
-                    <FileSignature size={32} className="text-slate-300 mb-3" />
-                    <p className="font-bold text-slate-700">No {activeTab} orders found.</p>
-                    <p className="text-sm mt-1">All caught up!</p>
+                  <td colSpan="6">
+                    <EmptyState 
+                      type="orders"
+                      title={`No ${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Orders`}
+                      description={`There are currently no clinical orders marked as ${activeTab}.`}
+                    />
                   </td>
                 </tr>
               )}

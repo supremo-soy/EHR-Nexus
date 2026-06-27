@@ -1,0 +1,169 @@
+{
+    "Acute Myocardial Infarction": [
+        "chest pain",
+        "diaphoresis",
+        "dizziness",
+        "nausea",
+        "shortness of breath"
+    ],
+    "Anemia": [
+        "dizziness",
+        "fatigue",
+        "pale skin",
+        "shortness of breath",
+        "weakness"
+    ],
+    "Appendicitis": [
+        "abdominal pain",
+        "fever",
+        "loss of appetite",
+        "nausea",
+        "vomiting"
+    ],
+    "Asthma": [
+        "chest tightness",
+        "cough",
+        "shortness of breath"
+    ],
+    "Atrial Fibrillation": [
+        "dizziness",
+        "fatigue",
+        "palpitations",
+        "shortness of breath"
+    ],
+    "COPD": [
+        "chronic cough",
+        "cough",
+        "fatigue",
+        "shortness of breath"
+    ],
+    "COVID-19": [
+        "cough",
+        "fatigue",
+        "fever",
+        "loss of taste",
+        "muscle pain",
+        "shortness of breath"
+    ],
+    "Chronic Kidney Disease": [
+        "confusion",
+        "fatigue",
+        "nausea",
+        "swelling"
+    ],
+    "Congestive Heart Failure": [
+        "fatigue",
+        "palpitations",
+        "shortness of breath",
+        "swelling",
+        "swelling in legs"
+    ],
+    "Dengue Fever": [
+        "fever",
+        "headache",
+        "joint pain",
+        "muscle pain",
+        "rash",
+        "vomiting"
+    ],
+    "Gastroenteritis": [
+        "abdominal pain",
+        "diarrhea",
+        "fever",
+        "nausea",
+        "vomiting"
+    ],
+    "Hypertension": [
+        "blurred vision",
+        "chest pain",
+        "dizziness",
+        "headache"
+    ],
+    "Hyperthyroidism": [
+        "anxiety",
+        "heat intolerance",
+        "palpitations",
+        "sweating",
+        "weight loss"
+    ],
+    "Hypothyroidism": [
+        "cold intolerance",
+        "constipation",
+        "fatigue",
+        "weight gain"
+    ],
+    "Liver Cirrhosis": [
+        "abdominal swelling",
+        "confusion",
+        "fatigue",
+        "jaundice",
+        "swelling"
+    ],
+    "Lupus (SLE)": [
+        "fatigue",
+        "fever",
+        "joint pain",
+        "rash"
+    ],
+    "Migraine": [
+        "headache",
+        "nausea",
+        "photophobia",
+        "vomiting"
+    ],
+    "Peptic Ulcer Disease": [
+        "abdominal pain",
+        "bloating",
+        "heartburn",
+        "nausea"
+    ],
+    "Pneumonia": [
+        "chest pain",
+        "cough",
+        "fatigue",
+        "fever",
+        "shortness of breath",
+        "sweating"
+    ],
+    "Rheumatoid Arthritis": [
+        "fatigue",
+        "joint pain",
+        "joint stiffness",
+        "swelling"
+    ],
+    "Stroke (CVA)": [
+        "confusion",
+        "difficulty speaking",
+        "dizziness",
+        "numbness",
+        "weakness"
+    ],
+    "Tuberculosis": [
+        "chest pain",
+        "chronic cough",
+        "cough",
+        "fever",
+        "night sweats",
+        "weight loss"
+    ],
+    "Type 2 Diabetes Mellitus": [
+        "blurred vision",
+        "fatigue",
+        "polydipsia",
+        "polyuria"
+    ],
+    "Upper Respiratory Infection": [
+        "cough",
+        "fatigue",
+        "fever",
+        "runny nose",
+        "sore throat"
+    ],
+    "Urinary Tract Infection": [
+        "abdominal pain",
+        "fever",
+        "frequent urination",
+        "lower abdominal pain",
+        "painful urination"
+    ]
+}

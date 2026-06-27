@@ -22,16 +22,6 @@ def get_profile():
             profile = doc.to_dict()
             profile['id'] = doc.id
             
-        email = user.get('email', '')
-        if email == 'admin@ehrnexus.com':
-            profile = {"id": uid, "email": email, "role": "Administrator", "name": "System Admin"}
-        elif email == 'doctor@ehrnexus.com':
-            profile = {"id": uid, "email": email, "role": "Doctor", "name": "Dr. Smith"}
-        elif email == 'secretary@ehrnexus.com':
-            profile = {"id": uid, "email": email, "role": "Secretary", "name": "Desk Secretary"}
-        elif email == 'patient@ehrnexus.com':
-            profile = {"id": uid, "email": email, "role": "Patient", "name": "Test Patient"}
-            
         if not profile:
             # Return template based on decoded token if document not found
             profile = {
@@ -62,13 +52,13 @@ def update_profile():
         
         profile_data = {
             "email": user.get('email'),
-            "role": user.get('role', 'Doctor'),
+            "role": user.get('role', 'Patient'),
             "name": data.get('name', 'Unknown User'),
             "updated_at": firestore.SERVER_TIMESTAMP
         }
         
         # Add other optional fields
-        for field in ['specialty', 'license', 'extension', 'phone']:
+        for field in ['specialty', 'license', 'extension', 'phone', 'availability']:
             if field in data:
                 profile_data[field] = data[field]
         

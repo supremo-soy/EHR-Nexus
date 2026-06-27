@@ -4,8 +4,9 @@ import { Search, Filter, PlayCircle, UserPlus, FileText, ChevronDown, ChevronUp,
 import { useToast } from '../components/ui/ToastProvider';
 import NewPatientModal from '../components/patients/NewPatientModal';
 import MedicalRecordDrawer from '../components/patients/MedicalRecordDrawer';
-
 import { FrontendAPI } from '../services/api';
+import Skeleton from '../components/ui/Skeleton';
+import EmptyState from '../components/ui/EmptyState';
 
 export default function PatientRecord() {
   const navigate = useNavigate();
@@ -165,11 +166,24 @@ export default function PatientRecord() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <tr>
-                    <td colSpan="6" className="p-8 text-center text-slate-500">
-                      Loading patients...
-                    </td>
-                  </tr>
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i} className="animate-pulse">
+                      <td className="p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+                          <div className="space-y-2">
+                            <div className="w-32 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div>
+                            <div className="w-16 h-3 bg-slate-200 dark:bg-slate-700 rounded"></div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-4"><div className="w-20 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div></td>
+                      <td className="p-4"><div className="w-24 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div></td>
+                      <td className="p-4"><div className="w-28 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div></td>
+                      <td className="p-4"><div className="w-16 h-5 bg-slate-200 dark:bg-slate-700 rounded-full inline-block"></div></td>
+                      <td className="p-4 text-right"><div className="w-12 h-8 bg-slate-200 dark:bg-slate-700 rounded-xl inline-block"></div></td>
+                    </tr>
+                  ))
                 ) : processedPatients.length > 0 ? (
                   processedPatients.map((patient) => (
                     <tr key={patient.id} className="hover:bg-slate-50/80 transition-colors group">
@@ -230,8 +244,12 @@ export default function PatientRecord() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="6" className="p-8 text-center text-slate-500">
-                      No patients found matching your criteria.
+                    <td colSpan="6">
+                      <EmptyState 
+                        type="patients"
+                        title="No Patients Found"
+                        description="There are no patient profiles matching the query or selected filters."
+                      />
                     </td>
                   </tr>
                 )}

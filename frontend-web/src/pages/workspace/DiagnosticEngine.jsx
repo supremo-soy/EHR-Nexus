@@ -8,7 +8,8 @@ import {
   ArrowRight,
   ChevronRight,
   ShieldAlert,
-  AlertCircle
+  AlertCircle,
+  Activity
 } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
@@ -18,6 +19,7 @@ export default function DiagnosticEngine() {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const [correlations, setCorrelations] = useState([]);
+  const [cdsCards, setCdsCards] = useState([]);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
 
   const handleAddMed = (medName) => {
@@ -38,13 +40,44 @@ export default function DiagnosticEngine() {
     let isMounted = true;
     const analyze = async () => {
       try {
+        // 1. Fetch CDS Hooks cards
+        try {
+          const cdsRes = await FrontendAPI.getCDSHookCards(patient.id);
+          if (isMounted) {
+            setCdsCards(cdsRes.cards || []);
+          }
+        } catch (e) {
+          console.error("CDS Hooks failed:", e);
+        }
+
+        // 2. Fetch history and run async correlation task
         const history = await FrontendAPI.getConsultations(patient.id);
-        
-        // Pass the raw patient and form data to the backend adapter
         const currentData = formData || {};
-        const result = await FrontendAPI.correlateDiagnostics(patient, history, currentData);
+        const response = await FrontendAPI.correlateDiagnostics(patient, history, currentData);
+        
+        let finalCorrelations = [];
+        if (response.status === 'accepted' && response.taskId) {
+          const taskId = response.taskId;
+          // Poll for task execution status
+          for (let i = 0; i < 40; i++) {
+            await new Promise(r => setTimeout(r, 500));
+            if (!isMounted) return;
+            
+            const task = await FrontendAPI.getTaskStatus(taskId);
+            if (task.status === 'SUCCESS') {
+              finalCorrelations = task.result || [];
+              break;
+            } else if (task.status === 'FAILED') {
+              console.error("Task execution failed:", task.error);
+              break;
+            }
+          }
+        } else {
+          finalCorrelations = response.correlations || [];
+        }
+        
         if (isMounted) {
-          setCorrelations(result.correlations || []);
+          setCorrelations(finalCorrelations);
           setIsAnalyzing(false);
         }
       } catch (err) {
@@ -68,16 +101,16 @@ export default function DiagnosticEngine() {
     return (
       <div className="h-full flex flex-col items-center justify-center min-h-[60vh] max-w-2xl mx-auto text-center space-y-6">
         <div className="relative w-24 h-24">
-          <div className="absolute inset-0 rounded-full border-4 border-slate-100"></div>
+          <div className="absolute inset-0 rounded-full border-4 border-slate-100 dark:border-slate-800"></div>
           <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin"></div>
           <BrainCircuit className="absolute inset-0 m-auto text-primary animate-pulse" size={40} />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Correlation Engine Running</h2>
-          <p className="text-slate-500 mt-2">Analyzing Patient Symptoms (SOAP), Vital Signs, and Past Clinical History...</p>
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Correlation Engine Running</h2>
+          <p className="text-slate-500 dark:text-slate-400 mt-2">Analyzing Patient Symptoms (SOAP), Vital Signs, and Past Clinical History...</p>
         </div>
         
-        <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+        <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
           <div className="bg-primary h-1.5 rounded-full animate-[progress_2.5s_ease-in-out_forwards]" style={{width: '0%'}}></div>
         </div>
         <style dangerouslySetInnerHTML={{__html: `
@@ -97,41 +130,95 @@ export default function DiagnosticEngine() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <BrainCircuit className="text-primary" size={24} />
-            <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Diagnostic Insights</h1>
+            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Diagnostic Insights</h1>
           </div>
-          <p className="text-slate-500 mt-1">AI-correlated differentials based on current consultation data.</p>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">AI-correlated differentials based on current consultation data.</p>
         </div>
         <button 
           onClick={() => navigate(`/workspace/${patient.id}/orders`)}
-          className="flex items-center gap-2 px-6 py-3 bg-slate-800 text-white rounded-xl hover:bg-slate-900 transition-all shadow-md font-bold"
+          className="flex items-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl transition-all shadow-md font-bold"
         >
           Proceed to Orders
           <ArrowRight size={20} />
         </button>
       </div>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-8 flex items-start gap-4">
+      <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 rounded-xl p-4 mb-8 flex items-start gap-4">
         <ShieldAlert className="text-amber-500 shrink-0 mt-0.5" size={24} />
         <div>
-          <h4 className="font-bold text-amber-800">Clinical Decision Support</h4>
-          <p className="text-sm text-amber-700 mt-1">
+          <h4 className="font-bold text-amber-800 dark:text-amber-300">Clinical Decision Support</h4>
+          <p className="text-sm text-amber-700 dark:text-amber-400 mt-1 leading-relaxed">
             These suggestions are generated by the EHR Nexus Correlation Engine. They are intended to support, not replace, clinical judgment. Please review all correlations before finalizing orders.
           </p>
         </div>
       </div>
 
+      {/* CDS Alerts (CDS Hooks Cards) */}
+      {cdsCards.length > 0 && (
+        <div className="space-y-4 mb-8">
+          {cdsCards.map((card, cIdx) => (
+            <div 
+              key={cIdx} 
+              className={`p-5 rounded-2xl border flex items-start gap-4 transition-all duration-300 ${
+                card.indicator === 'critical' 
+                  ? 'bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/30 text-rose-800 dark:text-rose-200 shadow-sm shadow-rose-100 dark:shadow-none' 
+                  : 'bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/30 text-blue-800 dark:text-blue-200 shadow-sm shadow-blue-100 dark:shadow-none'
+              }`}
+            >
+              <AlertCircle className={card.indicator === 'critical' ? 'text-rose-500 shrink-0 mt-0.5' : 'text-blue-500 shrink-0 mt-0.5'} size={24} />
+              <div className="flex-1">
+                <h4 className="font-bold flex items-center gap-2 text-base">
+                  {card.summary}
+                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    card.indicator === 'critical' 
+                      ? 'bg-rose-100 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300' 
+                      : 'bg-blue-100 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300'
+                  }`}>
+                    {card.indicator}
+                  </span>
+                </h4>
+                <p className="text-sm mt-1.5 opacity-90 leading-relaxed">{card.detail}</p>
+                {card.source && (
+                  <p className="text-xs mt-3 flex items-center gap-1.5 font-medium opacity-75">
+                    Source: 
+                    <a 
+                      href={card.source.url} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="underline hover:text-primary transition-colors inline-flex items-center"
+                    >
+                      {card.source.label}
+                    </a>
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="space-y-6">
         {correlations.length > 0 ? correlations.map((item, idx) => (
-          <div key={idx} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50/50">
+          <div key={idx} className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all hover:shadow-md duration-300">
+            <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between bg-slate-50/50 dark:bg-slate-800/50">
               <div className="w-full">
-                <div className="flex items-center justify-between mb-5 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-xl font-bold text-slate-800">{item.condition}</h3>
+                <div className="flex items-center justify-between mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">{item.condition}</h3>
                     {item.hasHistoricalCorrelation && (
-                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-100 flex items-center gap-1 uppercase tracking-wider">
+                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/30 flex items-center gap-1 uppercase tracking-wider">
                         <Activity size={12} />
                         Historical Correlation
+                      </span>
+                    )}
+                    {item.snomedCode && (
+                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-800/30 flex items-center gap-1 uppercase tracking-wider">
+                        SNOMED: {item.snomedCode}
+                      </span>
+                    )}
+                    {item.icd10Code && (
+                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 border border-teal-100 dark:border-teal-800/30 flex items-center gap-1 uppercase tracking-wider">
+                        ICD-10: {item.icd10Code}
                       </span>
                     )}
                   </div>
@@ -140,48 +227,118 @@ export default function DiagnosticEngine() {
                 <div className="space-y-4">
                   {/* Summary of Findings */}
                   <div>
-                    <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-1">Summary of Findings</h4>
-                    <p className="text-slate-600 text-sm bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Summary of Findings</h4>
+                    <p className="text-slate-600 dark:text-slate-300 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3.5 rounded-xl shadow-sm leading-relaxed">
                       {item.summary || `Findings indicate possible ${item.condition.replace('Predicted: ', '')}.`}
                     </p>
                   </div>
                   
-                  {/* Overall Confidence */}
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-1">Overall Confidence</h4>
-                    <span className={`px-3 py-1 rounded-lg text-sm font-bold inline-flex items-center gap-2 shadow-sm ${
-                      item.confidence === 'High' ? 'bg-success/10 text-success border border-success/20' : 'bg-warning/10 text-warning border border-warning/20'
-                    }`}>
-                      {item.confidence} ({item.probability}% Probability)
-                    </span>
+                  {/* Overall Confidence & Citations */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Overall Confidence</h4>
+                      <span className={`px-3 py-1 rounded-lg text-sm font-bold inline-flex items-center gap-2 shadow-sm ${
+                        item.confidence === 'High' ? 'bg-success/10 text-success border border-success/20' : 'bg-warning/10 text-warning border border-warning/20'
+                      }`}>
+                        {item.confidence} ({item.probability}% Probability)
+                      </span>
+                    </div>
+                    {item.evidenceCitation && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400 max-w-md flex items-start gap-1.5 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                        <AlertCircle size={14} className="text-primary shrink-0 mt-0.5" />
+                        <span>
+                          <strong>Guideline Citation:</strong> {item.evidenceCitation}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
+                  {/* ASCVD Cardiovascular Risk Calculator */}
+                  {item.ascvdRisk && item.ascvdRisk.score > 0 && (
+                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
+                      <div className="flex justify-between items-center mb-2">
+                        <div>
+                          <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">10-Year ASCVD Risk Score</h4>
+                          <p className="text-[10px] text-slate-400">ACC/AHA Cardiovascular Risk Prediction</p>
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                          item.ascvdRisk.category === 'High Risk' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' :
+                          item.ascvdRisk.category === 'Intermediate Risk' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' :
+                          item.ascvdRisk.category === 'Borderline Risk' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' :
+                          'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
+                        }`}>
+                          {item.ascvdRisk.category}
+                        </span>
+                      </div>
+                      
+                      <div className="flex items-center gap-4">
+                        <div className="flex-1 bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden shadow-inner border border-slate-100 dark:border-slate-800">
+                          <div 
+                            className={`h-3 rounded-full transition-all duration-500 ${
+                              item.ascvdRisk.category === 'High Risk' ? 'bg-red-500' :
+                              item.ascvdRisk.category === 'Intermediate Risk' ? 'bg-orange-500' :
+                              item.ascvdRisk.category === 'Borderline Risk' ? 'bg-yellow-500' :
+                              'bg-green-500'
+                            }`}
+                            style={{ width: `${Math.min(100, item.ascvdRisk.score * 3)}%` }}
+                          ></div>
+                        </div>
+                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                          {item.ascvdRisk.score}%
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* AI Feature Attribution Chart */}
+                  {item.featureWeights && item.featureWeights.length > 0 && (
+                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
+                      <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">AI Feature Attribution (Symptom Weights)</h4>
+                      <div className="space-y-2 max-w-lg">
+                        {item.featureWeights.map((fw, fwIdx) => {
+                          const name = fw.split(' (')[0];
+                          const weightStr = fw.includes('+') ? fw.split('+')[1].split('%')[0] : '15';
+                          const pct = parseInt(weightStr, 10);
+                          return (
+                            <div key={fwIdx} className="flex items-center gap-4 text-xs font-medium text-slate-700 dark:text-slate-300">
+                              <span className="w-40 truncate">{name}</span>
+                              <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
+                                <div className="bg-primary h-2 rounded-full" style={{ width: `${pct * 2.5}%` }}></div>
+                              </div>
+                              <span className="w-16 text-right font-bold text-primary">+{pct}% weight</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Diagnostic Connections */}
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">Active Diagnostic Connections</h4>
+                  <div className="pt-2">
+                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Active Diagnostic Connections</h4>
                     {item.matches.length > 0 ? (
                       <div className="flex gap-2 flex-wrap">
                         {item.matches.map((match, mIdx) => (
-                          <span key={mIdx} className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:border-primary/30 transition-colors">
+                          <span key={mIdx} className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:border-primary/30 transition-colors">
                             <CheckCircle2 size={14} className="text-primary" />
                             {match}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-sm text-slate-400 italic">No specific clinical markers identified in current session.</p>
+                      <p className="text-xs text-slate-400 italic">No specific clinical markers identified in current session.</p>
                     )}
                   </div>
 
                   {/* Historical Connections */}
                   {item.hasHistoricalCorrelation && item.historicalMatches && item.historicalMatches.length > 0 && (
-                    <div className="mt-4 pt-4 border-t border-slate-50">
-                      <h4 className="text-sm font-bold text-slate-600 uppercase tracking-wider mb-2 flex items-center gap-2">
+                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+                      <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
                         Past Medical History Matches
                       </h4>
                       <div className="flex gap-2 flex-wrap">
                         {item.historicalMatches.map((match, mIdx) => (
-                          <span key={mIdx} className="inline-flex items-center gap-1.5 bg-blue-50/50 border border-blue-100 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
+                          <span key={mIdx} className="inline-flex items-center gap-1.5 bg-blue-50/50 dark:bg-blue-950/10 border border-blue-100 dark:border-blue-900/20 text-blue-700 dark:text-blue-400 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
                             <Activity size={14} className="text-blue-500" />
                             {match}
                           </span>
@@ -193,9 +350,9 @@ export default function DiagnosticEngine() {
               </div>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-700 bg-slate-50/20 dark:bg-slate-800/20">
               <div className="p-6">
-                <h4 className="font-bold text-slate-800 flex items-center gap-2 mb-4 text-sm uppercase tracking-wider">
+                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 mb-4 text-xs uppercase tracking-wider">
                   <Pill size={16} className="text-secondary" />
                   Suggested Medications
                 </h4>
@@ -203,7 +360,7 @@ export default function DiagnosticEngine() {
                   <ul className="space-y-2">
                     {item.recommendedMeds.map((med, mIdx) => (
                       <li key={mIdx} className="flex justify-between items-center group">
-                        <span className="text-sm font-medium text-slate-700">{med}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{med}</span>
                         <button 
                           onClick={() => handleAddMed(med)}
                           className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center"
@@ -219,7 +376,7 @@ export default function DiagnosticEngine() {
               </div>
               
               <div className="p-6">
-                <h4 className="font-bold text-slate-800 flex items-center gap-2 mb-4 text-sm uppercase tracking-wider">
+                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 mb-4 text-xs uppercase tracking-wider">
                   <Microscope size={16} className="text-secondary" />
                   Suggested Labs
                 </h4>
@@ -227,7 +384,7 @@ export default function DiagnosticEngine() {
                   <ul className="space-y-2">
                     {item.recommendedLabs.map((lab, lIdx) => (
                       <li key={lIdx} className="flex justify-between items-center group">
-                        <span className="text-sm font-medium text-slate-700">{lab}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{lab}</span>
                         <button 
                           onClick={() => handleAddLab(lab)}
                           className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center"
@@ -244,10 +401,10 @@ export default function DiagnosticEngine() {
             </div>
           </div>
         )) : (
-          <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 bg-white rounded-2xl border border-slate-200">
-            <AlertCircle size={48} className="text-slate-300 mb-4" />
-            <p className="text-xl font-bold text-slate-700">No strong correlations found.</p>
-            <p className="mt-2 text-slate-500">The AI engine did not detect any significant patterns or clinical alerts based on the provided history and findings.</p>
+          <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <AlertCircle size={48} className="text-slate-300 dark:text-slate-600 mb-4" />
+            <p className="text-xl font-bold text-slate-700 dark:text-slate-200">No strong correlations found.</p>
+            <p className="mt-2 text-slate-500 dark:text-slate-400">The AI engine did not detect any significant patterns or clinical alerts based on the provided history and findings.</p>
           </div>
         )}
       </div>

@@ -47,8 +47,16 @@ def create_request():
         if not all(k in data for k in required_fields):
             return jsonify({"status": "error", "message": "Missing required fields"}), 400
             
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        role = user.get('role', 'Patient')
+        
+        # Determine patient ID link
+        patient_id = uid if role == 'Patient' else data.get('patientId', uid)
+
         new_request = {
             "patient": data['patient'],
+            "patientId": patient_id,
             "type": data['type'],
             "date": data['date'],
             "status": data.get('status', 'Pending Review'),

@@ -1,0 +1,71 @@
+import React from 'react';
+import { useLocation, Link } from 'react-router-dom';
+import { ChevronRight, Home } from 'lucide-react';
+
+const PATH_LABELS = {
+  'dashboard': 'Dashboard',
+  'patients': 'Patients',
+  'consultations': 'Consultations',
+  'orders': 'Orders',
+  'laboratories': 'Laboratories',
+  'appointments': 'Appointments',
+  'workspace': 'Patient Workspace',
+  'overview': 'Overview',
+  'consultation': 'Consultation (SOAP)',
+  'diagnostic-engine': 'Diagnostic Engine',
+  'follow-up': 'Follow-Up & Referrals',
+  'medications': 'Medications',
+  'records': 'Medical Records',
+  'diagnosis': 'Diagnosis',
+  'history': 'Visit History',
+  'patient': 'Patient Portal',
+  'secretary': 'Secretary Portal',
+  'admin': 'Admin Portal',
+  'users': 'User Management',
+  'audit-logs': 'Audit Logs',
+  'settings': 'System Settings',
+  'requests': 'Requests',
+};
+
+export default function Breadcrumbs() {
+  const location = useLocation();
+  const segments = location.pathname.split('/').filter(Boolean);
+
+  if (segments.length <= 1) return null;
+
+  const crumbs = segments.map((segment, index) => {
+    const path = '/' + segments.slice(0, index + 1).join('/');
+    const label = PATH_LABELS[segment] || segment.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const isLast = index === segments.length - 1;
+
+    return { path, label, isLast, segment };
+  });
+
+  return (
+    <nav className="flex items-center gap-1.5 text-sm mb-4 px-1 py-2" aria-label="Breadcrumb">
+      <Link 
+        to="/" 
+        className="text-slate-400 dark:text-slate-500 hover:text-primary transition-colors"
+      >
+        <Home size={15} />
+      </Link>
+      {crumbs.map((crumb, i) => (
+        <React.Fragment key={i}>
+          <ChevronRight size={14} className="text-slate-300 dark:text-slate-600" />
+          {crumb.isLast ? (
+            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[200px]">
+              {crumb.label}
+            </span>
+          ) : (
+            <Link 
+              to={crumb.path}
+              className="text-slate-400 dark:text-slate-500 hover:text-primary transition-colors truncate max-w-[160px]"
+            >
+              {crumb.label}
+            </Link>
+          )}
+        </React.Fragment>
+      ))}
+    </nav>
+  );
+}

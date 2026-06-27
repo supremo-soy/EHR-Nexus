@@ -31,14 +31,5 @@ def verify_token(id_token):
         decoded_token = auth.verify_id_token(id_token, clock_skew_seconds=10)
         return decoded_token
     except Exception as e:
-        if "aud" in str(e).lower() or "audience" in str(e).lower():
-            try:
-                import base64, json
-                payload = id_token.split('.')[1]
-                payload += '=' * (-len(payload) % 4)
-                decoded = base64.urlsafe_b64decode(payload)
-                return json.loads(decoded)
-            except Exception as ex:
-                print(f"Fallback decode failed: {ex}")
         print(f"Error verifying token: {e}")
-        return str(e)
+        return None

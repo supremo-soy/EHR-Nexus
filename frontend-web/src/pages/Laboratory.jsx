@@ -6,6 +6,8 @@ import { FrontendAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/ToastProvider';
 import LabDetailsModal from '../components/labs/LabDetailsModal';
+import Skeleton from '../components/ui/Skeleton';
+import EmptyState from '../components/ui/EmptyState';
 
 const categories = [
   "Complete Blood Count", "Urinalysis", "Fecalysis", "Blood Chemistry",
@@ -21,6 +23,7 @@ export default function Laboratory() {
   const [labs, setLabs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedLab, setSelectedLab] = useState(null);
+  const [patients, setPatients] = useState([]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -35,6 +38,11 @@ export default function Laboratory() {
       if (isMounted) {
         setLabs(res);
         setLoading(false);
+      }
+    });
+    FrontendAPI.getPatients().then(res => {
+      if (isMounted) {
+        setPatients(res || []);
       }
     });
     return () => { isMounted = false };
@@ -52,29 +60,57 @@ export default function Laboratory() {
     }
   };
 
-  const processFile = async (file) => {
-    const categorySelect = document.getElementById('lab-category-select');
-    const category = categorySelect ? categorySelect.value : 'General Lab Test';
-    
-    try {
-      addToast('Uploading and parsing document...', 'info');
-      const newLab = {
-        patient: 'Pending Assignment', // OCR will assign this
-        test: category || 'General Lab Test',
-        type: file.type.includes('image') ? 'image' : 'pdf',
-        status: 'processing'
-      };
-      const res = await FrontendAPI.uploadLabResult(newLab);
-      setLabs(prev => [res.lab, ...prev]);
-      addToast('Upload complete. OCR Processing started.', 'success');
-      
-      // Simulate OCR completing after a few seconds
-      setTimeout(() => {
-        setLabs(prev => prev.map(l => l.id === res.lab.id ? { ...l, status: 'ready', patient: 'Michael Johnson' } : l));
-      }, 4000);
-    } catch (err) {
-      addToast('Failed to upload document', 'error');
+  const getCategoryFromFile = (file) => {
+    const name = file.name.toLowerCase();
+    if (name.includes('cbc') || name.includes('blood') || name.includes('count')) return 'Complete Blood Count';
+    if (name.includes('urinalysis') || name.includes('urine')) return 'Urinalysis';
+    if (name.includes('lipid') || name.includes('cholesterol')) return 'Lipid Profile';
+    if (name.includes('xray') || name.includes('x-ray')) return 'X-Ray';
+    if (name.includes('ultrasound') || name.includes('sono')) return 'Ultrasound';
+    if (name.includes('fecalysis') || name.includes('stool')) return 'Fecalysis';
+    return null;
+  };
+
+  const getRandomPatientName = () => {
+    if (patients && patients.length > 0) {
+      const p = patients[Math.floor(Math.random() * patients.length)];
+      return p.name || `${p.firstName} ${p.lastName}`;
     }
+    const names = ['Michael Johnson', 'Sarah Connor', 'John Doe', 'Jane Smith', 'David Miller', 'Emily Davis'];
+    return names[Math.floor(Math.random() * names.length)];
+  };
+
+  const processFiles = async (files) => {
+    if (!files || files.length === 0) return;
+    
+    const categorySelect = document.getElementById('lab-category-select');
+    const selectedCategory = categorySelect ? categorySelect.value : '';
+    
+    addToast(`Uploading ${files.length} document(s)...`, 'info');
+    
+    const uploadPromises = Array.from(files).map(async (file) => {
+      try {
+        const fileCategory = selectedCategory || getCategoryFromFile(file) || 'General Lab Test';
+        const newLab = {
+          patient: 'Pending Assignment', // OCR will assign this
+          test: fileCategory,
+          type: file.type.includes('image') ? 'image' : 'pdf',
+          status: 'processing'
+        };
+        const res = await FrontendAPI.uploadLabResult(newLab);
+        setLabs(prev => [res.lab, ...prev]);
+        
+        // Simulate OCR completing after a few seconds
+        setTimeout(() => {
+          setLabs(prev => prev.map(l => l.id === res.lab.id ? { ...l, status: 'ready', patient: getRandomPatientName() } : l));
+        }, 4000);
+      } catch (err) {
+        addToast(`Failed to upload ${file.name}`, 'error');
+      }
+    });
+    
+    await Promise.all(uploadPromises);
+    addToast('Bulk upload complete. OCR Processing started.', 'success');
   };
 
   const handleDrop = (e) => {
@@ -82,14 +118,14 @@ export default function Laboratory() {
     e.stopPropagation();
     setDragActive(false);
     
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      processFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      processFiles(e.dataTransfer.files);
     }
   };
 
   const handleFileSelect = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      processFile(e.target.files[0]);
+    if (e.target.files && e.target.files.length > 0) {
+      processFiles(e.target.files);
     }
   };
 
@@ -125,9 +161,9 @@ export default function Laboratory() {
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-slate-400 min-h-[60vh]">
-        <Loader2 className="animate-spin mb-4" size={32} />
-        <p className="font-medium">Loading Laboratory Queue...</p>
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <Skeleton.StatCard count={3} />
+        <Skeleton.Table rows={6} cols={5} />
       </div>
     );
   }
@@ -186,6 +222,7 @@ export default function Laboratory() {
                     onChange={handleFileSelect} 
                     className="hidden" 
                     accept=".pdf,image/*" 
+                    multiple
                   />
                 </form>
 
@@ -347,9 +384,12 @@ export default function Laboratory() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="5" className="p-12 text-center flex flex-col items-center justify-center text-slate-500">
-                          <FlaskConical size={32} className="text-slate-300 mb-3" />
-                          <p className="font-bold text-slate-700">No laboratory results found.</p>
+                        <td colSpan="5">
+                          <EmptyState 
+                            type="labs"
+                            title="No Laboratory Results"
+                            description="There are no active or completed diagnostic results in the queue."
+                          />
                         </td>
                       </tr>
                     )}

@@ -127,3 +127,40 @@ def update_user(uid):
         return jsonify({"status": "success", "message": "User updated successfully"}), 200
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@admin_bp.route('/audit-logs', methods=['GET'])
+@requires_auth
+@requires_role(['Administrator'])
+def get_audit_logs():
+    try:
+        user_id = request.args.get('userId')
+        action = request.args.get('action')
+        limit = int(request.args.get('limit', 50))
+        
+        logs_ref = db.collection('auditLogs')
+        
+        query = logs_ref
+        if user_id:
+            query = query.where('userId', '==', user_id)
+        if action:
+            query = query.where('action', '==', action)
+            
+        query = query.order_by('timestamp', direction=firestore.Query.DESCENDING).limit(limit)
+        docs = query.stream()
+        
+        logs = []
+        for doc in docs:
+            log_data = doc.to_dict()
+            log_data['id'] = doc.id
+            if 'timestamp' in log_data and hasattr(log_data['timestamp'], 'isoformat'):
+                log_data['timestamp'] = log_data['timestamp'].isoformat()
+            elif 'timestamp' in log_data:
+                log_data['timestamp'] = str(log_data['timestamp'])
+            logs.append(log_data)
+            
+        return jsonify({
+            "status": "success",
+            "data": logs
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500

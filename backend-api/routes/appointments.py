@@ -58,6 +58,17 @@ def create_appointment():
         if not is_valid:
             return jsonify({"status": "error", "message": error_msg}), 400
             
+        doctor_id = data.get('doctorId')
+        if doctor_id:
+            existing = db.collection('appointments') \
+                .where('doctorId', '==', doctor_id) \
+                .where('date', '==', data['date']) \
+                .where('time', '==', data['time']) \
+                .where('status', 'in', ['pending', 'confirmed', 'approved']) \
+                .limit(1).get()
+            if len(existing) > 0:
+                return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
+            
         new_appointment = {
             "patientId": data['patientId'],
             "patientName": data['patientName'], # 'patient' in frontend mock is actually the name
@@ -103,16 +114,53 @@ def update_appointment(appointment_id):
             return jsonify({"status": "error", "message": error_msg}), 400
             
         doc_ref = db.collection('appointments').document(appointment_id)
-        if doc_ref.get().exists:
+        doc = doc_ref.get()
+        if doc.exists:
+            app_data = doc.to_dict()
+            user = request.user
+            uid = user.get('uid', user.get('user_id', 'unknown'))
+            role = user.get('role', 'Patient')
+
+            # Enforce ownership/access rules
+            if role == 'Patient' and app_data.get('patientId') != uid:
+                return jsonify({"status": "error", "message": "Unauthorized access to this appointment"}), 403
+            elif role == 'Doctor' and app_data.get('doctorId') != uid:
+                return jsonify({"status": "error", "message": "Unauthorized access to this appointment"}), 403
+
+            # Check for doctor availability conflicts
+            new_date = data.get('date', app_data.get('date'))
+            new_time = data.get('time', app_data.get('time'))
+            new_status = data.get('status', app_data.get('status'))
+            new_doctor_id = data.get('doctorId', app_data.get('doctorId'))
+
+            if new_doctor_id and new_status in ['pending', 'confirmed', 'approved']:
+                conflict_query = db.collection('appointments') \
+                    .where('doctorId', '==', new_doctor_id) \
+                    .where('date', '==', new_date) \
+                    .where('time', '==', new_time) \
+                    .where('status', 'in', ['pending', 'confirmed', 'approved']) \
+                    .get()
+                
+                has_conflict = False
+                for doc_item in conflict_query:
+                    if doc_item.id != appointment_id:
+                        has_conflict = True
+                        break
+                
+                if has_conflict:
+                    return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
+
             doc_ref.update(data)
             
             # Check if status was updated to approved
             if data.get('status') == 'approved':
                 db.collection('notifications').add({
+                    "recipientId": app_data.get('patientId'),
                     "title": "Appointment Approved",
-                    "message": f"Appointment {appointment_id} has been approved.",
+                    "message": f"Your appointment on {app_data.get('date')} at {app_data.get('time')} has been approved.",
                     "timestamp": firestore.SERVER_TIMESTAMP,
-                    "type": "appointment_approved"
+                    "type": "appointment_approved",
+                    "read": False
                 })
             
             user = request.user

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FrontendAPI } from '../../services/api';
 import { Server, Users, Activity, ShieldCheck, Database, Cpu } from 'lucide-react';
 import StatCard from '../../components/ui/StatCard';
+import Skeleton from '../../components/ui/Skeleton';
 
 export default function AdminDashboard() {
   const [users, setUsers] = useState([]);
@@ -12,7 +13,7 @@ export default function AdminDashboard() {
     let isMounted = true;
     
     // Check API Health
-    fetch('http://127.0.0.1:5000/api/health')
+    fetch('http://127.0.0.1:5000/api/v1/health')
       .then(res => res.json())
       .then(data => {
         if (isMounted) setApiHealth(data.status === 'success');
@@ -37,6 +38,24 @@ export default function AdminDashboard() {
   const totalUsers = users.length;
   const activeDoctors = users.filter(u => u.role === 'Doctor' && u.isActive !== false).length;
   const activeSecretaries = users.filter(u => u.role === 'Secretary' && u.isActive !== false).length;
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div className="space-y-2">
+            <div className="h-8 w-48 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-lg"></div>
+            <div className="h-4 w-64 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-lg"></div>
+          </div>
+        </div>
+        <Skeleton.StatCard count={4} />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+          <Skeleton.Card />
+          <Skeleton.Card />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

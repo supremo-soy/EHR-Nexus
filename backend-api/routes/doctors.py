@@ -1,4 +1,5 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
+import datetime
 from firebase_admin import firestore
 from utils.auth import requires_auth
 
@@ -29,4 +30,73 @@ def get_doctors():
     except Exception as e:
         import traceback
         traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@doctors_bp.route('/availability/<doctor_id>', methods=['GET'])
+@requires_auth
+def get_doctor_availability(doctor_id):
+    """Retrieve available appointment time slots for a specific doctor on a given date."""
+    try:
+        date_str = request.args.get('date') # Format: YYYY-MM-DD
+        if not date_str:
+            return jsonify({"status": "error", "message": "Missing date query parameter"}), 400
+
+        # Fetch doctor profile
+        doc_ref = db.collection('users').document(doctor_id)
+        doc = doc_ref.get()
+        if not doc.exists:
+            return jsonify({"status": "error", "message": "Doctor not found"}), 404
+            
+        doc_data = doc.to_dict()
+        if doc_data.get('role') != 'Doctor':
+            return jsonify({"status": "error", "message": "Selected user is not a doctor"}), 400
+
+        # Availability settings (with sensible defaults)
+        avail = doc_data.get('availability', {})
+        working_days = avail.get('workingDays', ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])
+        start_time_str = avail.get('startTime', "09:00")
+        end_time_str = avail.get('endTime', "17:00")
+        slot_duration = int(avail.get('slotDuration', 30))
+        blocked_dates = avail.get('blockedDates', [])
+
+        # Check if date is blocked or is not a working day
+        if date_str in blocked_dates:
+            return jsonify({"status": "success", "slots": []}), 200
+
+        selected_date = datetime.datetime.strptime(date_str, "%Y-%m-%d")
+        day_name = selected_date.strftime("%A")
+        if day_name not in working_days:
+            return jsonify({"status": "success", "slots": []}), 200
+
+        # Generate time slots
+        slots = []
+        curr_time = datetime.datetime.strptime(start_time_str, "%H:%M")
+        end_time = datetime.datetime.strptime(end_time_str, "%H:%M")
+
+        while curr_time < end_time:
+            slot_str = curr_time.strftime("%I:%M %p")
+            # Stripe extra leading 0 in hour if needed to match frontend
+            if slot_str.startswith('0'):
+                slot_str = slot_str[1:]
+            slots.append(slot_str)
+            curr_time += datetime.timedelta(minutes=slot_duration)
+
+        # Query existing appointments for the doctor on this date
+        appts_ref = db.collection('appointments')
+        appts = appts_ref.where('doctorId', '==', doctor_id).where('date', '==', date_str).where('status', 'in', ['pending', 'confirmed', 'approved']).stream()
+        
+        booked_slots = set()
+        for appt in appts:
+            appt_data = appt.to_dict()
+            booked_slots.add(appt_data.get('time'))
+
+        # Filter out booked slots
+        available_slots = [slot for slot in slots if slot not in booked_slots]
+
+        return jsonify({
+            "status": "success",
+            "slots": available_slots
+        }), 200
+
+    except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500

@@ -8,6 +8,7 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
   const [patients, setPatients] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState([]);
 
   const [formData, setFormData] = useState({
     patientId: '',
@@ -30,6 +31,19 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
       }));
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (formData.doctorId && formData.date) {
+      FrontendAPI.getDoctorAvailability(formData.doctorId, formData.date)
+        .then(slots => {
+          setAvailableSlots(slots);
+          setFormData(prev => ({ ...prev, time: '' }));
+        })
+        .catch(err => console.error(err));
+    } else {
+      setAvailableSlots([]);
+    }
+  }, [formData.doctorId, formData.date]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -112,16 +126,17 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
             <label className="block text-sm font-bold text-slate-700 mb-1">Time *</label>
             <select 
               required
-              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none bg-white"
+              disabled={!formData.doctorId || !formData.date}
+              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none bg-white disabled:bg-slate-100 disabled:text-slate-400"
               value={formData.time}
               onChange={(e) => setFormData({...formData, time: e.target.value})}
             >
               <option value="" disabled>Select time...</option>
-              <option value="09:00 AM">09:00 AM</option>
-              <option value="10:00 AM">10:00 AM</option>
-              <option value="11:30 AM">11:30 AM</option>
-              <option value="02:00 PM">02:00 PM</option>
-              <option value="04:00 PM">04:00 PM</option>
+              {availableSlots.length > 0 ? (
+                availableSlots.map(slot => <option key={slot} value={slot}>{slot}</option>)
+              ) : (
+                <option value="" disabled>No available slots</option>
+              )}
             </select>
           </div>
         </div>

@@ -63,6 +63,7 @@ export default function PatientOrders() {
       }).from(element).save();
     } catch (e) {
       console.error("PDF generation error:", e);
+      alert("Failed to load PDF generator. Please check your internet connection and try again.");
     }
   };
 

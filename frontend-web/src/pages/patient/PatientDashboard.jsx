@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import StatCard from '../../components/ui/StatCard';
 import { Calendar, Activity, ClipboardList, BellRing } from 'lucide-react';
+import VitalsChart from '../../components/dashboard/VitalsChart';
 import { useNavigate } from 'react-router-dom';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import Skeleton from '../../components/ui/Skeleton';
+import EmptyState from '../../components/ui/EmptyState';
 
 export default function PatientDashboard() {
   const navigate = useNavigate();
@@ -12,10 +15,43 @@ export default function PatientDashboard() {
   const [stats, setStats] = useState({ appointments: 0, diagnoses: 0, orders: 0, visits: 0 });
   const [nextAppointment, setNextAppointment] = useState(null);
   const [activeOrders, setActiveOrders] = useState([]);
+  const [consultations, setConsultations] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const parseVitalsFromConsultations = (conlist) => {
+    if (!conlist || conlist.length === 0) return [];
+    return conlist.map(c => {
+      const objText = c.soap?.objective || '';
+      const bpMatch = objText.match(/(?:bp|blood pressure|pressure)[:\s]*(\d+\/\d+)/i);
+      const hrMatch = objText.match(/(?:hr|heart rate|pulse)[:\s]*(\d+)/i);
+      const sugarMatch = objText.match(/(?:sugar|glucose)[:\s]*(\d+)/i);
+      const tempMatch = objText.match(/(?:temp|temperature)[:\s]*(\d+(?:\.\d+)?)/i);
+
+      let systolic = 120;
+      let diastolic = 80;
+      if (bpMatch) {
+        const [sys, dia] = bpMatch[1].split('/').map(Number);
+        if (sys && dia) {
+          systolic = sys;
+          diastolic = dia;
+        }
+      }
+
+      return {
+        date: c.date || (c.created_at ? new Date(c.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Recent'),
+        systolic,
+        diastolic,
+        hr: hrMatch ? parseInt(hrMatch[1], 10) : 72,
+        sugar: sugarMatch ? parseInt(sugarMatch[1], 10) : 95,
+        temp: tempMatch ? parseFloat(tempMatch[1]) : 36.8
+      };
+    }).reverse();
+  };
 
   useEffect(() => {
     async function loadDashboard() {
       if (!currentUser) return;
+      setLoading(true);
       try {
         const [appts, ordersRes, consultations] = await Promise.all([
           FrontendAPI.getAppointments(),
@@ -33,6 +69,8 @@ export default function PatientDashboard() {
           visits: consultations.length
         });
         
+        setConsultations(consultations);
+        
         const upcoming = myAppts.filter(a => a.status === 'confirmed' || a.status === 'pending');
         if (upcoming.length > 0) {
           setNextAppointment(upcoming[0]);
@@ -41,10 +79,25 @@ export default function PatientDashboard() {
         setActiveOrders(myOrders.slice(0, 3));
       } catch (err) {
         console.error("Dashboard fetch error:", err);
+      } finally {
+        setLoading(false);
       }
     }
     loadDashboard();
   }, [currentUser]);
+
+  if (loading) {
+    return (
+      <div className="space-y-8">
+        <Skeleton.StatCard count={4} />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <Skeleton.Card />
+          <Skeleton.Card />
+        </div>
+        <Skeleton.Chart />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -89,7 +142,12 @@ export default function PatientDashboard() {
                 <p className="text-sm text-slate-600 mt-1">{nextAppointment.date} at {nextAppointment.time}</p>
               </>
             ) : (
-              <p className="text-sm text-slate-500 text-center py-4">No upcoming appointments scheduled.</p>
+              <EmptyState 
+                type="appointments"
+                title="No Appointments Scheduled"
+                description="You have no upcoming consults or follow-ups scheduled."
+                className="py-4"
+              />
             )}
           </div>
         </div>
@@ -101,7 +159,12 @@ export default function PatientDashboard() {
           </h2>
           <div className="space-y-3">
             {activeOrders.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-4">No active orders.</p>
+              <EmptyState 
+                type="orders"
+                title="No Active Orders"
+                description="Your doctor has not prescribed any active orders or laboratory tests."
+                className="py-4"
+              />
             ) : (
               activeOrders.map((order, i) => (
                 <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 rounded-lg transition-colors border border-transparent hover:border-slate-100">
@@ -116,6 +179,8 @@ export default function PatientDashboard() {
           </div>
         </div>
       </div>
+
+      <VitalsChart vitalsHistory={parseVitalsFromConsultations(consultations)} />
     </div>
   );
 }

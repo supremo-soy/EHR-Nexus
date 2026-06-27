@@ -50,7 +50,15 @@ def create_consultation():
         is_valid, error_msg = validate_schema(
             data=data,
             required_fields=['patientId', 'soap'],
-            type_map={'patientId': str, 'soap': dict}
+            type_map={
+                'patientId': str,
+                'soap': {
+                    'subjective': str,
+                    'objective': str,
+                    'assessment': str,
+                    'plan': str
+                }
+            }
         )
         if not is_valid:
             return jsonify({"status": "error", "message": error_msg}), 400

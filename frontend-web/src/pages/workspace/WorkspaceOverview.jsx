@@ -2,11 +2,43 @@ import React, { useState, useEffect } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { PlayCircle, AlertTriangle, FileText, Calendar } from 'lucide-react';
 import PatientTimeline from '../../components/ui/PatientTimeline';
+import VitalsChart from '../../components/dashboard/VitalsChart';
+import ClinicalSummary from '../../components/workspace/ClinicalSummary';
 
 export default function WorkspaceOverview() {
   const { patient } = useOutletContext();
   const navigate = useNavigate();
   const [consultations, setConsultations] = useState([]);
+
+  const parseVitalsFromConsultations = (conlist) => {
+    if (!conlist || conlist.length === 0) return [];
+    return conlist.map(c => {
+      const objText = c.soap?.objective || '';
+      const bpMatch = objText.match(/(?:bp|blood pressure|pressure)[:\s]*(\d+\/\d+)/i);
+      const hrMatch = objText.match(/(?:hr|heart rate|pulse)[:\s]*(\d+)/i);
+      const sugarMatch = objText.match(/(?:sugar|glucose)[:\s]*(\d+)/i);
+      const tempMatch = objText.match(/(?:temp|temperature)[:\s]*(\d+(?:\.\d+)?)/i);
+
+      let systolic = 120;
+      let diastolic = 80;
+      if (bpMatch) {
+        const [sys, dia] = bpMatch[1].split('/').map(Number);
+        if (sys && dia) {
+          systolic = sys;
+          diastolic = dia;
+        }
+      }
+
+      return {
+        date: c.date || (c.created_at ? new Date(c.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Recent'),
+        systolic,
+        diastolic,
+        hr: hrMatch ? parseInt(hrMatch[1], 10) : 72,
+        sugar: sugarMatch ? parseInt(sugarMatch[1], 10) : 95,
+        temp: tempMatch ? parseFloat(tempMatch[1]) : 36.8
+      };
+    }).reverse();
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -66,6 +98,8 @@ export default function WorkspaceOverview() {
             </h2>
             <PatientTimeline events={timelineEvents} />
           </div>
+          
+          <VitalsChart vitalsHistory={parseVitalsFromConsultations(consultations)} />
         </div>
 
         {/* Right Column: Quick Insights */}
@@ -90,17 +124,7 @@ export default function WorkspaceOverview() {
             </ul>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
-            <h3 className="font-bold text-slate-800 flex items-center gap-2 mb-4">
-              <FileText className="text-primary" size={20} />
-              Recent Documents
-            </h3>
-            <div className="space-y-3">
-              <div className="w-full text-center p-6 rounded-lg border border-dashed border-slate-200 text-slate-400 text-sm">
-                No recent documents available
-              </div>
-            </div>
-          </div>
+          <ClinicalSummary patientId={patient.id} />
         </div>
       </div>
     </div>

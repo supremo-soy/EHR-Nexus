@@ -7,33 +7,31 @@ from utils.auth import requires_auth, requires_role
 dashboard_bp = Blueprint('dashboard', __name__)
 
 @dashboard_bp.route('/', methods=['GET'])
-# @requires_auth
+@requires_auth
+@requires_role(['Doctor', 'Secretary', 'Administrator'])
 def get_dashboard_stats():
     """Aggregate statistics for the dashboard from multiple collections."""
     try:
         db = firestore.client()
         
-        # In a production app, we would use aggregations or cache these counts.
-        # For this demo, we'll stream and count them.
-        
-        # 1. Active Patients
+        # 1. Active Patients (Using aggregation count for performance)
         patients_ref = db.collection('patients')
-        patients_count = len(list(patients_ref.stream()))
+        patients_count = patients_ref.count().get()[0][0].value
         
         # 2. Appointments / Consultations (Pending)
         appointments_ref = db.collection('appointments')
-        appointments_count = len(list(appointments_ref.where('status', 'in', ['pending', 'confirmed']).stream()))
+        appointments_count = appointments_ref.where('status', 'in', ['pending', 'confirmed']).count().get()[0][0].value
         
         # 3. Total Consultations (Completed Appointments)
-        completed_appointments_count = len(list(appointments_ref.where('status', '==', 'completed').stream()))
+        completed_appointments_count = appointments_ref.where('status', '==', 'completed').count().get()[0][0].value
         
         # 4. Clinical Orders (Pending)
         orders_ref = db.collection('orders')
-        orders_count = len(list(orders_ref.where('status', '==', 'pending').stream()))
+        orders_count = orders_ref.where('status', '==', 'pending').count().get()[0][0].value
         
-        # 4. Lab Results (New/Ready)
+        # 5. Lab Results (New/Ready)
         labs_ref = db.collection('laboratory')
-        labs_count = len(list(labs_ref.where('status', '==', 'ready').stream()))
+        labs_count = labs_ref.where('status', '==', 'ready').count().get()[0][0].value
         
         # Fetch actual patients for "Recent Patients"
         patients_list = list(patients_ref.limit(5).stream())

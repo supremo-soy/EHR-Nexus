@@ -26,6 +26,7 @@ import PatientRecords from './pages/patient/PatientRecords';
 import PatientDiagnosis from './pages/patient/PatientDiagnosis';
 import PatientOrders from './pages/patient/PatientOrders';
 import PatientHistory from './pages/patient/PatientHistory';
+import PatientMedications from './pages/patient/PatientMedications';
 
 // Secretary Module
 import SecretaryLayout from './layouts/SecretaryLayout';
@@ -34,10 +35,10 @@ import SecretaryAppointments from './pages/secretary/SecretaryAppointments';
 import SecretaryRequests from './pages/secretary/SecretaryRequests';
 import SecretaryPatients from './pages/secretary/SecretaryPatients';
 
-// Admin Module
 import AdminLayout from './layouts/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
+import AuditLogs from './pages/admin/AuditLogs';
 
 import { ToastProvider } from './components/ui/ToastProvider';
 import { AuthProvider } from './context/AuthContext';
@@ -91,6 +92,7 @@ function App() {
             <Route path="appointments" element={<PatientAppointments />} />
             <Route path="records" element={<PatientRecords />} />
             <Route path="diagnosis" element={<PatientDiagnosis />} />
+            <Route path="medications" element={<PatientMedications />} />
             <Route path="orders" element={<PatientOrders />} />
             <Route path="history" element={<PatientHistory />} />
             <Route path="messages" element={<Messages />} />
@@ -106,6 +108,7 @@ function App() {
             <Route path="appointments" element={<SecretaryAppointments />} />
             <Route path="requests" element={<SecretaryRequests />} />
             <Route path="patients" element={<SecretaryPatients />} />
+            <Route path="messages" element={<Messages />} />
           </Route>
 
           {/* System Admin Portal */}
@@ -116,6 +119,7 @@ function App() {
           }>
             <Route index element={<AdminDashboard />} />
             <Route path="users" element={<UserManagement />} />
+            <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="settings" element={<div className="p-8 text-slate-500">System Settings Module Coming Soon</div>} />
           </Route>
         </Routes>

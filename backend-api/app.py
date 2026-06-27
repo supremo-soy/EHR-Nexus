@@ -1,7 +1,7 @@
 import os
 from functools import wraps
 import sys
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, redirect
 from flask_cors import CORS
 from dotenv import load_dotenv
 from flask_limiter import Limiter
@@ -37,17 +37,37 @@ from routes.upload import upload_bp
 from routes.admin import admin_bp
 from routes.requests import requests_bp
 from routes.doctors import doctors_bp
+from routes.cds_hooks import cds_hooks_bp
+from routes.messages import messages_bp
+from routes.medications import medications_bp
+from routes.notifications import notifications_bp
 
 app = Flask(__name__)
 app.url_map.strict_slashes = False
 
+def get_user_key():
+    if hasattr(request, 'user') and request.user:
+        return request.user.get('uid', get_remote_address())
+    return get_remote_address()
+
 # Rate limiting
 limiter = Limiter(
-    get_remote_address,
+    get_user_key,
     app=app,
     default_limits=["200 per day", "50 per hour"],
-    storage_uri="memory://"
+    storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://')
 )
+
+@app.before_request
+def redirect_to_v1():
+    # If the request path starts with /api/ but not /api/v1/ or /api/health or /api/test
+    if request.path.startswith('/api/') and not request.path.startswith('/api/v1/'):
+        if request.path in ['/api/health', '/api/test']:
+            return
+        new_path = request.path.replace('/api/', '/api/v1/', 1)
+        if request.query_string:
+            new_path += '?' + request.query_string.decode('utf-8')
+        return redirect(new_path, code=307)
 
 @app.errorhandler(Exception)
 def handle_exception(e):
@@ -74,7 +94,8 @@ def log_request_info(response):
     return response
 
 # Enable CORS for the React frontend
-CORS(app, resources={r"/api/*": {"origins": "*"}})
+allowed_origins = os.getenv('ALLOWED_ORIGINS', 'http://localhost:5173').split(',')
+CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
 
 # Ensure uploads directory exists
 UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
@@ -82,26 +103,27 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 # Register blueprints
-app.register_blueprint(patients_bp, url_prefix='/api/patients')
-app.register_blueprint(appointments_bp, url_prefix='/api/appointments')
-app.register_blueprint(consultations_bp, url_prefix='/api/consultations')
-app.register_blueprint(orders_bp, url_prefix='/api/orders')
-app.register_blueprint(laboratory_bp, url_prefix='/api/laboratory')
-app.register_blueprint(profile_bp, url_prefix='/api/profile')
-app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
-app.register_blueprint(upload_bp, url_prefix='/api/upload')
-app.register_blueprint(admin_bp, url_prefix='/api/admin')
-app.register_blueprint(requests_bp, url_prefix='/api/requests')
-app.register_blueprint(doctors_bp, url_prefix='/api/doctors')
-
-from routes.messages import messages_bp
-app.register_blueprint(messages_bp, url_prefix='/api/messages')
+app.register_blueprint(patients_bp, url_prefix='/api/v1/patients')
+app.register_blueprint(appointments_bp, url_prefix='/api/v1/appointments')
+app.register_blueprint(consultations_bp, url_prefix='/api/v1/consultations')
+app.register_blueprint(orders_bp, url_prefix='/api/v1/orders')
+app.register_blueprint(laboratory_bp, url_prefix='/api/v1/laboratory')
+app.register_blueprint(profile_bp, url_prefix='/api/v1/profile')
+app.register_blueprint(dashboard_bp, url_prefix='/api/v1/dashboard')
+app.register_blueprint(upload_bp, url_prefix='/api/v1/upload')
+app.register_blueprint(admin_bp, url_prefix='/api/v1/admin')
+app.register_blueprint(requests_bp, url_prefix='/api/v1/requests')
+app.register_blueprint(doctors_bp, url_prefix='/api/v1/doctors')
+app.register_blueprint(cds_hooks_bp, url_prefix='/api/v1/cds-services')
+app.register_blueprint(messages_bp, url_prefix='/api/v1/messages')
+app.register_blueprint(medications_bp, url_prefix='/api/v1/medications')
+app.register_blueprint(notifications_bp, url_prefix='/api/v1/notifications')
 
 
 
 from utils.auth import requires_auth, requires_role
 
-@app.route('/api/health', methods=['GET'])
+@app.route('/api/v1/health', methods=['GET'])
 def health_check():
     """Health check endpoint to ensure API is running."""
     return jsonify({
@@ -109,12 +131,43 @@ def health_check():
         "message": "EHR Nexus API is running properly."
     }), 200
 
-@app.route('/api/test', methods=['GET', 'POST'])
+@app.route('/api/v1/test', methods=['GET', 'POST'])
 def test_route():
     return "TEST OK", 200
 
-@app.route('/api/ai/correlate', methods=['POST'])
+@app.route('/api/v1/ai/summarize', methods=['POST'])
 @requires_auth
+def ai_summarize_notes():
+    try:
+        data = request.json or {}
+        patient_id = data.get('patientId')
+        if not patient_id:
+            return jsonify({"status": "error", "message": "Missing patientId"}), 400
+            
+        docs = db.collection('consultations').where('patientId', '==', patient_id).stream()
+        consultations = []
+        for doc in docs:
+            c_data = doc.to_dict()
+            c_data['id'] = doc.id
+            consultations.append(c_data)
+            
+        try:
+            from datetime import datetime
+            consultations.sort(key=lambda x: datetime.strptime(x.get('date', ''), "%b %d, %Y") if x.get('date') else datetime.min, reverse=True)
+        except:
+            consultations.sort(key=lambda x: x.get('date', ''), reverse=True)
+            
+        summaries = AIEngine.summarize_notes(consultations)
+        return jsonify({
+            "status": "success",
+            "summaries": summaries
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/v1/ai/correlate', methods=['POST'])
+@requires_auth
+@limiter.limit("10 per minute")
 def ai_correlate():
     """
     Analyzes historical patient records and correlates findings with current consultation.
@@ -126,19 +179,30 @@ def ai_correlate():
     current = data.get('current', {})
 
     try:
+        from utils.validators import validate_vitals
+        vitals_to_check = {}
+        if current:
+            for k in ['hr', 'heart_rate', 'temp', 'blood_sugar', 'sugar']:
+                if k in current:
+                    vitals_to_check[k] = current[k]
+        if vitals_to_check:
+            is_vitals_valid, vitals_err = validate_vitals(vitals_to_check)
+            if not is_vitals_valid:
+                return jsonify({"status": "error", "message": vitals_err}), 400
+
         from ai_engine import AIEngine
-        raw_correlations = AIEngine.correlate_diagnostics(patient, history, current)
-        
-        # AIEngine already maps perfectly to the frontend structure
-        return jsonify({"correlations": raw_correlations}), 200
+        from utils.async_runner import AsyncTaskRunner
+        task_id = AsyncTaskRunner().submit_task(AIEngine.correlate_diagnostics, patient, history, current)
+        return jsonify({"status": "accepted", "taskId": task_id}), 202
     except Exception as e:
-        print(f"ML Engine failed: {e}")
-        return jsonify({"correlations": []}), 500
+        print(f"ML Engine submission failed: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
 
     # Deleted duplicate fallback logic as AIEngine handles it natively
 
-@app.route('/api/ai/medication-check', methods=['POST'])
+@app.route('/api/v1/ai/medication-check', methods=['POST'])
 @requires_auth
+@limiter.limit("20 per minute")
 def medication_check():
     """
     Checks for allergy conflicts and drug interactions.
@@ -157,7 +221,7 @@ def medication_check():
         "is_safe": len(conflicts) == 0
     }), 200
 
-@app.route('/api/ai/alerts', methods=['POST'])
+@app.route('/api/v1/ai/alerts', methods=['POST'])
 @requires_auth
 def get_alerts():
     """
@@ -171,8 +235,9 @@ def get_alerts():
         "alerts": alerts
     }), 200
 
-@app.route('/api/ai/suggest', methods=['POST'])
+@app.route('/api/v1/ai/suggest', methods=['POST'])
 @requires_auth
+@limiter.limit("10 per minute")
 def generate_suggestion():
     """
     Generates AI suggestions for specific SOAP fields.
@@ -183,12 +248,46 @@ def generate_suggestion():
     soap_data = data.get('soap', {})
     
     try:
+        from utils.validators import validate_vitals
+        vitals_to_check = {}
+        if soap_data:
+            for k in ['hr', 'heart_rate', 'temp', 'blood_sugar', 'sugar']:
+                if k in soap_data:
+                    vitals_to_check[k] = soap_data[k]
+        if vitals_to_check:
+            is_vitals_valid, vitals_err = validate_vitals(vitals_to_check)
+            if not is_vitals_valid:
+                return jsonify({"status": "error", "message": vitals_err}), 400
+
         from ai_engine import AIEngine
-        suggestion = AIEngine.generate_suggestion(field, patient, soap_data)
-        return jsonify({"status": "success", "suggestion": suggestion}), 200
+        from utils.async_runner import AsyncTaskRunner
+        task_id = AsyncTaskRunner().submit_task(AIEngine.generate_suggestion, field, patient, soap_data)
+        return jsonify({"status": "accepted", "taskId": task_id}), 202
     except Exception as e:
-        print(f"AI Suggest failed: {e}")
-        return jsonify({"status": "error", "suggestion": ""}), 500
+        print(f"AI Suggest submission failed: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/v1/tasks/<task_id>', methods=['GET'])
+@requires_auth
+def get_task_status(task_id):
+    """
+    Retrieve status and result of a background task.
+    """
+    try:
+        task_doc = db.collection('tasks').document(task_id).get()
+        if not task_doc.exists:
+            return jsonify({"status": "error", "message": "Task not found"}), 404
+            
+        task_data = task_doc.to_dict()
+        for k in ['created_at', 'updated_at']:
+            if k in task_data and task_data[k] is not None:
+                if hasattr(task_data[k], 'isoformat'):
+                    task_data[k] = task_data[k].isoformat()
+                else:
+                    task_data[k] = str(task_data[k])
+        return jsonify(task_data), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 if __name__ == '__main__':
     # Run the Flask app

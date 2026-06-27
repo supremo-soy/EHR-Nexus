@@ -74,6 +74,13 @@ The backend API will run at `http://127.0.0.1:5000`.
 - **/frontend-web**: Contains the React application. Built with Vite, Tailwind CSS, and Lucide Icons. Key UI components, interactive modals, and routing live here.
 - **/backend-api**: Contains the Python Flask backend. The AI Diagnostic Engine (`ai_engine.py`) and API routes live here.
 
+## 🏗️ Architectural Boundaries: Firestore vs. REST
+
+EHR Nexus uses a hybrid data-sync architecture:
+1. **Real-time Read Boundary (Firestore Snapshots)**: Dashboard views and scheduling lists establish real-time Firestore `onSnapshot` connections to show instant state updates without manual polling.
+2. **Transactional Write Boundary (Flask REST API)**: All updates, creations, bookings, and deletions MUST be sent as HTTP requests to the Python/Flask backend. Clients are forbidden from writing directly to Firestore.
+3. **Data Flow**: Client `POST/PUT` -> Flask Backend (validates data, triggers audit logs & AI scoring, writes to Firestore) -> Firestore triggers updates -> Frontend `onSnapshot` renders UI changes.
+
 ## 🌟 Key Features
 - **Global Patient Directory**: Search, filter, and add new patients via interactive modals.
 - **Complete Medical Record**: Slide-out drawer to view patient vitals, active problems, and timeline encounters without leaving the page.

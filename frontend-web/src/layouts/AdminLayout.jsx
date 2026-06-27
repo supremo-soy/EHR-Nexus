@@ -6,30 +6,70 @@ import {
   LayoutDashboard, 
   Users, 
   Settings, 
-  LogOut,
-  ShieldCheck,
-  Server
+  LogOut, 
+  ShieldCheck, 
+  Server, 
+  ShieldAlert,
+  Moon,
+  Sun
 } from 'lucide-react';
 
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/admin/users', label: 'User Management', icon: Users },
+  { path: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
   { path: '/admin/settings', label: 'System Settings', icon: Settings },
 ];
 
 export default function AdminLayout() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { currentUser } = useAuth();
+  const { currentUser, logout } = useAuth();
+
+  // Dark mode state
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return document.documentElement.classList.contains('dark') || localStorage.getItem('theme') === 'dark';
+    }
+    return false;
+  });
+
+  const toggleDarkMode = () => {
+    setIsDarkMode(!isDarkMode);
+    if (!isDarkMode) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  };
+
+  React.useEffect(() => {
+    const isDark = localStorage.getItem('theme') === 'dark' || 
+                   (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+      setIsDarkMode(true);
+    } else {
+      document.documentElement.classList.remove('dark');
+      setIsDarkMode(false);
+    }
+  }, []);
   
   const handleLogout = () => {
-    navigate('/');
-    addToast('Successfully logged out.', 'success');
+    logout().then(() => {
+      navigate('/');
+      addToast('Successfully logged out.', 'success');
+    }).catch(err => {
+      console.error(err);
+      navigate('/');
+    });
   };
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC]">
-      <aside className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col shadow-xl z-10 text-white">
+    <div className="flex h-screen bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+      <aside className="w-64 bg-slate-900 border-r border-slate-850 flex flex-col shadow-xl z-10 text-white">
         <div className="p-6 flex items-center gap-2 border-b border-slate-800">
           <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold shadow-sm">
             <ShieldCheck size={20} />
@@ -75,17 +115,24 @@ export default function AdminLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-slate-100 flex items-center justify-between px-8 z-10 shadow-sm">
-          <div className="text-lg font-bold text-slate-800">IT Administration Portal</div>
+        <header className="h-20 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-8 z-10 shadow-sm">
+          <div className="text-lg font-bold text-slate-800 dark:text-slate-100">IT Administration Portal</div>
           
           <div className="flex items-center gap-6">
-            <div className="flex items-center gap-3 border-l pl-6">
-              <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
+            <button 
+              onClick={toggleDarkMode}
+              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:hover:bg-slate-750"
+              title="Toggle theme"
+            >
+              {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
+            </button>
+            <div className="flex items-center gap-3 border-l dark:border-slate-700 pl-6">
+              <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-slate-750 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold">
                 SA
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-sm font-bold text-slate-800">{currentUser?.email || 'admin@ehrnexus.com'}</p>
-                <p className="text-xs text-slate-500 font-medium">System Administrator</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{currentUser?.email || 'admin@ehrnexus.com'}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">System Administrator</p>
               </div>
             </div>
           </div>

@@ -10,6 +10,7 @@ db = firestore.client()
 
 @patients_bp.route('/', methods=['GET'])
 @requires_auth
+@requires_role(['Doctor', 'Secretary', 'Administrator'])
 def get_patients():
     """Retrieve all patients, optionally filtered by search term or status."""
     try:
@@ -121,6 +122,13 @@ def create_patient():
 def get_patient(patient_id):
     """Get a specific patient by ID."""
     try:
+        user = request.user
+        role = user.get('role')
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        
+        if role == 'Patient' and uid != patient_id:
+            return jsonify({"status": "error", "message": "Access denied. Insufficient permissions."}), 403
+
         doc_ref = db.collection('patients').document(patient_id)
         doc = doc_ref.get()
         if doc.exists:
@@ -173,6 +181,12 @@ def update_patient(patient_id):
         )
         if not is_valid:
             return jsonify({"status": "error", "message": error_msg}), 400
+            
+        if 'vitals' in data:
+            from utils.validators import validate_vitals
+            is_vitals_valid, vitals_err = validate_vitals(data['vitals'])
+            if not is_vitals_valid:
+                return jsonify({"status": "error", "message": vitals_err}), 400
             
         data['updated_at'] = firestore.SERVER_TIMESTAMP
         if 'name' in data:

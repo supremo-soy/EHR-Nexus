@@ -9,6 +9,7 @@ import { FrontendAPI } from '../services/api';
 import PatientVolumeChart from '../components/dashboard/PatientVolumeChart';
 import WaitingRoomQueue from '../components/dashboard/WaitingRoomQueue';
 import AiInsightsPanel from '../components/dashboard/AiInsightsPanel';
+import Skeleton from '../components/ui/Skeleton';
 
 export default function DoctorDashboard() {
   const navigate = useNavigate();
@@ -42,9 +43,16 @@ export default function DoctorDashboard() {
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-slate-400">
-        <Loader2 className="animate-spin mb-4" size={32} />
-        <p className="font-medium">Loading Dashboard Data...</p>
+      <div className="space-y-8">
+        <Skeleton.StatCard count={4} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <Skeleton.Chart />
+          </div>
+          <div>
+            <Skeleton.Card className="h-full min-h-[300px]" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -55,7 +63,7 @@ export default function DoctorDashboard() {
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Overview</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Welcome back, {currentUser?.email || 'Dr. Connor'}. Here's what's happening today.</p>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Welcome back, {currentUser?.displayName || currentUser?.email || 'Dr. Connor'}. Here's what's happening today.</p>
         </div>
         
         <div className="flex gap-3">

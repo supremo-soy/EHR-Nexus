@@ -4,6 +4,8 @@ import { Calendar as CalendarIcon, Clock, User, Check, X, Loader2, Video } from 
 import { cn } from '../lib/utils';
 import { FrontendAPI } from '../services/api';
 import { useToast } from '../components/ui/ToastProvider';
+import Skeleton from '../components/ui/Skeleton';
+import EmptyState from '../components/ui/EmptyState';
 
 export default function Appointments() {
   const navigate = useNavigate();
@@ -76,6 +78,63 @@ export default function Appointments() {
   const isActuallyToday = currentDate.getDate() === realToday.getDate() && 
                           currentDate.getMonth() === realToday.getMonth() && 
                           currentDate.getFullYear() === realToday.getFullYear();
+
+  const getStartOfWeek = (date) => {
+    const d = new Date(date);
+    const day = d.getDay();
+    const diff = d.getDate() - day;
+    return new Date(d.setDate(diff));
+  };
+
+  const renderWeeklyView = () => {
+    const startOfWeek = getStartOfWeek(currentDate);
+    const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weekDays = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(startOfWeek);
+      d.setDate(startOfWeek.getDate() + i);
+      return d;
+    });
+
+    return (
+      <div className="flex flex-col flex-1 h-full">
+        <div className="grid grid-cols-7 border-b border-slate-100 bg-white">
+          {weekDays.map((day, i) => (
+            <div key={i} className="py-3 text-center border-r border-slate-100 last:border-0">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">{daysOfWeek[i]}</span>
+              <span className={`text-sm font-bold mt-1 inline-flex w-7 h-7 items-center justify-center rounded-full ${
+                day.toDateString() === new Date().toDateString() ? 'bg-primary text-white shadow-sm' : 'text-slate-700'
+              }`}>{day.getDate()}</span>
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 flex-1 bg-slate-50/50 min-h-[400px]">
+          {weekDays.map((day, i) => {
+            const dateStr = day.toISOString().split('T')[0];
+            const dayAppointments = appointments.filter(a => a.date === dateStr);
+            return (
+              <div key={i} className="border-r border-slate-100 last:border-0 p-2 bg-white flex flex-col gap-2 overflow-y-auto max-h-[450px]">
+                {dayAppointments.map(app => (
+                  <div key={app.id} onClick={() => app.patientId && navigate(`/workspace/${app.patientId}`)} className={cn(
+                    "p-2 rounded-lg border text-xs cursor-pointer hover:shadow-sm transition-all",
+                    app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" : 
+                    app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" : 
+                    "bg-slate-50 text-slate-600 border-slate-200"
+                  )}>
+                    <div className="font-bold truncate">{app.patientName || app.patient}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{app.time}</div>
+                    <div className="text-[9px] font-semibold mt-1 px-1.5 py-0.5 rounded bg-white w-max border">{app.type}</div>
+                  </div>
+                ))}
+                {dayAppointments.length === 0 && (
+                  <div className="text-[10px] text-slate-400 text-center py-8">Free</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   const renderMonthlyView = () => {
     const year = currentDate.getFullYear();
@@ -154,9 +213,16 @@ export default function Appointments() {
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-slate-400 min-h-[60vh]">
-        <Loader2 className="animate-spin mb-4" size={32} />
-        <p className="font-medium">Loading Schedule...</p>
+      <div className="space-y-6 max-w-7xl mx-auto h-full flex flex-col">
+        <Skeleton.StatCard count={3} />
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <div className="lg:col-span-3">
+            <Skeleton.Chart className="min-h-[400px]" />
+          </div>
+          <div>
+            <Skeleton.Card className="h-full min-h-[400px]" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -201,7 +267,7 @@ export default function Appointments() {
             </div>
           </div>
           
-          {view === 'monthly' ? renderMonthlyView() : (
+          {view === 'monthly' ? renderMonthlyView() : view === 'weekly' ? renderWeeklyView() : (
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'].map((time) => (
                 <div key={time} className="flex gap-4">
@@ -281,13 +347,11 @@ export default function Appointments() {
                 </div>
               ))}
               {appointments.filter(a => a.status === 'pending').length === 0 && (
-                <div className="text-center py-8">
-                  <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <Check size={20} className="text-slate-400" />
-                  </div>
-                  <p className="font-bold text-slate-700">No pending requests.</p>
-                  <p className="text-sm text-slate-500 mt-1">You are all caught up!</p>
-                </div>
+                <EmptyState 
+                  type="appointments"
+                  title="No Pending Appointments"
+                  description="All appointment requests have been processed. You're all caught up!"
+                />
               )}
             </div>
           </div>

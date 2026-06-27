@@ -55,7 +55,7 @@ export const AuthProvider = ({ children }) => {
     const handleIdle = () => {
       if (auth.currentUser) {
         signOut(auth).then(() => {
-          window.location.href = '/login';
+          window.location.href = '/';
         });
       }
     };

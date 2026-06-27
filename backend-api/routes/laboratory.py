@@ -9,21 +9,51 @@ laboratory_bp = Blueprint('laboratory', __name__)
 @laboratory_bp.route('', methods=['GET'])
 @requires_auth
 def get_laboratory_results():
-    """Fetch all laboratory results."""
+    """Fetch laboratory results (filtered by patientId if Patient)."""
     try:
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        role = user.get('role', 'Patient')
+
         db = firestore.client()
         labs_ref = db.collection('laboratory')
-        docs = labs_ref.stream()
         
+        if role == 'Patient':
+            docs = labs_ref.where('patientId', '==', uid).stream()
+        else:
+            docs = labs_ref.stream()
+        
+        from utils.lab_ranges import analyze_biomarker
+
         labs = []
         for doc in docs:
             lab_data = doc.to_dict()
             lab_data['id'] = doc.id
+            
+            biomarkers = lab_data.get('biomarkers', [])
+            enriched_biomarkers = []
+            for bm in biomarkers:
+                name = bm.get('name', '')
+                val = bm.get('value', '')
+                status = bm.get('status', 'Normal')
+                ref = bm.get('ref', 'N/A')
+                
+                status_calc, ref_calc = analyze_biomarker(name, val)
+                if status_calc in ['High', 'Low']:
+                    status = status_calc
+                if ref_calc != 'N/A':
+                    ref = ref_calc
+                    
+                enriched_biomarkers.append({
+                    "name": name,
+                    "value": val,
+                    "status": status,
+                    "ref": ref
+                })
+            lab_data['biomarkers'] = enriched_biomarkers
             labs.append(lab_data)
             
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-        log_action(uid, user.get('email'), user.get('role', 'unknown'), 'READ_LAB_RESULTS', 'laboratory')
+        log_action(uid, user.get('email'), role, 'READ_LAB_RESULTS', 'laboratory')
             
         return jsonify(labs), 200
     except Exception as e:
@@ -48,6 +78,7 @@ def upload_laboratory_result():
             "type": data.get('type', 'pdf'), # pdf or image
             "status": data.get('status', 'ready'), # ready, processing, duplicate
             "date": current_date,
+            "fileUrl": data.get('fileUrl', ''),
             "created_at": firestore.SERVER_TIMESTAMP
         }
         
