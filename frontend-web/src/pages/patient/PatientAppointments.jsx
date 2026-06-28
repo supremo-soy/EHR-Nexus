@@ -90,13 +90,12 @@ export default function PatientAppointments() {
       addToast('Failed to cancel appointment.', 'error');
     }
   };
-
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">My Appointments</h1>
-          <p className="text-slate-500 mt-1">Manage your upcoming visits and view past history.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">My Appointments</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Manage your upcoming visits and view past history.</p>
         </div>
         <button 
           onClick={() => setIsModalOpen(true)}
@@ -107,39 +106,41 @@ export default function PatientAppointments() {
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="p-6 border-b border-slate-100 bg-slate-50">
-          <h2 className="text-lg font-bold text-slate-800">Upcoming Appointments</h2>
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 overflow-hidden">
+        <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
+          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Upcoming Appointments</h2>
         </div>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100 dark:divide-slate-700">
           {appointments.length === 0 && (
-            <div className="p-8 text-center text-slate-500">No upcoming appointments found.</div>
+            <div className="p-8 text-center text-slate-500 dark:text-slate-400">No upcoming appointments found.</div>
           )}
           {appointments.map((apt) => (
             <div key={apt.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 flex-shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0">
                   <CalendarIcon size={24} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-800">{apt.doctor}</h3>
-                  <p className="text-sm text-slate-500">{apt.specialty}</p>
-                  <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600">
-                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400" /> {apt.date}</span>
-                    <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400" /> {apt.time}</span>
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100">{apt.doctor}</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{apt.specialty}</p>
+                  <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500" /> {apt.date}</span>
+                    <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400 dark:text-slate-500" /> {apt.time}</span>
                   </div>
                 </div>
               </div>
               <div className="flex flex-col items-end gap-3">
                 <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                  apt.status === 'Confirmed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                  apt.status === 'Confirmed' 
+                    ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400' 
+                    : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
                 }`}>
                   {apt.status === 'Confirmed' ? <CheckCircle size={14} /> : <Clock size={14} />}
                   {apt.status}
                 </span>
                 <div className="flex gap-2">
-                  <button className="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Reschedule</button>
-                  <button onClick={() => handleCancel(apt.id)} className="px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors">Cancel</button>
+                  <button className="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">Reschedule</button>
+                  <button onClick={() => handleCancel(apt.id)} className="px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors">Cancel</button>
                 </div>
               </div>
             </div>
@@ -150,14 +151,14 @@ export default function PatientAppointments() {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Request New Appointment" width="max-w-lg">
         <form onSubmit={handleRequestSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">Select Doctor</label>
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Doctor</label>
             <select 
               value={formData.doctorId}
               onChange={(e) => {
                 const selectedDoc = doctors.find(d => d.id === e.target.value);
                 setFormData({...formData, doctorId: e.target.value, doctorName: selectedDoc ? selectedDoc.name : ''})
               }}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               required
             >
               <option value="">Choose a doctor...</option>
@@ -168,21 +169,21 @@ export default function PatientAppointments() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1">Preferred Date</label>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Preferred Date</label>
               <input 
                 type="date"
                 value={formData.date}
                 onChange={(e) => setFormData({...formData, date: e.target.value})}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 required
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1">Preferred Time</label>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Preferred Time</label>
               <select 
                 value={formData.time}
                 onChange={(e) => setFormData({...formData, time: e.target.value})}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 required
               >
                 <option value="">Select time...</option>
@@ -195,17 +196,17 @@ export default function PatientAppointments() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1">Reason for Visit (Optional)</label>
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Reason for Visit (Optional)</label>
             <textarea 
               value={formData.reason}
               onChange={(e) => setFormData({...formData, reason: e.target.value})}
               rows="3"
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               placeholder="Briefly describe your symptoms or reason for visit..."
             ></textarea>
           </div>
           <div className="pt-4 flex justify-end gap-3">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
               Cancel
             </button>
             <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">

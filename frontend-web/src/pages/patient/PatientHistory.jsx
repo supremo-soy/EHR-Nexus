@@ -40,36 +40,36 @@ export default function PatientHistory() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold text-slate-800 tracking-tight flex items-center gap-3">
+        <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-3">
           <History className="text-primary" />
           Visit History
         </h1>
-        <p className="text-slate-500 mt-1">A chronological timeline of your clinic visits and consultations.</p>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">A chronological timeline of your clinic visits and consultations.</p>
       </div>
 
       {history.length === 0 ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
-          <Activity className="mx-auto h-12 w-12 text-slate-300 mb-4" />
-          <h3 className="text-lg font-bold text-slate-800 mb-2">No Visits Found</h3>
-          <p className="text-slate-500 max-w-md mx-auto">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 p-12 text-center">
+          <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 mb-4" />
+          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">No Visits Found</h3>
+          <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             We don't have any recorded visits for you yet.
           </p>
         </div>
       ) : (
-        <div className="relative border-l-2 border-slate-200 ml-4 md:ml-6 space-y-8 pb-8">
+        <div className="relative border-l-2 border-slate-200 dark:border-slate-700 ml-4 md:ml-6 space-y-8 pb-8">
           {history.map((visit, index) => (
             <div key={visit.id} className="relative pl-8 md:pl-10">
               {/* Timeline dot */}
-              <div className={`absolute -left-[9px] top-1 h-4 w-4 rounded-full border-2 border-white ${index === 0 ? 'bg-primary ring-4 ring-primary/20' : 'bg-slate-300'}`}></div>
+              <div className={`absolute -left-[9px] top-1 h-4 w-4 rounded-full border-2 border-white dark:border-slate-900 ${index === 0 ? 'bg-primary ring-4 ring-primary/20' : 'bg-slate-300 dark:bg-slate-600'}`}></div>
               
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:border-primary/30 transition-colors">
-                <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap justify-between items-center gap-4">
-                  <div className="flex items-center gap-2 text-slate-700 font-bold">
-                    <Calendar size={16} className={index === 0 ? "text-primary" : "text-slate-400"} />
+              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 overflow-hidden hover:border-primary/30 dark:hover:border-primary/50 transition-colors">
+                <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 flex flex-wrap justify-between items-center gap-4">
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-bold">
+                    <Calendar size={16} className={index === 0 ? "text-primary" : "text-slate-400 dark:text-slate-500"} />
                     {new Date(visit.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                   </div>
                   {visit.time && (
-                    <div className="flex items-center gap-2 text-slate-500 text-sm font-medium">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-sm font-medium">
                       <Clock size={14} />
                       {visit.time}
                     </div>
@@ -77,23 +77,27 @@ export default function PatientHistory() {
                 </div>
                 <div className="p-5">
                   <div className="flex justify-between items-start mb-2">
-                    <h3 className="text-lg font-bold text-slate-800">
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                       {visit.type || 'General Consultation'}
                     </h3>
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize ${visit.status === 'completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize ${
+                      visit.status === 'completed' 
+                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' 
+                        : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+                    }`}>
                       {visit.status}
                     </span>
                   </div>
                   
-                  <div className="text-slate-600 mt-3">
-                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Chief Complaint</h4>
-                    <p className="font-medium bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <div className="text-slate-600 dark:text-slate-300 mt-3">
+                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Chief Complaint</h4>
+                    <p className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
                       {visit.subjective || 'No details recorded.'}
                     </p>
                   </div>
                   
                   {visit.doctor && (
-                    <div className="mt-4 text-sm font-semibold text-slate-500 flex items-center gap-2">
+                    <div className="mt-4 text-sm font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
                       <ChevronRight size={14} />
                       Attending: Dr. {visit.doctor}
                     </div>

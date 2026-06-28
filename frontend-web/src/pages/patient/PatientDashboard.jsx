@@ -103,8 +103,8 @@ export default function PatientDashboard() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Patient Overview</h1>
-          <p className="text-slate-500 mt-1">Good morning, {currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Patient'}. Here is your health summary.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Patient Overview</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Good morning, {currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Patient'}. Here is your health summary.</p>
         </div>
         <button 
           onClick={() => navigate('/patient/appointments')}
@@ -122,24 +122,26 @@ export default function PatientDashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-          <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60">
+          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-2">
             <Calendar className="text-blue-500" size={20} />
             Next Appointment
           </h2>
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
+          <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800/80">
             {nextAppointment ? (
               <>
                 <div className="flex justify-between items-start mb-2">
-                  <span className="text-sm font-bold text-slate-800">{nextAppointment.specialty || nextAppointment.type}</span>
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{nextAppointment.specialty || nextAppointment.type}</span>
                   <span className={`text-xs font-bold px-2 py-1 rounded ${
-                    nextAppointment.status === 'confirmed' ? 'text-blue-600 bg-blue-100' : 'text-slate-600 bg-slate-200'
+                    nextAppointment.status === 'confirmed' 
+                      ? 'text-blue-600 bg-blue-100 dark:text-blue-400 dark:bg-blue-950/40' 
+                      : 'text-slate-600 bg-slate-200 dark:text-slate-400 dark:bg-slate-700'
                   }`}>
                     {nextAppointment.status}
                   </span>
                 </div>
-                <p className="text-sm text-slate-600">{nextAppointment.doctor || 'Any Available Doctor'}</p>
-                <p className="text-sm text-slate-600 mt-1">{nextAppointment.date} at {nextAppointment.time}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">{nextAppointment.doctor || 'Any Available Doctor'}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{nextAppointment.date} at {nextAppointment.time}</p>
               </>
             ) : (
               <EmptyState 
@@ -152,8 +154,8 @@ export default function PatientDashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-          <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60">
+          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-2">
             <ClipboardList className="text-blue-500" size={20} />
             Active Doctor's Orders
           </h2>
@@ -167,11 +169,11 @@ export default function PatientDashboard() {
               />
             ) : (
               activeOrders.map((order, i) => (
-                <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 rounded-lg transition-colors border border-transparent hover:border-slate-100">
+                <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 dark:hover:bg-slate-700/30 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
                   <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 flex-shrink-0"></div>
                   <div>
-                    <p className="text-sm text-slate-700">{order.text || `${order.type} - ${order.name || order.test}`}</p>
-                    <p className="text-xs text-slate-400 mt-1">{order.date || 'Recently added'}</p>
+                    <p className="text-sm text-slate-700 dark:text-slate-200">{order.text || `${order.type} - ${order.name || order.test}`}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{order.date || 'Recently added'}</p>
                   </div>
                 </div>
               ))

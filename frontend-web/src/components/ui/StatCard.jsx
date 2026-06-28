@@ -26,8 +26,8 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
     <div className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", themeClasses[colorTheme], className)}>
       <div className="flex justify-between items-start mb-4">
         <div>
-          <p className="text-sm font-medium text-slate-500 mb-1">{title}</p>
-          <h3 className="text-3xl font-bold text-slate-800 tracking-tight">{value}</h3>
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{title}</p>
+          <h3 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{value}</h3>
         </div>
         <div className={cn("p-3 rounded-xl", iconColors[colorTheme])}>
           <Icon size={20} />
