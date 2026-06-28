@@ -13,6 +13,9 @@ def get_dashboard_stats():
     """Aggregate statistics for the dashboard from multiple collections."""
     try:
         db = firestore.client()
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        role = user.get('role', 'Patient')
         
         # 1. Active Patients (Using aggregation count for performance)
         patients_ref = db.collection('patients')
@@ -20,14 +23,22 @@ def get_dashboard_stats():
         
         # 2. Appointments / Consultations (Pending)
         appointments_ref = db.collection('appointments')
-        appointments_count = appointments_ref.where('status', 'in', ['pending', 'confirmed']).count().get()[0][0].value
+        appointments_query = appointments_ref.where('status', 'in', ['pending', 'confirmed'])
+        completed_query = appointments_ref.where('status', '==', 'completed')
         
-        # 3. Total Consultations (Completed Appointments)
-        completed_appointments_count = appointments_ref.where('status', '==', 'completed').count().get()[0][0].value
+        if role == 'Doctor':
+            appointments_query = appointments_query.where('doctorId', '==', uid)
+            completed_query = completed_query.where('doctorId', '==', uid)
+            
+        appointments_count = appointments_query.count().get()[0][0].value
+        completed_appointments_count = completed_query.count().get()[0][0].value
         
         # 4. Clinical Orders (Pending)
         orders_ref = db.collection('orders')
-        orders_count = orders_ref.where('status', '==', 'pending').count().get()[0][0].value
+        orders_query = orders_ref.where('status', '==', 'pending')
+        if role == 'Doctor':
+            orders_query = orders_query.where('doctorId', '==', uid)
+        orders_count = orders_query.count().get()[0][0].value
         
         # 5. Lab Results (New/Ready)
         labs_ref = db.collection('laboratory')
@@ -46,7 +57,10 @@ def get_dashboard_stats():
             })
             
         # Fetch actual patients for "Up Next" queue from confirmed appointments
-        confirmed_apps = list(appointments_ref.where('status', '==', 'confirmed').stream())
+        confirmed_query = appointments_ref.where('status', '==', 'confirmed')
+        if role == 'Doctor':
+            confirmed_query = confirmed_query.where('doctorId', '==', uid)
+        confirmed_apps = list(confirmed_query.stream())
         up_next = []
         for i, app_doc in enumerate(confirmed_apps):
             if i >= 5: break
@@ -77,7 +91,11 @@ def get_dashboard_stats():
         ]
         
         # Fetch actual pending orders and ready labs for alerts
-        pending_orders = list(orders_ref.where('status', '==', 'pending').limit(5).stream())
+        pending_orders_query = orders_ref.where('status', '==', 'pending')
+        if role == 'Doctor':
+            pending_orders_query = pending_orders_query.where('doctorId', '==', uid)
+        pending_orders = list(pending_orders_query.limit(5).stream())
+        
         ready_labs = list(labs_ref.where('status', '==', 'ready').limit(5).stream())
         
         alerts = []
