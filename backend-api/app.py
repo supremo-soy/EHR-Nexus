@@ -53,7 +53,7 @@ def get_user_key():
 limiter = Limiter(
     get_user_key,
     app=app,
-    default_limits=["200 per day", "50 per hour"],
+    default_limits=["5000 per day", "1000 per hour"],
     storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://')
 )
 
