@@ -14,5 +14,10 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Rules for appointments collection (accessed via frontend onSnapshot)
+    match /appointments/{appointmentId} {
+      allow read, write: if request.auth != null;
+    }
   }
 }
