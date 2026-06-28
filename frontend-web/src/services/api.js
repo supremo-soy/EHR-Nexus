@@ -572,7 +572,10 @@ export const FrontendAPI = {
         headers,
         body: JSON.stringify(userData)
       });
-      if (!response.ok) throw new Error('Failed to create user');
+      if (!response.ok) {
+        const errorJson = await response.json().catch(() => ({}));
+        throw new Error(errorJson.message || 'Failed to create user');
+      }
       return await response.json();
     } catch (error) {
       console.error(error);
