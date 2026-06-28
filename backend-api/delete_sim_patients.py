@@ -36,7 +36,7 @@ delete_by_name('patients', 'name')
 delete_by_name('users', 'name')
 
 # Delete references in other collections
-for col in ['appointments', 'consultations', 'laboratory', 'orders', 'messages', 'requests']:
+for col in ['appointments', 'consultations', 'laboratory', 'orders', 'requests']:
     delete_by_name(col, 'patientName')
     delete_by_name(col, 'patient')
 

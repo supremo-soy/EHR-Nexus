@@ -26,7 +26,6 @@ const navItems = [
   { path: '/secretary/appointments', label: 'Appointments', icon: Calendar },
   { path: '/secretary/patients', label: 'Patients', icon: Users },
   { path: '/secretary/requests', label: 'Record Requests', icon: FileCheck },
-  { path: '/secretary/messages', label: 'Messages', icon: MessageSquare },
 ];
 
 export default function SecretaryLayout() {

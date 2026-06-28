@@ -30,7 +30,6 @@ const navItems = [
   { path: '/dashboard/orders', label: 'Clinical Orders', icon: FileSignature },
   { path: '/dashboard/laboratories', label: 'Diagnostics', icon: FlaskConical },
   { path: '/dashboard/appointments', label: 'Scheduling', icon: Calendar },
-  { path: '/dashboard/messages', label: 'Messages', icon: MessageSquare },
 ];
 
 export default function DashboardLayout() {

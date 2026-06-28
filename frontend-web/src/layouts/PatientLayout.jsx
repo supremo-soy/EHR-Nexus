@@ -31,7 +31,6 @@ const navItems = [
   { path: '/patient/orders', label: 'Doctor\'s Orders', icon: ClipboardList },
   { path: '/patient/history', label: 'Visit History', icon: History },
   { path: '/patient/records', label: 'Records & Certificates', icon: FileCheck },
-  { path: '/patient/messages', label: 'Messages', icon: MessageSquare },
 ];
 
 export default function PatientLayout() {

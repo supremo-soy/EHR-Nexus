@@ -38,7 +38,6 @@ from routes.admin import admin_bp
 from routes.requests import requests_bp
 from routes.doctors import doctors_bp
 from routes.cds_hooks import cds_hooks_bp
-from routes.messages import messages_bp
 from routes.medications import medications_bp
 from routes.notifications import notifications_bp
 
@@ -115,7 +114,6 @@ app.register_blueprint(admin_bp, url_prefix='/api/v1/admin')
 app.register_blueprint(requests_bp, url_prefix='/api/v1/requests')
 app.register_blueprint(doctors_bp, url_prefix='/api/v1/doctors')
 app.register_blueprint(cds_hooks_bp, url_prefix='/api/v1/cds-services')
-app.register_blueprint(messages_bp, url_prefix='/api/v1/messages')
 app.register_blueprint(medications_bp, url_prefix='/api/v1/medications')
 app.register_blueprint(notifications_bp, url_prefix='/api/v1/notifications')
 

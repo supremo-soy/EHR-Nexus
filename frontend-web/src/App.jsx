@@ -9,8 +9,6 @@ import Consultation from './pages/Consultation';
 import Laboratory from './pages/Laboratory';
 import Appointments from './pages/Appointments';
 import Orders from './pages/Orders';
-import Messages from './pages/Messages';
-
 // Workspace Pages
 import WorkspaceOverview from './pages/workspace/WorkspaceOverview';
 import WorkspaceConsultation from './pages/workspace/WorkspaceConsultation';
@@ -65,7 +63,6 @@ function App() {
             <Route path="orders" element={<Orders />} />
             <Route path="laboratories" element={<Laboratory />} />
             <Route path="appointments" element={<Appointments />} />
-            <Route path="messages" element={<Messages />} />
           </Route>
           
           {/* Patient Workspace Layout */}
@@ -95,7 +92,6 @@ function App() {
             <Route path="medications" element={<PatientMedications />} />
             <Route path="orders" element={<PatientOrders />} />
             <Route path="history" element={<PatientHistory />} />
-            <Route path="messages" element={<Messages />} />
           </Route>
 
           {/* Secretary Portal */}
@@ -108,7 +104,6 @@ function App() {
             <Route path="appointments" element={<SecretaryAppointments />} />
             <Route path="requests" element={<SecretaryRequests />} />
             <Route path="patients" element={<SecretaryPatients />} />
-            <Route path="messages" element={<Messages />} />
           </Route>
 
           {/* System Admin Portal */}

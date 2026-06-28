@@ -9,21 +9,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Rules for direct frontend messaging
-    match /messages/{messageId} {
-      // A user can only read a message if they are the sender or receiver
-      allow read: if request.auth != null && 
-                  (request.auth.uid == resource.data.senderId || 
-                   request.auth.uid == resource.data.receiverId);
-                  
-      // A user can only write a message if they are the sender
-      allow create: if request.auth != null && 
-                    request.resource.data.senderId == request.auth.uid;
-                    
-      // Messages cannot be updated or deleted by users
-      allow update, delete: if false;
-    }
-
     // Rules for users collection (if frontend needs to read profiles)
     match /users/{userId} {
       allow read: if request.auth != null;
