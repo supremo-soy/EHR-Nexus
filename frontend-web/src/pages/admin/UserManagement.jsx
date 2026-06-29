@@ -140,6 +140,7 @@ export default function UserManagement() {
                         user.role === 'Administrator' ? 'bg-purple-100 text-purple-700' :
                         user.role === 'Doctor' ? 'bg-blue-100 text-blue-700' :
                         user.role === 'Secretary' ? 'bg-amber-100 text-amber-700' :
+                        user.role === 'Patient' ? 'bg-emerald-100 text-emerald-700' :
                         'bg-slate-100 text-slate-700'
                       }`}>
                         {user.role === 'Administrator' && <Shield size={12} />}
@@ -181,7 +182,7 @@ export default function UserManagement() {
         <form onSubmit={handleInviteUser} className="p-6 space-y-4">
           <div className="flex gap-2">
             <div className="flex-1">
-              <label className="block text-sm font-bold text-slate-700 mb-1">First Name</label>
+              <label className="block text-sm font-bold text-slate-700 mb-1">First Name *</label>
               <input required type="text" name="f_name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="Jane" />
             </div>
             <div className="w-1/4">
@@ -189,7 +190,7 @@ export default function UserManagement() {
               <input type="text" name="m_name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="A." />
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-bold text-slate-700 mb-1">Last Name</label>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Last Name *</label>
               <input required type="text" name="l_name" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" placeholder="Doe" />
             </div>
           </div>
@@ -204,6 +205,7 @@ export default function UserManagement() {
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1">Role</label>
             <select name="role" className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 bg-white">
+              <option value="Patient">Patient</option>
               <option value="Doctor">Doctor</option>
               <option value="Secretary">Medical Secretary</option>
               <option value="Healthcare Worker">Healthcare Worker (Nurse/Tech)</option>

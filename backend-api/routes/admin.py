@@ -93,6 +93,24 @@ def create_user():
         }
         db.collection('users').document(user_record.uid).set(user_data)
         
+        if role == 'Patient':
+            patient_data = {
+                'f_name': f_name,
+                'm_name': m_name,
+                'l_name': l_name,
+                'name': name,
+                'name_lowercase': name.lower() if name else "",
+                'email': email,
+                'status': 'Active',
+                'age': 0,
+                'gender': 'other',
+                'contactNumber': '',
+                'lastVisit': 'Never',
+                'created_at': firestore.SERVER_TIMESTAMP,
+                'updated_at': firestore.SERVER_TIMESTAMP
+            }
+            db.collection('patients').document(user_record.uid).set(patient_data)
+        
         user_data['id'] = user_record.uid
         user_data['createdAt'] = None # Remove non-serializable object for JSON response
         
