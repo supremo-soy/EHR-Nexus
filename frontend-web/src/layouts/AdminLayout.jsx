@@ -115,13 +115,13 @@ export default function AdminLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-8 z-10 shadow-sm">
+        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-8 z-10 shadow-sm">
           <div className="text-lg font-bold text-slate-800 dark:text-slate-100">IT Administration Portal</div>
           
           <div className="flex items-center gap-6">
             <button 
               onClick={toggleDarkMode}
-              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:hover:bg-slate-750"
+              className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-750"
               title="Toggle theme"
             >
               {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}

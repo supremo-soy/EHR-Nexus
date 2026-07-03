@@ -174,10 +174,10 @@ export default function Laboratory() {
         
         <div className="flex justify-between items-end mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-slate-800 tracking-tight flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-3">
               Laboratory Management
             </h1>
-            <p className="text-slate-500 mt-1">Upload, process, and review patient laboratory results.</p>
+            <p className="text-slate-500 dark:text-slate-400 mt-1">Upload, process, and review patient laboratory results.</p>
           </div>
         </div>
 
@@ -185,9 +185,9 @@ export default function Laboratory() {
           
           {userRole !== 'Doctor' && (
             <div className="lg:col-span-1 space-y-6">
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 bg-slate-50/50">
-                <h2 className="font-bold text-slate-800 flex items-center gap-2">
+              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50">
+                <h2 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <Upload size={18} className="text-primary" />
                   Upload Results
                 </h2>
@@ -201,18 +201,18 @@ export default function Laboratory() {
                   onDrop={handleDrop}
                   className={cn(
                     "border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center transition-colors cursor-pointer",
-                    dragActive ? "border-primary bg-primary/5" : "border-slate-300 bg-slate-50 hover:bg-slate-100/50 hover:border-slate-400"
+                    dragActive ? "border-primary bg-primary/5" : "border-slate-300 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100/50 hover:border-slate-400"
                   )}
                 >
-                  <div className="w-14 h-14 bg-white rounded-full shadow-sm border border-slate-100 flex items-center justify-center text-primary mb-4">
+                  <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-full shadow-sm border border-slate-100 dark:border-slate-700/60 flex items-center justify-center text-primary mb-4">
                     <Upload size={24} />
                   </div>
-                  <p className="font-bold text-slate-700">Drag & drop files here</p>
-                  <p className="text-sm text-slate-500 mt-1 mb-4">PDF, JPG, PNG (Max 20MB)</p>
+                  <p className="font-bold text-slate-700 dark:text-slate-200">Drag & drop files here</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-4">PDF, JPG, PNG (Max 20MB)</p>
                   <button 
                     type="button" 
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-5 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold text-slate-700 hover:text-primary hover:border-primary/30 transition-all"
+                    className="px-5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary/30 transition-all"
                   >
                     Browse Files
                   </button>
@@ -228,8 +228,8 @@ export default function Laboratory() {
 
                 <div className="mt-6 space-y-4">
                   <div>
-                    <label className="text-sm font-bold text-slate-700 mb-1 block">Test Category</label>
-                    <select id="lab-category-select" className="w-full p-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-primary/20 transition-all text-sm">
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-1 block">Test Category</label>
+                    <select id="lab-category-select" className="w-full p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-primary/20 transition-all text-sm">
                       <option value="">Select category...</option>
                       {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                     </select>
@@ -238,8 +238,8 @@ export default function Laboratory() {
                   <div className="p-4 bg-primary/5 border border-primary/20 rounded-xl flex items-start gap-3">
                     <FlaskConical className="text-primary shrink-0 mt-0.5" size={18} />
                     <div>
-                      <p className="text-sm font-bold text-slate-800">OCR Processing Enabled</p>
-                      <p className="text-xs text-slate-600 mt-1">Uploaded documents will be automatically scanned and mapped to patient records.</p>
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">OCR Processing Enabled</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Uploaded documents will be automatically scanned and mapped to patient records.</p>
                     </div>
                   </div>
                   </div>
@@ -249,9 +249,9 @@ export default function Laboratory() {
           )}
 
           <div className={`space-y-6 ${userRole !== 'Doctor' ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-                <h2 className="font-bold text-slate-800 flex items-center gap-2">
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex justify-between items-center">
+                <h2 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <FileText size={18} className="text-primary" />
                   Recent Uploads & Queue
                 </h2>
@@ -263,14 +263,14 @@ export default function Laboratory() {
                       placeholder="Search ID, Name or Test" 
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none w-64 transition-all" 
+                      className="pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none w-64 transition-all" 
                     />
                   </div>
                   
                   <div className="relative">
                     <button 
                       onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
-                      className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition-colors shadow-sm bg-white relative"
+                      className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 transition-colors shadow-sm bg-white dark:bg-slate-800 relative"
                     >
                       <Filter size={18} />
                       {(statusFilter !== 'All' || typeFilter !== 'All') && (
@@ -279,13 +279,13 @@ export default function Laboratory() {
                     </button>
 
                     {isFilterMenuOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-100 p-4 z-10 animate-in fade-in slide-in-from-top-2">
+                      <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-100 dark:border-slate-700/60 p-4 z-10 animate-in fade-in slide-in-from-top-2">
                         <div className="mb-4">
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Status</label>
+                          <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Status</label>
                           <select 
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
-                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-sm outline-none"
+                            className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
                           >
                             <option value="All">All Statuses</option>
                             <option value="ready">Ready for Review</option>
@@ -293,20 +293,20 @@ export default function Laboratory() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Test Type</label>
+                          <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Test Type</label>
                           <select 
                             value={typeFilter}
                             onChange={(e) => setTypeFilter(e.target.value)}
-                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-sm outline-none"
+                            className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
                           >
                             <option value="All">All Tests</option>
                             {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                           </select>
                         </div>
-                        <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end">
+                        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex justify-end">
                           <button 
                             onClick={() => { setStatusFilter('All'); setTypeFilter('All'); }}
-                            className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                            className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100"
                           >
                             Clear Filters
                           </button>
@@ -320,15 +320,15 @@ export default function Laboratory() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-white border-b border-slate-100 text-slate-500 text-xs uppercase tracking-wider">
+                    <tr className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
                       <th className="p-4 font-bold">Result ID</th>
-                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('patient')}>
+                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('patient')}>
                         <div className="flex items-center gap-1">Patient {sortField === 'patient' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                       </th>
-                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('test')}>
+                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('test')}>
                         <div className="flex items-center gap-1">Test Type {sortField === 'test' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                       </th>
-                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50" onClick={() => handleSort('status')}>
+                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('status')}>
                         <div className="flex items-center gap-1">Status {sortField === 'status' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                       </th>
                       <th className="p-4 font-bold text-right">Action</th>
@@ -341,11 +341,11 @@ export default function Laboratory() {
                           <td className="p-4">
                             <div className="flex items-center gap-2">
                               {lab.type === 'pdf' ? <FileText size={16} className="text-danger" /> : <FileImage size={16} className="text-primary" />}
-                              <span className="font-medium text-slate-700 text-sm">{String(lab.id).slice(0, 8)}</span>
+                              <span className="font-medium text-slate-700 dark:text-slate-200 text-sm">{String(lab.id).slice(0, 8)}</span>
                             </div>
                           </td>
-                          <td className="p-4 font-bold text-slate-800 text-sm">{lab.patient}</td>
-                          <td className="p-4 text-slate-600 text-sm">{lab.test}</td>
+                          <td className="p-4 font-bold text-slate-800 dark:text-slate-100 text-sm">{lab.patient}</td>
+                          <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{lab.test}</td>
                           <td className="p-4">
                             {lab.status === 'ready' && (
                                <span className="px-2.5 py-1 bg-success/10 text-success text-xs font-bold rounded-md flex items-center gap-1 w-max">

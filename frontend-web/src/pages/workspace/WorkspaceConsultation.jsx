@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Activity, ArrowRight, Save, Heart, Thermometer, Scale } from 'lucide-react';
+import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 
@@ -49,15 +49,16 @@ export default function WorkspaceConsultation() {
       const { FrontendAPI } = await import('../../services/api');
       
       // Update patient profile with new vitals and problems if any exist
-      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.allergies || formData.problems) {
+      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.allergies || formData.problems) {
         const patientUpdate = {};
-        if (formData.bp || formData.hr || formData.temp || formData.weight) {
+        if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height) {
           patientUpdate.vitals = {
             ...patient.vitals,
             bp: formData.bp || patient.vitals?.bp,
             hr: formData.hr || patient.vitals?.hr,
             temp: formData.temp || patient.vitals?.temp,
-            weight: formData.weight || patient.vitals?.weight
+            weight: formData.weight || patient.vitals?.weight,
+            height: formData.height || patient.vitals?.height
           };
         }
         if (formData.allergies) {
@@ -136,7 +137,7 @@ export default function WorkspaceConsultation() {
           Vitals & Context Updates
         </h2>
         
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
               <span className="p-1 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-md">
@@ -172,6 +173,15 @@ export default function WorkspaceConsultation() {
               Weight
             </label>
             <input type="text" name="weight" value={formData?.weight || ''} onChange={handleChange} placeholder="150 lbs" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+          </div>
+          <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+              <span className="p-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md">
+                <Ruler size={14} />
+              </span>
+              Height
+            </label>
+            <input type="text" name="height" value={formData?.height || ''} onChange={handleChange} placeholder="5'10&quot;" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
           </div>
         </div>
 

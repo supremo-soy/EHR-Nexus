@@ -43,6 +43,7 @@ export default function PatientAppointments() {
   };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [formData, setFormData] = useState({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -62,7 +63,7 @@ export default function PatientAppointments() {
       specialty: 'General Consultation',
       date: new Date(formData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
       time: formData.time,
-      type: 'New Patient',
+      type: 'Online',
       status: 'pending'
     };
 
@@ -124,8 +125,8 @@ export default function PatientAppointments() {
                   <h3 className="font-bold text-slate-800 dark:text-slate-100">{apt.doctor}</h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{apt.specialty}</p>
                   <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500" /> {apt.date}</span>
-                    <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400 dark:text-slate-500" /> {apt.time}</span>
+                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {apt.date}</span>
+                    <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {apt.time}</span>
                   </div>
                 </div>
               </div>
@@ -205,6 +206,26 @@ export default function PatientAppointments() {
               placeholder="Briefly describe your symptoms or reason for visit..."
             ></textarea>
           </div>
+          
+          <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-xl space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Consultation Fee</span>
+              <span className="font-bold text-blue-600 dark:text-blue-400">₱500.00</span>
+            </div>
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
+              <label className="flex items-start gap-3 cursor-pointer group">
+                <input 
+                  type="checkbox" 
+                  required 
+                  className="mt-0 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 dark:bg-slate-900 dark:border-slate-600 cursor-pointer" 
+                />
+                <span className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed group-hover:text-slate-800 dark:group-hover:text-slate-300 transition-colors">
+                  I accept the <button type="button" onClick={(e) => { e.preventDefault(); setIsTermsOpen(true); }} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline outline-none">Terms & Conditions</button>.
+                </span>
+              </label>
+            </div>
+          </div>
+
           <div className="pt-4 flex justify-end gap-3">
             <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
               Cancel
@@ -214,6 +235,22 @@ export default function PatientAppointments() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={isTermsOpen} onClose={() => setIsTermsOpen(false)} title="Terms & Conditions" width="max-w-md">
+        <div className="p-6 text-slate-700 dark:text-slate-300 space-y-4 text-sm">
+          <p>By proceeding with this appointment, you agree to the following clinic policies:</p>
+          <ul className="list-disc pl-5 space-y-3 font-medium">
+            <li><strong>No Show, No Refund:</strong> If you miss your scheduled appointment without prior cancellation, your payment will be completely forfeited.</li>
+            <li><strong>Cancellation Policy:</strong> Cancellations are only allowed up to <strong>3 days before</strong> your appointment time.</li>
+            <li><strong>Refund Policy:</strong> In the event of an allowed cancellation, you will receive a <strong>50% refund</strong> of your payment. The remaining half covers administrative booking fees.</li>
+          </ul>
+          <div className="pt-4 mt-6 border-t border-slate-100 dark:border-slate-700/60 flex justify-end">
+            <button type="button" onClick={() => setIsTermsOpen(false)} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-colors">
+              I Understand
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

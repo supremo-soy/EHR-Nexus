@@ -142,7 +142,7 @@ export default function DashboardLayout() {
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
                 ${isActive 
                   ? 'bg-primary/10 text-primary' 
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-200'}
+                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 hover:text-slate-800 dark:text-slate-100 dark:hover:text-slate-200'}
               `}
             >
               <item.icon size={20} />
@@ -154,7 +154,7 @@ export default function DashboardLayout() {
         <div className="p-4 border-t border-slate-100 dark:border-slate-700">
           <button 
             onClick={() => setIsSettingsOpen(true)}
-            className="flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 w-full rounded-xl transition-colors font-medium hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 w-full rounded-xl transition-colors font-medium hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
           >
             <Settings size={20} />
             Settings
@@ -170,7 +170,7 @@ export default function DashboardLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700 flex items-center justify-between px-8 z-10 transition-colors duration-300">
+        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700 flex items-center justify-between px-8 z-10 transition-colors duration-300">
           <div className="relative w-96 group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" size={20} />
             <input 
@@ -185,29 +185,29 @@ export default function DashboardLayout() {
               onFocus={() => setIsSearchOpen(true)}
               onBlur={() => setTimeout(() => setIsSearchOpen(false), 200)}
               placeholder="Search patients, results, ID..." 
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-transparent rounded-xl focus:bg-white focus:border-primary/30 focus:ring-4 focus:ring-primary/10 outline-none transition-all placeholder:text-slate-400"
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border border-transparent dark:border-slate-700/50 rounded-xl focus:bg-white dark:bg-slate-800 dark:focus:bg-slate-800 focus:border-primary/30 dark:focus:border-primary/50 focus:ring-4 focus:ring-primary/10 dark:focus:ring-primary/20 outline-none transition-all placeholder:text-slate-400 dark:text-slate-200"
             />
             {isSearchOpen && searchQuery && (
-              <div className="absolute top-full left-0 w-full mt-2 bg-white border border-slate-100 rounded-xl shadow-lg z-50 overflow-hidden">
+              <div className="absolute top-full left-0 w-full mt-2 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/60 rounded-xl shadow-lg z-50 overflow-hidden">
                 {filteredPatients.length > 0 ? (
                   <div className="py-2">
                     {filteredPatients.map(patient => (
                       <button 
                         key={patient.id}
-                        className="w-full text-left px-4 py-3 hover:bg-slate-50 flex flex-col transition-colors border-b border-slate-50 last:border-0"
+                        className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:bg-slate-800/50 flex flex-col transition-colors border-b border-slate-50 last:border-0"
                         onClick={() => {
                           setSearchQuery('');
                           setIsSearchOpen(false);
                           navigate(`/workspace/${patient.id}`);
                         }}
                       >
-                        <span className="font-bold text-slate-800">{patient.name || `${patient.firstName} ${patient.lastName}`}</span>
-                        <span className="text-xs text-slate-500">ID: {patient.id?.substring(0,8) || 'N/A'} • DOB: {patient.dob || 'N/A'}</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-100">{patient.name || `${patient.firstName} ${patient.lastName}`}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">ID: {patient.id?.substring(0,8) || 'N/A'} • DOB: {patient.dob || 'N/A'}</span>
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <div className="px-4 py-6 text-center text-slate-500 text-sm">
+                  <div className="px-4 py-6 text-center text-slate-500 dark:text-slate-400 text-sm">
                     No patients found matching "{searchQuery}"
                   </div>
                 )}
@@ -218,14 +218,14 @@ export default function DashboardLayout() {
           <div className="flex items-center gap-6">
             <button 
               onClick={toggleDarkMode}
-              className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:text-slate-300 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
               title="Toggle Dark Mode"
             >
               {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
             </button>
             <button 
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-              className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:text-slate-300 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
             >
               <Bell size={24} />
               {unreadCount > 0 && (
@@ -242,8 +242,8 @@ export default function DashboardLayout() {
                 {getInitials()}
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</p>
-                <p className="text-xs text-slate-500 font-medium">{profileData?.specialty || 'Attending Physician'}</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{profileData?.specialty || 'Attending Physician'}</p>
               </div>
             </div>
           </div>
@@ -256,10 +256,10 @@ export default function DashboardLayout() {
 
       {/* Notifications Dropdown */}
       {isNotificationsOpen && (
-        <div className="absolute top-20 right-8 w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
-          <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <h3 className="font-bold text-slate-800">System Notifications</h3>
-            <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600"><X size={16}/></button>
+        <div className="absolute top-20 right-8 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700/60 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
+          <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+            <h3 className="font-bold text-slate-800 dark:text-slate-100">System Notifications</h3>
+            <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={16}/></button>
           </div>
           <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
             {notifications.length > 0 ? (
@@ -267,19 +267,19 @@ export default function DashboardLayout() {
                 <div 
                   key={n.id} 
                   onClick={() => markAsRead(n.id)}
-                  className={`p-4 hover:bg-slate-50 transition-colors cursor-pointer border-l-4 ${
+                  className={`p-4 hover:bg-slate-50 dark:bg-slate-800/50 transition-colors cursor-pointer border-l-4 ${
                     n.read ? 'border-l-transparent opacity-60' : 'border-l-primary font-semibold'
                   }`}
                 >
-                  <p className="text-sm text-slate-800">{n.title}</p>
-                  <p className="text-xs text-slate-500 mt-1">{n.message}</p>
+                  <p className="text-sm text-slate-800 dark:text-slate-100">{n.title}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{n.message}</p>
                 </div>
               ))
             ) : (
               <div className="p-8 text-center text-slate-400 text-sm">No new notifications</div>
             )}
           </div>
-          <div className="p-3 border-t border-slate-100 text-center">
+          <div className="p-3 border-t border-slate-100 dark:border-slate-700/60 text-center">
             <button onClick={markAllRead} className="text-sm text-primary font-bold hover:text-primary/80">Mark all as read</button>
           </div>
         </div>
@@ -318,38 +318,38 @@ export default function DashboardLayout() {
             <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
               <UserCircle size={48} />
             </div>
-            <h2 className="text-xl font-bold text-slate-800">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</h2>
-            <p className="text-sm text-slate-500">{profileData?.specialty || 'Internal Medicine'} • License: {profileData?.license || 'MD-49281'}</p>
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{profileData?.specialty || 'Internal Medicine'} • License: {profileData?.license || 'MD-49281'}</p>
           </div>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1">Specialty</label>
-              <input type="text" name="specialty" defaultValue={profileData?.specialty || 'Internal Medicine'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Specialty</label>
+              <input type="text" name="specialty" defaultValue={profileData?.specialty || 'Internal Medicine'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1">License Number</label>
-              <input type="text" name="license" defaultValue={profileData?.license || 'MD-49281'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">License Number</label>
+              <input type="text" name="license" defaultValue={profileData?.license || 'MD-49281'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1">Ext Number</label>
-              <input type="text" name="extension" defaultValue={profileData?.extension || 'x102'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-primary/50" />
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Ext Number</label>
+              <input type="text" name="extension" defaultValue={profileData?.extension || 'x102'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
             </div>
             {userRole === 'Doctor' && (
-              <div className="pt-4 border-t border-slate-100">
-                <h3 className="text-sm font-bold text-slate-700 mb-2">Availability Settings</h3>
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-700/60">
+                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Availability Settings</h3>
                 <div className="grid grid-cols-2 gap-3 mb-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Start Time</label>
-                    <input type="time" name="avail_start" defaultValue={profileData?.availability?.startTime || '09:00'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none text-sm" />
+                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Start Time</label>
+                    <input type="time" name="avail_start" defaultValue={profileData?.availability?.startTime || '09:00'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none text-sm" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">End Time</label>
-                    <input type="time" name="avail_end" defaultValue={profileData?.availability?.endTime || '17:00'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none text-sm" />
+                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">End Time</label>
+                    <input type="time" name="avail_end" defaultValue={profileData?.availability?.endTime || '17:00'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none text-sm" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Slot Duration</label>
-                  <select name="avail_duration" defaultValue={profileData?.availability?.slotDuration || '30'} className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none text-sm">
+                  <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Slot Duration</label>
+                  <select name="avail_duration" defaultValue={profileData?.availability?.slotDuration || '30'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none text-sm">
                     <option value="15">15 Minutes</option>
                     <option value="30">30 Minutes</option>
                     <option value="45">45 Minutes</option>
@@ -369,19 +369,19 @@ export default function DashboardLayout() {
       <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} title="Clinical Settings" width="max-w-md">
         <div className="p-6 space-y-6">
           <div>
-            <h3 className="font-bold text-slate-800 mb-3">Diagnostic Engine Preferences</h3>
-            <label className="flex items-center justify-between p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50">
-              <span className="text-sm font-medium text-slate-700">Auto-suggest Treatments</span>
+            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-3">Diagnostic Engine Preferences</h3>
+            <label className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Auto-suggest Treatments</span>
               <input type="checkbox" defaultChecked className="h-4 w-4 text-primary rounded" />
             </label>
-            <label className="flex items-center justify-between p-3 border border-slate-200 rounded-lg mt-2 cursor-pointer hover:bg-slate-50">
-              <span className="text-sm font-medium text-slate-700">Highlight Critical Labs</span>
+            <label className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg mt-2 cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Highlight Critical Labs</span>
               <input type="checkbox" defaultChecked className="h-4 w-4 text-primary rounded" />
             </label>
           </div>
           <div>
-            <h3 className="font-bold text-slate-800 mb-3">Security</h3>
-            <button className="w-full py-2 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-colors">
+            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-3">Security</h3>
+            <button className="w-full py-2 bg-slate-100 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-200 transition-colors">
               Manage E-Prescribing PIN
             </button>
           </div>

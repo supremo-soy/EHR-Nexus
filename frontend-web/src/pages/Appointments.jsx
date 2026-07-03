@@ -97,12 +97,12 @@ export default function Appointments() {
 
     return (
       <div className="flex flex-col flex-1 h-full">
-        <div className="grid grid-cols-7 border-b border-slate-100 bg-white">
+        <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-700/60 bg-white dark:bg-slate-800">
           {weekDays.map((day, i) => (
-            <div key={i} className="py-3 text-center border-r border-slate-100 last:border-0">
+            <div key={i} className="py-3 text-center border-r border-slate-100 dark:border-slate-700/60 last:border-0">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">{daysOfWeek[i]}</span>
               <span className={`text-sm font-bold mt-1 inline-flex w-7 h-7 items-center justify-center rounded-full ${
-                day.toDateString() === new Date().toDateString() ? 'bg-primary text-white shadow-sm' : 'text-slate-700'
+                day.toDateString() === new Date().toDateString() ? 'bg-primary text-white shadow-sm' : 'text-slate-700 dark:text-slate-200'
               }`}>{day.getDate()}</span>
             </div>
           ))}
@@ -112,17 +112,17 @@ export default function Appointments() {
             const dateStr = day.toISOString().split('T')[0];
             const dayAppointments = appointments.filter(a => a.date === dateStr);
             return (
-              <div key={i} className="border-r border-slate-100 last:border-0 p-2 bg-white flex flex-col gap-2 overflow-y-auto max-h-[450px]">
+              <div key={i} className="border-r border-slate-100 dark:border-slate-700/60 last:border-0 p-2 bg-white dark:bg-slate-800 flex flex-col gap-2 overflow-y-auto max-h-[450px]">
                 {dayAppointments.map(app => (
                   <div key={app.id} onClick={() => app.patientId && navigate(`/workspace/${app.patientId}`)} className={cn(
                     "p-2 rounded-lg border text-xs cursor-pointer hover:shadow-sm transition-all",
                     app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" : 
                     app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" : 
-                    "bg-slate-50 text-slate-600 border-slate-200"
+                    "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   )}>
                     <div className="font-bold truncate">{app.patientName || app.patient}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">{app.time}</div>
-                    <div className="text-[9px] font-semibold mt-1 px-1.5 py-0.5 rounded bg-white w-max border">{app.type}</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{app.time}</div>
+                    <div className="text-[9px] font-semibold mt-1 px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 w-max border">{app.type}</div>
                   </div>
                 ))}
                 {dayAppointments.length === 0 && (
@@ -154,16 +154,16 @@ export default function Appointments() {
     
     return (
       <div className="flex flex-col flex-1 h-full">
-        <div className="grid grid-cols-7 border-b border-slate-100 bg-white">
+        <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-700/60 bg-white dark:bg-slate-800">
           {daysOfWeek.map(day => (
-            <div key={day} className="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-wider border-r border-slate-100 last:border-0">
+            <div key={day} className="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-wider border-r border-slate-100 dark:border-slate-700/60 last:border-0">
               {day}
             </div>
           ))}
         </div>
         <div className="grid grid-cols-7 flex-1 bg-slate-50/50">
           {emptyStart.map(i => (
-            <div key={`empty-start-${i}`} className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-white"></div>
+            <div key={`empty-start-${i}`} className="border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] opacity-50 bg-white dark:bg-slate-800"></div>
           ))}
           {calendarDays.map(day => {
             // Local date string format YYYY-MM-DD
@@ -178,10 +178,10 @@ export default function Appointments() {
                   setCurrentDate(new Date(year, month, day));
                   setView('daily');
                 }}
-                className={`border-r border-b border-slate-100 p-2 min-h-[100px] transition-colors hover:bg-slate-50 cursor-pointer ${isToday ? 'bg-primary/5' : 'bg-white'}`}
+                className={`border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] transition-colors hover:bg-slate-50 dark:bg-slate-800/50 cursor-pointer ${isToday ? 'bg-primary/5' : 'bg-white dark:bg-slate-800'}`}
               >
                 <div className="flex justify-between items-start">
-                  <span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-primary text-white shadow-sm' : 'text-slate-700'}`}>
+                  <span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-primary text-white shadow-sm' : 'text-slate-700 dark:text-slate-200'}`}>
                     {day}
                   </span>
                 </div>
@@ -191,20 +191,20 @@ export default function Appointments() {
                       "text-[10px] px-1.5 py-0.5 rounded border truncate font-medium",
                       app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" : 
                       app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" : 
-                      "bg-slate-100 text-slate-600 border-slate-200"
+                      "bg-slate-100 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                     )}>
                       {app.time} - {app.patientName || app.patient}
                     </div>
                   ))}
                   {dayAppointments.length > 3 && (
-                    <div className="text-[10px] text-slate-500 font-medium pl-1">+{dayAppointments.length - 3} more</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium pl-1">+{dayAppointments.length - 3} more</div>
                   )}
                 </div>
               </div>
             );
           })}
           {emptyEnd.map(i => (
-            <div key={`empty-end-${i}`} className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-white"></div>
+            <div key={`empty-end-${i}`} className="border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] opacity-50 bg-white dark:bg-slate-800"></div>
           ))}
         </div>
       </div>
@@ -232,22 +232,22 @@ export default function Appointments() {
       
       <div className="flex justify-between items-end mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Appointments</h1>
-          <p className="text-slate-500 mt-1">Manage schedules, approve requests, and view daily agenda.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Appointments</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Manage schedules, approve requests, and view daily agenda.</p>
         </div>
         <div className="flex gap-4">
-          <div className="flex bg-slate-100 rounded-xl p-1 shadow-inner border border-slate-200/60">
+          <div className="flex bg-slate-100 rounded-xl p-1 shadow-inner border border-slate-200 dark:border-slate-700/60">
             <button 
               onClick={() => setView('daily')}
-              className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'daily' ? "bg-white text-primary shadow-sm" : "text-slate-500 hover:text-slate-700")}
+              className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'daily' ? "bg-white dark:bg-slate-800 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200")}
             >Daily</button>
             <button 
               onClick={() => setView('weekly')}
-              className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'weekly' ? "bg-white text-primary shadow-sm" : "text-slate-500 hover:text-slate-700")}
+              className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'weekly' ? "bg-white dark:bg-slate-800 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200")}
             >Weekly</button>
             <button 
               onClick={() => setView('monthly')}
-              className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'monthly' ? "bg-white text-primary shadow-sm" : "text-slate-500 hover:text-slate-700")}
+              className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'monthly' ? "bg-white dark:bg-slate-800 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200")}
             >Monthly</button>
           </div>
         </div>
@@ -255,14 +255,14 @@ export default function Appointments() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
         
-        <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-          <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+        <div className="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
+          <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex justify-between items-center">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <CalendarIcon className="text-primary" /> {isActuallyToday ? 'Today, ' : ''}{currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
             </h2>
-            <div className="flex items-center gap-2 text-sm text-slate-500 font-bold">
+            <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 font-bold">
               <button onClick={handlePrevDay} className="px-3 py-1 hover:bg-slate-200 rounded-lg transition-colors">&lt; Prev</button>
-              <button onClick={handleToday} className="text-slate-800 bg-white px-4 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors">Today</button>
+              <button onClick={handleToday} className="text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 px-4 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm hover:bg-slate-50 dark:bg-slate-800/50 transition-colors">Today</button>
               <button onClick={handleNextDay} className="px-3 py-1 hover:bg-slate-200 rounded-lg transition-colors">Next &gt;</button>
             </div>
           </div>
@@ -272,7 +272,7 @@ export default function Appointments() {
               {['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'].map((time) => (
                 <div key={time} className="flex gap-4">
                   <div className="w-20 text-right text-xs font-bold text-slate-400 pt-3">{time}</div>
-                  <div className="flex-1 border-t border-slate-100 pt-2 pb-6 relative group">
+                  <div className="flex-1 border-t border-slate-100 dark:border-slate-700/60 pt-2 pb-6 relative group">
                     {dailyAppointments.map(app => {
                       const matches = parseTimeToSlot(app.time) === time;
                       
@@ -281,22 +281,22 @@ export default function Appointments() {
                         "relative mb-2 w-full p-4 rounded-xl border-l-4 shadow-sm transition-all hover:shadow-md z-10",
                         app.status === 'confirmed' ? "bg-primary/5 border-primary" : 
                         app.status === 'pending' ? "bg-warning/10 border-warning-dark" : 
-                        "bg-slate-50 border-slate-300 opacity-60"
+                        "bg-slate-50 dark:bg-slate-800/50 border-slate-300 opacity-60"
                       )}>
                         <div className="flex justify-between items-start">
                           <div>
-                            <p className="font-bold text-slate-800 flex items-center gap-2">
+                            <p className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                               {app.patientName || app.patient}
                               <button 
                                 onClick={() => app.patientId ? navigate(`/workspace/${app.patientId}`) : addToast('Patient ID missing', 'error')}
-                                className="text-slate-400 hover:text-primary transition-colors p-1 rounded hover:bg-white"
+                                className="text-slate-400 hover:text-primary transition-colors p-1 rounded hover:bg-white dark:bg-slate-800"
                                 title="View Patient Workspace"
                               >
                                 <User size={14} />
                               </button>
                             </p>
                             <div className="flex items-center gap-3 mt-1">
-                              <span className="text-xs text-slate-500 font-medium">{app.time} • {app.type}</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{app.time} • {app.type}</span>
                               {app.status === 'confirmed' && (
                                  <span className="text-xs text-primary flex items-center gap-1 font-bold bg-primary/10 px-2 py-0.5 rounded-md">
                                    <Video size={12} /> Telehealth
@@ -306,8 +306,8 @@ export default function Appointments() {
                           </div>
                           {app.status === 'pending' && (
                             <div className="flex gap-1.5">
-                              <button onClick={() => handleApprove(app.id)} className="p-1.5 bg-white rounded-lg shadow-sm text-success hover:bg-success/10 border border-slate-100 transition-colors" title="Approve"><Check size={16} /></button>
-                              <button onClick={() => handleDecline(app.id)} className="p-1.5 bg-white rounded-lg shadow-sm text-danger hover:bg-danger/10 border border-slate-100 transition-colors" title="Decline"><X size={16} /></button>
+                              <button onClick={() => handleApprove(app.id)} className="p-1.5 bg-white dark:bg-slate-800 rounded-lg shadow-sm text-success hover:bg-success/10 border border-slate-100 dark:border-slate-700/60 transition-colors" title="Approve"><Check size={16} /></button>
+                              <button onClick={() => handleDecline(app.id)} className="p-1.5 bg-white dark:bg-slate-800 rounded-lg shadow-sm text-danger hover:bg-danger/10 border border-slate-100 dark:border-slate-700/60 transition-colors" title="Decline"><X size={16} /></button>
                             </div>
                           )}
                         </div>
@@ -322,23 +322,23 @@ export default function Appointments() {
         </div>
 
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="p-4 border-b border-slate-100 bg-slate-50/50">
-              <h3 className="font-bold text-slate-800 flex items-center gap-2">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50">
+              <h3 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                  <Clock size={18} className="text-primary" /> Pending Requests
               </h3>
             </div>
             <div className="p-6 space-y-4">
               {appointments.filter(a => a.status === 'pending').map(app => (
-                <div key={app.id} className="p-4 bg-white border border-slate-200 rounded-xl shadow-sm relative overflow-hidden">
+                <div key={app.id} className="p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm relative overflow-hidden">
                   <div className="absolute top-0 left-0 w-1 h-full bg-warning-dark"></div>
                   <div className="flex items-center gap-2 mb-2">
                     <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-                      <User size={14} className="text-slate-500" />
+                      <User size={14} className="text-slate-500 dark:text-slate-400" />
                     </div>
-                    <span className="font-bold text-slate-800 text-sm">{app.patientName || app.patient}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-100 text-sm">{app.patientName || app.patient}</span>
                   </div>
-                  <div className="flex items-center gap-2 mb-4 text-xs text-slate-500 font-medium ml-10">
+                  <div className="flex items-center gap-2 mb-4 text-xs text-slate-500 dark:text-slate-400 font-medium ml-10">
                     <Clock size={12} /> {app.date} • {app.time} • {app.type}
                   </div>
                   <div className="flex gap-2">

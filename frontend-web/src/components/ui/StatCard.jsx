@@ -2,16 +2,16 @@ import React from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default' }) {
+export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default', onClick }) {
   const isPositive = trend === 'up';
   const isNegative = trend === 'down';
   
   const themeClasses = {
     default: "bg-white border-slate-100 dark:bg-slate-800 dark:border-slate-700",
-    blue: "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-blue-900/20 dark:to-indigo-900/20 dark:border-blue-800/50",
-    purple: "bg-gradient-to-br from-purple-50 to-fuchsia-50 border-purple-100 dark:from-purple-900/20 dark:to-fuchsia-900/20 dark:border-purple-800/50",
-    emerald: "bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 dark:from-emerald-900/20 dark:to-teal-900/20 dark:border-emerald-800/50",
-    amber: "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100 dark:from-amber-900/20 dark:to-orange-900/20 dark:border-amber-800/50"
+    blue: "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
+    purple: "bg-gradient-to-br from-purple-50 to-fuchsia-50 border-purple-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
+    emerald: "bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
+    amber: "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50"
   };
 
   const iconColors = {
@@ -23,7 +23,7 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
   };
 
   return (
-    <div className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", themeClasses[colorTheme], className)}>
+    <div onClick={onClick} className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", onClick && "cursor-pointer", themeClasses[colorTheme], className)}>
       <div className="flex justify-between items-start mb-4">
         <div>
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{title}</p>

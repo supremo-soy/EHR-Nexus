@@ -38,16 +38,16 @@ export default function PatientMedications() {
   const getStatusStyle = (status) => {
     switch(status?.toLowerCase()) {
       case 'active': return 'text-success bg-success/10 border-success/20';
-      case 'completed': return 'text-slate-600 bg-slate-100 border-slate-200';
+      case 'completed': return 'text-slate-600 dark:text-slate-300 bg-slate-100 border-slate-200 dark:border-slate-700';
       case 'discontinued': return 'text-danger bg-danger/10 border-danger/20';
-      default: return 'text-slate-600 bg-slate-50 border-slate-200';
+      default: return 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700';
     }
   };
 
   const getStatusIcon = (status) => {
     switch(status?.toLowerCase()) {
       case 'active': return <CheckCircle2 size={16} className="text-success" />;
-      case 'completed': return <Clock size={16} className="text-slate-500" />;
+      case 'completed': return <Clock size={16} className="text-slate-500 dark:text-slate-400" />;
       case 'discontinued': return <Ban size={16} className="text-danger" />;
       default: return null;
     }
@@ -65,7 +65,7 @@ export default function PatientMedications() {
 
       {medications.length === 0 ? (
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 p-12 text-center">
-          <Pill className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 mb-4" />
+          <Pill className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 dark:text-slate-400 mb-4" />
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">No Prescribed Medications</h3>
           <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             You don't have any active or previous medication prescriptions recorded.
@@ -93,25 +93,25 @@ export default function PatientMedications() {
               <div className="p-5 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Dosage</h4>
+                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Dosage</h4>
                     <p className="text-slate-800 dark:text-slate-200 font-semibold">{med.dosage}</p>
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Frequency</h4>
+                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Frequency</h4>
                     <p className="text-slate-800 dark:text-slate-200 font-semibold">{med.frequency}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-700">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Refill Date</h4>
+                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Refill Date</h4>
                     <p className="text-slate-700 dark:text-slate-300 font-semibold text-sm flex items-center gap-1.5">
                       <Calendar size={14} className="text-primary" />
                       {med.refillDate || 'None'}
                     </p>
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Prescribed By</h4>
+                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Prescribed By</h4>
                     <p className="text-slate-700 dark:text-slate-300 font-semibold text-sm">
                       Dr. {med.prescribedBy}
                     </p>

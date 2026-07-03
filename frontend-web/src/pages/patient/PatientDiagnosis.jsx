@@ -51,7 +51,7 @@ export default function PatientDiagnosis() {
 
       {consultations.length === 0 ? (
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 p-12 text-center">
-          <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 mb-4" />
+          <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 dark:text-slate-400 mb-4" />
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">No Diagnoses Found</h3>
           <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             You don't have any finalized clinical diagnoses yet.

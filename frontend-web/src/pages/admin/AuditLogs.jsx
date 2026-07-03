@@ -138,7 +138,7 @@ export default function AuditLogs() {
               ) : filteredLogs.length > 0 ? (
                 filteredLogs.map(log => (
                   <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/20 transition-colors">
-                    <td className="p-4 whitespace-nowrap text-xs text-slate-500 font-mono">
+                    <td className="p-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 font-mono">
                       {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'N/A'}
                     </td>
                     <td className="p-4 font-medium text-slate-800 dark:text-slate-100">{log.userEmail || 'System'}</td>
@@ -158,7 +158,7 @@ export default function AuditLogs() {
                       </span>
                     </td>
                     <td className="p-4 text-xs font-mono max-w-xs truncate">{log.resource}</td>
-                    <td className="p-4 text-xs text-slate-500 max-w-sm truncate" title={typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '')}>{typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '')}</td>
+                    <td className="p-4 text-xs text-slate-500 dark:text-slate-400 max-w-sm truncate" title={typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '')}>{typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '')}</td>
                   </tr>
                 ))
               ) : (

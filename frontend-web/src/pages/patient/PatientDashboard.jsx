@@ -135,7 +135,7 @@ export default function PatientDashboard() {
                   <span className={`text-xs font-bold px-2 py-1 rounded ${
                     nextAppointment.status === 'confirmed' 
                       ? 'text-blue-600 bg-blue-100 dark:text-blue-400 dark:bg-blue-950/40' 
-                      : 'text-slate-600 bg-slate-200 dark:text-slate-400 dark:bg-slate-700'
+                      : 'text-slate-600 dark:text-slate-300 bg-slate-200 dark:text-slate-400 dark:bg-slate-700'
                   }`}>
                     {nextAppointment.status}
                   </span>
@@ -169,11 +169,11 @@ export default function PatientDashboard() {
               />
             ) : (
               activeOrders.map((order, i) => (
-                <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 dark:hover:bg-slate-700/30 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700/30 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:border-slate-700/60 dark:hover:border-slate-700/50">
                   <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 flex-shrink-0"></div>
                   <div>
                     <p className="text-sm text-slate-700 dark:text-slate-200">{order.text || `${order.type} - ${order.name || order.test}`}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{order.date || 'Recently added'}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 dark:text-slate-400 mt-1">{order.date || 'Recently added'}</p>
                   </div>
                 </div>
               ))

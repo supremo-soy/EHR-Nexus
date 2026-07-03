@@ -58,19 +58,19 @@ export default function SecretaryRequests() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Record Requests</h1>
-          <p className="text-slate-500 mt-1">Process patient requests for certificates and records.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Record Requests</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Process patient requests for certificates and records.</p>
         </div>
         <div className="relative w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input type="text" placeholder="Search requests..." className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" />
+          <input type="text" placeholder="Search requests..." className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" />
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 overflow-hidden">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-100 text-sm text-slate-500">
+            <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700/60 text-sm text-slate-500 dark:text-slate-400">
               <th className="p-4 font-medium">Request ID</th>
               <th className="p-4 font-medium">Patient</th>
               <th className="p-4 font-medium">Document Type</th>
@@ -82,15 +82,15 @@ export default function SecretaryRequests() {
           <tbody className="divide-y divide-slate-100">
             {requests.map((req) => (
               <tr key={req.id} className="hover:bg-slate-50/50 transition-colors">
-                <td className="p-4 text-sm font-medium text-slate-800">{req.id}</td>
-                <td className="p-4 text-sm text-slate-600 font-bold">{req.patient}</td>
+                <td className="p-4 text-sm font-medium text-slate-800 dark:text-slate-100">{req.id}</td>
+                <td className="p-4 text-sm text-slate-600 dark:text-slate-300 font-bold">{req.patient}</td>
                 <td className="p-4">
-                  <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                     <FileText size={16} className="text-slate-400" />
                     {req.type}
                   </div>
                 </td>
-                <td className="p-4 text-sm text-slate-500">{req.date}</td>
+                <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{req.date}</td>
                 <td className="p-4">
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold ${
                     req.status === 'Released' ? 'bg-green-100 text-green-700' :
@@ -124,16 +124,16 @@ export default function SecretaryRequests() {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={`Process Request: ${activeRequest?.id}`} width="max-w-md">
         {activeRequest && (
           <form onSubmit={handleProcessSubmit} className="p-6 space-y-4">
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-4">
-              <p className="text-sm text-slate-500">Patient: <span className="font-bold text-slate-800">{activeRequest.patient}</span></p>
-              <p className="text-sm text-slate-500 mt-1">Requested: <span className="font-bold text-slate-800">{activeRequest.type}</span></p>
+            <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 mb-4">
+              <p className="text-sm text-slate-500 dark:text-slate-400">Patient: <span className="font-bold text-slate-800 dark:text-slate-100">{activeRequest.patient}</span></p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Requested: <span className="font-bold text-slate-800 dark:text-slate-100">{activeRequest.type}</span></p>
             </div>
             
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">Upload Document for Patient</label>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Upload Document for Patient</label>
               <div 
                 className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
-                  fileAttached ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-200 hover:border-teal-400 hover:bg-slate-50'
+                  fileAttached ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-200 dark:border-slate-700 hover:border-teal-400 hover:bg-slate-50 dark:bg-slate-800/50'
                 }`}
                 onClick={() => setFileAttached(!fileAttached)}
               >
@@ -142,8 +142,8 @@ export default function SecretaryRequests() {
                   <p className="text-sm font-bold">Document attached successfully. Click to remove.</p>
                 ) : (
                   <div>
-                    <p className="text-sm font-medium text-slate-700">Click to attach document</p>
-                    <p className="text-xs text-slate-500 mt-1">PDF, JPG, PNG up to 10MB</p>
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Click to attach document</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">PDF, JPG, PNG up to 10MB</p>
                   </div>
                 )}
               </div>
@@ -153,7 +153,7 @@ export default function SecretaryRequests() {
               <button 
                 type="button" 
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2 font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 Cancel
               </button>

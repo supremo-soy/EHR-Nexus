@@ -115,7 +115,7 @@ export default function WorkspaceLayout() {
           <div className="flex items-center gap-3">
             <button 
               onClick={() => navigate('/dashboard')}
-              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
               title="Back to Dashboard"
             >
               <ArrowLeft size={20} />
@@ -129,7 +129,7 @@ export default function WorkspaceLayout() {
           </div>
           <button 
             onClick={toggleDarkMode}
-            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
             title="Toggle theme"
           >
             {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
@@ -167,12 +167,16 @@ export default function WorkspaceLayout() {
               <span className="text-slate-500 dark:text-slate-400 text-xs block uppercase tracking-wider font-semibold">Weight</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">{formData.weight || patient.vitals?.weight || 'N/A'}</span>
             </div>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 text-xs block uppercase tracking-wider font-semibold">Height</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">{formData.height || patient.vitals?.height || 'N/A'}</span>
+            </div>
           </div>
         </div>
         
         {/* Navigation Stepper */}
         <div className="flex-1 overflow-y-auto p-4">
-          <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-4 px-2">Workflow Steps</p>
+          <p className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4 px-2">Workflow Steps</p>
           <nav className="space-y-1 relative">
             <div className="absolute left-[21px] top-6 bottom-6 w-0.5 bg-slate-100 dark:bg-slate-700 -z-10"></div>
             {steps.map((step) => (
@@ -183,14 +187,14 @@ export default function WorkspaceLayout() {
                   group flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200
                   ${isActive 
                     ? 'bg-primary/5 text-primary shadow-sm ring-1 ring-primary/20' 
-                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 hover:text-slate-800 dark:hover:text-slate-200'}
+                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700/60 hover:text-slate-800 dark:text-slate-100 dark:hover:text-slate-200'}
                 `}
               >
                 {({ isActive }) => (
                   <>
                     <div className={`
                       flex items-center justify-center w-8 h-8 rounded-full shrink-0
-                      ${isActive ? 'bg-primary text-white shadow-md' : 'bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 group-hover:border-slate-300 dark:group-hover:border-slate-650'}
+                      ${isActive ? 'bg-primary text-white shadow-md' : 'bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 dark:text-slate-400 group-hover:border-slate-300 dark:group-hover:border-slate-650'}
                     `}>
                       <step.icon size={16} />
                     </div>

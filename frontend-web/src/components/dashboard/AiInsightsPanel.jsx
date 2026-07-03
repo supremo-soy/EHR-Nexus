@@ -17,10 +17,10 @@ export default function AiInsightsPanel({ alerts }) {
           <div 
             key={alert.id} 
             className={`p-4 rounded-xl border transition-all hover:scale-[1.02] dark:bg-slate-800/80 ${
-              alert.type === 'critical' ? 'border-danger/30 bg-gradient-to-br from-white to-danger/5 shadow-sm' : 
-              alert.type === 'warning' ? 'border-warning/30 bg-gradient-to-br from-white to-warning/5 shadow-sm' : 
-              alert.type === 'insight' ? 'border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50 shadow-sm' :
-              'border-success/30 bg-gradient-to-br from-white to-success/5 shadow-sm'
+              alert.type === 'critical' ? 'border-danger/30 bg-gradient-to-br from-white to-danger/5 dark:from-slate-800/50 dark:to-danger/10 shadow-sm' : 
+              alert.type === 'warning' ? 'border-warning/30 bg-gradient-to-br from-white to-warning/5 dark:from-slate-800/50 dark:to-warning/10 shadow-sm' : 
+              alert.type === 'insight' ? 'border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50 dark:border-indigo-500/30 dark:from-slate-800/50 dark:to-indigo-500/10 shadow-sm' :
+              'border-success/30 bg-gradient-to-br from-white to-success/5 dark:from-slate-800/50 dark:to-success/10 shadow-sm'
             }`}
           >
             <div className="flex justify-between items-start mb-1">
