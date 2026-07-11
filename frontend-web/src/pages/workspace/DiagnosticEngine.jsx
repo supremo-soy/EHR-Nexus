@@ -363,7 +363,7 @@ export default function DiagnosticEngine() {
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{med}</span>
                         <button 
                           onClick={() => handleAddMed(med)}
-                          className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center"
+                          className="text-xs px-2.5 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary font-bold rounded-md transition-colors flex items-center"
                         >
                           Add to Orders <ChevronRight size={14} />
                         </button>
@@ -387,7 +387,7 @@ export default function DiagnosticEngine() {
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{lab}</span>
                         <button 
                           onClick={() => handleAddLab(lab)}
-                          className="text-xs text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center"
+                          className="text-xs px-2.5 py-1.5 bg-secondary/10 hover:bg-secondary/20 text-secondary font-bold rounded-md transition-colors flex items-center"
                         >
                           Order Test <ChevronRight size={14} />
                         </button>
@@ -402,7 +402,7 @@ export default function DiagnosticEngine() {
           </div>
         )) : (
           <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
-            <AlertCircle size={48} className="text-slate-300 dark:text-slate-600 mb-4" />
+            <AlertCircle size={48} className="text-slate-300 dark:text-slate-600 dark:text-slate-300 mb-4" />
             <p className="text-xl font-bold text-slate-700 dark:text-slate-200">No strong correlations found.</p>
             <p className="mt-2 text-slate-500 dark:text-slate-400">The AI engine did not detect any significant patterns or clinical alerts based on the provided history and findings.</p>
           </div>

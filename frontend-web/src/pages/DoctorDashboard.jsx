@@ -69,7 +69,7 @@ export default function DoctorDashboard() {
         <div className="flex gap-3">
           <button 
             onClick={handleFindPatient}
-            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm font-medium hover-lift"
+            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 transition-all shadow-sm font-medium hover-lift"
           >
             <Search size={18} />
             Find Patient
@@ -104,10 +104,10 @@ export default function DoctorDashboard() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} trend={data.stats.appointments.trend} trendValue={data.stats.appointments.trendValue} colorTheme="blue" />
-        <StatCard title="Pending Consultations" value={data.stats.consultations.value} icon={Clock} trend={data.stats.consultations.trend} trendValue={data.stats.consultations.trendValue} colorTheme="purple" />
-        <StatCard title="New Lab Results" value={data.stats.labResults.value} icon={FlaskConical} trend={data.stats.labResults.trend} trendValue={data.stats.labResults.trendValue} colorTheme="emerald" />
-        <StatCard title="Active Patients" value={data.stats.activePatients.value} icon={Users} trend={data.stats.activePatients.trend} trendValue={data.stats.activePatients.trendValue} colorTheme="amber" />
+        <StatCard title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} trend={data.stats.appointments.trend} trendValue={data.stats.appointments.trendValue} colorTheme="blue" onClick={() => navigate('/dashboard/appointments')} />
+        <StatCard title="Pending Consultations" value={data.stats.consultations.value} icon={Clock} trend={data.stats.consultations.trend} trendValue={data.stats.consultations.trendValue} colorTheme="purple" onClick={() => navigate('/dashboard/consultations')} />
+        <StatCard title="New Lab Results" value={data.stats.labResults.value} icon={FlaskConical} trend={data.stats.labResults.trend} trendValue={data.stats.labResults.trendValue} colorTheme="emerald" onClick={() => navigate('/dashboard/laboratories')} />
+        <StatCard title="Active Patients" value={data.stats.activePatients.value} icon={Users} trend={data.stats.activePatients.trend} trendValue={data.stats.activePatients.trendValue} colorTheme="amber" onClick={() => navigate('/dashboard/patients')} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

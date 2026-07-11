@@ -16,7 +16,7 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
     doctorId: '',
     date: '',
     time: '',
-    type: 'Routine Follow-up'
+    type: 'Walk-in'
   });
 
   useEffect(() => {
@@ -149,11 +149,8 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
             value={formData.type}
             onChange={(e) => setFormData({...formData, type: e.target.value})}
           >
-            <option value="Routine Follow-up">Routine Follow-up</option>
-            <option value="New Patient Visit">New Patient Visit</option>
-            <option value="Consultation">Consultation</option>
-            <option value="Telehealth">Telehealth</option>
-            <option value="Urgent Care">Urgent Care</option>
+            <option value="Walk-in">Walk-in</option>
+            <option value="Online">Online</option>
           </select>
         </div>
 

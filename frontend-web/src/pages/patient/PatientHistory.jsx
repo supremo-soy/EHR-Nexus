@@ -49,7 +49,7 @@ export default function PatientHistory() {
 
       {history.length === 0 ? (
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 p-12 text-center">
-          <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 mb-4" />
+          <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 dark:text-slate-400 mb-4" />
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">No Visits Found</h3>
           <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             We don't have any recorded visits for you yet.
@@ -65,7 +65,7 @@ export default function PatientHistory() {
               <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 overflow-hidden hover:border-primary/30 dark:hover:border-primary/50 transition-colors">
                 <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 flex flex-wrap justify-between items-center gap-4">
                   <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-bold">
-                    <Calendar size={16} className={index === 0 ? "text-primary" : "text-slate-400 dark:text-slate-500"} />
+                    <Calendar size={16} className={index === 0 ? "text-primary" : "text-slate-400 dark:text-slate-500 dark:text-slate-400"} />
                     {new Date(visit.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                   </div>
                   {visit.time && (
@@ -90,7 +90,7 @@ export default function PatientHistory() {
                   </div>
                   
                   <div className="text-slate-600 dark:text-slate-300 mt-3">
-                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Chief Complaint</h4>
+                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Chief Complaint</h4>
                     <p className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
                       {visit.subjective || 'No details recorded.'}
                     </p>

@@ -111,23 +111,23 @@ export default function WorkspaceFollowUp() {
         <div className="w-20 h-20 bg-success/10 text-success rounded-full flex items-center justify-center mx-auto mb-4">
           <Check size={40} strokeWidth={3} />
         </div>
-        <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Orders Finalized</h1>
-        <p className="text-slate-500 mt-2 text-lg">Schedule a follow-up appointment or complete the session.</p>
+        <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Orders Finalized</h1>
+        <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">Schedule a follow-up appointment or complete the session.</p>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 max-w-xl mx-auto">
-        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2 mb-6">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 max-w-xl mx-auto">
+        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-6">
           <CalendarIcon className="text-primary" size={24} />
           Schedule Follow-up
         </h2>
         
         <div className="space-y-4">
           <label className="block">
-            <span className="text-sm font-bold text-slate-700 block mb-2">Select Date Range</span>
+            <span className="text-sm font-bold text-slate-700 dark:text-slate-200 block mb-2">Select Date Range</span>
             <select 
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
             >
               <option value="">No Follow-up Required</option>
               <option value="1w">In 1 Week</option>
@@ -138,10 +138,10 @@ export default function WorkspaceFollowUp() {
           </label>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-100 flex gap-4">
+        <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-700/60 flex gap-4">
           <button 
             onClick={() => navigate(`/workspace/${patient.id}/orders`)}
-            className="px-6 py-3 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors font-bold w-1/3"
+            className="px-6 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 transition-colors font-bold w-1/3"
           >
             Go Back
           </button>

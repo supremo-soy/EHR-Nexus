@@ -39,7 +39,7 @@ export default function PatientOrders() {
     switch(priority?.toLowerCase()) {
       case 'urgent': return 'text-red-600 bg-red-50 border-red-200';
       case 'routine': return 'text-blue-600 bg-blue-50 border-blue-200';
-      default: return 'text-slate-600 bg-slate-50 border-slate-200';
+      default: return 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700';
     }
   };
 
@@ -84,7 +84,7 @@ export default function PatientOrders() {
 
       {orders.length === 0 ? (
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 p-12 text-center">
-          <FileSignature className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 mb-4" />
+          <FileSignature className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 dark:text-slate-400 mb-4" />
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">No Active Orders</h3>
           <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             You don't have any pending or completed orders.
@@ -114,7 +114,7 @@ export default function PatientOrders() {
               </div>
               <div className="p-5">
                 <div className="mb-4">
-                  <h4 className="text-sm font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider mb-2">Details</h4>
+                  <h4 className="text-sm font-bold text-slate-500 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Details</h4>
                   <p className="text-slate-800 dark:text-slate-200 font-medium">{order.details}</p>
                 </div>
                 

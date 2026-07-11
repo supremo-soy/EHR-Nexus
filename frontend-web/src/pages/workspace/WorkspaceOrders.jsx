@@ -1,13 +1,106 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Pill, Microscope, FileSignature, Plus, Trash2, ShieldAlert } from 'lucide-react';
+import { Pill, Microscope, FileSignature, Plus, Trash2, ShieldAlert, BrainCircuit } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
+import { FrontendAPI } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+
+const AiInsights = ({ patient, formData }) => {
+  const [correlations, setCorrelations] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchInsights = async () => {
+      try {
+        const history = []; 
+        const soapData = formData || {};
+        const response = await FrontendAPI.correlateDiagnostics(patient, history, soapData);
+        let finalCorrelations = [];
+        if (response.status === 'accepted' && response.taskId) {
+           for (let i = 0; i < 40; i++) {
+             await new Promise(r => setTimeout(r, 500));
+             if (!isMounted) return;
+             const task = await FrontendAPI.getTaskStatus(response.taskId);
+             if (task.status === 'SUCCESS') {
+               finalCorrelations = task.result || [];
+               break;
+             }
+             if (task.status === 'FAILED') break;
+           }
+        } else {
+          finalCorrelations = response.correlations || [];
+        }
+        if (isMounted) {
+          setCorrelations(finalCorrelations);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error(err);
+        if (isMounted) setLoading(false);
+      }
+    };
+    fetchInsights();
+    return () => { isMounted = false; };
+  }, [patient, formData]);
+
+  if (loading) {
+    return (
+      <div className="mt-8 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[150px] gap-3">
+        <BrainCircuit className="animate-pulse text-primary" size={32} /> 
+        <span className="text-slate-500 font-bold">Generating AI Insights...</span>
+      </div>
+    );
+  }
+
+  if (correlations.length === 0) {
+    return (
+      <div className="mt-8 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[150px]">
+        <span className="text-slate-500 text-sm">No significant AI correlations found for the current consultation.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-8 bg-gradient-to-r from-primary/5 to-indigo-500/5 rounded-2xl border border-primary/20 p-6">
+      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-4">
+        <BrainCircuit className="text-primary" size={24} />
+        AI Diagnosis / Correlation History
+      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {correlations.map((corr, idx) => (
+          <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700/60 shadow-sm text-sm transition-all hover:shadow-md">
+            <div className="flex justify-between items-center mb-2">
+              <span className="font-bold text-slate-800 dark:text-slate-100 text-base">{corr.condition}</span>
+              <span className={`text-xs px-2 py-1 rounded-full font-bold ${corr.confidence === 'High' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{corr.confidence}</span>
+            </div>
+            <p className="text-slate-600 dark:text-slate-300 mb-3">{corr.summary}</p>
+            {corr.recommendedMeds && corr.recommendedMeds.length > 0 && (
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                <strong className="flex items-center gap-1 mb-1 text-slate-700 dark:text-slate-200"><Pill size={12}/> Recommended Meds:</strong> 
+                {corr.recommendedMeds.join(', ')}
+              </div>
+            )}
+            {corr.recommendedLabs && corr.recommendedLabs.length > 0 && (
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                <strong className="flex items-center gap-1 mb-1 text-slate-700 dark:text-slate-200"><Microscope size={12}/> Recommended Labs:</strong> 
+                {corr.recommendedLabs.join(', ')}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 export default function WorkspaceOrders() {
-  const { patient, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs } = useOutletContext();
+  const { patient, formData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { currentUser } = useAuth();
+  const isDoctor = currentUser?.role === 'Doctor';
 
   // Modal Open/Close States
   const [isMedModalOpen, setIsMedModalOpen] = useState(false);
@@ -105,8 +198,8 @@ export default function WorkspaceOrders() {
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Clinical Orders</h1>
-          <p className="text-slate-500 mt-1">Review and finalize prescriptions and laboratory requests.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Clinical Orders</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Review and finalize prescriptions and laboratory requests.</p>
         </div>
         <button 
           onClick={handleComplete}
@@ -119,9 +212,9 @@ export default function WorkspaceOrders() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Medications */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col">
-          <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col">
+          <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 flex justify-between items-center">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Pill className="text-primary" size={24} />
               Prescriptions
             </h2>
@@ -151,10 +244,10 @@ export default function WorkspaceOrders() {
             ) : (
               <ul className="space-y-4">
                 {ordersMeds.map(med => (
-                  <li key={med.id} className="flex justify-between items-start p-4 rounded-xl border border-slate-100 bg-slate-50 group hover:border-primary/30 transition-colors">
+                  <li key={med.id} className="flex justify-between items-start p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 group hover:border-primary/30 transition-colors">
                     <div>
-                      <h4 className="font-bold text-slate-800 text-lg">{med.name} <span className="text-slate-500 text-base font-normal">{med.dosage}</span></h4>
-                      <p className="text-sm text-slate-600 mt-1">Sig: {med.frequency} for {med.duration}</p>
+                      <h4 className="font-bold text-slate-800 dark:text-slate-100 text-lg">{med.name} <span className="text-slate-500 dark:text-slate-400 text-base font-normal">{med.dosage}</span></h4>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Sig: {med.frequency} for {med.duration}</p>
                     </div>
                     <button 
                       onClick={() => removeMed(med.id)}
@@ -170,9 +263,9 @@ export default function WorkspaceOrders() {
         </div>
 
         {/* Labs */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col">
-          <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col">
+          <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 flex justify-between items-center">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Microscope className="text-purple-600" size={24} />
               Laboratory Requests
             </h2>
@@ -190,12 +283,12 @@ export default function WorkspaceOrders() {
             ) : (
               <ul className="space-y-4">
                 {ordersLabs.map(lab => (
-                  <li key={lab.id} className="flex justify-between items-center p-4 rounded-xl border border-slate-100 bg-slate-50 group hover:border-purple-300 transition-colors">
+                  <li key={lab.id} className="flex justify-between items-center p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 group hover:border-purple-300 transition-colors">
                     <div>
-                      <h4 className="font-bold text-slate-800">{lab.name}</h4>
+                      <h4 className="font-bold text-slate-800 dark:text-slate-100">{lab.name}</h4>
                       <div className="flex gap-2 mt-2">
                         <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                          lab.priority === 'Stat' ? 'bg-danger/10 text-danger' : 'bg-slate-200 text-slate-600'
+                          lab.priority === 'Stat' ? 'bg-danger/10 text-danger' : 'bg-slate-200 text-slate-600 dark:text-slate-300'
                         }`}>
                           {lab.priority}
                         </span>
@@ -215,37 +308,39 @@ export default function WorkspaceOrders() {
         </div>
       </div>
 
+      {isDoctor && <AiInsights patient={patient} formData={formData} />}
+
       {/* Medication Order Modal */}
       <Modal isOpen={isMedModalOpen} onClose={() => setIsMedModalOpen(false)} title="Add Prescription Order" width="max-w-md">
         <form onSubmit={handleSaveMedication} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Medication Name</label>
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Medication Name</label>
             <input 
               type="text" 
               value={medName} 
               onChange={(e) => setMedName(e.target.value)} 
               placeholder="e.g. Amoxicillin, Lisinopril" 
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Dosage / Strength</label>
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Dosage / Strength</label>
             <input 
               type="text" 
               value={medDosage} 
               onChange={(e) => setMedDosage(e.target.value)} 
               placeholder="e.g. 500mg, 10ml" 
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Frequency</label>
+              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Frequency</label>
               <select 
                 value={medFrequency} 
                 onChange={(e) => setMedFrequency(e.target.value)} 
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 <option value="Once daily">Once daily</option>
                 <option value="Twice daily">Twice daily</option>
@@ -258,11 +353,11 @@ export default function WorkspaceOrders() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Duration</label>
+              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Duration</label>
               <select 
                 value={medDuration} 
                 onChange={(e) => setMedDuration(e.target.value)} 
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 <option value="5 days">5 days</option>
                 <option value="7 days">7 days</option>
@@ -275,11 +370,11 @@ export default function WorkspaceOrders() {
               </select>
             </div>
           </div>
-          <div className="pt-4 border-t border-slate-100 flex gap-3">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-700/60 flex gap-3">
             <button 
               type="button" 
               onClick={() => setIsMedModalOpen(false)}
-              className="w-1/2 py-2.5 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
+              className="w-1/2 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 transition-colors"
             >
               Cancel
             </button>
@@ -297,32 +392,32 @@ export default function WorkspaceOrders() {
       <Modal isOpen={isLabModalOpen} onClose={() => setIsLabModalOpen(false)} title="Order Laboratory Request" width="max-w-md">
         <form onSubmit={handleSaveLab} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Laboratory Test Name</label>
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Laboratory Test Name</label>
             <input 
               type="text" 
               value={labName} 
               onChange={(e) => setLabName(e.target.value)} 
               placeholder="e.g. CBC, Lipid Panel, HbA1c" 
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Priority</label>
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Priority</label>
             <select 
               value={labPriority} 
               onChange={(e) => setLabPriority(e.target.value)} 
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               <option value="Routine">Routine</option>
               <option value="Stat">Stat (Urgent)</option>
             </select>
           </div>
-          <div className="pt-4 border-t border-slate-100 flex gap-3">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-700/60 flex gap-3">
             <button 
               type="button" 
               onClick={() => setIsLabModalOpen(false)}
-              className="w-1/2 py-2.5 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
+              className="w-1/2 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 transition-colors"
             >
               Cancel
             </button>

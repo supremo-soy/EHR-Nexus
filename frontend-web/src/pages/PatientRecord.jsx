@@ -71,8 +71,8 @@ export default function PatientRecord() {
       <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
         <div className="flex justify-between items-end mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Patient Directory</h1>
-            <p className="text-slate-500 mt-1">Manage all registered patients across your practice.</p>
+            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Patient Directory</h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-1">Manage all registered patients across your practice.</p>
           </div>
           <button 
             onClick={() => setIsNewPatientOpen(true)}
@@ -83,8 +83,8 @@ export default function PatientRecord() {
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row gap-4 justify-between items-center">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+          <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex flex-col md:flex-row gap-4 justify-between items-center">
             <div className="relative w-full md:w-96">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
               <input 
@@ -92,13 +92,13 @@ export default function PatientRecord() {
                 placeholder="Search by patient name or ID..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/50 outline-none transition-all text-sm"
+                className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/50 outline-none transition-all text-sm"
               />
             </div>
             <div className="relative">
               <button 
                 onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors font-medium text-sm w-full md:w-auto justify-center shadow-sm"
+                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 transition-colors font-medium text-sm w-full md:w-auto justify-center shadow-sm"
               >
                 <Filter size={16} />
                 Filter List
@@ -108,13 +108,13 @@ export default function PatientRecord() {
               </button>
               
               {isFilterMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-100 p-4 z-10 animate-in fade-in slide-in-from-top-2">
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-100 dark:border-slate-700/60 p-4 z-10 animate-in fade-in slide-in-from-top-2">
                   <div className="mb-4">
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Status</label>
+                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Status</label>
                     <select 
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-sm outline-none"
+                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
                     >
                       <option value="All">All Statuses</option>
                       <option value="Active">Active</option>
@@ -122,21 +122,21 @@ export default function PatientRecord() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Gender</label>
+                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Gender</label>
                     <select 
                       value={genderFilter}
                       onChange={(e) => setGenderFilter(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-sm outline-none"
+                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
                     >
                       <option value="All">All Genders</option>
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                     </select>
                   </div>
-                  <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end">
+                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex justify-end">
                     <button 
                       onClick={() => { setStatusFilter('All'); setGenderFilter('All'); }}
-                      className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                      className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100"
                     >
                       Clear Filters
                     </button>
@@ -149,15 +149,15 @@ export default function PatientRecord() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
-                <tr className="bg-white border-b border-slate-100 text-slate-500 text-xs uppercase tracking-wider">
-                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 transition-colors" onClick={() => handleSort('name')}>
+                <tr className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
+                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50 transition-colors" onClick={() => handleSort('name')}>
                     <div className="flex items-center gap-1">Patient Name {sortField === 'name' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                   </th>
                   <th className="p-4 font-bold">Contact</th>
-                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 transition-colors" onClick={() => handleSort('age')}>
+                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50 transition-colors" onClick={() => handleSort('age')}>
                     <div className="flex items-center gap-1">Age / Gender {sortField === 'age' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                   </th>
-                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 transition-colors" onClick={() => handleSort('lastVisit')}>
+                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50 transition-colors" onClick={() => handleSort('lastVisit')}>
                     <div className="flex items-center gap-1">Last Visit {sortField === 'lastVisit' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                   </th>
                   <th className="p-4 font-bold">Status</th>
@@ -195,7 +195,7 @@ export default function PatientRecord() {
                               : `${String(patient.firstName || '')[0] || ''}${String(patient.lastName || '')[0] || ''}`}
                           </div>
                           <div>
-                            <span className="font-bold text-slate-800 block">
+                            <span className="font-bold text-slate-800 dark:text-slate-100 block">
                               {typeof patient.name === 'string' && patient.name.trim() !== '' ? patient.name : `${patient.firstName || ''} ${patient.lastName || ''}`.trim()}
                             </span>
                             <div className="flex gap-1 mt-1">
@@ -212,19 +212,19 @@ export default function PatientRecord() {
                           </div>
                         </div>
                       </td>
-                      <td className="p-4 text-slate-600 font-medium text-sm">
+                      <td className="p-4 text-slate-600 dark:text-slate-300 font-medium text-sm">
                         <div className="flex items-center gap-1.5">
                           <Phone size={14} className="text-slate-400" />
                           {patient.contactNumber || 'N/A'}
                         </div>
                       </td>
-                      <td className="p-4 text-slate-600 text-sm">{patient.age || 'N/A'} yrs • {patient.gender || 'N/A'}</td>
-                      <td className="p-4 text-slate-600 text-sm">{patient.lastVisit || 'New Patient'}</td>
+                      <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.age || 'N/A'} yrs • {patient.gender || 'N/A'}</td>
+                      <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.lastVisit || 'New Patient'}</td>
                       <td className="p-4">
                         <span className={`px-2.5 py-1 rounded-md text-xs font-bold w-max block ${
                           patient.status === 'Active' ? 'bg-success/10 text-success' : 
                           patient.status === 'Critical' ? 'bg-danger/10 text-danger' : 
-                          'bg-slate-100 text-slate-500'
+                          'bg-slate-100 text-slate-500 dark:text-slate-400'
                         }`}>
                           {patient.status || 'Active'}
                         </span>
@@ -233,7 +233,7 @@ export default function PatientRecord() {
                         <div className="flex justify-end gap-2">
                           <button 
                             onClick={() => setSelectedPatientRecord(patient)}
-                            className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                            className="p-2 text-slate-400 hover:text-slate-800 dark:text-slate-100 hover:bg-slate-100 rounded-lg transition-colors"
                             title="View Full Record"
                           >
                             <FileText size={18} />

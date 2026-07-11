@@ -76,8 +76,8 @@ export default function WorkspaceOverview() {
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-5xl mx-auto">
       <div className="flex justify-between items-end mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Patient Overview</h1>
-          <p className="text-slate-500 mt-1">Review clinical history before beginning the consultation.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Patient Overview</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Review clinical history before beginning the consultation.</p>
         </div>
         <button 
           onClick={() => navigate(`/workspace/${patient.id}/consultation`)}
@@ -91,12 +91,12 @@ export default function WorkspaceOverview() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column: Timeline */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2 mb-2">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 p-6">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-2">
               <Calendar className="text-secondary" size={24} />
               Clinical History
             </h2>
-            <PatientTimeline events={timelineEvents} />
+            <PatientTimeline events={timelineEvents} patient={patient} />
           </div>
           
           <VitalsChart vitalsHistory={parseVitalsFromConsultations(consultations)} />
@@ -111,12 +111,12 @@ export default function WorkspaceOverview() {
             </h3>
             <ul className="space-y-3">
               {patient.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' ? patient.allergies.map((allergy, idx) => (
-                <li key={idx} className="flex gap-2 text-sm text-slate-700 bg-white p-3 rounded-lg border border-danger/10 shadow-sm">
+                <li key={idx} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 p-3 rounded-lg border border-danger/10 shadow-sm">
                   <span className="font-bold text-danger">•</span>
                   Allergic to {allergy}
                 </li>
               )) : (
-                <li className="flex gap-2 text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                <li className="flex gap-2 text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60 shadow-sm">
                   <span className="font-bold text-success">•</span>
                   No known allergies or active warnings
                 </li>

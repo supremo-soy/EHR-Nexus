@@ -61,8 +61,8 @@ export default function SecretaryDashboard() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Secretary Overview</h1>
-          <p className="text-slate-500 mt-1">Manage today's clinic flow and administrative tasks.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Secretary Overview</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Manage today's clinic flow and administrative tasks.</p>
         </div>
       </div>
 
@@ -74,9 +74,9 @@ export default function SecretaryDashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Calendar className="text-teal-600" size={20} />
               Upcoming Scheduled
             </h2>
@@ -84,13 +84,13 @@ export default function SecretaryDashboard() {
           </div>
           <div className="space-y-4">
             {upcoming.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-4">No upcoming appointments.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">No upcoming appointments.</p>
             ) : (
               upcoming.map((appt, i) => (
-                <div key={i} className="p-4 bg-slate-50 rounded-xl border border-slate-100 flex justify-between items-center">
+                <div key={i} className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/60 flex justify-between items-center">
                   <div>
-                    <span className="text-sm font-bold text-slate-800">{appt.patientName || appt.patient || 'Unknown Patient'}</span>
-                    <p className="text-xs text-slate-500 mt-1">{appt.doctor || 'Any Doctor'} • {appt.time || 'Time TBD'}</p>
+                    <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{appt.patientName || appt.patient || 'Unknown Patient'}</span>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{appt.doctor || 'Any Doctor'} • {appt.time || 'Time TBD'}</p>
                   </div>
                   <span className="text-xs font-bold text-teal-700 bg-teal-100 px-2 py-1 rounded">Scheduled</span>
                 </div>
@@ -99,9 +99,9 @@ export default function SecretaryDashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <FileCheck className="text-teal-600" size={20} />
               Action Required: Records
             </h2>
@@ -109,13 +109,13 @@ export default function SecretaryDashboard() {
           </div>
           <div className="space-y-3">
             {pendingRequests.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-4">No pending requests.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">No pending requests.</p>
             ) : (
               pendingRequests.map(req => (
-              <div key={req.id} className="flex gap-4 items-center justify-between p-3 hover:bg-slate-50 rounded-lg transition-colors border border-transparent hover:border-slate-100">
+              <div key={req.id} className="flex gap-4 items-center justify-between p-3 hover:bg-slate-50 dark:bg-slate-800/50 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:border-slate-700/60">
                 <div>
-                  <p className="text-sm font-bold text-slate-800">{req.patient}</p>
-                  <p className="text-xs text-slate-500">{req.type} • {req.id}</p>
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{req.patient}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{req.type} • {req.id}</p>
                 </div>
                 <button className="px-3 py-1.5 bg-teal-50 text-teal-700 rounded-md text-xs font-bold hover:bg-teal-100 transition-colors">Process</button>
               </div>

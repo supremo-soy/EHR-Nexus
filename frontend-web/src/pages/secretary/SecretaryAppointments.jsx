@@ -49,13 +49,13 @@ export default function SecretaryAppointments() {
     });
 
     return (
-      <div className="flex flex-col flex-1 h-full bg-white">
-        <div className="grid grid-cols-7 border-b border-slate-100 bg-white">
+      <div className="flex flex-col flex-1 h-full bg-white dark:bg-slate-800">
+        <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-700/60 bg-white dark:bg-slate-800">
           {weekDays.map((day, i) => (
-            <div key={i} className="py-3 text-center border-r border-slate-100 last:border-0">
+            <div key={i} className="py-3 text-center border-r border-slate-100 dark:border-slate-700/60 last:border-0">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">{daysOfWeek[i]}</span>
               <span className={`text-sm font-bold mt-1 inline-flex w-7 h-7 items-center justify-center rounded-full ${
-                day.toDateString() === new Date().toDateString() ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-700'
+                day.toDateString() === new Date().toDateString() ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-200'
               }`}>{day.getDate()}</span>
             </div>
           ))}
@@ -65,12 +65,12 @@ export default function SecretaryAppointments() {
             const dateStr = day.toISOString().split('T')[0];
             const dayAppointments = allAppointments.filter(a => a.date === dateStr);
             return (
-              <div key={i} className="border-r border-slate-100 last:border-0 p-2 bg-white flex flex-col gap-2 overflow-y-auto max-h-[450px]">
+              <div key={i} className="border-r border-slate-100 dark:border-slate-700/60 last:border-0 p-2 bg-white dark:bg-slate-800 flex flex-col gap-2 overflow-y-auto max-h-[450px]">
                 {dayAppointments.map(app => (
-                  <div key={app.id} className="p-2 rounded-lg border text-xs bg-white hover:shadow-sm transition-all border-slate-200">
-                    <div className="font-bold text-slate-800 truncate">{app.patientName || app.patient}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">{app.time}</div>
-                    <div className="text-[9px] font-semibold mt-1 px-1.5 py-0.5 rounded bg-slate-50 w-max border">{app.type}</div>
+                  <div key={app.id} className="p-2 rounded-lg border text-xs bg-white dark:bg-slate-800 hover:shadow-sm transition-all border-slate-200 dark:border-slate-700">
+                    <div className="font-bold text-slate-800 dark:text-slate-100 truncate">{app.patientName || app.patient}</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{app.time}</div>
+                    <div className="text-[9px] font-semibold mt-1 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/50 w-max border">{app.type}</div>
                     <div className="mt-1">
                       <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
                         app.status === 'confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
@@ -131,8 +131,8 @@ export default function SecretaryAppointments() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Appointment Management</h1>
-          <p className="text-slate-500 mt-1">Review requests, schedule patients, and manage calendars.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Appointment Management</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Review requests, schedule patients, and manage calendars.</p>
         </div>
         <div className="flex gap-3">
           <button 
@@ -144,7 +144,7 @@ export default function SecretaryAppointments() {
           {view === 'list' && (
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-              <input type="text" placeholder="Filter..." className="pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" />
+              <input type="text" placeholder="Filter..." className="pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" />
             </div>
           )}
           <button 
@@ -157,24 +157,24 @@ export default function SecretaryAppointments() {
       </div>
 
       {view === 'list' ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-          <div className="p-6 border-b border-slate-100 bg-slate-50">
-            <h2 className="text-lg font-bold text-slate-800">Pending Requests</h2>
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 overflow-hidden">
+          <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Pending Requests</h2>
           </div>
           <div className="divide-y divide-slate-100">
             {pendingRequests.length === 0 && (
-              <div className="p-8 text-center text-slate-500">All caught up! No pending requests.</div>
+              <div className="p-8 text-center text-slate-500 dark:text-slate-400">All caught up! No pending requests.</div>
             )}
             {pendingRequests.map((req) => (
-              <div key={req.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 transition-colors">
+              <div key={req.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 dark:bg-slate-800/50 transition-colors">
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 rounded-xl bg-teal-50 flex items-center justify-center text-teal-600 flex-shrink-0">
                     <Clock size={24} />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-800">{req.patientName || req.patient}</h3>
-                    <p className="text-sm text-slate-500">Requested: {req.doctor || 'Any Available'} • {req.type}</p>
-                    <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600">
+                    <h3 className="font-bold text-slate-800 dark:text-slate-100">{req.patientName || req.patient}</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">Requested: {req.doctor || 'Any Available'} • {req.type}</p>
+                    <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
                       <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400" /> {req.date}</span>
                       <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400" /> Prefers {req.time}</span>
                     </div>
@@ -189,7 +189,7 @@ export default function SecretaryAppointments() {
                   </button>
                   <button 
                     onClick={() => handleDecline(req.id)}
-                    className="px-4 py-2 bg-white border border-slate-200 text-slate-600 text-sm font-bold rounded-lg hover:bg-slate-50 transition-colors flex items-center gap-2"
+                    className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold rounded-lg hover:bg-slate-50 dark:bg-slate-800/50 transition-colors flex items-center gap-2"
                   >
                     <XCircle size={16} /> Decline
                   </button>
@@ -198,22 +198,22 @@ export default function SecretaryAppointments() {
             ))}
           </div>
           
-          <div className="p-6 border-y border-slate-100 bg-slate-50 mt-8">
-            <h2 className="text-lg font-bold text-slate-800">Scheduled Appointments</h2>
+          <div className="p-6 border-y border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 mt-8">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Scheduled Appointments</h2>
           </div>
           <div className="divide-y divide-slate-100">
             {scheduledAppointments.length === 0 && (
-              <div className="p-8 text-center text-slate-500">No scheduled appointments.</div>
+              <div className="p-8 text-center text-slate-500 dark:text-slate-400">No scheduled appointments.</div>
             )}
             {scheduledAppointments.map((app) => (
-              <div key={app.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 transition-colors border-l-4 border-emerald-500">
+              <div key={app.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 dark:bg-slate-800/50 transition-colors border-l-4 border-emerald-500">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 flex-shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 dark:text-slate-300 flex-shrink-0">
                     <CalendarIcon size={24} />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-800">{app.patientName || app.patient}</h3>
-                    <p className="text-sm text-slate-500">With: {app.doctorName || app.doctor} • {app.type}</p>
+                    <h3 className="font-bold text-slate-800 dark:text-slate-100">{app.patientName || app.patient}</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">With: {app.doctorName || app.doctor} • {app.type}</p>
                     <div className="flex items-center gap-4 mt-2 text-sm font-bold text-emerald-600">
                       <span className="flex items-center gap-1.5"><CalendarIcon size={14} /> {app.date}</span>
                       <span className="flex items-center gap-1.5"><Clock size={14} /> {app.time}</span>
@@ -229,33 +229,33 @@ export default function SecretaryAppointments() {
 
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-4">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-4">
               {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               <div className="flex bg-slate-200 rounded-lg p-0.5 text-xs shadow-inner">
-                <button onClick={() => setCalendarView('monthly')} className={`px-3 py-1 rounded font-bold transition-all ${calendarView === 'monthly' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}>Monthly</button>
-                <button onClick={() => setCalendarView('weekly')} className={`px-3 py-1 rounded font-bold transition-all ${calendarView === 'weekly' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}>Weekly</button>
+                <button onClick={() => setCalendarView('monthly')} className={`px-3 py-1 rounded font-bold transition-all ${calendarView === 'monthly' ? 'bg-white dark:bg-slate-800 text-teal-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}>Monthly</button>
+                <button onClick={() => setCalendarView('weekly')} className={`px-3 py-1 rounded font-bold transition-all ${calendarView === 'weekly' ? 'bg-white dark:bg-slate-800 text-teal-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}>Weekly</button>
               </div>
             </h2>
             <div className="flex gap-2">
-              <button onClick={handlePrevMonth} className="p-2 text-slate-500 hover:bg-slate-200 rounded-lg transition-colors"><ChevronLeft size={20} /></button>
-              <button onClick={handleToday} className="px-4 py-2 text-sm font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">Today</button>
-              <button onClick={handleNextMonth} className="p-2 text-slate-500 hover:bg-slate-200 rounded-lg transition-colors"><ChevronRight size={20} /></button>
+              <button onClick={handlePrevMonth} className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-200 rounded-lg transition-colors"><ChevronLeft size={20} /></button>
+              <button onClick={handleToday} className="px-4 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:bg-slate-800/50 rounded-lg transition-colors">Today</button>
+              <button onClick={handleNextMonth} className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-200 rounded-lg transition-colors"><ChevronRight size={20} /></button>
             </div>
           </div>
           {calendarView === 'weekly' ? renderWeeklyView() : (
             <>
-              <div className="grid grid-cols-7 border-b border-slate-100 bg-white">
+              <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-700/60 bg-white dark:bg-slate-800">
                 {daysOfWeek.map(day => (
-                  <div key={day} className="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-wider border-r border-slate-100 last:border-0">
+                  <div key={day} className="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-wider border-r border-slate-100 dark:border-slate-700/60 last:border-0">
                     {day}
                   </div>
                 ))}
               </div>
               <div className="grid grid-cols-7 flex-1 min-h-[500px] bg-slate-50/50">
                 {emptyStart.map((_, i) => (
-                  <div key={`empty-start-${i}`} className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
+                  <div key={`empty-start-${i}`} className="border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
                 ))}
                 
                 {calendarDays.map((day) => {
@@ -266,9 +266,9 @@ export default function SecretaryAppointments() {
                   const isToday = day === realToday.getDate() && month === realToday.getMonth() && year === realToday.getFullYear();
                   
                   return (
-                    <div key={day} className={`border-r border-b border-slate-100 p-2 min-h-[100px] transition-colors hover:bg-slate-50 cursor-pointer ${isToday ? 'bg-teal-50/30' : 'bg-white'}`}>
+                    <div key={day} className={`border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] transition-colors hover:bg-slate-50 dark:bg-slate-800/50 cursor-pointer ${isToday ? 'bg-teal-50/30' : 'bg-white dark:bg-slate-800'}`}>
                       <div className="flex justify-between items-start">
-                        <span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-700'}`}>
+                        <span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-200'}`}>
                           {day}
                         </span>
                       </div>
@@ -283,7 +283,7 @@ export default function SecretaryAppointments() {
                             </div>
                           ))}
                           {dayAppointments.length > 3 && (
-                            <div className="text-xs text-center text-slate-500 font-medium">
+                            <div className="text-xs text-center text-slate-500 dark:text-slate-400 font-medium">
                               +{dayAppointments.length - 3} more
                             </div>
                           )}
@@ -294,7 +294,7 @@ export default function SecretaryAppointments() {
                 })}
                 
                 {emptyEnd.map((_, i) => (
-                  <div key={`empty-end-${i}`} className="border-r border-b border-slate-100 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
+                  <div key={`empty-end-${i}`} className="border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
                 ))}
               </div>
             </>

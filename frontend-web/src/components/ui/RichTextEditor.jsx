@@ -21,7 +21,7 @@ export default function RichTextEditor({ content, onChange, placeholder, onSugge
     },
     editorProps: {
       attributes: {
-        class: 'prose dark:prose-invert max-w-none focus:outline-none min-h-[150px] p-4 text-sm text-slate-700 dark:text-slate-300',
+        class: 'prose dark:prose-invert max-w-none focus:outline-none min-h-[300px] p-4 text-sm text-slate-700 dark:text-slate-300',
       },
     },
   });
