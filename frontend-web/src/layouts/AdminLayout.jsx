@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../hooks/useNotifications';
 import { 
   LayoutDashboard, 
   Users, 
@@ -11,7 +12,9 @@ import {
   Server, 
   ShieldAlert,
   Moon,
-  Sun
+  Sun,
+  Bell,
+  X
 } from 'lucide-react';
 
 const navItems = [
@@ -25,6 +28,8 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const { currentUser, logout } = useAuth();
+  const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
   // Dark mode state
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -126,6 +131,20 @@ export default function AdminLayout() {
             >
               {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
             </button>
+            
+            <button 
+              onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+              className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-750 relative"
+              title="Notifications"
+            >
+              <Bell size={24} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full ring-2 ring-white dark:ring-slate-800 text-[10px] text-white flex items-center justify-center font-bold">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
             <div className="flex items-center gap-3 border-l dark:border-slate-700 pl-6">
               <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-slate-750 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold">
                 SA
@@ -140,6 +159,37 @@ export default function AdminLayout() {
 
         <main className="flex-1 overflow-y-auto p-8 relative">
           <Outlet />
+          
+          {/* Notifications Dropdown */}
+          {isNotificationsOpen && (
+            <div className="absolute top-4 right-8 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700/60 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
+              <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+                <h3 className="font-bold text-slate-800 dark:text-slate-100">System Notifications</h3>
+                <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={16}/></button>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-96 overflow-y-auto">
+                {notifications.length > 0 ? (
+                  notifications.map((n) => (
+                    <div 
+                      key={n.id} 
+                      onClick={() => markAsRead(n.id)}
+                      className={`p-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors cursor-pointer border-l-4 ${
+                        n.read ? 'border-l-transparent opacity-60' : 'border-l-blue-500 font-semibold'
+                      }`}
+                    >
+                      <p className="text-sm text-slate-800 dark:text-slate-100">{n.title}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{n.message}</p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-8 text-center text-slate-400 text-sm">No new notifications</div>
+                )}
+              </div>
+              <div className="p-3 border-t border-slate-100 dark:border-slate-700/60 text-center">
+                <button onClick={markAllRead} className="text-sm text-blue-500 font-bold hover:text-blue-600">Mark all as read</button>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     </div>
