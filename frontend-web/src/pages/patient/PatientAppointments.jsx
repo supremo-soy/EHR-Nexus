@@ -46,6 +46,8 @@ export default function PatientAppointments() {
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [formData, setFormData] = useState({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rescheduleApt, setRescheduleApt] = useState(null);
+  const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
 
   const handleRequestSubmit = async (e) => {
     e.preventDefault();
@@ -82,13 +84,82 @@ export default function PatientAppointments() {
     }
   };
 
-  const handleCancel = async (id) => {
+  const handleCancel = async (apt) => {
+    const appointmentDate = new Date(apt.date);
+    const today = new Date();
+    appointmentDate.setHours(0,0,0,0);
+    today.setHours(0,0,0,0);
+    
+    const diffTime = appointmentDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 3) {
+      addToast('Cancellations are only allowed up to 3 days before the appointment.', 'error');
+      return;
+    }
+
     try {
-      await FrontendAPI.updateAppointment(id, { status: 'cancelled' });
+      await FrontendAPI.updateAppointment(apt.id, { status: 'cancelled' });
       addToast('Appointment cancelled.', 'info');
       fetchAppointments();
     } catch (err) {
       addToast('Failed to cancel appointment.', 'error');
+    }
+  };
+
+  const handleRescheduleClick = (apt) => {
+    const appointmentDate = new Date(apt.date);
+    const today = new Date();
+    appointmentDate.setHours(0,0,0,0);
+    today.setHours(0,0,0,0);
+    
+    const diffTime = appointmentDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 3) {
+      addToast('Rescheduling is only allowed up to 3 days before the appointment.', 'error');
+      return;
+    }
+
+    setRescheduleApt(apt);
+    let dateVal = '';
+    try {
+      const parsedDate = new Date(apt.date);
+      if (!isNaN(parsedDate.getTime())) {
+        dateVal = parsedDate.toISOString().split('T')[0];
+      }
+    } catch(e) {}
+    
+    setRescheduleData({
+      date: dateVal,
+      time: apt.time || ''
+    });
+  };
+
+  const handleRescheduleSubmit = async (e) => {
+    e.preventDefault();
+    if (!rescheduleData.date || !rescheduleData.time) {
+      addToast('Please fill out all fields.', 'error');
+      return;
+    }
+
+    const formattedDate = new Date(rescheduleData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' });
+
+    try {
+      setIsSubmitting(true);
+      await FrontendAPI.updateAppointment(rescheduleApt.id, {
+        date: formattedDate,
+        time: rescheduleData.time,
+        status: 'pending'
+      });
+      addToast('Reschedule request submitted successfully. Pending approval.', 'success');
+      setRescheduleApt(null);
+      fetchAppointments();
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to submit reschedule request.', 'error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
   return (
@@ -132,17 +203,26 @@ export default function PatientAppointments() {
               </div>
               <div className="flex flex-col items-end gap-3">
                 <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                  apt.status === 'Confirmed' 
+                  apt.status && (apt.status.toLowerCase() === 'confirmed' || apt.status.toLowerCase() === 'approved')
                     ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400' 
+                    : apt.status && apt.status.toLowerCase() === 'completed'
+                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
+                    : apt.status && apt.status.toLowerCase() === 'cancelled'
+                    ? 'bg-slate-100 text-slate-700 dark:bg-slate-900/50 dark:text-slate-400'
                     : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
                 }`}>
-                  {apt.status === 'Confirmed' ? <CheckCircle size={14} /> : <Clock size={14} />}
-                  {apt.status}
+                  {apt.status && (apt.status.toLowerCase() === 'confirmed' || apt.status.toLowerCase() === 'approved') && <CheckCircle size={14} />}
+                  {apt.status && apt.status.toLowerCase() === 'completed' && <CheckCircle size={14} />}
+                  {apt.status && apt.status.toLowerCase() === 'cancelled' && <XCircle size={14} />}
+                  {apt.status && apt.status.toLowerCase() === 'pending' && <Clock size={14} />}
+                  {apt.status || 'Pending'}
                 </span>
-                <div className="flex gap-2">
-                  <button className="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">Reschedule</button>
-                  <button onClick={() => handleCancel(apt.id)} className="px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors">Cancel</button>
-                </div>
+                {apt.status && apt.status.toLowerCase() !== 'completed' && apt.status.toLowerCase() !== 'cancelled' && (
+                  <div className="flex gap-2">
+                    <button onClick={() => handleRescheduleClick(apt)} className="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">Reschedule</button>
+                    <button onClick={() => handleCancel(apt)} className="px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors">Cancel</button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -232,6 +312,52 @@ export default function PatientAppointments() {
             </button>
             <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               {isSubmitting ? 'Requesting...' : 'Request Appointment'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reschedule Modal */}
+      <Modal isOpen={rescheduleApt !== null} onClose={() => setRescheduleApt(null)} title="Reschedule Appointment" width="max-w-md">
+        <form onSubmit={handleRescheduleSubmit} className="p-6 space-y-4">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Rescheduling appointment with <strong className="text-slate-800 dark:text-slate-200">{rescheduleApt?.doctor}</strong>.
+          </p>
+          <div>
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">New Date</label>
+            <input 
+              type="date"
+              value={rescheduleData.date}
+              onChange={(e) => setRescheduleData({...rescheduleData, date: e.target.value})}
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">New Time</label>
+            <select 
+              value={rescheduleData.time}
+              onChange={(e) => setRescheduleData({...rescheduleData, time: e.target.value})}
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+              required
+            >
+              <option value="">Choose a time slot...</option>
+              <option value="09:00 AM">09:00 AM</option>
+              <option value="10:00 AM">10:00 AM</option>
+              <option value="11:00 AM">11:00 AM</option>
+              <option value="01:00 PM">01:00 PM</option>
+              <option value="02:00 PM">02:00 PM</option>
+              <option value="03:00 PM">03:00 PM</option>
+              <option value="04:00 PM">04:00 PM</option>
+            </select>
+          </div>
+          
+          <div className="pt-4 flex justify-end gap-3">
+            <button type="button" onClick={() => setRescheduleApt(null)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50">
+              {isSubmitting ? 'Submitting...' : 'Submit Request'}
             </button>
           </div>
         </form>
