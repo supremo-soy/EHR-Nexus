@@ -186,6 +186,40 @@ export const FrontendAPI = {
     }
   },
 
+  getDoctorConsultations: async (startDate, endDate) => {
+    try {
+      const headers = await getAuthHeaders();
+      let url = `${BASE_URL}/consultations/history`;
+      const params = new URLSearchParams();
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      if (params.toString()) url += `?${params.toString()}`;
+      
+      const response = await fetch(url, { headers });
+      if (!response.ok) throw new Error('Failed to fetch doctor consultations');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  updateConsultation: async (consultationId, updateData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/consultations/${consultationId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(updateData)
+      });
+      if (!response.ok) throw new Error('Failed to update consultation');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   createConsultation: async (consultationData) => {
     try {
       const headers = await getAuthHeaders();

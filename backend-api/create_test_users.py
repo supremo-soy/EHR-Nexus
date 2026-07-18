@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Initialize Firebase
-cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'ehr-nexus-firebase-adminsdk-fbsvc-3e14345175.json')
+cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'firebase-adminsdk.json')
 cred = credentials.Certificate(cred_path)
 firebase_admin.initialize_app(cred)
 

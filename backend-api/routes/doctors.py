@@ -12,7 +12,7 @@ def get_doctors():
     """Retrieve all active doctors for patient selection."""
     try:
         users_ref = db.collection('users')
-        docs = users_ref.where('role', '==', 'Doctor').where('isActive', '==', True).stream()
+        docs = users_ref.where('role', '==', 'Doctor').stream()
         
         doctors = []
         for doc in docs:

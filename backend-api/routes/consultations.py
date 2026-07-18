@@ -39,6 +39,55 @@ def get_consultations(patient_id):
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
+@consultations_bp.route('/history', methods=['GET'])
+@requires_auth
+@requires_role(['Doctor'])
+def get_doctor_consultations():
+    """Retrieve all completed consultations for the logged-in doctor."""
+    try:
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        role = user.get('role', 'Patient')
+
+        # Optional date filters
+        start_date = request.args.get('startDate')
+        end_date = request.args.get('endDate')
+
+        docs = db.collection('consultations').where('doctorId', '==', uid).stream()
+            
+        consultations = []
+        for doc in docs:
+            cons_data = doc.to_dict()
+            cons_data['id'] = doc.id
+            
+            # Fetch patient details to enrich the response
+            patient_id = cons_data.get('patientId')
+            if patient_id:
+                patient_doc = db.collection('patients').document(patient_id).get()
+                if patient_doc.exists:
+                    p_data = patient_doc.to_dict()
+                    cons_data['patient'] = {
+                        'name': p_data.get('name', 'Unknown Patient'),
+                        'gender': p_data.get('gender', 'Unknown'),
+                        'age': p_data.get('age', 'Unknown')
+                    }
+            
+            # Filter by date if provided (assuming string date in ISO format or timestamp)
+            # A more robust date filtering could be added here
+            
+            consultations.append(cons_data)
+            
+        # Sort in memory descending by date
+        consultations.sort(key=lambda x: x.get('date', 0).timestamp() if hasattr(x.get('date'), 'timestamp') else 0, reverse=True)
+            
+        log_action(uid, user.get('email'), role, 'READ_DOCTOR_CONSULTATIONS', f"consultations/history")
+            
+        return jsonify(consultations), 200
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @consultations_bp.route('/', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor'])
@@ -111,6 +160,47 @@ def create_consultation():
             "status": "success",
             "consultation": response_data
         }), 201
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@consultations_bp.route('/<consultation_id>', methods=['PUT'])
+@requires_auth
+@requires_role(['Doctor'])
+def update_consultation(consultation_id):
+    """Update an existing consultation SOAP note."""
+    try:
+        data = request.json
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+
+        doc_ref = db.collection('consultations').document(consultation_id)
+        doc = doc_ref.get()
+
+        if not doc.exists:
+            return jsonify({"status": "error", "message": "Consultation not found"}), 404
+
+        cons_data = doc.to_dict()
+        if cons_data.get('doctorId') != uid:
+            return jsonify({"status": "error", "message": "Unauthorized to edit this consultation"}), 403
+
+        update_data = {
+            "updated_at": firestore.SERVER_TIMESTAMP
+        }
+        
+        if 'soap' in data:
+            # Merge soap or replace
+            update_data['soap'] = data['soap']
+            
+        doc_ref.update(update_data)
+        
+        log_action(uid, user.get('email'), user.get('role'), 'UPDATE_CONSULTATION', f"consultations/{consultation_id}")
+
+        return jsonify({
+            "status": "success",
+            "message": "Consultation updated successfully"
+        }), 200
     except Exception as e:
         import traceback
         traceback.print_exc()

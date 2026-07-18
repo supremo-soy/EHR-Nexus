@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler } from 'lucide-react';
+import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler, FileText } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 
@@ -49,7 +49,7 @@ export default function WorkspaceConsultation() {
       const { FrontendAPI } = await import('../../services/api');
       
       // Update patient profile with new vitals and problems if any exist
-      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.allergies || formData.problems) {
+      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.problems) {
         const patientUpdate = {};
         if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height) {
           patientUpdate.vitals = {
@@ -60,9 +60,6 @@ export default function WorkspaceConsultation() {
             weight: formData.weight || patient.vitals?.weight,
             height: formData.height || patient.vitals?.height
           };
-        }
-        if (formData.allergies) {
-          patientUpdate.allergies = formData.allergies.split(',').map(s => s.trim()).filter(Boolean);
         }
         if (formData.problems) {
           patientUpdate.activeProblems = formData.problems.split(',').map(s => s.trim()).filter(Boolean);
@@ -185,15 +182,36 @@ export default function WorkspaceConsultation() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1 block">Active Problems (comma-separated)</label>
-            <input type="text" name="problems" value={formData?.problems || ''} onChange={handleChange} placeholder="e.g. Type 2 Diabetes, Hypertension" className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+        <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl border border-slate-100 dark:border-slate-700/60">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
+            <FileText size={16} className="text-primary" />
+            Patient Medical Background
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Blood Type</span>
+              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{patient?.bloodType || 'Unknown'}</span>
+            </div>
+            <div>
+              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Allergies</span>
+              <div className="flex flex-wrap gap-1">
+                {patient?.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' && patient.allergies[0] !== '' ? 
+                  patient.allergies.map((a, i) => <span key={i} className="px-2 py-0.5 bg-danger/10 text-danger rounded text-xs font-bold">{a}</span>) : 
+                  <span className="text-sm text-slate-500">None Known</span>
+                }
+              </div>
+            </div>
+            <div>
+              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Chronic Diseases</span>
+              <div className="flex flex-wrap gap-1">
+                {patient?.chronicDiseases && patient.chronicDiseases.length > 0 ? 
+                  patient.chronicDiseases.map((d, i) => <span key={i} className="px-2 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded text-xs font-bold">{d}</span>) : 
+                  <span className="text-sm text-slate-500">None Known</span>
+                }
+              </div>
+            </div>
           </div>
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1 block">Allergies (comma-separated)</label>
-            <input type="text" name="allergies" value={formData?.allergies || ''} onChange={handleChange} placeholder="e.g. Penicillin, Peanuts" className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
-          </div>
+          {/* Removed Consultation Diagnoses field per user request */}
         </div>
       </div>
 

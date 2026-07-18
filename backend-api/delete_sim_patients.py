@@ -3,7 +3,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 
 try:
-    cred = credentials.Certificate('ehr-nexus-firebase-adminsdk-fbsvc-3e14345175.json')
+    cred = credentials.Certificate('firebase-adminsdk.json')
     firebase_admin.initialize_app(cred)
 except ValueError:
     pass

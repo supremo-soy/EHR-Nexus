@@ -12,6 +12,7 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [userRole, setUserRole] = useState(null); // Will fetch from Flask/Firestore later
+  const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Login function
@@ -33,9 +34,11 @@ export const AuthProvider = ({ children }) => {
           const profile = await FrontendAPI.getProfile();
           console.log("User logged in:", user.email, "Role:", profile.role);
           setUserRole(profile.role || 'Patient');
+          setUserProfile(profile);
         } catch (error) {
           console.error("Failed to fetch user profile:", error);
           setUserRole('Patient'); // Safe default
+          setUserProfile(null);
         }
       } else {
         setUserRole(null);
@@ -80,10 +83,12 @@ export const AuthProvider = ({ children }) => {
   const value = {
     currentUser,
     userRole,
+    userProfile,
     loading,
     login,
     logout,
-    setUserRole
+    setUserRole,
+    setUserProfile
   };
 
   return (

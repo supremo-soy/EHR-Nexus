@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { 
   BrainCircuit, 
   CheckCircle2, 
@@ -15,6 +15,7 @@ import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
 
 export default function DiagnosticEngine() {
+  const { id } = useParams();
   const { patient, formData, setOrdersMeds, setOrdersLabs } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
@@ -407,6 +408,16 @@ export default function DiagnosticEngine() {
             <p className="mt-2 text-slate-500 dark:text-slate-400">The AI engine did not detect any significant patterns or clinical alerts based on the provided history and findings.</p>
           </div>
         )}
+      </div>
+      
+      {/* Proceed to Assessment & Plan */}
+      <div className="mt-8 flex justify-end">
+        <button 
+          onClick={() => navigate(`/workspace/${id}/consultation`)}
+          className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all font-bold flex items-center gap-2 shadow-lg shadow-primary/20"
+        >
+          Proceed to Assessment & Plan <ChevronRight size={18} />
+        </button>
       </div>
     </div>
   );
