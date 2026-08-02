@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { FileSignature, Filter, Plus, Search, Loader2, Pill, TestTube2, AlertTriangle, CheckCircle2, Download } from 'lucide-react';
-import { FrontendAPI } from '../../services/api';
+import { FileText, Download, Clock, CheckCircle, FileSignature, Loader2, Pill, TestTube2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { FrontendAPI } from '../../services/api';
 
 export default function PatientOrders() {
   const { currentUser } = useAuth();
@@ -114,8 +114,13 @@ export default function PatientOrders() {
               </div>
               <div className="p-5">
                 <div className="mb-4">
-                  <h4 className="text-sm font-bold text-slate-500 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Details</h4>
+                  <h4 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Details</h4>
                   <p className="text-slate-800 dark:text-slate-200 font-medium">{order.details}</p>
+                  {order.pdfUrl && (
+                    <button onClick={() => FrontendAPI.viewDocument(order.pdfUrl)} className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 rounded-lg text-sm font-bold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+                      <FileSignature size={14} /> View Prescription PDF
+                    </button>
+                  )}
                 </div>
                 
                 <div className="flex justify-between items-center pt-4 border-t border-slate-100 dark:border-slate-700">

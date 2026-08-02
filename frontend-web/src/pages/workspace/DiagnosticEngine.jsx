@@ -16,7 +16,7 @@ import { useToast } from '../../components/ui/ToastProvider';
 
 export default function DiagnosticEngine() {
   const { id } = useParams();
-  const { patient, formData, setOrdersMeds, setOrdersLabs } = useOutletContext();
+  const { patient, formData, setFormData, aiData, setAiData, setOrdersMeds, setOrdersLabs } = useOutletContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
   const [correlations, setCorrelations] = useState([]);
@@ -35,6 +35,38 @@ export default function DiagnosticEngine() {
       setOrdersLabs(prev => [...prev, { name: labName }]);
       addToast(`${labName} added to pending lab requests.`, 'success');
     }
+  };
+
+  const handleUseAIResults = () => {
+    if (!correlations || correlations.length === 0) return;
+    
+    let aiAssessmentText = '';
+    let aiPlanText = '';
+    
+    correlations.forEach(item => {
+       aiAssessmentText += `Possible Diagnosis: ${item.condition}<br/>`;
+       if (item.summary) aiAssessmentText += `Clinical Reasoning: ${item.summary}<br/>`;
+       aiAssessmentText += `<br/>`;
+       
+       if (item.recommendedMeds && item.recommendedMeds.length > 0) {
+           aiPlanText += `Suggested Medications: ${item.recommendedMeds.join(', ')}<br/>`;
+       }
+       if (item.recommendedLabs && item.recommendedLabs.length > 0) {
+           aiPlanText += `Suggested Labs: ${item.recommendedLabs.join(', ')}<br/>`;
+       }
+    });
+    
+    const existingAssessment = formData?.assessment || '';
+    const existingPlan = formData?.plan || '';
+    
+    setFormData(prev => ({
+      ...prev,
+      assessment: existingAssessment + (existingAssessment ? '<br/><br/>' : '') + aiAssessmentText,
+      plan: existingPlan + (existingPlan ? '<br/><br/>' : '') + aiPlanText
+    }));
+    
+    addToast('AI results copied to Assessment and Plan.', 'success');
+    navigate(`/workspace/${patient.id}/assessment`);
   };
 
   useEffect(() => {
@@ -79,6 +111,7 @@ export default function DiagnosticEngine() {
         
         if (isMounted) {
           setCorrelations(finalCorrelations);
+          if (setAiData) setAiData({ correlations: finalCorrelations });
           setIsAnalyzing(false);
         }
       } catch (err) {
@@ -136,10 +169,10 @@ export default function DiagnosticEngine() {
           <p className="text-slate-500 dark:text-slate-400 mt-1">AI-correlated differentials based on current consultation data.</p>
         </div>
         <button 
-          onClick={() => navigate(`/workspace/${patient.id}/orders`)}
+          onClick={() => navigate(`/workspace/${patient.id}/assessment`)}
           className="flex items-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl transition-all shadow-md font-bold"
         >
-          Proceed to Orders
+          Proceed to Assessment & Plan
           <ArrowRight size={20} />
         </button>
       </div>
@@ -411,9 +444,17 @@ export default function DiagnosticEngine() {
       </div>
       
       {/* Proceed to Assessment & Plan */}
-      <div className="mt-8 flex justify-end">
+      <div className="mt-8 flex justify-end gap-3">
+        {correlations.length > 0 && (
+          <button 
+            onClick={handleUseAIResults}
+            className="px-6 py-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-bold text-sm flex items-center gap-2"
+          >
+            Copy AI Results to Assessment
+          </button>
+        )}
         <button 
-          onClick={() => navigate(`/workspace/${id}/consultation`)}
+          onClick={() => navigate(`/workspace/${id}/assessment`)}
           className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all font-bold flex items-center gap-2 shadow-lg shadow-primary/20"
         >
           Proceed to Assessment & Plan <ChevronRight size={18} />

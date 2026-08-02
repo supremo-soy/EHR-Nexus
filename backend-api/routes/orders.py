@@ -4,6 +4,7 @@ import datetime
 from utils.auth import requires_auth, requires_role
 from utils.audit import log_action
 from utils.validators import validate_schema
+from routes.pdf_generator import generate_prescription_pdf
 
 orders_bp = Blueprint('orders', __name__)
 
@@ -72,6 +73,68 @@ def create_order():
             "date": current_date,
             "created_at": firestore.SERVER_TIMESTAMP
         }
+        
+        # If this is a Prescription, generate a PDF
+        if new_order['type'] == 'Prescription':
+            # Create a prescription document
+            import time
+            prescription_id = f"RX-{int(time.time())}"
+            
+            # Fetch doctor info for PDF
+            doctor_doc = db.collection('users').document(new_order['doctorId']).get()
+            doctor_info = doctor_doc.to_dict() if doctor_doc.exists else {}
+            if not doctor_info.get('name'):
+                doctor_info['name'] = new_order['doctorName']
+                
+            # Fetch patient info for PDF
+            patient_doc = db.collection('patients').document(new_order['patientId']).get()
+            patient_info = patient_doc.to_dict() if patient_doc.exists else {}
+            if not patient_info.get('name'):
+                patient_info['name'] = new_order['patient']
+                patient_info['id'] = new_order['patientId']
+                
+            hospital_info = {
+                "name": "EHR Nexus Hospital",
+                "address": "123 Medical Center Blvd",
+                "contact": "(555) 123-4567"
+            }
+            
+            prescription_data = {
+                "prescriptionId": prescription_id,
+                "date": current_date,
+                "medications": data.get('medications', []),
+                "details": data.get('details', '')
+            }
+            
+            pdf_filename = generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info)
+            new_order['pdfUrl'] = f"/api/v1/upload/{pdf_filename}"
+            new_order['prescriptionId'] = prescription_id
+            new_order['medications'] = data.get('medications', [])
+            
+            # Also create active medications for the patient
+            for med in data.get('medications', []):
+                new_med = {
+                    "patientId": new_order['patientId'],
+                    "patientName": new_order['patient'],
+                    "name": med.get('genericName', med.get('name', '')),
+                    "genericName": med.get('genericName', ''),
+                    "brandName": med.get('brandName', ''),
+                    "strength": med.get('strength', ''),
+                    "dosage": med.get('dosage', ''),
+                    "route": med.get('route', ''),
+                    "frequency": med.get('frequency', ''),
+                    "duration": med.get('duration', ''),
+                    "quantity": med.get('quantity', ''),
+                    "sig": med.get('sig', ''),
+                    "startDate": current_date,
+                    "refillDate": 'None',
+                    "prescribedBy": new_order['doctorName'],
+                    "doctorId": new_order['doctorId'],
+                    "status": "Active",
+                    "prescriptionId": prescription_id,
+                    "created_at": firestore.SERVER_TIMESTAMP
+                }
+                db.collection('medications').add(new_med)
         
         # Add to Firestore
         update_time, doc_ref = db.collection('orders').add(new_order)

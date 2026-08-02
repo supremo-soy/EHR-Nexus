@@ -308,6 +308,36 @@ export default function DashboardLayout() {
           };
           if (userRole === 'Doctor') {
             updatedProfile.affiliations = affiliations;
+            updatedProfile.prcNumber = formData.get('prcNumber');
+            updatedProfile.ptrNumber = formData.get('ptrNumber');
+            
+            // Handle signature upload if provided
+            const sigFile = formData.get('signature');
+            if (sigFile && sigFile.size > 0) {
+                const uploadData = new FormData();
+                uploadData.append('file', sigFile);
+                try {
+                    const token = await auth.currentUser.getIdToken();
+                    const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+                    const uploadRes = await fetch(`${BASE_URL}/upload/`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: uploadData
+                    });
+                    if (uploadRes.ok) {
+                        const result = await uploadRes.json();
+                        updatedProfile.signatureUrl = result.url;
+                    }
+                } catch (uploadErr) {
+                    console.error("Signature upload failed", uploadErr);
+                    addToast('Failed to upload signature. Other profile data will be saved.', 'error');
+                }
+            } else if (profileData?.signatureUrl) {
+                // Keep existing if not changing
+                updatedProfile.signatureUrl = profileData.signatureUrl;
+            }
           }
           try {
             const { FrontendAPI } = await import('../services/api');
@@ -352,6 +382,27 @@ export default function DashboardLayout() {
             </div>
             {userRole === 'Doctor' && (
               <div className="pt-4 border-t border-slate-100 dark:border-slate-700/60">
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">PRC Number</label>
+                    <input type="text" name="prcNumber" defaultValue={profileData?.prcNumber || ''} placeholder="e.g. 0123456" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">PTR Number</label>
+                    <input type="text" name="ptrNumber" defaultValue={profileData?.ptrNumber || ''} placeholder="e.g. 7654321" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
+                  </div>
+                </div>
+                
+                <div className="mb-4">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Digital Signature</label>
+                  {profileData?.signatureUrl && (
+                      <div className="mb-2 p-2 bg-slate-50 border rounded flex justify-center">
+                          <img src={`http://localhost:5000${profileData.signatureUrl}`} alt="Signature" className="h-12 object-contain" />
+                      </div>
+                  )}
+                  <input type="file" name="signature" accept="image/*" className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
+                </div>
+                
                 <div className="flex justify-between items-center mb-2">
                   <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Affiliations</h3>
                   <button type="button" onClick={() => setAffiliations([...affiliations, { id: Date.now(), name: '', type: 'Hospital', startTime: '09:00', endTime: '17:00' }])} className="text-xs font-bold text-primary hover:text-primary/80">+ Add Affiliation</button>

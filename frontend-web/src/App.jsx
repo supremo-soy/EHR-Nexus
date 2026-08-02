@@ -13,6 +13,7 @@ import Orders from './pages/Orders';
 import WorkspaceOverview from './pages/workspace/WorkspaceOverview';
 import WorkspaceConsultation from './pages/workspace/WorkspaceConsultation';
 import DiagnosticEngine from './pages/workspace/DiagnosticEngine';
+import WorkspaceAssessment from './pages/workspace/WorkspaceAssessment';
 import WorkspaceOrders from './pages/workspace/WorkspaceOrders';
 import WorkspaceFollowUp from './pages/workspace/WorkspaceFollowUp';
 
@@ -75,6 +76,7 @@ function App() {
             <Route path="overview" element={<WorkspaceOverview />} />
             <Route path="consultation" element={<WorkspaceConsultation />} />
             <Route path="diagnostic-engine" element={<DiagnosticEngine />} />
+            <Route path="assessment" element={<WorkspaceAssessment />} />
             <Route path="orders" element={<WorkspaceOrders />} />
             <Route path="follow-up" element={<WorkspaceFollowUp />} />
           </Route>

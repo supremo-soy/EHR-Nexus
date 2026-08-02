@@ -68,7 +68,7 @@ def update_profile():
             'civilStatus', 'gender', 'mobileNumber', 'bloodType', 
             'allergies', 'chronicDiseases', 'occupation', 'guardianName', 'isPregnant'
         ]
-        doctor_fields = ['specialty', 'license', 'extension', 'phone', 'availability', 'affiliations']
+        doctor_fields = ['specialty', 'license', 'extension', 'phone', 'availability', 'affiliations', 'prcNumber', 'ptrNumber', 'signatureUrl']
         for field in doctor_fields + patient_fields:
             if field in data:
                 profile_data[field] = data[field]

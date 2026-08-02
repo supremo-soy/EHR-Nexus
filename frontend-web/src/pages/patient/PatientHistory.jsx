@@ -89,12 +89,29 @@ export default function PatientHistory() {
                     </span>
                   </div>
                   
-                  <div className="text-slate-600 dark:text-slate-300 mt-3">
-                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Chief Complaint</h4>
-                    <p className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                      {visit.subjective || 'No details recorded.'}
-                    </p>
-                  </div>
+                  {visit.status === 'Finalized' ? (
+                    <div className="text-slate-600 dark:text-slate-300 mt-3 space-y-3">
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Final Diagnosis</h4>
+                        <div className="font-medium bg-emerald-50 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-200 p-3 rounded-xl border border-emerald-100 dark:border-emerald-800/30">
+                          {visit.finalDiagnosis || 'Not specified'}
+                        </div>
+                      </div>
+                      
+                      {visit.soap?.plan && (
+                         <div>
+                           <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Doctor's Instructions</h4>
+                           <div className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 prose prose-sm prose-slate dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: visit.soap.plan }} />
+                         </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-slate-600 dark:text-slate-300 mt-3">
+                      <p className="font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 p-3 rounded-xl border border-amber-100 dark:border-amber-800/30 text-sm">
+                        Consultation is currently in draft. Final diagnosis and instructions will appear here once finalized by the doctor.
+                      </p>
+                    </div>
+                  )}
                   
                   {visit.doctor && (
                     <div className="mt-4 text-sm font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">

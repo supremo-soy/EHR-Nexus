@@ -236,6 +236,24 @@ export const FrontendAPI = {
     }
   },
 
+  finalizeConsultation: async (consultationId) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/consultations/${consultationId}/finalize`, {
+        method: 'POST',
+        headers
+      });
+      if (!response.ok) {
+        const text = await response.json();
+        throw new Error(text.message || 'Failed to finalize consultation');
+      }
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   getDashboardData: async () => {
     try {
       const headers = await getAuthHeaders();
@@ -662,6 +680,19 @@ export const FrontendAPI = {
     } catch (error) {
       console.error(error);
       throw error;
+    }
+  },
+
+  viewDocument: async (url) => {
+    try {
+      const headers = await getAuthHeaders();
+      const token = headers.Authorization ? headers.Authorization.split(' ')[1] : '';
+      const fullUrl = url.startsWith('http') ? url : (url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : BASE_URL + url);
+      const urlWithToken = fullUrl + (fullUrl.includes('?') ? '&' : '?') + `token=${token}`;
+      window.open(urlWithToken, '_blank');
+    } catch (error) {
+      console.error(error);
+      alert('Failed to open document: ' + error.message);
     }
   }
 };

@@ -45,7 +45,7 @@ export default function ConsultationCard({ consultation, orders = [] }) {
         <div>
           <h3 className="font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
             <FileText size={18} className="text-primary" />
-            Consultation
+            Consultation {patient?.name ? `- ${patient.name}` : ''}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{dateStr}</p>
           <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1">
@@ -94,10 +94,13 @@ export default function ConsultationCard({ consultation, orders = [] }) {
                   onChange={(e) => setSoapData({ ...soapData, [field]: e.target.value })}
                   className="w-full p-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 min-h-[80px]"
                 />
+              ) : soapData[field] ? (
+                <div 
+                  className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed prose dark:prose-invert max-w-none"
+                  dangerouslySetInnerHTML={{ __html: soapData[field] }}
+                />
               ) : (
-                <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-                  {soapData[field] || <span className="italic text-slate-400">None</span>}
-                </p>
+                <p className="text-sm text-slate-700 dark:text-slate-300"><span className="italic text-slate-400">None</span></p>
               )}
             </div>
           ))}

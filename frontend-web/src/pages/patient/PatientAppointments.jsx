@@ -63,7 +63,7 @@ export default function PatientAppointments() {
       doctorId: formData.doctorId,
       doctor: formData.doctorName, // Used as doctorName in backend
       specialty: 'General Consultation',
-      date: new Date(formData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
+      date: formData.date,
       time: formData.time,
       type: 'Online',
       status: 'pending'
@@ -143,7 +143,7 @@ export default function PatientAppointments() {
       return;
     }
 
-    const formattedDate = new Date(rescheduleData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' });
+    const formattedDate = rescheduleData.date;
 
     try {
       setIsSubmitting(true);
@@ -196,7 +196,7 @@ export default function PatientAppointments() {
                   <h3 className="font-bold text-slate-800 dark:text-slate-100">{apt.doctor}</h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{apt.specialty}</p>
                   <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {apt.date}</span>
+                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {new Date(apt.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
                     <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {apt.time}</span>
                   </div>
                 </div>
