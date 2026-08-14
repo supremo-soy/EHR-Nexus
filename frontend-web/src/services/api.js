@@ -142,6 +142,22 @@ export const FrontendAPI = {
     }
   },
   
+  createSecretary: async (secretaryData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/doctors/create-secretary`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(secretaryData)
+      });
+      if (!response.ok) throw new Error('Failed to create secretary account');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   createRequest: async (requestData) => {
     try {
       const headers = await getAuthHeaders();

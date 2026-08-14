@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 import datetime
-from firebase_admin import firestore
-from utils.auth import requires_auth
+from firebase_admin import firestore, auth as firebase_auth
+from utils.auth import requires_auth, requires_role
 
 doctors_bp = Blueprint('doctors', __name__)
 db = firestore.client()
@@ -20,7 +20,9 @@ def get_doctors():
             doctors.append({
                 "id": doc.id,
                 "name": doc_data.get('name', 'Unnamed Doctor'),
-                "email": doc_data.get('email', '')
+                "email": doc_data.get('email', ''),
+                "clinic": doc_data.get('clinic', 'General Clinic'),
+                "affiliations": doc_data.get('affiliations', [])
             })
             
         return jsonify({
@@ -99,4 +101,61 @@ def get_doctor_availability(doctor_id):
         }), 200
 
     except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@doctors_bp.route('/create-secretary', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+def create_secretary():
+    data = request.json
+    try:
+        email = data.get('email')
+        password = data.get('password')
+        name = data.get('name')
+        
+        creator_id = request.user.get('uid', request.user.get('user_id'))
+        doctor_doc = db.collection('users').document(creator_id).get()
+        
+        doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
+        clinic = 'General Clinic'
+        affiliations = doctor_data.get('affiliations', [])
+        if affiliations and len(affiliations) > 0:
+            clinic = affiliations[0].get('name', 'General Clinic')
+        elif doctor_data.get('clinic'):
+            clinic = doctor_data.get('clinic')
+
+        if not all([email, password, name]):
+            return jsonify({"status": "error", "message": "Missing required fields (email, password, name)"}), 400
+            
+        user_record = firebase_auth.create_user(
+            email=email,
+            password=password,
+            display_name=name
+        )
+        
+        firebase_auth.set_custom_user_claims(user_record.uid, {'role': 'Secretary'})
+        
+        user_data = {
+            'uid': user_record.uid,
+            'email': email,
+            'name': name,
+            'role': 'Secretary',
+            'clinic': clinic,
+            'createdAt': firestore.SERVER_TIMESTAMP,
+            'isActive': True
+        }
+        db.collection('users').document(user_record.uid).set(user_data)
+        
+        user_data['id'] = user_record.uid
+        user_data['createdAt'] = None
+        
+        return jsonify({
+            "status": "success",
+            "message": f"Secretary {email} created successfully",
+            "data": user_data
+        }), 201
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500

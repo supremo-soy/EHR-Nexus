@@ -23,7 +23,8 @@ import {
   Sun,
   Activity,
   MessageSquare,
-  PenLine
+  PenLine,
+  UserPlus
 } from 'lucide-react';
 import SignaturePad from '../components/SignaturePad';
 
@@ -34,6 +35,7 @@ const navItems = [
   { path: '/dashboard/orders', label: 'Clinical Orders', icon: FileSignature },
   { path: '/dashboard/laboratories', label: 'Diagnostics', icon: FlaskConical },
   { path: '/dashboard/appointments', label: 'Scheduling', icon: Calendar },
+  { path: '/dashboard/staff', label: 'Staff Management', icon: UserPlus },
 ];
 
 export default function DashboardLayout() {
