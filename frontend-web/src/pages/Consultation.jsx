@@ -49,14 +49,15 @@ export default function Consultation() {
 
   const fetchHistory = () => {
     setLoading(true);
-    // In a real app we'd fetch orders to map to consultations, here we mock an empty array if getOrders doesn't exist yet
     Promise.all([
       FrontendAPI.getDoctorConsultations(startDate, endDate),
-      FrontendAPI.getRequests ? FrontendAPI.getRequests() : Promise.resolve([]) 
+      FrontendAPI.getOrders()
     ]).then(([consRes, ordersRes]) => {
       setHistory(consRes);
-      // If the API returns orders/requests, we store them to pass to cards
       setOrders(Array.isArray(ordersRes) ? ordersRes : []);
+      setLoading(false);
+    }).catch(err => {
+      console.error("Failed to fetch history or orders", err);
       setLoading(false);
     });
   };

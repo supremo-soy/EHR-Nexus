@@ -1,0 +1,125 @@
+# EHR Nexus - Project Changelog
+
+This document tracks all code changes, bug fixes, feature additions, and UI refactorings made to the EHR Nexus codebase.
+
+---
+
+### frontend-web/src/components/consultations/PrescriptionNotePad.jsx
+- **Type:** Added
+- **Change:** Created a reusable, single-source-of-truth **`PrescriptionNotePad`** component featuring the official hospital letterhead layout, doctor/patient metadata grid, ℞ symbol, prescribed medication list, signature line, and optional edit/download controls.
+- **Why:** Replaced disparate prescription designs across the app with ONE unified, authentic Prescription Note Pad component used across Doctor Follow-Up, Consultation History, Prescription Modal, and Patient Orders.
+
+---
+
+### frontend-web/src/components/consultations/PrescriptionModal.jsx
+- **Type:** Updated
+- **Change:** Refactored `PrescriptionModal` to use the unified `PrescriptionNotePad` component.
+- **Why:** Ensured that clicking "View Rx Sheet" or opening the prescription modal displays the exact same official Doctor's Prescription Note layout as the rest of the application.
+
+---
+
+### frontend-web/src/components/consultations/ConsultationCard.jsx
+- **Type:** Updated / Fixed
+- **Change:** Rendered official **`PrescriptionNotePad`** components under the *Issued Medical Documents* section of each consultation history card and fixed missing icon imports (`FileSignature`, `Download`, `Pill`, `Microscope`).
+- **Why:** Ensured Doctor Consultation History (`/dashboard/consultations` -> History tab) displays the exact same authentic prescription note pad layout for past consultations.
+
+---
+
+### frontend-web/src/pages/workspace/WorkspaceFollowUp.jsx
+- **Type:** Updated / Fixed
+- **Change:** Integrated the `PrescriptionNotePad` component in interactive mode (with inline "+ Add Medicine" modal, trash item removal, and "Save / Update Note" action button). Placed follow-up appointment scheduling at the bottom.
+- **Why:** Allowed doctors to edit and view their authentic prescription note directly on the screen during consultation finalization.
+
+---
+
+### frontend-web/src/pages/patient/PatientOrders.jsx
+- **Type:** Fixed
+- **Change:** Changed medication source from aggregated `allMedications` (combining all prescription records) to `displayMedications` (strictly from the official issued PDF prescription order). Both the UI view and the Download PDF button now show EXACTLY the same medications, doctor name, Prescription ID, and patient metadata.
+- **Why:** The UI was mixing medications from multiple different prescription records into one note, while the PDF only contained meds from one specific order — causing mismatch between what the patient saw on screen vs. what they downloaded.
+
+---
+
+### frontend-web/src/pages/Consultation.jsx
+- **Type:** Fixed
+- **Change:** Updated `fetchHistory()` to call `FrontendAPI.getOrders()` instead of `FrontendAPI.getRequests()`.
+- **Why:** Allowed the Consultation History tab to fetch and pass all clinical prescription and lab orders into consultation cards for matching.
+
+---
+
+### frontend-web/src/pages/workspace/WorkspaceAssessment.jsx
+- **Type:** Updated
+- **Change:** Replaced premature finalization button with "Proceed to Orders & Labs" navigation button.
+- **Why:** Prevented premature workspace exits before prescribing medications or ordering labs.
+
+---
+
+### backend-api/routes/orders.py
+- **Type:** Fixed
+- **Change:** Rewrote the `get_orders` Patient query to resolve all possible patient IDs (Firebase uid, Firestore patients doc ID by `uid` field, by `email` field, and by direct doc lookup) and fetch orders matching any of them. Previously only queried by Firebase auth `uid` which never matched the `patientId` stored by the doctor's workspace.
+- **Why:** This was the root cause of the patient seeing wrong/blank/generic prescription notes — their orders were not being returned at all because `patientId` in Firestore (the patients doc ID) never equalled their Firebase `uid`.
+
+---
+
+### backend-api/routes/pdf_generator.py
+- **Type:** Fixed
+- **Change:** Added explicit line leading (`leading=44`) and spacing after the ℞ symbol to eliminate text overlap. Updated medication title and sig line formatting to mirror the on-screen `PrescriptionNotePad` layout 1-to-1.
+- **Why:** Resolved Rx symbol text collision on PDF exports and ensured on-screen UI views and downloadable PDFs render identically.
+
+---
+
+---
+
+### WORKFLOW.md
+- **Type:** Updated
+- **Change:** Updated the 6-step doctor workspace guide and patient portal orders documentation.
+- **Why:** Preserved documentation accuracy for developers.
+
+---
+
+### backend-api/routes/consultations.py
+- **Type:** Fixed
+- **Change:** Rewrote `get_consultations` Patient query to resolve all possible patient IDs (Firebase uid, Firestore patients doc ID by `uid` field, by `email` field, and direct doc lookup) and fetch consultations matching any of them. Previously queried only by Firebase auth `uid`.
+- **Why:** This was the root cause of different Prescription IDs showing — patients saw 0 consultations, causing all orders to fall into inaccurate virtual date-matched cards. The wrong (older) prescription was then shown because consultationId linking was broken.
+
+---
+
+### frontend-web/src/pages/patient/PatientOrders.jsx
+- **Type:** Fixed
+- **Change:** Added newest-first sorting of `card.prescriptions` before selecting `pdfOrder`. Replaced loose date-based order grouping with **strict `consultationId`-based matching** so orders from different consultations are never merged into the same card.
+- **Why:** The old date-based fallback caused all orders from the same day (e.g. CBC from consultation A and X-ray from consultation B) to be grouped into one card — showing lab tests the doctor never ordered in that consultation.
+
+
+---
+
+### frontend-web/src/components/SignaturePad.jsx
+- **Type:** Added
+- **Change:** Created a new interactive `SignaturePad` component supporting dual modes: **Draw Signature** (HTML5 Canvas with mouse/touchpad support, line smoothing, undo, and clear) and **Upload Image** (file picker with image preview).
+- **Why:** Allows doctors to either draw their handwritten digital signature directly on screen or upload a signature image.
+
+---
+
+### frontend-web/src/components/consultations/PrescriptionNotePad.jsx
+- **Type:** Updated
+- **Change:** Added `signatureUrl` prop support. Renders the doctor's signature image directly above the physician name and license line at the bottom right of the Rx note.
+- **Why:** Ensures the doctor's digital signature displays on the official prescription note pad on-screen.
+
+---
+
+### frontend-web/src/layouts/DashboardLayout.jsx
+- **Type:** Updated
+- **Change:** Integrated `SignaturePad` into the Doctor Profile modal, allowing doctors to draw or upload their signature. Drawn canvas signatures are automatically converted from base64 PNG blob and uploaded to the server, updating the doctor's profile `signatureUrl`.
+- **Why:** Provides an easy way for doctors to set up and maintain their digital signature from their profile settings.
+
+---
+
+---
+
+---
+
+### frontend-web/src/components/consultations/PrescriptionNotePad.jsx
+- **Type:** Fixed
+- **Change:** Restored the permanent signature underline (`border-b-2 border-slate-800`) directly above the physician name line, rendering the doctor's signature image neatly on top of the signature line.
+- **Why:** The previous conditional check omitted the underline whenever a `signatureUrl` was present. Now the signature line is always visible above the doctor's name, whether a signature image exists or not.
+
+
+

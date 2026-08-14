@@ -21,22 +21,78 @@ def get_orders():
         orders_ref = db.collection('orders')
 
         if role == 'Patient':
-            docs = orders_ref.where('patientId', '==', uid).stream()
+            # Collect all patient IDs that could be associated with this user:
+            # 1. Their Firebase auth uid
+            # 2. Their Firestore patients doc ID (if different from uid)
+            patient_ids = set([uid])
+
+            # Look up patient record by uid field or email
+            email = user.get('email', '')
+            patient_docs_by_uid = db.collection('patients').where('uid', '==', uid).stream()
+            for pdoc in patient_docs_by_uid:
+                patient_ids.add(pdoc.id)
+                pdata = pdoc.to_dict()
+                if pdata.get('id'):
+                    patient_ids.add(pdata['id'])
+
+            patient_docs_by_email = db.collection('patients').where('email', '==', email).stream() if email else []
+            for pdoc in patient_docs_by_email:
+                patient_ids.add(pdoc.id)
+                pdata = pdoc.to_dict()
+                if pdata.get('id'):
+                    patient_ids.add(pdata['id'])
+
+            # Also try fetching the patient doc directly with uid as doc ID
+            direct_doc = db.collection('patients').document(uid).get()
+            if direct_doc.exists:
+                patient_ids.add(direct_doc.id)
+
+            # Fetch orders for all known patient IDs
+            orders = []
+            seen_ids = set()
+            for pid in patient_ids:
+                pid_docs = orders_ref.where('patientId', '==', pid).stream()
+                for doc in pid_docs:
+                    if doc.id not in seen_ids:
+                        seen_ids.add(doc.id)
+                        order_data = doc.to_dict()
+                        order_data['id'] = doc.id
+                        orders.append(order_data)
+
         elif role == 'Doctor':
             docs = orders_ref.where('doctorId', '==', uid).stream()
+            orders = []
+            for doc in docs:
+                order_data = doc.to_dict()
+                order_data['id'] = doc.id
+                orders.append(order_data)
         else:
             docs = orders_ref.stream()
-        
-        orders = []
-        for doc in docs:
-            order_data = doc.to_dict()
-            order_data['id'] = doc.id
-            orders.append(order_data)
-            
+            orders = []
+            for doc in docs:
+                order_data = doc.to_dict()
+                order_data['id'] = doc.id
+                orders.append(order_data)
+
+        # Cache doctor signature lookup to populate signatureUrl for older orders
+        doctor_sig_cache = {}
+        def resolve_doctor_sig(doc_id):
+            if not doc_id: return ''
+            if doc_id not in doctor_sig_cache:
+                doc_snap = db.collection('users').document(doc_id).get()
+                doctor_sig_cache[doc_id] = doc_snap.to_dict().get('signatureUrl', '') if doc_snap.exists else ''
+            return doctor_sig_cache[doc_id]
+
+        for order_item in orders:
+            if not order_item.get('signatureUrl') and order_item.get('doctorId'):
+                order_item['signatureUrl'] = resolve_doctor_sig(order_item['doctorId'])
+
         log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
-            
+
         return jsonify(orders), 200
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @orders_bp.route('', methods=['POST'])
@@ -64,6 +120,7 @@ def create_order():
         new_order = {
             "patient": data.get('patient', 'Unknown Patient'),
             "patientId": data.get('patientId', ''),
+            "consultationId": data.get('consultationId', ''),
             "doctorId": user.get('uid', 'unknown'),
             "doctorName": user.get('name', user.get('email', 'Unknown Doctor')),
             "type": data.get('type', 'General Request'),
@@ -83,14 +140,29 @@ def create_order():
             # Fetch doctor info for PDF
             doctor_doc = db.collection('users').document(new_order['doctorId']).get()
             doctor_info = doctor_doc.to_dict() if doctor_doc.exists else {}
-            if not doctor_info.get('name'):
+            if doctor_info.get('name'):
+                new_order['doctorName'] = doctor_info['name']
+            else:
                 doctor_info['name'] = new_order['doctorName']
                 
-            # Fetch patient info for PDF
+            # Fetch patient info for PDF — look in patients collection using stored patientId as doc ID
             patient_doc = db.collection('patients').document(new_order['patientId']).get()
-            patient_info = patient_doc.to_dict() if patient_doc.exists else {}
+            if patient_doc.exists:
+                patient_info = patient_doc.to_dict()
+                patient_info['id'] = patient_doc.id  # Always use the actual Firestore doc ID
+            else:
+                # Fallback: search by email or name
+                patient_info = {}
+                if data.get('patientEmail'):
+                    pdocs = db.collection('patients').where('email', '==', data['patientEmail']).stream()
+                    for pdoc in pdocs:
+                        patient_info = pdoc.to_dict()
+                        patient_info['id'] = pdoc.id
+                        break
+
             if not patient_info.get('name'):
                 patient_info['name'] = new_order['patient']
+            if not patient_info.get('id'):
                 patient_info['id'] = new_order['patientId']
                 
             hospital_info = {
@@ -110,6 +182,7 @@ def create_order():
             new_order['pdfUrl'] = f"/api/v1/upload/{pdf_filename}"
             new_order['prescriptionId'] = prescription_id
             new_order['medications'] = data.get('medications', [])
+            new_order['signatureUrl'] = doctor_info.get('signatureUrl', '')
             
             # Also create active medications for the patient
             for med in data.get('medications', []):

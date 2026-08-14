@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
@@ -22,8 +22,10 @@ import {
   Moon,
   Sun,
   Activity,
-  MessageSquare
+  MessageSquare,
+  PenLine
 } from 'lucide-react';
+import SignaturePad from '../components/SignaturePad';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -56,6 +58,9 @@ export default function DashboardLayout() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [pendingSignatureDataUrl, setPendingSignatureDataUrl] = useState(null);
+  const [pendingSignatureFile, setPendingSignatureFile] = useState(null);
 
   const [patients, setPatients] = useState([]);
   const [profileData, setProfileData] = useState(null);
@@ -310,33 +315,53 @@ export default function DashboardLayout() {
             updatedProfile.affiliations = affiliations;
             updatedProfile.prcNumber = formData.get('prcNumber');
             updatedProfile.ptrNumber = formData.get('ptrNumber');
-            
-            // Handle signature upload if provided
-            const sigFile = formData.get('signature');
-            if (sigFile && sigFile.size > 0) {
-                const uploadData = new FormData();
-                uploadData.append('file', sigFile);
-                try {
-                    const token = await auth.currentUser.getIdToken();
-                    const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-                    const uploadRes = await fetch(`${BASE_URL}/upload/`, {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${token}`
-                        },
-                        body: uploadData
-                    });
-                    if (uploadRes.ok) {
-                        const result = await uploadRes.json();
-                        updatedProfile.signatureUrl = result.url;
-                    }
-                } catch (uploadErr) {
-                    console.error("Signature upload failed", uploadErr);
-                    addToast('Failed to upload signature. Other profile data will be saved.', 'error');
+
+            // Handle signature from the SignaturePad (draw → base64 or upload → file)
+            const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+            const token = await auth.currentUser.getIdToken();
+
+            if (pendingSignatureFile) {
+              // User uploaded an image file via the Upload tab
+              const uploadData = new FormData();
+              uploadData.append('file', pendingSignatureFile);
+              try {
+                const uploadRes = await fetch(`${BASE_URL}/upload/`, {
+                  method: 'POST',
+                  headers: { 'Authorization': `Bearer ${token}` },
+                  body: uploadData
+                });
+                if (uploadRes.ok) {
+                  const result = await uploadRes.json();
+                  updatedProfile.signatureUrl = result.url;
                 }
+              } catch (uploadErr) {
+                console.error('Signature upload failed', uploadErr);
+                addToast('Failed to upload signature image.', 'error');
+              }
+            } else if (pendingSignatureDataUrl && pendingSignatureDataUrl.startsWith('data:')) {
+              // User drew a signature — convert base64 canvas to a Blob and upload it
+              try {
+                const response = await fetch(pendingSignatureDataUrl);
+                const blob = await response.blob();
+                const file = new File([blob], 'signature_drawn.png', { type: 'image/png' });
+                const uploadData = new FormData();
+                uploadData.append('file', file);
+                const uploadRes = await fetch(`${BASE_URL}/upload/`, {
+                  method: 'POST',
+                  headers: { 'Authorization': `Bearer ${token}` },
+                  body: uploadData
+                });
+                if (uploadRes.ok) {
+                  const result = await uploadRes.json();
+                  updatedProfile.signatureUrl = result.url;
+                }
+              } catch (uploadErr) {
+                console.error('Drawn signature upload failed', uploadErr);
+                addToast('Failed to save drawn signature.', 'error');
+              }
             } else if (profileData?.signatureUrl) {
-                // Keep existing if not changing
-                updatedProfile.signatureUrl = profileData.signatureUrl;
+              // No change — keep existing signature
+              updatedProfile.signatureUrl = profileData.signatureUrl;
             }
           }
           try {
@@ -351,6 +376,9 @@ export default function DashboardLayout() {
             
             setProfileData(res.profile);
             setIsProfileOpen(false);
+            setShowSignaturePad(false);
+            setPendingSignatureDataUrl(null);
+            setPendingSignatureFile(null);
             addToast('Profile updated successfully', 'success');
           } catch (err) {
             addToast('Failed to update profile', 'error');
@@ -394,13 +422,39 @@ export default function DashboardLayout() {
                 </div>
                 
                 <div className="mb-4">
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Digital Signature</label>
-                  {profileData?.signatureUrl && (
-                      <div className="mb-2 p-2 bg-slate-50 border rounded flex justify-center">
-                          <img src={`http://localhost:5000${profileData.signatureUrl}`} alt="Signature" className="h-12 object-contain" />
-                      </div>
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Digital Signature</label>
+                  
+                  {/* Preview existing or pending signature */}
+                  {(pendingSignatureDataUrl || profileData?.signatureUrl) && (
+                    <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-center">
+                      <img
+                        src={pendingSignatureDataUrl || (profileData?.signatureUrl?.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData?.signatureUrl?.startsWith('/') ? '' : '/'}${profileData?.signatureUrl}`)}
+                        alt="Signature"
+                        className="h-14 object-contain"
+                      />
+                    </div>
                   )}
-                  <input type="file" name="signature" accept="image/*" className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
+
+                  {showSignaturePad ? (
+                    <SignaturePad
+                      existingUrl={pendingSignatureDataUrl || (profileData?.signatureUrl ? (profileData.signatureUrl.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData.signatureUrl.startsWith('/') ? '' : '/'}${profileData.signatureUrl}`) : null)}
+                      onSave={(dataUrl, file) => {
+                        setPendingSignatureDataUrl(dataUrl);
+                        setPendingSignatureFile(file);
+                        setShowSignaturePad(false);
+                      }}
+                      onCancel={() => setShowSignaturePad(false)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowSignaturePad(true)}
+                      className="flex items-center gap-2 w-full px-4 py-3 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all"
+                    >
+                      <PenLine size={18} />
+                      {pendingSignatureDataUrl || profileData?.signatureUrl ? 'Update Signature' : 'Add Signature (Draw or Upload)'}
+                    </button>
+                  )}
                 </div>
                 
                 <div className="flex justify-between items-center mb-2">

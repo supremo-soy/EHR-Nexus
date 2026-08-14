@@ -19,24 +19,49 @@ def get_consultations(patient_id):
         if role == 'Patient' and patient_id != uid:
             return jsonify({"status": "error", "message": "Unauthorized: Cannot access other patients' data"}), 403
 
-        # Query by patientId only to avoid needing a composite index in Firestore
-        docs = db.collection('consultations').where('patientId', '==', patient_id).stream()
-            
+        # Resolve all possible patient IDs for this user:
+        # Orders and consultations may be stored with the Firestore patients doc ID,
+        # which may differ from the Firebase auth UID.
+        patient_ids = set([patient_id, uid])
+
+        email = user.get('email', '')
+        if email:
+            by_email = db.collection('patients').where('email', '==', email).stream()
+            for pdoc in by_email:
+                patient_ids.add(pdoc.id)
+
+        by_uid_field = db.collection('patients').where('uid', '==', uid).stream()
+        for pdoc in by_uid_field:
+            patient_ids.add(pdoc.id)
+
+        direct_doc = db.collection('patients').document(uid).get()
+        if direct_doc.exists:
+            patient_ids.add(direct_doc.id)
+
+        # Fetch consultations matching any of the resolved patient IDs
         consultations = []
-        for doc in docs:
-            cons_data = doc.to_dict()
-            cons_data['id'] = doc.id
-            consultations.append(cons_data)
-            
-        # Sort in memory descending by date
-        # Note: if date is a Timestamp object, we can sort by its seconds
-        # If it's missing, default to 0
-        consultations.sort(key=lambda x: x.get('date', 0).timestamp() if hasattr(x.get('date'), 'timestamp') else 0, reverse=True)
-            
+        seen_ids = set()
+        for pid in patient_ids:
+            pid_docs = db.collection('consultations').where('patientId', '==', pid).stream()
+            for doc in pid_docs:
+                if doc.id not in seen_ids:
+                    seen_ids.add(doc.id)
+                    cons_data = doc.to_dict()
+                    cons_data['id'] = doc.id
+                    consultations.append(cons_data)
+
+        # Sort descending by date
+        consultations.sort(
+            key=lambda x: x.get('date', 0).timestamp() if hasattr(x.get('date'), 'timestamp') else 0,
+            reverse=True
+        )
+
         log_action(uid, user.get('email'), role, 'READ_CONSULTATIONS', f"consultations?patientId={patient_id}")
-            
+
         return jsonify(consultations), 200
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @consultations_bp.route('/history', methods=['GET'])

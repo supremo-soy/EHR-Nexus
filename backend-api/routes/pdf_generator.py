@@ -56,8 +56,9 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         'RxStyle',
         parent=styles['Heading1'],
         fontSize=36,
+        leading=44,
         fontName='Times-BoldItalic',
-        spaceAfter=12
+        spaceAfter=50
     )
 
     med_name_style = ParagraphStyle(
@@ -107,9 +108,10 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     Story.append(Spacer(1, 15))
 
     # PATIENT INFO
+    patient_id_val = patient_info.get('id') or patient_info.get('patientId') or patient_info.get('patient_id') or 'N/A'
     patient_data = [
         [Paragraph(f"<b>Patient Name:</b> {patient_info.get('name', 'N/A')}", info_style),
-         Paragraph(f"<b>Patient ID:</b> {patient_info.get('id', 'N/A')}", info_style)],
+         Paragraph(f"<b>Patient ID:</b> {patient_id_val}", info_style)],
         [Paragraph(f"<b>Age:</b> {patient_info.get('age', 'N/A')}", info_style),
          Paragraph(f"<b>Sex:</b> {patient_info.get('gender', 'N/A')}", info_style)]
     ]
@@ -123,6 +125,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     
     # Rx Symbol
     Story.append(Paragraph("Rx", rx_style))
+    Story.append(Spacer(1, 30))
     
     # MEDICATIONS
     medications = prescription_data.get('medications', [])
@@ -142,37 +145,21 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         Story.append(Spacer(1, 12))
     else:
         for med in medications:
-            # Generic / Brand Name
-            med_title = f"{med.get('genericName', med.get('name', 'Unknown Medication'))}"
-            if med.get('brandName'):
-                 med_title += f" ({med.get('brandName')})"
-                 
-            if med.get('strength'):
-                 med_title += f" {med.get('strength')}"
-                 
+            med_name = med.get('genericName') or med.get('name') or 'Unknown Medication'
+            dosage = med.get('dosage', '')
+            med_title = f"<b>{med_name}</b>"
+            if dosage and dosage not in med_name:
+                med_title += f" <b>{dosage}</b>"
+                
             Story.append(Paragraph(med_title, med_name_style))
             
-            # Details
-            details_arr = []
-            if med.get('dosage'): details_arr.append(f"<b>Dosage:</b> {med.get('dosage')}")
-            if med.get('route'): details_arr.append(f"<b>Route:</b> {med.get('route')}")
-            if med.get('frequency'): details_arr.append(f"<b>Frequency:</b> {med.get('frequency')}")
-            if med.get('duration'): details_arr.append(f"<b>Duration:</b> {med.get('duration')}")
-            
-            detail_str = " | ".join(details_arr)
-            if detail_str:
-                Story.append(Paragraph(detail_str, med_detail_style))
+            sig_text = med.get('sig') or med.get('instructions') or f"{med.get('frequency', '')} for {med.get('duration', '')}".strip()
+            if sig_text:
+                if not sig_text.lower().startswith('sig'):
+                    sig_text = f"Sig: {sig_text}"
+                Story.append(Paragraph(sig_text, med_detail_style))
                 
-            # Quantity & Sig
-            sig_details = []
-            if med.get('quantity'): sig_details.append(f"<b>Dispense:</b> {med.get('quantity')}")
-            if med.get('sig') or med.get('instructions'): sig_details.append(f"<b>Sig:</b> {med.get('sig') or med.get('instructions')}")
-            
-            sig_str = " | ".join(sig_details)
-            if sig_str:
-                Story.append(Paragraph(sig_str, med_detail_style))
-                
-            Story.append(Spacer(1, 12))
+            Story.append(Spacer(1, 10))
 
     Story.append(Spacer(1, 30))
 
