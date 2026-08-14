@@ -1,17 +1,46 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import { FrontendAPI } from '../../services/api';
-import { UserPlus, Users, Mail, Lock, User } from 'lucide-react';
+import { UserPlus, Users, Mail, Lock, User, Building } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function StaffManagement() {
   const { addToast } = useToast();
-  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const { userProfile } = useAuth();
+  const [formData, setFormData] = useState({ f_name: '', m_name: '', l_name: '', email: '', password: '', clinic: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [secretaries, setSecretaries] = useState([]);
+  const [isLoadingSecretaries, setIsLoadingSecretaries] = useState(true);
+
+  const fetchSecretaries = async () => {
+    setIsLoadingSecretaries(true);
+    try {
+      const data = await FrontendAPI.getSecretaries();
+      setSecretaries(data);
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to load secretaries', 'error');
+    } finally {
+      setIsLoadingSecretaries(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSecretaries();
+  }, []);
+
+  const affiliations = userProfile?.affiliations || [];
+  
+  useEffect(() => {
+    if (!formData.clinic && affiliations.length > 0) {
+      setFormData(prev => ({...prev, clinic: affiliations[0].name}));
+    }
+  }, [affiliations, formData.clinic]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.password) {
-      addToast('Please fill out all fields', 'error');
+    if (!formData.f_name || !formData.l_name || !formData.email || !formData.password) {
+      addToast('Please fill out all required fields', 'error');
       return;
     }
 
@@ -19,7 +48,8 @@ export default function StaffManagement() {
       setIsSubmitting(true);
       await FrontendAPI.createSecretary(formData);
       addToast('Secretary account created successfully!', 'success');
-      setFormData({ name: '', email: '', password: '' });
+      setFormData({ f_name: '', m_name: '', l_name: '', email: '', password: '', clinic: affiliations.length > 0 ? affiliations[0].name : '' });
+      fetchSecretaries();
     } catch (err) {
       addToast('Failed to create secretary account. Email might already exist.', 'error');
     } finally {
@@ -49,24 +79,70 @@ export default function StaffManagement() {
 
         <div className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Full Name
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-slate-400" />
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  First Name *
+                </label>
                 <input
                   type="text"
                   required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="pl-10 w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:text-slate-200 transition-colors"
-                  placeholder="e.g. Jane Doe"
+                  value={formData.f_name}
+                  onChange={(e) => setFormData({ ...formData, f_name: e.target.value })}
+                  className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:text-slate-200 transition-colors"
+                  placeholder="Jane"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  M.I.
+                </label>
+                <input
+                  type="text"
+                  maxLength={1}
+                  value={formData.m_name}
+                  onChange={(e) => setFormData({ ...formData, m_name: e.target.value })}
+                  className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:text-slate-200 transition-colors"
+                  placeholder="M"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Last Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.l_name}
+                  onChange={(e) => setFormData({ ...formData, l_name: e.target.value })}
+                  className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:text-slate-200 transition-colors"
+                  placeholder="Doe"
                 />
               </div>
             </div>
+
+            {affiliations.length > 1 && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Clinic Assignment *
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <Building className="h-5 w-5 text-slate-400" />
+                  </div>
+                  <select
+                    required
+                    value={formData.clinic}
+                    onChange={(e) => setFormData({ ...formData, clinic: e.target.value })}
+                    className="pl-10 w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:text-slate-200 transition-colors appearance-none"
+                  >
+                    {affiliations.map((aff, idx) => (
+                      <option key={idx} value={aff.name}>{aff.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -117,6 +193,47 @@ export default function StaffManagement() {
               </button>
             </div>
           </form>
+        </div>
+      </div>
+      <div className="bg-white dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700/50 overflow-hidden shadow-sm">
+        <div className="p-6 border-b border-slate-200 dark:border-slate-700/50 flex items-center gap-3">
+          <div className="p-2 bg-indigo-50 dark:bg-indigo-500/10 rounded-lg">
+            <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Affiliated Secretaries</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">List of active secretaries across your clinics.</p>
+          </div>
+        </div>
+        <div className="p-0">
+          {isLoadingSecretaries ? (
+            <div className="p-6 text-center text-slate-500">Loading secretaries...</div>
+          ) : secretaries.length === 0 ? (
+            <div className="p-6 text-center text-slate-500">No secretaries found.</div>
+          ) : (
+            <div className="divide-y divide-slate-200 dark:divide-slate-700/50">
+              {secretaries.map((sec) => (
+                <div key={sec.id} className="p-6 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">
+                  <div className="flex items-center gap-4">
+                    <div className="h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center">
+                      <span className="text-indigo-600 dark:text-indigo-400 font-bold">
+                        {sec.f_name ? sec.f_name[0] : sec.name?.[0] || 'S'}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{sec.f_name ? `${sec.f_name} ${sec.m_name ? sec.m_name + ' ' : ''}${sec.l_name}` : sec.name}</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{sec.email}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-200">
+                      {sec.clinic || 'General Clinic'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

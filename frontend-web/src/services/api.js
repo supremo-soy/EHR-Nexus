@@ -142,6 +142,19 @@ export const FrontendAPI = {
     }
   },
   
+  getSecretaries: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/doctors/secretaries`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch secretaries');
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
   createSecretary: async (secretaryData) => {
     try {
       const headers = await getAuthHeaders();

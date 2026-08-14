@@ -103,6 +103,48 @@ def get_doctor_availability(doctor_id):
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
+@doctors_bp.route('/secretaries', methods=['GET'])
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+def get_secretaries():
+    """Retrieve all secretaries affiliated with the doctor's clinics."""
+    try:
+        creator_id = request.user.get('uid', request.user.get('user_id'))
+        doctor_doc = db.collection('users').document(creator_id).get()
+        
+        doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
+        affiliations = doctor_data.get('affiliations', [])
+        clinic_names = [aff.get('name') for aff in affiliations if aff.get('name')]
+        
+        if not clinic_names and doctor_data.get('clinic'):
+            clinic_names.append(doctor_data.get('clinic'))
+            
+        if not clinic_names:
+            clinic_names.append('General Clinic')
+
+        # Since Firestore 'in' queries are limited to 30 items, and we might not have many,
+        # it's safe to use 'in' here for clinics. Or we can just fetch all secretaries and filter in Python.
+        # Fetching all secretaries is safe for a small to medium app.
+        users_ref = db.collection('users')
+        docs = users_ref.where('role', '==', 'Secretary').stream()
+        
+        secretaries = []
+        for doc in docs:
+            user_data = doc.to_dict()
+            if user_data.get('clinic') in clinic_names:
+                user_data['id'] = doc.id
+                secretaries.append(user_data)
+                
+        return jsonify({
+            "status": "success",
+            "data": secretaries
+        }), 200
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @doctors_bp.route('/create-secretary', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor', 'Administrator'])
@@ -111,21 +153,35 @@ def create_secretary():
     try:
         email = data.get('email')
         password = data.get('password')
-        name = data.get('name')
+        f_name = data.get('f_name')
+        l_name = data.get('l_name')
+        m_name = data.get('m_name', '')
+        
+        # Build backward-compatible name
+        name_parts = [f_name]
+        if m_name:
+            name_parts.append(m_name)
+        name_parts.append(l_name)
+        name = " ".join([p for p in name_parts if p])
         
         creator_id = request.user.get('uid', request.user.get('user_id'))
         doctor_doc = db.collection('users').document(creator_id).get()
         
         doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
-        clinic = 'General Clinic'
-        affiliations = doctor_data.get('affiliations', [])
-        if affiliations and len(affiliations) > 0:
-            clinic = affiliations[0].get('name', 'General Clinic')
-        elif doctor_data.get('clinic'):
-            clinic = doctor_data.get('clinic')
+        
+        # Use provided clinic from frontend, fallback to doctor's first affiliation
+        clinic = data.get('clinic')
+        if not clinic:
+            affiliations = doctor_data.get('affiliations', [])
+            if affiliations and len(affiliations) > 0:
+                clinic = affiliations[0].get('name', 'General Clinic')
+            elif doctor_data.get('clinic'):
+                clinic = doctor_data.get('clinic')
+            else:
+                clinic = 'General Clinic'
 
-        if not all([email, password, name]):
-            return jsonify({"status": "error", "message": "Missing required fields (email, password, name)"}), 400
+        if not all([email, password, f_name, l_name]):
+            return jsonify({"status": "error", "message": "Missing required fields (email, password, f_name, l_name)"}), 400
             
         user_record = firebase_auth.create_user(
             email=email,
@@ -139,6 +195,9 @@ def create_secretary():
             'uid': user_record.uid,
             'email': email,
             'name': name,
+            'f_name': f_name,
+            'l_name': l_name,
+            'm_name': m_name,
             'role': 'Secretary',
             'clinic': clinic,
             'createdAt': firestore.SERVER_TIMESTAMP,
