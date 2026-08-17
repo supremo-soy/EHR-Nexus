@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { PenLine, Upload, Trash2, RotateCcw, Check } from 'lucide-react';
+import { PenLine, Upload, Trash2, RotateCcw, Check, Info } from 'lucide-react';
 
 /**
  * SignaturePad — Draw or Upload a signature.
@@ -90,12 +90,70 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
     return !getCtx().getImageData(0, 0, canvas.width, canvas.height).data.some(v => v !== 0);
   };
 
+  const removeBackgroundFromImage = (imageSrc, callback) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imgData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // Soft alpha calculation based on pixel brightness
+        const brightness = (r + g + b) / 3;
+
+        if (brightness > 190) {
+          // Light paper / background becomes transparent
+          data[i + 3] = 0;
+        } else if (brightness > 140) {
+          // Gradual smooth fade for edges / soft shadows
+          data[i + 3] = Math.floor((190 - brightness) * 4);
+        } else {
+          // Keep dark ink pixels crisp with original tone preserved
+          data[i + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      const transparentDataUrl = canvas.toDataURL('image/png');
+
+      fetch(transparentDataUrl)
+        .then(res => res.blob())
+        .then(blob => {
+          const cleanFile = new File([blob], 'signature_clean.png', { type: 'image/png' });
+          callback(transparentDataUrl, cleanFile);
+        })
+        .catch(() => callback(transparentDataUrl, null));
+    };
+    img.src = imageSrc;
+  };
+
+  const [autoCleanPaper, setAutoCleanPaper] = useState(true);
+
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    setUploadFile(file);
     const reader = new FileReader();
-    reader.onload = (ev) => setUploadPreview(ev.target.result);
+    reader.onload = (ev) => {
+      if (autoCleanPaper) {
+        removeBackgroundFromImage(ev.target.result, (cleanDataUrl, cleanFile) => {
+          setUploadPreview(cleanDataUrl);
+          setUploadFile(cleanFile || file);
+        });
+      } else {
+        setUploadPreview(ev.target.result);
+        setUploadFile(file);
+      }
+    };
     reader.readAsDataURL(file);
   };
 
@@ -149,7 +207,11 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
       {/* Upload Tab */}
       {activeTab === 'upload' && (
         <div className="p-4">
-          <p className="text-xs text-slate-500 mb-3 text-center">Upload a photo or scan of your handwritten signature (PNG, JPG).</p>
+          <div className="mb-3 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+            <Info size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span><strong>Requirement:</strong> Please ensure your photo is taken on a <strong>clean white paper background</strong> with bright lighting. Dark shadows or colored paper will cause display errors.</span>
+          </div>
+
           {(uploadPreview || existingUrl) && (
             <div className="mb-4 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-center">
               <img src={uploadPreview || existingUrl} alt="Signature preview" className="h-20 object-contain" />
@@ -161,6 +223,17 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
             <span className="text-xs text-slate-400 mt-1">PNG, JPG — transparent background preferred</span>
             <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
           </label>
+          <div className="mt-3 flex items-center justify-between px-1">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+              <input 
+                type="checkbox" 
+                checked={autoCleanPaper} 
+                onChange={(e) => setAutoCleanPaper(e.target.checked)} 
+                className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary"
+              />
+              Auto-remove paper background
+            </label>
+          </div>
         </div>
       )}
 

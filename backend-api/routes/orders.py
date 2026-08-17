@@ -74,18 +74,48 @@ def get_orders():
                 order_data['id'] = doc.id
                 orders.append(order_data)
 
-        # Cache doctor signature lookup to populate signatureUrl for older orders
-        doctor_sig_cache = {}
-        def resolve_doctor_sig(doc_id):
-            if not doc_id: return ''
-            if doc_id not in doctor_sig_cache:
+        doctor_info_cache = {}
+        def get_doctor_info(doc_id):
+            if not doc_id: return {}
+            if doc_id not in doctor_info_cache:
                 doc_snap = db.collection('users').document(doc_id).get()
-                doctor_sig_cache[doc_id] = doc_snap.to_dict().get('signatureUrl', '') if doc_snap.exists else ''
-            return doctor_sig_cache[doc_id]
+                doctor_info_cache[doc_id] = doc_snap.to_dict() if doc_snap.exists else {}
+            return doctor_info_cache[doc_id]
+
+        hospital_info = {
+            "name": "EHR Nexus Hospital",
+            "address": "123 Medical Center Blvd",
+            "contact": "(555) 123-4567"
+        }
 
         for order_item in orders:
-            if not order_item.get('signatureUrl') and order_item.get('doctorId'):
-                order_item['signatureUrl'] = resolve_doctor_sig(order_item['doctorId'])
+            if order_item.get('type') == 'Prescription':
+                doc_id = order_item.get('doctorId')
+                doctor_info = get_doctor_info(doc_id)
+                sig_url = doctor_info.get('signatureUrl', '')
+                
+                if sig_url:
+                    order_item['signatureUrl'] = sig_url
+                    # Regenerate PDF with doctor signature so downloaded PDF always contains signature
+                    try:
+                        pat_id = order_item.get('patientId')
+                        patient_doc = db.collection('patients').document(pat_id).get() if pat_id else None
+                        patient_info = patient_doc.to_dict() if (patient_doc and patient_doc.exists) else {}
+                        if not patient_info.get('name'):
+                            patient_info['name'] = order_item.get('patient', 'Patient')
+                        if not patient_info.get('id'):
+                            patient_info['id'] = pat_id or 'N/A'
+
+                        prescription_data = {
+                            "prescriptionId": order_item.get('prescriptionId', order_item.get('id', 'RX-123')),
+                            "date": order_item.get('date', ''),
+                            "medications": order_item.get('medications', []),
+                            "details": order_item.get('details', '')
+                        }
+                        pdf_filename = generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info)
+                        order_item['pdfUrl'] = f"/api/v1/upload/{pdf_filename}"
+                    except Exception as pdf_err:
+                        print("Error regenerating PDF for order:", pdf_err)
 
         log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
 

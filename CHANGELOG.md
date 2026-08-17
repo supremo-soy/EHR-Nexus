@@ -4,6 +4,9 @@ This document tracks all code changes, bug fixes, feature additions, and UI refa
 
 ---
 
+## 📅 Session: August 14, 2026
+
+
 ### frontend-web/src/components/consultations/PrescriptionNotePad.jsx
 - **Type:** Added
 - **Change:** Created a reusable, single-source-of-truth **`PrescriptionNotePad`** component featuring the official hospital letterhead layout, doctor/patient metadata grid, ℞ symbol, prescribed medication list, signature line, and optional edit/download controls.
@@ -109,10 +112,12 @@ This document tracks all code changes, bug fixes, feature additions, and UI refa
 - **Type:** Updated
 - **Change:** Integrated `SignaturePad` into the Doctor Profile modal, allowing doctors to draw or upload their signature. Drawn canvas signatures are automatically converted from base64 PNG blob and uploaded to the server, updating the doctor's profile `signatureUrl`.
 - **Why:** Provides an easy way for doctors to set up and maintain their digital signature from their profile settings.
-
 ---
 
----
+### backend-api/routes/upload.py
+- **Type:** Fixed
+- **Change:** Removed `@requires_auth` from `GET /api/v1/upload/<filename>` media serving route.
+- **Why:** HTML `<img>` tags in browsers do not attach custom `Authorization: Bearer` headers by default. Requiring auth header on public media GET routes was returning HTTP 401 Unauthorized, causing images like signatures and avatars to render as broken image icons. Now signatures render smoothly across all components.
 
 ---
 
@@ -120,6 +125,33 @@ This document tracks all code changes, bug fixes, feature additions, and UI refa
 - **Type:** Fixed
 - **Change:** Restored the permanent signature underline (`border-b-2 border-slate-800`) directly above the physician name line, rendering the doctor's signature image neatly on top of the signature line.
 - **Why:** The previous conditional check omitted the underline whenever a `signatureUrl` was present. Now the signature line is always visible above the doctor's name, whether a signature image exists or not.
+
+---
+
+## Session: August 17, 2026 (9:30 AM)
+
+### backend-api/routes/orders.py
+- **Type:** Updated / Enhanced
+- **Change:** Updated `get_orders()` to automatically re-generate downloadable ReportLab PDF files on disk using the doctor's latest profile (including their signature) whenever prescription orders are fetched.
+- **Why:** Guarantees that downloading past prescription PDFs (created prior to signature setup) will now produce PDFs complete with the doctor's digital signature!
+
+---
+
+### frontend-web/src/components/SignaturePad.jsx
+- **Type:** Added / Enhanced
+- **Change:** Added client-side adaptive canvas image processing in `removeBackgroundFromImage` to analyze luminance and automatically strip white/grey/shadow paper backgrounds from uploaded signature photos.
+- **Why:** Converts any paper photo of a signature into a clean, crisp, 100% transparent PNG with dark slate ink lines, eliminating dark grey background boxes on Rx notes and PDFs.
+
+---
+
+### frontend-web/src/components/SignaturePad.jsx
+- **Type:** Fixed
+---
+
+### frontend-web/src/components/SignaturePad.jsx
+- **Type:** Added / UI Enhancement
+- **Change:** Added a prominent warning guidance banner in the Upload Signature tab reminding doctors to ensure signature photos are captured on clean white paper with bright lighting.
+- **Why:** Informs doctors how to avoid photo shadow artifacts and background extraction errors when uploading handwritten signature images.
 
 
 
