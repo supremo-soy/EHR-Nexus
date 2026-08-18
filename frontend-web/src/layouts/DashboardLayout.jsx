@@ -318,51 +318,10 @@ export default function DashboardLayout() {
             updatedProfile.prcNumber = formData.get('prcNumber');
             updatedProfile.ptrNumber = formData.get('ptrNumber');
 
-            // Handle signature from the SignaturePad (draw → base64 or upload → file)
-            const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-            const token = await auth.currentUser.getIdToken();
-
-            if (pendingSignatureFile) {
-              // User uploaded an image file via the Upload tab
-              const uploadData = new FormData();
-              uploadData.append('file', pendingSignatureFile);
-              try {
-                const uploadRes = await fetch(`${BASE_URL}/upload/`, {
-                  method: 'POST',
-                  headers: { 'Authorization': `Bearer ${token}` },
-                  body: uploadData
-                });
-                if (uploadRes.ok) {
-                  const result = await uploadRes.json();
-                  updatedProfile.signatureUrl = result.url;
-                }
-              } catch (uploadErr) {
-                console.error('Signature upload failed', uploadErr);
-                addToast('Failed to upload signature image.', 'error');
-              }
-            } else if (pendingSignatureDataUrl && pendingSignatureDataUrl.startsWith('data:')) {
-              // User drew a signature — convert base64 canvas to a Blob and upload it
-              try {
-                const response = await fetch(pendingSignatureDataUrl);
-                const blob = await response.blob();
-                const file = new File([blob], 'signature_drawn.png', { type: 'image/png' });
-                const uploadData = new FormData();
-                uploadData.append('file', file);
-                const uploadRes = await fetch(`${BASE_URL}/upload/`, {
-                  method: 'POST',
-                  headers: { 'Authorization': `Bearer ${token}` },
-                  body: uploadData
-                });
-                if (uploadRes.ok) {
-                  const result = await uploadRes.json();
-                  updatedProfile.signatureUrl = result.url;
-                }
-              } catch (uploadErr) {
-                console.error('Drawn signature upload failed', uploadErr);
-                addToast('Failed to save drawn signature.', 'error');
-              }
+            // Handle signature from the SignaturePad (stores clean Base64 data URL directly in Firestore)
+            if (pendingSignatureDataUrl) {
+              updatedProfile.signatureUrl = pendingSignatureDataUrl;
             } else if (profileData?.signatureUrl) {
-              // No change — keep existing signature
               updatedProfile.signatureUrl = profileData.signatureUrl;
             }
           }
@@ -430,16 +389,19 @@ export default function DashboardLayout() {
                   {(pendingSignatureDataUrl || profileData?.signatureUrl) && (
                     <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-center">
                       <img
-                        src={pendingSignatureDataUrl || (profileData?.signatureUrl?.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData?.signatureUrl?.startsWith('/') ? '' : '/'}${profileData?.signatureUrl}`)}
+                        key={pendingSignatureDataUrl || profileData?.signatureUrl}
+                        src={pendingSignatureDataUrl || (profileData?.signatureUrl?.startsWith('data:') || profileData?.signatureUrl?.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData?.signatureUrl?.startsWith('/') ? '' : '/'}${profileData?.signatureUrl}`)}
                         alt="Signature"
                         className="h-14 object-contain"
+                        onLoad={(e) => { e.target.style.display = 'block'; }}
+                        onError={(e) => { e.target.style.display = 'none'; }}
                       />
                     </div>
                   )}
 
                   {showSignaturePad ? (
                     <SignaturePad
-                      existingUrl={pendingSignatureDataUrl || (profileData?.signatureUrl ? (profileData.signatureUrl.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData.signatureUrl.startsWith('/') ? '' : '/'}${profileData.signatureUrl}`) : null)}
+                      existingUrl={pendingSignatureDataUrl || (profileData?.signatureUrl ? (profileData.signatureUrl.startsWith('data:') || profileData.signatureUrl.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData.signatureUrl.startsWith('/') ? '' : '/'}${profileData.signatureUrl}`) : null)}
                       onSave={(dataUrl, file) => {
                         setPendingSignatureDataUrl(dataUrl);
                         setPendingSignatureFile(file);

@@ -160,9 +160,12 @@ export default function PrescriptionNotePad({
           {signatureUrl && (
             <div className="flex justify-center -mb-2">
               <img
+                key={signatureUrl}
                 src={signatureUrl.startsWith('data:') || signatureUrl.startsWith('http') ? signatureUrl : `http://localhost:5000${signatureUrl.startsWith('/') ? '' : '/'}${signatureUrl}`}
                 alt="Doctor signature"
                 className="h-14 max-w-[200px] object-contain pointer-events-none"
+                onLoad={(e) => { e.target.style.display = 'block'; }}
+                onError={(e) => { e.target.style.display = 'none'; }}
               />
             </div>
           )}

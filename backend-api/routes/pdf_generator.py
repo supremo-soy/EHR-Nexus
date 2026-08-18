@@ -1,5 +1,6 @@
 import os
 import datetime
+import base64
 from io import BytesIO
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
@@ -169,22 +170,29 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     # Try to load doctor signature if provided and exists
     signature_img = None
     if doctor_info.get('signatureUrl'):
-        # In a real setup, we might need to fetch the image from a URL or read it locally.
-        # Here we assume signatureUrl is a local relative path like '/api/v1/upload/signature.png'
-        # Or a filename like 'signature_123.png' stored in uploads
         sig_path = doctor_info.get('signatureUrl')
-        if sig_path.startswith('/api/v1/upload/'):
-            sig_filename = sig_path.replace('/api/v1/upload/', '')
-            sig_full_path = os.path.join(upload_dir, sig_filename)
-        else:
-            sig_full_path = os.path.join(upload_dir, os.path.basename(sig_path))
-            
-        if os.path.exists(sig_full_path):
+        if sig_path.startswith('data:image/'):
             try:
-                signature_img = Image(sig_full_path, width=2*inch, height=0.6*inch)
+                # Base64 data URL
+                header, encoded = sig_path.split(',', 1)
+                sig_bytes = base64.b64decode(encoded)
+                signature_img = Image(BytesIO(sig_bytes), width=2*inch, height=0.6*inch)
                 signature_img.hAlign = 'CENTER'
             except Exception as e:
-                print(f"Error loading signature image: {e}")
+                print(f"Error loading base64 signature image: {e}")
+        else:
+            if sig_path.startswith('/api/v1/upload/'):
+                sig_filename = sig_path.replace('/api/v1/upload/', '')
+                sig_full_path = os.path.join(upload_dir, sig_filename)
+            else:
+                sig_full_path = os.path.join(upload_dir, os.path.basename(sig_path))
+                
+            if os.path.exists(sig_full_path):
+                try:
+                    signature_img = Image(sig_full_path, width=2*inch, height=0.6*inch)
+                    signature_img.hAlign = 'CENTER'
+                except Exception as e:
+                    print(f"Error loading signature image: {e}")
                 
     if signature_img:
         sig_data.append([signature_img])
