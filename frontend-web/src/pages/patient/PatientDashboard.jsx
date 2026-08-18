@@ -172,8 +172,8 @@ export default function PatientDashboard() {
                 <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700/30 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:border-slate-700/60 dark:hover:border-slate-700/50">
                   <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 flex-shrink-0"></div>
                   <div>
-                    <p className="text-sm text-slate-700 dark:text-slate-200">{order.text || `${order.type} - ${order.name || order.test}`}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 dark:text-slate-400 mt-1">{order.date || 'Recently added'}</p>
+                    <p className="text-sm text-slate-700 dark:text-slate-200 font-medium">{order.text || `${order.type} - ${order.details || order.name || order.test}`}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{order.date || 'Recently added'}</p>
                   </div>
                 </div>
               ))

@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { FileText, Edit, CheckCircle2, XCircle, FileSpreadsheet, Building } from 'lucide-react';
+import { FileText, Edit, CheckCircle2, XCircle, FileSpreadsheet, Building, FileSignature, Download, Pill, Microscope } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
+import { useAuth } from '../../context/AuthContext';
 import PrescriptionModal from './PrescriptionModal';
+import PrescriptionNotePad from './PrescriptionNotePad';
 
 export default function ConsultationCard({ consultation, orders = [] }) {
   const { addToast } = useToast();
+  const { userProfile } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [soapData, setSoapData] = useState(consultation.soap || { subjective: '', objective: '', assessment: '', plan: '' });
   const [isSaving, setIsSaving] = useState(false);
@@ -33,10 +36,38 @@ export default function ConsultationCard({ consultation, orders = [] }) {
     setIsEditing(false);
   };
 
-  // Find related orders (e.g. on same day or matching consultation ID)
-  // For now, assume orders passed are filtered for this patient/consultation
-  const prescriptions = orders.filter(o => o.type === 'Prescription');
-  const labs = orders.filter(o => o.type !== 'Prescription');
+  // Find related orders using STRICT consultationId matching.
+  // Only fall back to patient+date matching if the order has no consultationId at all.
+  const matchedOrders = orders.filter(o => {
+    if (o.consultationId && consultation.id) {
+      return o.consultationId === consultation.id;
+    }
+    // Legacy fallback for orders with no consultationId: match by patient AND date
+    if (!o.consultationId) {
+      const patientMatch = o.patientId && (o.patientId === consultation.patientId || o.patientId === consultation.patient?.id);
+      const dateMatch = o.date === dateStr || o.date === consultation.date;
+      return patientMatch && dateMatch;
+    }
+    return false;
+  });
+
+  const prescriptions = matchedOrders.filter(o => o.type === 'Prescription');
+  const labs = matchedOrders.filter(o => o.type === 'Laboratory Request' || o.type === 'Lab' || o.type === 'Lab Test');
+
+  // Collect all medications across prescriptions for this consultation
+  const allConsultationMeds = [];
+  prescriptions.forEach(p => {
+    if (p.medications && p.medications.length > 0) {
+      allConsultationMeds.push(...p.medications);
+    } else if (p.details) {
+      const items = p.details.split(/;|\n/).map(s => s.trim()).filter(Boolean);
+      items.forEach(item => {
+        allConsultationMeds.push({ name: item, dosage: '', frequency: '', duration: '', sig: item });
+      });
+    }
+  });
+
+  const pdfOrder = prescriptions.find(p => p.pdfUrl) || prescriptions[0];
 
   return (
     <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden mb-6">
@@ -61,7 +92,7 @@ export default function ConsultationCard({ consultation, orders = [] }) {
           {!isEditing ? (
             <button 
               onClick={() => setIsEditing(true)}
-              className="text-sm flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-md transition-colors"
+              className="text-sm flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-md transition-colors font-bold"
             >
               <Edit size={14} /> Edit
             </button>
@@ -69,14 +100,14 @@ export default function ConsultationCard({ consultation, orders = [] }) {
             <div className="flex gap-2">
               <button 
                 onClick={handleCancel}
-                className="text-sm flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-md transition-colors"
+                className="text-sm flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-md transition-colors font-bold"
               >
                 <XCircle size={14} /> Cancel
               </button>
               <button 
                 onClick={handleSave}
                 disabled={isSaving}
-                className="text-sm flex items-center gap-1 px-3 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-md transition-colors disabled:opacity-50"
+                className="text-sm flex items-center gap-1 px-3 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-md transition-colors disabled:opacity-50 font-bold"
               >
                 <CheckCircle2 size={14} /> {isSaving ? 'Saving...' : 'Save'}
               </button>
@@ -107,40 +138,50 @@ export default function ConsultationCard({ consultation, orders = [] }) {
         </div>
       </div>
 
-      {/* Issued Medical Documents */}
-      <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-        <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-4">Issued Medical Documents</h4>
+      {/* Issued Medical Documents & Prescription Note */}
+      <div className="p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40">
+        <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+          <FileSignature className="text-primary" size={18} />
+          Issued Medical Documents & Prescriptions
+        </h4>
         
-        <div className="flex gap-4 flex-wrap">
-          {prescriptions.map(rx => (
-            <div 
-              key={rx.id} 
-              onClick={() => setSelectedOrder(rx)}
-              className="flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors w-32 h-32"
-            >
-              <div className="w-12 h-12 bg-success/10 text-success rounded-full flex items-center justify-center mb-2">
-                <FileText size={24} />
-              </div>
-              <span className="text-xs font-bold text-center">Prescription</span>
-            </div>
-          ))}
-          
-          {labs.map(lab => (
-            <div 
-              key={lab.id} 
-              className="flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors w-32 h-32"
-            >
-              <div className="w-12 h-12 bg-secondary/10 text-secondary rounded-full flex items-center justify-center mb-2">
-                <FileSpreadsheet size={24} />
-              </div>
-              <span className="text-xs font-bold text-center">{lab.type}</span>
-            </div>
-          ))}
+        {allConsultationMeds.length > 0 ? (
+          <PrescriptionNotePad 
+            doctorName={pdfOrder?.doctorName || consultation.doctorName || 'Dr. Healthcare Provider'}
+            specialty="Internal Medicine"
+            date={pdfOrder?.date || dateStr}
+            rxId={pdfOrder?.prescriptionId || (consultation.id ? `RX-${consultation.id.substring(0, 10).toUpperCase()}` : `RX-${Math.floor(1000000000 + Math.random() * 9000000000)}`)}
+            patientName={patient?.name || pdfOrder?.patient || 'Patient'}
+            patientId={patient?.id || pdfOrder?.patientId || 'N/A'}
+            patientAge={patient?.age || '--'}
+            patientGender={patient?.gender || '--'}
+            medications={allConsultationMeds}
+            pdfUrl={pdfOrder?.pdfUrl}
+            showDownloadButton={true}
+            signatureUrl={pdfOrder?.signatureUrl || userProfile?.signatureUrl || null}
+          />
+        ) : (
+          <div className="p-6 text-center text-slate-400 italic bg-white dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-sm">
+            No medical documents or prescriptions issued for this consultation.
+          </div>
+        )}
 
-          {prescriptions.length === 0 && labs.length === 0 && (
-            <p className="text-sm text-slate-500 italic">No medical documents issued.</p>
-          )}
-        </div>
+        {/* Laboratory Requests */}
+        {labs.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-2 flex items-center gap-1">
+              <Microscope size={14} /> Laboratory Requests ({labs.length})
+            </h5>
+            <div className="flex flex-wrap gap-2">
+              {labs.map((lab, lIdx) => (
+                <span key={lIdx} className="px-3 py-1 bg-purple-50 text-purple-900 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 rounded-lg text-xs font-bold flex items-center gap-1.5">
+                  <Microscope size={13} />
+                  {lab.details || lab.name} ({lab.priority || 'Routine'})
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <PrescriptionModal 

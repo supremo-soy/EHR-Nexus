@@ -9,6 +9,7 @@ import Consultation from './pages/Consultation';
 import Laboratory from './pages/Laboratory';
 import Appointments from './pages/Appointments';
 import Orders from './pages/Orders';
+import StaffManagement from './pages/doctor/StaffManagement';
 // Workspace Pages
 import WorkspaceOverview from './pages/workspace/WorkspaceOverview';
 import WorkspaceConsultation from './pages/workspace/WorkspaceConsultation';
@@ -64,6 +65,7 @@ function App() {
             <Route path="orders" element={<Orders />} />
             <Route path="laboratories" element={<Laboratory />} />
             <Route path="appointments" element={<Appointments />} />
+            <Route path="staff" element={<StaffManagement />} />
           </Route>
           
           {/* Patient Workspace Layout */}

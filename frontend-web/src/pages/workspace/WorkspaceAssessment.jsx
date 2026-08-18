@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Save, CheckCircle, ClipboardList, ArrowLeft } from 'lucide-react';
+import { Save, CheckCircle, ClipboardList, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 import { FrontendAPI } from '../../services/api';
@@ -59,20 +59,11 @@ export default function WorkspaceAssessment() {
     }
   };
 
-  const handleFinalizeConsultation = async () => {
-    if (!formData?.subjective || !formData?.objective || !formData?.assessment || !formData?.plan) {
-      addToast('All SOAP fields (including Subjective/Objective in Clinical Notes) must be filled before finalizing.', 'error');
-      return;
-    }
-    if (!formData?.finalDiagnosis) {
-      addToast('Final Diagnosis is required before finalizing.', 'error');
-      return;
-    }
-
-    addToast('Finalizing consultation...', 'info');
+  const handleProceedToOrders = async () => {
+    addToast('Saving Assessment & Plan...', 'info');
     try {
       // Update patient profile with new vitals and problems if any exist
-      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.problems) {
+      if (formData?.bp || formData?.hr || formData?.temp || formData?.weight || formData?.height || formData?.problems) {
         const patientUpdate = {};
         if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height) {
           patientUpdate.vitals = {
@@ -93,7 +84,7 @@ export default function WorkspaceAssessment() {
       const submissionData = {
         patientId: patient.id,
         status: 'Draft',
-        finalDiagnosis: formData.finalDiagnosis,
+        finalDiagnosis: formData?.finalDiagnosis || '',
         aiData: aiData,
         soap: formData
       };
@@ -101,18 +92,20 @@ export default function WorkspaceAssessment() {
       let consId = formData?.id;
       if (!consId) {
          const res = await FrontendAPI.createConsultation(submissionData);
-         consId = res.consultation.id;
+         consId = res?.consultation?.id;
       } else {
          await FrontendAPI.updateConsultation(consId, submissionData);
       }
+
+      if (consId) {
+        setFormData(prev => ({ ...prev, id: consId }));
+      }
       
-      await FrontendAPI.finalizeConsultation(consId);
-      
-      addToast('Consultation finalized successfully!', 'success');
-      navigate('/dashboard/consultations');
+      addToast('Assessment & Plan saved! Proceeding to Orders & Labs...', 'success');
+      navigate(`/workspace/${patient.id}/orders`);
     } catch (e) {
       console.error(e);
-      addToast(e.message || 'Failed to finalize consultation.', 'error');
+      addToast(e.message || 'Failed to save assessment.', 'error');
     }
   };
 
@@ -142,11 +135,11 @@ export default function WorkspaceAssessment() {
             Save Draft
           </button>
           <button 
-            onClick={handleFinalizeConsultation}
-            className="flex items-center gap-2 px-6 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all shadow-md shadow-emerald-600/20 font-bold"
+            onClick={handleProceedToOrders}
+            className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
           >
-            <CheckCircle size={18} />
-            Finalize Consultation
+            Proceed to Orders & Labs
+            <ArrowRight size={18} />
           </button>
         </div>
       </div>

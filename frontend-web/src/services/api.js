@@ -142,6 +142,35 @@ export const FrontendAPI = {
     }
   },
   
+  getSecretaries: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/doctors/secretaries`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch secretaries');
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  createSecretary: async (secretaryData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/doctors/create-secretary`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(secretaryData)
+      });
+      if (!response.ok) throw new Error('Failed to create secretary account');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   createRequest: async (requestData) => {
     try {
       const headers = await getAuthHeaders();

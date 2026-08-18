@@ -46,7 +46,6 @@ def upload_file():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @upload_bp.route('/<filename>', methods=['GET'])
-@requires_auth
 def get_file(filename):
     """Serve uploaded files securely."""
     try:

@@ -22,5 +22,10 @@ Ai-System/datasets/**/*.json
 Ai-System/datasets/**/*.txt
 Ai-System/ehr_nexus_ai/data/*.csv  
 
+# Uploads & Logs
+backend-api/uploads/
+*.log
+request_log.txt
+
 # Test Models
 test_models/
