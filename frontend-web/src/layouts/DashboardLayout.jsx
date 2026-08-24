@@ -4,6 +4,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import Modal from '../components/ui/Modal';
+import { FrontendAPI } from '../services/api';
 import { 
   LayoutDashboard, 
   Users, 
@@ -77,21 +78,22 @@ export default function DashboardLayout() {
   };
 
   React.useEffect(() => {
-    // Dynamically fetch real patients and profile
+    // Fetch real patients and profile
     let isMounted = true;
-    import('../services/api').then(({ FrontendAPI }) => {
-      FrontendAPI.getPatients().then(res => {
-        if (isMounted) setPatients(res);
-      });
-      if (currentUser?.email) {
-        FrontendAPI.getProfile(currentUser.email).then(res => {
-          if (isMounted) setProfileData(res);
-        });
-      }
-      FrontendAPI.getDashboardData().then(res => {
-        if (isMounted && res.alerts) setAlerts(res.alerts);
-      });
-    });
+    FrontendAPI.getPatients().then(res => {
+      if (isMounted) setPatients(res);
+    }).catch(console.error);
+    
+    if (currentUser?.email) {
+      FrontendAPI.getProfile(currentUser.email).then(res => {
+        if (isMounted) setProfileData(res);
+      }).catch(console.error);
+    }
+    
+    FrontendAPI.getDashboardData().then(res => {
+      if (isMounted && res.alerts) setAlerts(res.alerts);
+    }).catch(console.error);
+
     return () => { isMounted = false };
   }, [currentUser]);
 
@@ -305,7 +307,6 @@ export default function DashboardLayout() {
             };
           }
           try {
-            const { FrontendAPI } = await import('../services/api');
             const res = await FrontendAPI.updateProfile(updatedProfile);
             setProfileData(res.profile);
             setIsProfileOpen(false);

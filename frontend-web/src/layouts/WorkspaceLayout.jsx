@@ -13,6 +13,7 @@ import {
   Sun
 } from 'lucide-react';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
+import { FrontendAPI } from '../services/api';
 
 export default function WorkspaceLayout() {
   const navigate = useNavigate();
@@ -63,22 +64,20 @@ export default function WorkspaceLayout() {
 
   React.useEffect(() => {
     let isMounted = true;
-    import('../services/api').then(({ FrontendAPI }) => {
-      FrontendAPI.getPatient(patientId)
-        .then(res => {
-          if (isMounted) {
-            setPatient({
-              ...res,
-              vitals: res.vitals || { bp: '120/80', hr: '72', temp: '36.8°C', weight: '65 kg' },
-              allergies: res.allergies || ['None Known']
-            });
-            setLoading(false);
-          }
-        })
-        .catch(() => {
-          if (isMounted) setLoading(false);
-        });
-    });
+    FrontendAPI.getPatient(patientId)
+      .then(res => {
+        if (isMounted) {
+          setPatient({
+            ...res,
+            vitals: res.vitals || { bp: '120/80', hr: '72', temp: '36.8°C', weight: '65 kg' },
+            allergies: res.allergies || ['None Known']
+          });
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setLoading(false);
+      });
     return () => { isMounted = false };
   }, [patientId]);
 

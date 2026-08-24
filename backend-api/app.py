@@ -17,7 +17,6 @@ from ai_engine import AIEngine
 from firebase_config import initialize_firebase, verify_token
 
 # Load environment variables
-# Load environment variables
 load_dotenv()
 
 # Initialize Firebase Connection BEFORE importing blueprints
@@ -86,12 +85,6 @@ def handle_exception(e):
         "code": 500
     }), 500
 
-@app.after_request
-def log_request_info(response):
-    with open('request_log.txt', 'a') as f:
-        f.write(f"{request.method} {request.url} -> {response.status_code}\n")
-    return response
-
 # Enable CORS for the React frontend
 allowed_origins = os.getenv('ALLOWED_ORIGINS', 'http://localhost:5173').split(',')
 CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
@@ -117,8 +110,6 @@ app.register_blueprint(cds_hooks_bp, url_prefix='/api/v1/cds-services')
 app.register_blueprint(medications_bp, url_prefix='/api/v1/medications')
 app.register_blueprint(notifications_bp, url_prefix='/api/v1/notifications')
 
-
-
 from utils.auth import requires_auth, requires_role
 
 @app.route('/api/v1/health', methods=['GET'])
@@ -128,10 +119,6 @@ def health_check():
         "status": "success",
         "message": "EHR Nexus API is running properly."
     }), 200
-
-@app.route('/api/v1/test', methods=['GET', 'POST'])
-def test_route():
-    return "TEST OK", 200
 
 @app.route('/api/v1/ai/summarize', methods=['POST'])
 @requires_auth
@@ -263,6 +250,78 @@ def generate_suggestion():
         return jsonify({"status": "accepted", "taskId": task_id}), 202
     except Exception as e:
         print(f"AI Suggest submission failed: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/v1/ai/feedback', methods=['POST'])
+@requires_auth
+def submit_ai_feedback():
+    """
+    Captures clinician feedback (accept/reject/override) on AI diagnostic recommendations.
+    Persists data into 'ai_feedback_logs' for continuous active learning and model tuning.
+    """
+    try:
+        data = request.json or {}
+        patient_id = data.get('patientId')
+        condition = data.get('condition')
+        action = data.get('action') # 'accepted' | 'rejected' | 'modified'
+        notes = data.get('notes', '')
+        doctor_id = getattr(request, 'user', {}).get('uid', 'anonymous')
+        doctor_email = getattr(request, 'user', {}).get('email', 'unknown')
+
+        if not condition or not action:
+            return jsonify({"status": "error", "message": "Missing required fields 'condition' and 'action'"}), 400
+
+        feedback_entry = {
+            "patientId": patient_id,
+            "condition": condition,
+            "action": action,
+            "notes": notes,
+            "doctorId": doctor_id,
+            "doctorEmail": doctor_email,
+            "timestamp": firestore.SERVER_TIMESTAMP,
+            "metadata": data.get('metadata', {})
+        }
+
+        doc_ref = db.collection('ai_feedback_logs').add(feedback_entry)
+        
+        # Log to audit trail
+        from utils.audit import log_action
+        log_action(doctor_id, doctor_email, getattr(request, 'user', {}).get('role', 'Doctor'), 
+                   'ai_feedback_submitted', 'ai_feedback_logs', {'condition': condition, 'action': action})
+
+        return jsonify({
+            "status": "success",
+            "message": f"Feedback '{action}' recorded successfully for {condition}",
+            "id": doc_ref[1].id
+        }), 201
+    except Exception as e:
+        print(f"Failed to record AI feedback: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/v1/ai/feedback', methods=['GET'])
+@requires_auth
+def get_ai_feedback():
+    """
+    Fetches clinician feedback metrics and recent logs.
+    """
+    try:
+        limit_num = int(request.args.get('limit', 50))
+        logs_stream = db.collection('ai_feedback_logs').order_by('timestamp', direction=firestore.Query.DESCENDING).limit(limit_num).stream()
+        
+        logs = []
+        for doc in logs_stream:
+            d = doc.to_dict()
+            d['id'] = doc.id
+            if 'timestamp' in d and d['timestamp'] is not None:
+                if hasattr(d['timestamp'], 'isoformat'):
+                    d['timestamp'] = d['timestamp'].isoformat()
+                else:
+                    d['timestamp'] = str(d['timestamp'])
+            logs.append(d)
+
+        return jsonify({"status": "success", "feedback": logs, "count": len(logs)}), 200
+    except Exception as e:
+        print(f"Failed to fetch AI feedback: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/v1/tasks/<task_id>', methods=['GET'])

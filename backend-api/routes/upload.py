@@ -91,3 +91,37 @@ def get_file(filename):
         return send_from_directory(current_app.config['UPLOAD_FOLDER'], filename)
     except Exception as e:
         return jsonify({"status": "error", "message": "File not found"}), 404
+
+@upload_bp.route('/extract-labs', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
+def extract_labs():
+    """
+    Automated Clinical OCR & Text Extraction Endpoint.
+    Extracts laboratory biomarkers, reference ranges, and abnormal flags from document text.
+    """
+    try:
+        data = request.json or {}
+        raw_text = data.get('text', '')
+        
+        # If uploaded as a file
+        if not raw_text and 'file' in request.files:
+            file = request.files['file']
+            try:
+                raw_text = file.read().decode('utf-8', errors='ignore')
+            except:
+                pass
+                
+        if not raw_text:
+            return jsonify({"status": "error", "message": "No document text provided for extraction"}), 400
+
+        from ai_engine import AIEngine
+        extraction_result = AIEngine.parse_and_extract_lab_document(raw_text)
+
+        return jsonify({
+            "status": "success",
+            "extracted": extraction_result
+        }), 200
+    except Exception as e:
+        print(f"Lab extraction error: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500

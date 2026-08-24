@@ -9,7 +9,9 @@ import {
   ChevronRight,
   ShieldAlert,
   AlertCircle,
-  Activity
+  Activity,
+  Check,
+  X
 } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
@@ -21,6 +23,32 @@ export default function DiagnosticEngine() {
   const [correlations, setCorrelations] = useState([]);
   const [cdsCards, setCdsCards] = useState([]);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
+  const [feedbackMap, setFeedbackMap] = useState({});
+
+  const handleFeedback = async (item, action) => {
+    setFeedbackMap(prev => ({ ...prev, [item.condition]: action }));
+    try {
+      await FrontendAPI.submitAIFeedback({
+        patientId: patient?.id,
+        condition: item.condition,
+        action: action,
+        metadata: {
+          probability: item.probability,
+          confidence: item.confidence,
+          snomedCode: item.snomedCode,
+          icd10Code: item.icd10Code
+        }
+      });
+      if (action === 'accepted') {
+        addToast(`Diagnosis '${item.condition}' confirmed & recorded to active learning model.`, 'success');
+      } else {
+        addToast(`Diagnosis '${item.condition}' dismissed. Feedback recorded.`, 'info');
+      }
+    } catch (err) {
+      console.error("Failed to submit feedback:", err);
+      addToast("Feedback could not be synced.", "error");
+    }
+  };
 
   const handleAddMed = (medName) => {
     if (setOrdersMeds) {
@@ -202,7 +230,7 @@ export default function DiagnosticEngine() {
           <div key={idx} className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all hover:shadow-md duration-300">
             <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between bg-slate-50/50 dark:bg-slate-800/50">
               <div className="w-full">
-                <div className="flex items-center justify-between mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
+                <div className="flex items-center justify-between mb-5 border-b border-slate-100 dark:border-slate-700 pb-3 flex-wrap gap-3">
                   <div className="flex items-center gap-3 flex-wrap">
                     <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">{item.condition}</h3>
                     {item.hasHistoricalCorrelation && (
@@ -220,6 +248,36 @@ export default function DiagnosticEngine() {
                       <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 border border-teal-100 dark:border-teal-800/30 flex items-center gap-1 uppercase tracking-wider">
                         ICD-10: {item.icd10Code}
                       </span>
+                    )}
+                  </div>
+
+                  {/* Clinician-in-the-Loop Feedback Controls */}
+                  <div className="flex items-center gap-2">
+                    {feedbackMap[item.condition] === 'accepted' ? (
+                      <span className="px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800 animate-in fade-in duration-300">
+                        <CheckCircle2 size={14} /> Confirmed by Clinician
+                      </span>
+                    ) : feedbackMap[item.condition] === 'rejected' ? (
+                      <span className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold rounded-xl flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 animate-in fade-in duration-300">
+                        <X size={14} /> Dismissed
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <button 
+                          onClick={() => handleFeedback(item, 'accepted')}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition-all hover-lift"
+                          title="Confirm diagnosis and train AI"
+                        >
+                          <Check size={14} /> Accept
+                        </button>
+                        <button 
+                          onClick={() => handleFeedback(item, 'rejected')}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all hover-lift"
+                          title="Dismiss suggestion"
+                        >
+                          <X size={14} /> Dismiss
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -252,6 +310,36 @@ export default function DiagnosticEngine() {
                       </div>
                     )}
                   </div>
+
+                  {/* NEWS2 & qSOFA Sepsis / Clinical Deterioration Scorecard */}
+                  {item.news2Risk && (
+                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
+                      <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                        <div className="flex items-center gap-2">
+                          <ShieldAlert size={16} className={item.news2Risk.color === 'red' ? 'text-red-500' : item.news2Risk.color === 'orange' ? 'text-orange-500' : item.news2Risk.color === 'yellow' ? 'text-yellow-500' : 'text-emerald-500'} />
+                          <div>
+                            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
+                              NEWS2 Score: {item.news2Risk.score} • {item.news2Risk.category}
+                            </h4>
+                            <p className="text-[10px] text-slate-400">National Early Warning Score (Royal College of Physicians)</p>
+                          </div>
+                        </div>
+                        {item.qsofaRisk && (
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                            item.qsofaRisk.isSepsisRisk 
+                              ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 animate-pulse border border-red-300 dark:border-red-700' 
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                          }`}>
+                            qSOFA: {item.qsofaRisk.score}/3 {item.qsofaRisk.isSepsisRisk ? '🚨 High Sepsis Risk' : '✓ Stable'}
+                          </span>
+                        )}
+                      </div>
+                      
+                      <div className="text-xs text-slate-600 dark:text-slate-300 mt-2 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 leading-relaxed">
+                        <strong>Clinical Protocol:</strong> {item.news2Risk.protocol}
+                      </div>
+                    </div>
+                  )}
 
                   {/* ASCVD Cardiovascular Risk Calculator */}
                   {item.ascvdRisk && item.ascvdRisk.score > 0 && (

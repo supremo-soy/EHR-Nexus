@@ -4,6 +4,7 @@ import { PlayCircle, AlertTriangle, FileText, Calendar } from 'lucide-react';
 import PatientTimeline from '../../components/ui/PatientTimeline';
 import VitalsChart from '../../components/dashboard/VitalsChart';
 import ClinicalSummary from '../../components/workspace/ClinicalSummary';
+import { FrontendAPI } from '../../services/api';
 
 export default function WorkspaceOverview() {
   const { patient } = useOutletContext();
@@ -42,13 +43,11 @@ export default function WorkspaceOverview() {
 
   useEffect(() => {
     let isMounted = true;
-    import('../../services/api').then(({ FrontendAPI }) => {
-      if (patient?.id) {
-        FrontendAPI.getConsultations(patient.id).then(res => {
-          if (isMounted) setConsultations(res);
-        });
-      }
-    });
+    if (patient?.id) {
+      FrontendAPI.getConsultations(patient.id).then(res => {
+        if (isMounted) setConsultations(res);
+      }).catch(console.error);
+    }
     return () => { isMounted = false; };
   }, [patient?.id]);
 

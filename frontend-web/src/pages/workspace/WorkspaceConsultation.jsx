@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
+import { FrontendAPI } from '../../services/api';
 
 export default function WorkspaceConsultation() {
   const { patient, formData, setFormData } = useOutletContext();
@@ -46,7 +47,6 @@ export default function WorkspaceConsultation() {
 
     addToast('Signing consultation...', 'info');
     try {
-      const { FrontendAPI } = await import('../../services/api');
       
       // Update patient profile with new vitals and problems if any exist
       if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.allergies || formData.problems) {
@@ -92,7 +92,6 @@ export default function WorkspaceConsultation() {
   const handleAISuggest = async (field) => {
     addToast(`Generating AI suggestion for ${field}...`, 'info');
     try {
-      const { FrontendAPI } = await import('../../services/api');
       const suggestion = await FrontendAPI.generateAISuggestion(field, patient, formData);
       if (suggestion) {
         handleRichTextChange(field, (formData?.[field] || '') + '<br/><br/>' + suggestion);
