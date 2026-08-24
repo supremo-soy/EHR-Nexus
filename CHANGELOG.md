@@ -3,7 +3,7 @@
 This document tracks all code changes, bug fixes, feature additions, and UI refactorings made to the EHR Nexus codebase.
 
 ---
-
+# Upon Updating the changelog always add anotehr block for new code updates or deletions, also add the date of updated session.
 ## 📅 Session: August 14, 2026
 
 
@@ -148,10 +148,81 @@ This document tracks all code changes, bug fixes, feature additions, and UI refa
 - **Type:** Fixed
 ---
 
-### frontend-web/src/components/SignaturePad.jsx
+---
+
+## 📅 Session: August 24, 2026 (10:15 AM)
+
+### frontend-web/src/pages/secretary/SecretaryRequests.jsx
+- **Type:** Fixed / Feature Added
+- **Change:** Implemented real document attachment and upload functionality with file picker, drag-and-drop zone, file preview card (size & name), remove button, and loading spinner. When releasing a request, the attached file is uploaded to `/api/v1/upload/` and its `fileUrl` and `fileName` are persisted on the request document.
+- **Why:** The previous UI was a non-functional dummy box that toggled a boolean without actually allowing file selection or uploading the physical document.
+
+---
+
+### frontend-web/src/services/api.js
+- **Type:** Added
+- **Change:** Added `uploadFile(file)` method to `FrontendAPI` for uploading files with proper auth headers to `/api/v1/upload/`.
+- **Why:** Provides a clean, reusable API service method for uploading patient records, certificates, and attachments.
+
+---
+
+### frontend-web/src/pages/patient/PatientRecords.jsx
+- **Type:** Fixed
+- **Change:** Updated `handleDownload` to open and download the actual attached document file via `FrontendAPI.viewDocument(req.fileUrl)`, and updated status badge conditions to recognize `Released` status.
+- **Why:** Patients can now download the actual certificates and record documents attached and released by the secretary.
+
+---
+
+### backend-api/routes/upload.py
+- **Type:** Updated
+- **Change:** Added `doc` and `docx` to `ALLOWED_EXTENSIONS`.
+- **Why:** Allows secretaries to attach Microsoft Word documents in addition to PDFs and images.
+
+---
+
+### frontend-web/src/pages/secretary/SecretaryRequests.jsx
 - **Type:** Added / UI Enhancement
-- **Change:** Added a prominent warning guidance banner in the Upload Signature tab reminding doctors to ensure signature photos are captured on clean white paper with bright lighting.
-- **Why:** Informs doctors how to avoid photo shadow artifacts and background extraction errors when uploading handwritten signature images.
+- **Change:** Added a **"View Details"** button next to each request status, a dedicated **Request Details Modal** displaying patient & request metadata plus attached document card, and a direct **"Download"** button on completed rows.
+- **Why:** Allows secretaries to inspect attached documents and download uploaded files for any released or processed request directly from the dashboard table.
+
+---
+
+### frontend-web/src/pages/secretary/SecretaryRequests.jsx
+- **Type:** UI Enhancement
+- **Change:** Added a dedicated **"Details"** table column header (`<th>Details</th>`) and placed the **"View Details"** button cleanly centered in its own column separate from the Status badge.
+- **Why:** Provides proper visual hierarchy and clean column alignment across all rows in the Record Requests table.
+
+---
+
+### frontend-web/src/pages/patient/PatientRecords.jsx
+- **Type:** UI Enhancement / Feature Added
+- **Change:** Displayed the patient's submitted reason note directly on each history card in **Document Request History**, added an inline **"View Details"** button on each record row, and introduced a dedicated **Request Details Modal** displaying submission date, status badge, patient reason note, and released document download actions.
+- **Why:** Allows patients to review their submitted requests, inspect their own notes/reasons, track request statuses, and download released documents effortlessly.
+
+---
+
+### frontend-web/src/pages/patient/PatientRecords.jsx
+- **Type:** Removed
+- **Change:** Removed the redundant whole-page screenshot **"Download PDF"** button from the top-right header of the Records & Certificates page.
+- **Why:** Replaced generic page-level PDF capture with direct, authentic document download buttons on released certificate records.
+
+---
+
+### frontend-web/src/pages/patient/PatientRecords.jsx
+- **Type:** UI Refactoring / Cleanup
+- **Change:** Removed inline note callouts and release date text from the main request list rows to maintain a sleek, uniform single-line row appearance.
+- **Why:** All extra metadata (reason note, release date, and attached document preview) are cleanly encapsulated inside the **"View Details"** modal.
+
+---
+
+### frontend-web/src/pages/patient/PatientRecords.jsx
+- **Type:** UI Enhancement
+- **Change:** Added a dedicated **"Released Date"** row directly beneath **"Submitted Date"** inside the **Request Details Modal** for all released requests.
+- **Why:** Provides a clear date timeline for patients reviewing their processed requests in the details modal.
+
+
+
+
 
 
 

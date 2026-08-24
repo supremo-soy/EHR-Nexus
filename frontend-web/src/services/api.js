@@ -202,6 +202,29 @@ export const FrontendAPI = {
       throw error;
     }
   },
+
+  uploadFile: async (file) => {
+    try {
+      const headers = await getAuthHeaders();
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await fetch(`${BASE_URL}/upload/`, {
+        method: 'POST',
+        headers: {
+          'Authorization': headers.Authorization
+        },
+        body: formData
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || 'Failed to upload file');
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('File upload error:', error);
+      throw error;
+    }
+  },
   
   getConsultations: async (patientId) => {
     try {
