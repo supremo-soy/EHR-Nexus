@@ -10,7 +10,8 @@ import {
   Stethoscope,
   ChevronRight,
   Moon,
-  Sun
+  Sun,
+  ClipboardList
 } from 'lucide-react';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
 import { FrontendAPI } from '../services/api';
@@ -59,6 +60,8 @@ export default function WorkspaceLayout() {
     plan: ''
   });
 
+  const [aiData, setAiData] = React.useState(null);
+
   const [ordersMeds, setOrdersMeds] = React.useState([]);
   const [ordersLabs, setOrdersLabs] = React.useState([]);
 
@@ -100,8 +103,9 @@ export default function WorkspaceLayout() {
 
   const steps = [
     { path: `/workspace/${patient.id}/overview`, label: 'Overview', icon: User },
-    { path: `/workspace/${patient.id}/consultation`, label: 'Consultation (SOAP)', icon: FileText },
+    { path: `/workspace/${patient.id}/consultation`, label: 'Clinical Notes (S&O)', icon: FileText },
     { path: `/workspace/${patient.id}/diagnostic-engine`, label: 'Diagnostic Engine', icon: Activity },
+    { path: `/workspace/${patient.id}/assessment`, label: 'Assessment & Plan', icon: ClipboardList },
     { path: `/workspace/${patient.id}/orders`, label: 'Orders & Labs', icon: FlaskConical },
     { path: `/workspace/${patient.id}/follow-up`, label: 'Follow-up', icon: CalendarCheck },
   ];
@@ -212,7 +216,7 @@ export default function WorkspaceLayout() {
         <div className="absolute inset-0 bg-gradient-to-b from-white/60 dark:from-slate-800/10 to-transparent h-64 pointer-events-none"></div>
         <div className="relative z-10 p-8 min-h-full">
           <Breadcrumbs />
-          <Outlet context={{ patient, formData, setFormData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs }} />
+          <Outlet context={{ patient, formData, setFormData, aiData, setAiData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs }} />
         </div>
       </main>
     </div>

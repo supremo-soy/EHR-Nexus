@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-import { FileText, FileBadge, Download, Clock } from 'lucide-react';
+import { FileText, FileBadge, Download, Clock, Eye, MessageSquare } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
@@ -22,7 +22,12 @@ export default function PatientRecords() {
     setLoading(true);
     try {
       const data = await FrontendAPI.getRequests();
-      const myRequests = data.filter(req => req.patient === currentUser.email || req.patient === currentUser.displayName);
+      const myRequests = data.filter(req => 
+        req.patient === currentUser.email || 
+        req.patient === currentUser.displayName || 
+        req.patientId === currentUser.uid ||
+        !req.patientId // fallback for legacy requests
+      );
       setRequests(myRequests);
     } catch (err) {
       console.error(err);
@@ -36,10 +41,19 @@ export default function PatientRecords() {
   const [selectedType, setSelectedType] = useState('');
   const [reason, setReason] = useState('');
 
+  // Details Modal State
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+  const [viewingRequest, setViewingRequest] = useState(null);
+
   const openRequestModal = (type) => {
     setSelectedType(type);
     setReason('');
     setIsModalOpen(true);
+  };
+
+  const openDetailsModal = (req) => {
+    setViewingRequest(req);
+    setIsDetailsModalOpen(true);
   };
 
   const handleRequestSubmit = async (e) => {
@@ -47,7 +61,9 @@ export default function PatientRecords() {
     
     const newRequest = {
       patient: currentUser.displayName || currentUser.email,
+      patientId: currentUser.uid,
       type: selectedType,
+      reason: reason || '',
       date: new Date().toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
       status: 'Pending Review'
     };
@@ -62,36 +78,19 @@ export default function PatientRecords() {
     }
   };
 
-  const handleDownload = (type) => {
-    addToast(`Downloading ${type}...`, 'info');
-  };
-
-  const handleDownloadPDF = async () => {
-    try {
-      const html2pdf = (await import('html2pdf.js')).default;
-      const element = document.getElementById('pdf-content-records');
-      html2pdf().set({
-        margin: 1,
-        filename: 'Records.pdf',
-        html2canvas: { scale: 2 },
-        jsPDF: { format: 'letter', orientation: 'portrait' }
-      }).from(element).save();
-    } catch (e) {
-      console.error("PDF generation error:", e);
-      alert("Failed to load PDF generator. Please check your internet connection and try again.");
+  const handleDownload = (req) => {
+    if (req.fileUrl) {
+      FrontendAPI.viewDocument(req.fileUrl);
+    } else {
+      addToast(`No document file was attached to this request.`, 'info');
     }
   };
 
   return (
-    <div id="pdf-content-records" className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex justify-between items-end">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Records & Certificates</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Request official documents and track their status.</p>
-        </div>
-        <button onClick={handleDownloadPDF} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm">
-          <Download size={16} /> Download PDF
-        </button>
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Records & Certificates</h1>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">Request official documents and track their status.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -127,28 +126,44 @@ export default function PatientRecords() {
             <div className="p-8 text-center text-slate-500 dark:text-slate-400">No requests submitted.</div>
           )}
           {requests.map((req) => (
-            <div key={req.id} className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0">
+            <div key={req.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4 flex-1 min-w-0">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mt-0.5">
                   <FileText size={24} />
                 </div>
-                <div>
+                <div className="space-y-0.5 flex-1 min-w-0">
                   <h3 className="font-bold text-slate-800 dark:text-slate-100">{req.type}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Submitted: {req.date}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Submitted: {req.date}</p>
                 </div>
               </div>
-              <div className="flex flex-col sm:items-end gap-3">
+
+              <div className="flex items-center gap-3 self-start md:self-center shrink-0">
                 <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                  req.status === 'Approved' 
+                  req.status === 'Released' || req.status === 'Approved'
                     ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400' 
+                    : req.status === 'Processing'
+                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
                     : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
                 }`}>
-                  {req.status === 'Approved' ? <FileBadge size={14} /> : <Clock size={14} />}
+                  {req.status === 'Released' || req.status === 'Approved' ? <FileBadge size={14} /> : <Clock size={14} />}
                   {req.status}
                 </span>
-                {req.status === 'Approved' && (
-                  <button onClick={() => handleDownload(req.type)} className="flex items-center gap-1 text-sm font-bold text-blue-600 hover:text-blue-700">
-                    <Download size={14} /> Download Document
+
+                <button 
+                  type="button"
+                  onClick={() => openDetailsModal(req)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors border border-blue-200/80 dark:border-blue-800/80"
+                  title="View Request Details"
+                >
+                  <Eye size={13} /> View Details
+                </button>
+
+                {(req.status === 'Released' || req.status === 'Approved') && req.fileUrl && (
+                  <button 
+                    onClick={() => handleDownload(req)} 
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-sm"
+                  >
+                    <Download size={13} /> Download
                   </button>
                 )}
               </div>
@@ -179,6 +194,90 @@ export default function PatientRecords() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Request Details Modal */}
+      <Modal isOpen={isDetailsModalOpen} onClose={() => setIsDetailsModalOpen(false)} title={`Request Details: ${viewingRequest?.type}`} width="max-w-md">
+        {viewingRequest && (
+          <div className="p-6 space-y-4">
+            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-semibold text-slate-400 uppercase">Document</span>
+                <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{viewingRequest.type}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-semibold text-slate-400 uppercase">Submitted Date</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">{viewingRequest.date}</span>
+              </div>
+              {(viewingRequest.status === 'Released' || viewingRequest.status === 'Approved') && (
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-semibold text-slate-400 uppercase">Released Date</span>
+                  <span className="text-sm font-medium text-teal-600 dark:text-teal-400">
+                    {viewingRequest.releasedAt || viewingRequest.date}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-semibold text-slate-400 uppercase">Status</span>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  viewingRequest.status === 'Released' || viewingRequest.status === 'Approved'
+                    ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400'
+                    : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
+                }`}>
+                  {viewingRequest.status}
+                </span>
+              </div>
+            </div>
+
+            {/* Patient Reason Section */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Your Reason for Request
+              </label>
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200/70 dark:border-slate-800 text-sm text-slate-700 dark:text-slate-200 italic">
+                {viewingRequest.reason ? `"${viewingRequest.reason}"` : 'No specific reason provided.'}
+              </div>
+            </div>
+
+            {/* Released Document Section */}
+            {(viewingRequest.status === 'Released' || viewingRequest.status === 'Approved') && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Released Document
+                </label>
+                {viewingRequest.fileUrl ? (
+                  <div className="p-3.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 rounded-xl flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileText size={18} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {viewingRequest.fileName || `${viewingRequest.type}.pdf`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(viewingRequest)}
+                      className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shrink-0"
+                    >
+                      <Download size={13} /> Download
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">No document file attached yet.</p>
+                )}
+              </div>
+            )}
+
+            <div className="pt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsDetailsModalOpen(false)}
+                className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

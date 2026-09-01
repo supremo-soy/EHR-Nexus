@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler } from 'lucide-react';
+import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler, FileText } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 import { FrontendAPI } from '../../services/api';
@@ -47,7 +47,6 @@ export default function WorkspaceConsultation() {
 
     addToast('Signing consultation...', 'info');
     try {
-      
       // Update patient profile with new vitals and problems if any exist
       if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.allergies || formData.problems) {
         const patientUpdate = {};
@@ -84,8 +83,8 @@ export default function WorkspaceConsultation() {
     }
   };
 
-  const handleRunEngine = () => {
-    addToast('Analyzing symptoms...', 'info');
+  const handleProceedToDiagnostics = () => {
+    addToast('Analyzing symptoms & vitals...', 'info');
     navigate(`/workspace/${patient.id}/diagnostic-engine`);
   };
 
@@ -103,28 +102,20 @@ export default function WorkspaceConsultation() {
       addToast('Failed to generate AI suggestion.', 'error');
     }
   };
-
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Consultation</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Record clinical findings using the SOAP methodology.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Clinical Notes (S&O)</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Record patient subjective complaints and objective findings.</p>
         </div>
         <div className="flex gap-3">
           <button 
-            onClick={handleSignAndComplete}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors shadow-sm font-bold"
+            onClick={handleProceedToDiagnostics}
+            className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md font-bold"
           >
-            Sign & Complete
-          </button>
-          <button 
-            onClick={handleRunEngine}
-            className="flex items-center gap-2 px-6 py-2 bg-gradient-to-r from-primary to-indigo-600 text-white rounded-xl hover:opacity-90 transition-all shadow-md shadow-primary/20 font-bold"
-          >
-            <Activity size={20} />
-            Run Diagnostic Engine
-            <ArrowRight size={18} className="ml-1" />
+            Proceed to Diagnostics
+            <ArrowRight size={18} />
           </button>
         </div>
       </div>
@@ -184,15 +175,36 @@ export default function WorkspaceConsultation() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1 block">Active Problems (comma-separated)</label>
-            <input type="text" name="problems" value={formData?.problems || ''} onChange={handleChange} placeholder="e.g. Type 2 Diabetes, Hypertension" className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+        <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl border border-slate-100 dark:border-slate-700/60">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
+            <FileText size={16} className="text-primary" />
+            Patient Medical Background
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Blood Type</span>
+              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{patient?.bloodType || 'Unknown'}</span>
+            </div>
+            <div>
+              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Allergies</span>
+              <div className="flex flex-wrap gap-1">
+                {patient?.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' && patient.allergies[0] !== '' ? 
+                  patient.allergies.map((a, i) => <span key={i} className="px-2 py-0.5 bg-danger/10 text-danger rounded text-xs font-bold">{a}</span>) : 
+                  <span className="text-sm text-slate-500">None Known</span>
+                }
+              </div>
+            </div>
+            <div>
+              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Chronic Diseases</span>
+              <div className="flex flex-wrap gap-1">
+                {patient?.chronicDiseases && patient.chronicDiseases.length > 0 ? 
+                  patient.chronicDiseases.map((d, i) => <span key={i} className="px-2 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded text-xs font-bold">{d}</span>) : 
+                  <span className="text-sm text-slate-500">None Known</span>
+                }
+              </div>
+            </div>
           </div>
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1 block">Allergies (comma-separated)</label>
-            <input type="text" name="allergies" value={formData?.allergies || ''} onChange={handleChange} placeholder="e.g. Penicillin, Peanuts" className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
-          </div>
+          {/* Removed Consultation Diagnoses field per user request */}
         </div>
       </div>
 
@@ -225,35 +237,6 @@ export default function WorkspaceConsultation() {
           />
         </div>
 
-        {/* Assessment */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col opacity-80 hover:opacity-100 focus-within:opacity-100 transition-all duration-300">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Assessment</h2>
-            <span className="text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30 px-2 py-1 rounded">A</span>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">Diagnosis or differential diagnoses based on findings.</p>
-          <RichTextEditor 
-            content={formData?.assessment}
-            onChange={(val) => handleRichTextChange('assessment', val)}
-            placeholder="Wait for Diagnostic Engine or enter manually..."
-            onSuggest={() => handleAISuggest('assessment')}
-          />
-        </div>
-
-        {/* Plan */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col opacity-80 hover:opacity-100 focus-within:opacity-100 transition-all duration-300">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Plan</h2>
-            <span className="text-xs font-bold text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-900/30 px-2 py-1 rounded">P</span>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">Treatments, medications, and further testing required.</p>
-          <RichTextEditor 
-            content={formData?.plan}
-            onChange={(val) => handleRichTextChange('plan', val)}
-            placeholder="Action plan will be finalized in Orders..."
-            onSuggest={() => handleAISuggest('plan')}
-          />
-        </div>
       </div>
     </div>
   );

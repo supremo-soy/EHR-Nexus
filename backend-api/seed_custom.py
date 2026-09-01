@@ -4,7 +4,7 @@ import firebase_admin
 import datetime
 
 # Initialize Firebase
-cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'ehr-nexus-firebase-adminsdk-fbsvc-3e14345175.json')
+cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'firebase-adminsdk.json')
 if os.path.exists(cred_path):
     cred = credentials.Certificate(cred_path)
     firebase_admin.initialize_app(cred)

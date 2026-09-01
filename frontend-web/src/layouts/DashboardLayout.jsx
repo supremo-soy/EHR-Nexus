@@ -1,10 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import Modal from '../components/ui/Modal';
 import { FrontendAPI } from '../services/api';
+import { updateProfile as updateFirebaseAuthProfile } from 'firebase/auth';
+import { auth } from '../lib/firebase';
 import { 
   LayoutDashboard, 
   Users, 
@@ -21,8 +23,11 @@ import {
   Moon,
   Sun,
   Activity,
-  MessageSquare
+  MessageSquare,
+  PenLine,
+  UserPlus
 } from 'lucide-react';
+import SignaturePad from '../components/SignaturePad';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -31,6 +36,7 @@ const navItems = [
   { path: '/dashboard/orders', label: 'Clinical Orders', icon: FileSignature },
   { path: '/dashboard/laboratories', label: 'Diagnostics', icon: FlaskConical },
   { path: '/dashboard/appointments', label: 'Scheduling', icon: Calendar },
+  { path: '/dashboard/staff', label: 'Staff Management', icon: UserPlus },
 ];
 
 export default function DashboardLayout() {
@@ -55,10 +61,22 @@ export default function DashboardLayout() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [pendingSignatureDataUrl, setPendingSignatureDataUrl] = useState(null);
+  const [pendingSignatureFile, setPendingSignatureFile] = useState(null);
 
   const [patients, setPatients] = useState([]);
   const [profileData, setProfileData] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [affiliations, setAffiliations] = useState([]);
+
+  React.useEffect(() => {
+    if (isProfileOpen && profileData?.affiliations) {
+      setAffiliations(profileData.affiliations);
+    } else if (isProfileOpen) {
+      setAffiliations([]);
+    }
+  }, [isProfileOpen, profileData]);
 
   // Dark mode state
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -104,10 +122,8 @@ export default function DashboardLayout() {
     String(p.lastName || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
   const getInitials = () => {
-    if (currentUser?.displayName) {
-      return currentUser.displayName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-    }
-    return currentUser?.email ? currentUser.email.substring(0, 2).toUpperCase() : 'DR';
+    const nameToUse = profileData?.name || currentUser?.displayName || currentUser?.email || 'DR';
+    return nameToUse.replace('Dr. ', '').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
   const handleLogout = () => {
     logout().then(() => {
@@ -244,7 +260,7 @@ export default function DashboardLayout() {
                 {getInitials()}
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors">{profileData?.name || currentUser?.displayName || currentUser?.email || 'Unknown User'}</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{profileData?.specialty || 'Attending Physician'}</p>
               </div>
             </div>
@@ -293,23 +309,38 @@ export default function DashboardLayout() {
           e.preventDefault();
           const formData = new FormData(e.target);
           const updatedProfile = {
+            name: formData.get('name'),
             email: currentUser?.email,
             specialty: formData.get('specialty'),
             license: formData.get('license'),
             extension: formData.get('extension')
           };
           if (userRole === 'Doctor') {
-            updatedProfile.availability = {
-              startTime: formData.get('avail_start') || '09:00',
-              endTime: formData.get('avail_end') || '17:00',
-              slotDuration: parseInt(formData.get('avail_duration') || '30', 10),
-              workingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-            };
+            updatedProfile.affiliations = affiliations;
+            updatedProfile.prcNumber = formData.get('prcNumber');
+            updatedProfile.ptrNumber = formData.get('ptrNumber');
+
+            // Handle signature from the SignaturePad (stores clean Base64 data URL directly in Firestore)
+            if (pendingSignatureDataUrl) {
+              updatedProfile.signatureUrl = pendingSignatureDataUrl;
+            } else if (profileData?.signatureUrl) {
+              updatedProfile.signatureUrl = profileData.signatureUrl;
+            }
           }
           try {
             const res = await FrontendAPI.updateProfile(updatedProfile);
+            
+            if (auth.currentUser && updatedProfile.name) {
+              await updateFirebaseAuthProfile(auth.currentUser, {
+                displayName: updatedProfile.name
+              });
+            }
+            
             setProfileData(res.profile);
             setIsProfileOpen(false);
+            setShowSignaturePad(false);
+            setPendingSignatureDataUrl(null);
+            setPendingSignatureFile(null);
             addToast('Profile updated successfully', 'success');
           } catch (err) {
             addToast('Failed to update profile', 'error');
@@ -319,10 +350,14 @@ export default function DashboardLayout() {
             <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
               <UserCircle size={48} />
             </div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{currentUser?.displayName || currentUser?.email || 'Dr. Sarah Connor'}</h2>
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{profileData?.name || currentUser?.displayName || currentUser?.email || 'Unknown User'}</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">{profileData?.specialty || 'Internal Medicine'} • License: {profileData?.license || 'MD-49281'}</p>
           </div>
           <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Full Name</label>
+              <input type="text" name="name" defaultValue={profileData?.name || currentUser?.displayName || ''} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
+            </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Specialty</label>
               <input type="text" name="specialty" defaultValue={profileData?.specialty || 'Internal Medicine'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
@@ -337,26 +372,87 @@ export default function DashboardLayout() {
             </div>
             {userRole === 'Doctor' && (
               <div className="pt-4 border-t border-slate-100 dark:border-slate-700/60">
-                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Availability Settings</h3>
-                <div className="grid grid-cols-2 gap-3 mb-3">
+                <div className="grid grid-cols-2 gap-4 mb-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Start Time</label>
-                    <input type="time" name="avail_start" defaultValue={profileData?.availability?.startTime || '09:00'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none text-sm" />
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">PRC Number</label>
+                    <input type="text" name="prcNumber" defaultValue={profileData?.prcNumber || ''} placeholder="e.g. 0123456" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">End Time</label>
-                    <input type="time" name="avail_end" defaultValue={profileData?.availability?.endTime || '17:00'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none text-sm" />
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">PTR Number</label>
+                    <input type="text" name="ptrNumber" defaultValue={profileData?.ptrNumber || ''} placeholder="e.g. 7654321" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Slot Duration</label>
-                  <select name="avail_duration" defaultValue={profileData?.availability?.slotDuration || '30'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none text-sm">
-                    <option value="15">15 Minutes</option>
-                    <option value="30">30 Minutes</option>
-                    <option value="45">45 Minutes</option>
-                    <option value="60">60 Minutes</option>
-                  </select>
+                
+                <div className="mb-4">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Digital Signature</label>
+                  
+                  {/* Preview existing or pending signature */}
+                  {(pendingSignatureDataUrl || profileData?.signatureUrl) && (
+                    <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-center">
+                      <img
+                        key={pendingSignatureDataUrl || profileData?.signatureUrl}
+                        src={pendingSignatureDataUrl || (profileData?.signatureUrl?.startsWith('data:') || profileData?.signatureUrl?.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData?.signatureUrl?.startsWith('/') ? '' : '/'}${profileData?.signatureUrl}`)}
+                        alt="Signature"
+                        className="h-14 object-contain"
+                        onLoad={(e) => { e.target.style.display = 'block'; }}
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    </div>
+                  )}
+
+                  {showSignaturePad ? (
+                    <SignaturePad
+                      existingUrl={pendingSignatureDataUrl || (profileData?.signatureUrl ? (profileData.signatureUrl.startsWith('data:') || profileData.signatureUrl.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData.signatureUrl.startsWith('/') ? '' : '/'}${profileData.signatureUrl}`) : null)}
+                      onSave={(dataUrl, file) => {
+                        setPendingSignatureDataUrl(dataUrl);
+                        setPendingSignatureFile(file);
+                        setShowSignaturePad(false);
+                      }}
+                      onCancel={() => setShowSignaturePad(false)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowSignaturePad(true)}
+                      className="flex items-center gap-2 w-full px-4 py-3 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all"
+                    >
+                      <PenLine size={18} />
+                      {pendingSignatureDataUrl || profileData?.signatureUrl ? 'Update Signature' : 'Add Signature (Draw or Upload)'}
+                    </button>
+                  )}
                 </div>
+                
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Affiliations</h3>
+                  <button type="button" onClick={() => setAffiliations([...affiliations, { id: Date.now(), name: '', type: 'Hospital', startTime: '09:00', endTime: '17:00' }])} className="text-xs font-bold text-primary hover:text-primary/80">+ Add Affiliation</button>
+                </div>
+                <div className="space-y-3 max-h-48 overflow-y-auto pr-1 mb-4">
+                  {affiliations.map((aff, index) => (
+                    <div key={aff.id || index} className="p-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                      <div className="flex justify-between mb-2">
+                        <input type="text" placeholder="Clinic / Hospital Name" value={aff.name} onChange={(e) => { const newAff = [...affiliations]; newAff[index].name = e.target.value; setAffiliations(newAff); }} className="w-full px-2 py-1 text-sm border border-slate-200 dark:border-slate-600 rounded mr-2 dark:bg-slate-700 dark:text-white" />
+                        <select value={aff.type} onChange={(e) => { const newAff = [...affiliations]; newAff[index].type = e.target.value; setAffiliations(newAff); }} className="px-2 py-1 text-sm border border-slate-200 dark:border-slate-600 rounded dark:bg-slate-700 dark:text-white">
+                          <option>Hospital</option>
+                          <option>Clinic</option>
+                        </select>
+                        <button type="button" onClick={() => setAffiliations(affiliations.filter((_, i) => i !== index))} className="ml-2 text-slate-400 hover:text-danger"><X size={16} /></button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase">Start Time</label>
+                          <input type="time" value={aff.startTime} onChange={(e) => { const newAff = [...affiliations]; newAff[index].startTime = e.target.value; setAffiliations(newAff); }} className="w-full px-2 py-1 text-sm border border-slate-200 dark:border-slate-600 rounded dark:bg-slate-700 dark:text-white" />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase">End Time</label>
+                          <input type="time" value={aff.endTime} onChange={(e) => { const newAff = [...affiliations]; newAff[index].endTime = e.target.value; setAffiliations(newAff); }} className="w-full px-2 py-1 text-sm border border-slate-200 dark:border-slate-600 rounded dark:bg-slate-700 dark:text-white" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {affiliations.length === 0 && <p className="text-xs text-slate-500 text-center py-2">No affiliations added.</p>}
+                </div>
+
+
               </div>
             )}
             <button type="submit" className="w-full mt-4 py-2 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 transition-colors">

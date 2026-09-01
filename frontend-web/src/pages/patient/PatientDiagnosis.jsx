@@ -13,8 +13,8 @@ export default function PatientDiagnosis() {
     if (currentUser && currentUser.uid) {
       FrontendAPI.getConsultations(currentUser.uid).then(res => {
         if (isMounted) {
-          // Filter to only show completed consultations with an assessment
-          const completed = res.filter(c => c.status === 'completed' && c.assessment);
+          // Filter to only show finalized consultations
+          const completed = res.filter(c => c.status === 'Finalized' && c.finalDiagnosis);
           // Sort by date descending
           completed.sort((a, b) => new Date(b.date) - new Date(a.date));
           setConsultations(completed);
@@ -74,18 +74,19 @@ export default function PatientDiagnosis() {
                 )}
               </div>
               <div className="p-6">
-                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Assessment</h3>
+                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Final Diagnosis</h3>
                 <div 
-                  className="prose prose-slate dark:prose-invert max-w-none bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-850"
-                  dangerouslySetInnerHTML={{ __html: consultation.assessment }}
-                />
+                  className="prose prose-slate dark:prose-invert max-w-none bg-emerald-50 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-200 rounded-xl p-4 border border-emerald-100 dark:border-emerald-800/30 font-medium"
+                >
+                  {consultation.finalDiagnosis}
+                </div>
                 
-                {consultation.plan && (
+                {consultation.soap?.plan && (
                   <div className="mt-6">
                     <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Treatment Plan</h3>
                     <div 
                       className="prose prose-slate dark:prose-invert max-w-none bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-850"
-                      dangerouslySetInnerHTML={{ __html: consultation.plan }}
+                      dangerouslySetInnerHTML={{ __html: consultation.soap.plan }}
                     />
                   </div>
                 )}

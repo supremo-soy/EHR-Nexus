@@ -4,6 +4,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import Modal from '../components/ui/Modal';
+import PatientProfileModal from '../components/patients/PatientProfileModal';
 import { 
   LayoutDashboard, 
   History, 
@@ -35,8 +36,7 @@ const navItems = [
 
 export default function PatientLayout() {
   const navigate = useNavigate();
-  const { addToast } = useToast();
-  const { logout, currentUser } = useAuth();
+  const { logout, currentUser, userProfile } = useAuth();
 
   const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -160,7 +160,7 @@ export default function PatientLayout() {
                 <UserCircle size={24} />
               </div>
               <div>
-                 <p className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 transition-colors">{currentUser?.displayName || currentUser?.email || 'Patient'}</p>
+                 <p className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 transition-colors">{userProfile?.name || currentUser?.displayName || currentUser?.email || 'Unknown User'}</p>
                  <p className="text-xs text-slate-500 dark:text-slate-400">Patient ID: {currentUser?.uid ? currentUser.uid.substring(0, 8) : '4920-1A'}</p>
               </div>
             </div>
@@ -204,30 +204,12 @@ export default function PatientLayout() {
       )}
 
       {/* Profile Modal */}
-      <Modal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} title="My Profile" width="max-w-md">
-        <div className="p-6">
-          <div className="flex flex-col items-center mb-6">
-            <div className="w-24 h-24 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 mb-4">
-              <UserCircle size={48} />
-            </div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{currentUser?.displayName || currentUser?.email || 'Patient'}</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Patient ID: {currentUser?.uid ? currentUser.uid.substring(0, 8) : '4920-1A'}</p>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Email Address</label>
-              <input type="email" defaultValue={currentUser?.email || 'michael.j@email.com'} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Phone Number</label>
-              <input type="tel" defaultValue="+1 555-0192" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" />
-            </div>
-            <button className="w-full mt-4 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors" onClick={() => {setIsProfileOpen(false); addToast('Profile updated successfully', 'success')}}>
-              Save Changes
-            </button>
-          </div>
-        </div>
-      </Modal>
+      <PatientProfileModal 
+        isOpen={isProfileOpen} 
+        onClose={() => setIsProfileOpen(false)} 
+        userProfile={userProfile} 
+        currentUser={currentUser} 
+      />
 
       {/* Settings Modal */}
       <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} title="Account Settings" width="max-w-md">

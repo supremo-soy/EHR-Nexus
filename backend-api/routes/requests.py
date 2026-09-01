@@ -58,6 +58,7 @@ def create_request():
             "patient": data['patient'],
             "patientId": patient_id,
             "type": data['type'],
+            "reason": data.get('reason', ''),
             "date": data['date'],
             "status": data.get('status', 'Pending Review'),
             "created_at": firestore.SERVER_TIMESTAMP

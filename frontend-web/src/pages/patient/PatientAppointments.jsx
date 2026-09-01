@@ -44,8 +44,23 @@ export default function PatientAppointments() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
+  const [selectedClinic, setSelectedClinic] = useState('');
   const [formData, setFormData] = useState({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const clinics = [...new Set(doctors.flatMap(d => {
+    if (d.affiliations && d.affiliations.length > 0) {
+      return d.affiliations.map(a => a.name);
+    }
+    return [d.clinic || 'General Clinic'];
+  }))];
+  
+  const filteredDoctors = selectedClinic ? doctors.filter(d => {
+    if (d.affiliations && d.affiliations.length > 0) {
+      return d.affiliations.some(a => a.name === selectedClinic);
+    }
+    return (d.clinic || 'General Clinic') === selectedClinic;
+  }) : [];
   const [rescheduleApt, setRescheduleApt] = useState(null);
   const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
 
@@ -62,8 +77,9 @@ export default function PatientAppointments() {
       patientEmail: currentUser.email,
       doctorId: formData.doctorId,
       doctor: formData.doctorName, // Used as doctorName in backend
+      clinic: selectedClinic,
       specialty: 'General Consultation',
-      date: new Date(formData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
+      date: formData.date,
       time: formData.time,
       type: 'Online',
       status: 'pending'
@@ -73,7 +89,8 @@ export default function PatientAppointments() {
       setIsSubmitting(true);
       await FrontendAPI.createAppointment(newAppointment);
       setIsModalOpen(false);
-      setFormData({ doctor: '', date: '', time: '', reason: '' });
+      setSelectedClinic('');
+      setFormData({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
       addToast('Appointment request submitted successfully!', 'success');
       fetchAppointments();
     } catch (err) {
@@ -143,7 +160,7 @@ export default function PatientAppointments() {
       return;
     }
 
-    const formattedDate = new Date(rescheduleData.date).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' });
+    const formattedDate = rescheduleData.date;
 
     try {
       setIsSubmitting(true);
@@ -196,7 +213,7 @@ export default function PatientAppointments() {
                   <h3 className="font-bold text-slate-800 dark:text-slate-100">{apt.doctor}</h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{apt.specialty}</p>
                   <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {apt.date}</span>
+                    <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {new Date(apt.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
                     <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {apt.time}</span>
                   </div>
                 </div>
@@ -232,6 +249,23 @@ export default function PatientAppointments() {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Request New Appointment" width="max-w-lg">
         <form onSubmit={handleRequestSubmit} className="p-6 space-y-4">
           <div>
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Clinic</label>
+            <select 
+              value={selectedClinic}
+              onChange={(e) => {
+                setSelectedClinic(e.target.value);
+                setFormData({...formData, doctorId: '', doctorName: ''});
+              }}
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+              required
+            >
+              <option value="">Choose a clinic...</option>
+              {clinics.map((clinic, idx) => (
+                <option key={idx} value={clinic}>{clinic}</option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Doctor</label>
             <select 
               value={formData.doctorId}
@@ -241,9 +275,10 @@ export default function PatientAppointments() {
               }}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               required
+              disabled={!selectedClinic}
             >
               <option value="">Choose a doctor...</option>
-              {doctors.map(doc => (
+              {filteredDoctors.map(doc => (
                 <option key={doc.id} value={doc.id}>{doc.name}</option>
               ))}
             </select>

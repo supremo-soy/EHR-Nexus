@@ -109,12 +109,19 @@ export default function WorkspaceOverview() {
               Active Warnings
             </h3>
             <ul className="space-y-3">
-              {patient.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' ? patient.allergies.map((allergy, idx) => (
-                <li key={idx} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 p-3 rounded-lg border border-danger/10 shadow-sm">
+              {patient.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' && patient.allergies[0] !== '' && patient.allergies.map((allergy, idx) => (
+                <li key={`allergy-${idx}`} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 p-3 rounded-lg border border-danger/10 shadow-sm">
                   <span className="font-bold text-danger">•</span>
                   Allergic to {allergy}
                 </li>
-              )) : (
+              ))}
+              {patient.chronicDiseases && patient.chronicDiseases.length > 0 && patient.chronicDiseases.map((disease, idx) => (
+                <li key={`disease-${idx}`} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 p-3 rounded-lg border border-warning/20 shadow-sm">
+                  <span className="font-bold text-warning-600 dark:text-warning-500">•</span>
+                  Chronic: {disease}
+                </li>
+              ))}
+              {(!patient.allergies || patient.allergies.length === 0 || patient.allergies[0] === 'None Known' || patient.allergies[0] === '') && (!patient.chronicDiseases || patient.chronicDiseases.length === 0) && (
                 <li className="flex gap-2 text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-100 dark:border-slate-700/60 shadow-sm">
                   <span className="font-bold text-success">•</span>
                   No known allergies or active warnings

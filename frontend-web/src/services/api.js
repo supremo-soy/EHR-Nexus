@@ -142,6 +142,35 @@ export const FrontendAPI = {
     }
   },
   
+  getSecretaries: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/doctors/secretaries`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch secretaries');
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  createSecretary: async (secretaryData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/doctors/create-secretary`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(secretaryData)
+      });
+      if (!response.ok) throw new Error('Failed to create secretary account');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   createRequest: async (requestData) => {
     try {
       const headers = await getAuthHeaders();
@@ -173,6 +202,29 @@ export const FrontendAPI = {
       throw error;
     }
   },
+
+  uploadFile: async (file) => {
+    try {
+      const headers = await getAuthHeaders();
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await fetch(`${BASE_URL}/upload/`, {
+        method: 'POST',
+        headers: {
+          'Authorization': headers.Authorization
+        },
+        body: formData
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || 'Failed to upload file');
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('File upload error:', error);
+      throw error;
+    }
+  },
   
   getConsultations: async (patientId) => {
     try {
@@ -186,6 +238,40 @@ export const FrontendAPI = {
     }
   },
 
+  getDoctorConsultations: async (startDate, endDate) => {
+    try {
+      const headers = await getAuthHeaders();
+      let url = `${BASE_URL}/consultations/history`;
+      const params = new URLSearchParams();
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      if (params.toString()) url += `?${params.toString()}`;
+      
+      const response = await fetch(url, { headers });
+      if (!response.ok) throw new Error('Failed to fetch doctor consultations');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return [];
+    }
+  },
+
+  updateConsultation: async (consultationId, updateData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/consultations/${consultationId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(updateData)
+      });
+      if (!response.ok) throw new Error('Failed to update consultation');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   createConsultation: async (consultationData) => {
     try {
       const headers = await getAuthHeaders();
@@ -195,6 +281,24 @@ export const FrontendAPI = {
         body: JSON.stringify(consultationData)
       });
       if (!response.ok) throw new Error('Failed to create consultation');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  finalizeConsultation: async (consultationId) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/consultations/${consultationId}/finalize`, {
+        method: 'POST',
+        headers
+      });
+      if (!response.ok) {
+        const text = await response.json();
+        throw new Error(text.message || 'Failed to finalize consultation');
+      }
       return await response.json();
     } catch (error) {
       console.error(error);
@@ -673,6 +777,19 @@ export const FrontendAPI = {
     } catch (error) {
       console.error(error);
       throw error;
+    }
+  },
+
+  viewDocument: async (url) => {
+    try {
+      const headers = await getAuthHeaders();
+      const token = headers.Authorization ? headers.Authorization.split(' ')[1] : '';
+      const fullUrl = url.startsWith('http') ? url : (url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : BASE_URL + url);
+      const urlWithToken = fullUrl + (fullUrl.includes('?') ? '&' : '?') + `token=${token}`;
+      window.open(urlWithToken, '_blank');
+    } catch (error) {
+      console.error(error);
+      alert('Failed to open document: ' + error.message);
     }
   }
 };

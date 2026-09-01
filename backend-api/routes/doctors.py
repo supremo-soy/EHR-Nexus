@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 import datetime
-from firebase_admin import firestore
-from utils.auth import requires_auth
+from firebase_admin import firestore, auth as firebase_auth
+from utils.auth import requires_auth, requires_role
 
 doctors_bp = Blueprint('doctors', __name__)
 db = firestore.client()
@@ -12,7 +12,7 @@ def get_doctors():
     """Retrieve all active doctors for patient selection."""
     try:
         users_ref = db.collection('users')
-        docs = users_ref.where('role', '==', 'Doctor').where('isActive', '==', True).stream()
+        docs = users_ref.where('role', '==', 'Doctor').stream()
         
         doctors = []
         for doc in docs:
@@ -20,7 +20,9 @@ def get_doctors():
             doctors.append({
                 "id": doc.id,
                 "name": doc_data.get('name', 'Unnamed Doctor'),
-                "email": doc_data.get('email', '')
+                "email": doc_data.get('email', ''),
+                "clinic": doc_data.get('clinic', 'General Clinic'),
+                "affiliations": doc_data.get('affiliations', [])
             })
             
         return jsonify({
@@ -99,4 +101,120 @@ def get_doctor_availability(doctor_id):
         }), 200
 
     except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@doctors_bp.route('/secretaries', methods=['GET'])
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+def get_secretaries():
+    """Retrieve all secretaries affiliated with the doctor's clinics."""
+    try:
+        creator_id = request.user.get('uid', request.user.get('user_id'))
+        doctor_doc = db.collection('users').document(creator_id).get()
+        
+        doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
+        affiliations = doctor_data.get('affiliations', [])
+        clinic_names = [aff.get('name') for aff in affiliations if aff.get('name')]
+        
+        if not clinic_names and doctor_data.get('clinic'):
+            clinic_names.append(doctor_data.get('clinic'))
+            
+        if not clinic_names:
+            clinic_names.append('General Clinic')
+
+        # Since Firestore 'in' queries are limited to 30 items, and we might not have many,
+        # it's safe to use 'in' here for clinics. Or we can just fetch all secretaries and filter in Python.
+        # Fetching all secretaries is safe for a small to medium app.
+        users_ref = db.collection('users')
+        docs = users_ref.where('role', '==', 'Secretary').stream()
+        
+        secretaries = []
+        for doc in docs:
+            user_data = doc.to_dict()
+            if user_data.get('clinic') in clinic_names:
+                user_data['id'] = doc.id
+                secretaries.append(user_data)
+                
+        return jsonify({
+            "status": "success",
+            "data": secretaries
+        }), 200
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@doctors_bp.route('/create-secretary', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+def create_secretary():
+    data = request.json
+    try:
+        email = data.get('email')
+        password = data.get('password')
+        f_name = data.get('f_name')
+        l_name = data.get('l_name')
+        m_name = data.get('m_name', '')
+        
+        # Build backward-compatible name
+        name_parts = [f_name]
+        if m_name:
+            name_parts.append(m_name)
+        name_parts.append(l_name)
+        name = " ".join([p for p in name_parts if p])
+        
+        creator_id = request.user.get('uid', request.user.get('user_id'))
+        doctor_doc = db.collection('users').document(creator_id).get()
+        
+        doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
+        
+        # Use provided clinic from frontend, fallback to doctor's first affiliation
+        clinic = data.get('clinic')
+        if not clinic:
+            affiliations = doctor_data.get('affiliations', [])
+            if affiliations and len(affiliations) > 0:
+                clinic = affiliations[0].get('name', 'General Clinic')
+            elif doctor_data.get('clinic'):
+                clinic = doctor_data.get('clinic')
+            else:
+                clinic = 'General Clinic'
+
+        if not all([email, password, f_name, l_name]):
+            return jsonify({"status": "error", "message": "Missing required fields (email, password, f_name, l_name)"}), 400
+            
+        user_record = firebase_auth.create_user(
+            email=email,
+            password=password,
+            display_name=name
+        )
+        
+        firebase_auth.set_custom_user_claims(user_record.uid, {'role': 'Secretary'})
+        
+        user_data = {
+            'uid': user_record.uid,
+            'email': email,
+            'name': name,
+            'f_name': f_name,
+            'l_name': l_name,
+            'm_name': m_name,
+            'role': 'Secretary',
+            'clinic': clinic,
+            'createdAt': firestore.SERVER_TIMESTAMP,
+            'isActive': True
+        }
+        db.collection('users').document(user_record.uid).set(user_data)
+        
+        user_data['id'] = user_record.uid
+        user_data['createdAt'] = None
+        
+        return jsonify({
+            "status": "success",
+            "message": f"Secretary {email} created successfully",
+            "data": user_data
+        }), 201
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500

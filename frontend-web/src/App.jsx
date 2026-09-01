@@ -9,10 +9,12 @@ import Consultation from './pages/Consultation';
 import Laboratory from './pages/Laboratory';
 import Appointments from './pages/Appointments';
 import Orders from './pages/Orders';
+import StaffManagement from './pages/doctor/StaffManagement';
 // Workspace Pages
 import WorkspaceOverview from './pages/workspace/WorkspaceOverview';
 import WorkspaceConsultation from './pages/workspace/WorkspaceConsultation';
 import DiagnosticEngine from './pages/workspace/DiagnosticEngine';
+import WorkspaceAssessment from './pages/workspace/WorkspaceAssessment';
 import WorkspaceOrders from './pages/workspace/WorkspaceOrders';
 import WorkspaceFollowUp from './pages/workspace/WorkspaceFollowUp';
 
@@ -63,6 +65,7 @@ function App() {
             <Route path="orders" element={<Orders />} />
             <Route path="laboratories" element={<Laboratory />} />
             <Route path="appointments" element={<Appointments />} />
+            <Route path="staff" element={<StaffManagement />} />
           </Route>
           
           {/* Patient Workspace Layout */}
@@ -75,6 +78,7 @@ function App() {
             <Route path="overview" element={<WorkspaceOverview />} />
             <Route path="consultation" element={<WorkspaceConsultation />} />
             <Route path="diagnostic-engine" element={<DiagnosticEngine />} />
+            <Route path="assessment" element={<WorkspaceAssessment />} />
             <Route path="orders" element={<WorkspaceOrders />} />
             <Route path="follow-up" element={<WorkspaceFollowUp />} />
           </Route>
