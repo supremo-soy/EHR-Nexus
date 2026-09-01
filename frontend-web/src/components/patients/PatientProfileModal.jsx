@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { UserCircle, X, Plus } from 'lucide-react';
 import { updateProfile as updateFirebaseAuthProfile } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
+import { FrontendAPI } from '../../services/api';
 
 export default function PatientProfileModal({ isOpen, onClose, userProfile, currentUser }) {
   const { addToast } = useToast();
@@ -72,7 +73,6 @@ export default function PatientProfileModal({ isOpen, onClose, userProfile, curr
     };
 
     try {
-      const { FrontendAPI } = await import('../../services/api');
       const res = await FrontendAPI.updateProfile(updatedProfile);
       
       // Update Firebase Auth displayName
