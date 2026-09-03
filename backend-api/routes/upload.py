@@ -1,7 +1,7 @@
 import os
 from flask import Blueprint, request, jsonify, send_from_directory, current_app
 from werkzeug.utils import secure_filename
-from utils.auth import requires_auth
+from utils.auth import requires_auth, requires_role
 import time
 
 upload_bp = Blueprint('upload', __name__)
