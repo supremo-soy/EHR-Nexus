@@ -60,12 +60,18 @@ def get_orders():
                         orders.append(order_data)
 
         elif role == 'Doctor':
-            docs = orders_ref.where('doctorId', '==', uid).stream()
+            # Doctors see orders assigned to them PLUS all unassigned/pending clinic orders
+            docs_assigned = list(orders_ref.where('doctorId', '==', uid).stream())
+            docs_all = list(orders_ref.stream())
+            docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
+            seen_ids = set()
             orders = []
-            for doc in docs:
-                order_data = doc.to_dict()
-                order_data['id'] = doc.id
-                orders.append(order_data)
+            for doc in docs_assigned + docs_unassigned:
+                if doc.id not in seen_ids:
+                    seen_ids.add(doc.id)
+                    order_data = doc.to_dict()
+                    order_data['id'] = doc.id
+                    orders.append(order_data)
         else:
             docs = orders_ref.stream()
             orders = []

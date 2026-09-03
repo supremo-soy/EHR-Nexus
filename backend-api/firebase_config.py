@@ -9,9 +9,10 @@ def initialize_firebase():
     cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'firebase-adminsdk.json')
     
     if os.path.exists(cred_path):
-        cred = credentials.Certificate(cred_path)
-        firebase_admin.initialize_app(cred)
-        print("Firebase Admin initialized with service account.")
+        if not firebase_admin._apps:
+            cred = credentials.Certificate(cred_path)
+            firebase_admin.initialize_app(cred)
+            print("Firebase Admin initialized with service account.")
     else:
         # Use a mock/placeholder initialization if no key is present to allow the app to start
         print("WARNING: Firebase service account not found. Proceeding without active Firebase connection.")

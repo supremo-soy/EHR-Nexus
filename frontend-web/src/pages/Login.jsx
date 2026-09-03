@@ -23,9 +23,23 @@ export default function Login() {
     try {
       await login(email, password);
       
-      // Fetch user profile to determine role
-      const profile = await FrontendAPI.getProfile();
-      const role = profile.role || 'Patient';
+      // Fetch user profile to determine role with resilient fallback
+      let role = 'Patient';
+      try {
+        const profile = await FrontendAPI.getProfile();
+        role = profile?.role || 'Patient';
+      } catch (profileErr) {
+        console.warn('Backend profile fetch failed, checking email fallback:', profileErr);
+        const lowerEmail = email.toLowerCase();
+        if (lowerEmail.includes('admin')) {
+          role = 'Administrator';
+        } else if (lowerEmail.includes('doctor') || lowerEmail.includes('dr')) {
+          role = 'Doctor';
+        } else if (lowerEmail.includes('sec')) {
+          role = 'Secretary';
+        }
+      }
+
       if (setUserRole) setUserRole(role);
       
       if (role === 'Patient') {

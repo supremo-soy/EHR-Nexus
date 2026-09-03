@@ -342,7 +342,12 @@ class AIEngine:
             history_text = ""
             if history:
                 for h in history:
-                    history_text += " " + str(h.get('subjective', '')) + " " + str(h.get('assessment', ''))
+                    if isinstance(h, dict):
+                        history_text += " " + str(h.get('subjective', '')) + " " + str(h.get('assessment', ''))
+                    elif isinstance(h, str):
+                        history_text += " " + h
+                    else:
+                        history_text += " " + str(h)
             history_text = history_text.lower()
             
             text_scores = {}
