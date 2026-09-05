@@ -15,10 +15,21 @@ const getAuthHeaders = async () => {
 };
 
 export const FrontendAPI = {
-  getPatients: async () => {
+  getPatients: async (params = {}) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/patients/`, { headers });
+      let url = `${BASE_URL}/patients/`;
+      if (params && Object.keys(params).length > 0) {
+        const query = new URLSearchParams();
+        if (params.search) query.append('search', params.search);
+        if (params.status && params.status !== 'All') query.append('status', params.status);
+        if (params.pageSize) query.append('pageSize', params.pageSize);
+        if (params.startAfter) query.append('startAfter', params.startAfter);
+        if (params.paginate) query.append('paginate', 'true');
+        const qs = query.toString();
+        if (qs) url += `?${qs}`;
+      }
+      const response = await fetch(url, { headers });
       if (!response.ok) throw new Error('Failed to fetch patients');
       return await response.json();
     } catch (error) {

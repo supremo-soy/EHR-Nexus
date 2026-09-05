@@ -412,6 +412,63 @@ export default function DiagnosticEngine() {
                     </div>
                   )}
 
+                  {/* Explainable AI (XAI) Attribution Breakdown */}
+                  {item.xaiBreakdown && (
+                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                        <div className="flex items-center gap-2">
+                          <BrainCircuit size={16} className="text-primary" />
+                          <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
+                            Explainable AI: Clinical Reasoning Attribution
+                          </h4>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                          Multi-Modal Fusion
+                        </span>
+                      </div>
+
+                      {/* Weight Contribution Progress Bar */}
+                      {item.xaiBreakdown.percentages && (
+                        <div className="mb-4">
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5 flex-wrap gap-2">
+                            <span>Symptom NLP ({item.xaiBreakdown.percentages.symptoms}%)</span>
+                            <span>Lab Biomarkers ({item.xaiBreakdown.percentages.labs}%)</span>
+                            <span>History ({item.xaiBreakdown.percentages.history}%)</span>
+                            <span>Random Forest ML ({item.xaiBreakdown.percentages.mlModel}%)</span>
+                          </div>
+                          <div className="h-2.5 w-full bg-slate-200 dark:bg-slate-700 rounded-full flex overflow-hidden">
+                            <div style={{ width: `${item.xaiBreakdown.percentages.symptoms}%` }} className="bg-primary" title="Symptoms"></div>
+                            <div style={{ width: `${item.xaiBreakdown.percentages.labs}%` }} className="bg-emerald-500" title="Labs"></div>
+                            <div style={{ width: `${item.xaiBreakdown.percentages.history}%` }} className="bg-purple-500" title="History"></div>
+                            <div style={{ width: `${item.xaiBreakdown.percentages.mlModel}%` }} className="bg-amber-500" title="ML Model"></div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Evidence Pill Tags */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-700">
+                          <span className="block text-[10px] font-bold text-primary uppercase mb-1">Key Symptoms</span>
+                          <span className="text-slate-700 dark:text-slate-300 font-medium">
+                            {item.xaiBreakdown.symptomsEvidence?.length > 0 ? item.xaiBreakdown.symptomsEvidence.join(', ') : 'None documented'}
+                          </span>
+                        </div>
+                        <div className="bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-700">
+                          <span className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase mb-1">Lab Biomarkers</span>
+                          <span className="text-slate-700 dark:text-slate-300 font-medium">
+                            {item.xaiBreakdown.labEvidence?.length > 0 ? item.xaiBreakdown.labEvidence.join(', ') : 'No abnormal labs'}
+                          </span>
+                        </div>
+                        <div className="bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-700">
+                          <span className="block text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase mb-1">History Link</span>
+                          <span className="text-slate-700 dark:text-slate-300 font-medium">
+                            {item.xaiBreakdown.historyEvidence?.length > 0 ? item.xaiBreakdown.historyEvidence.join(', ') : 'First presentation'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* AI Feature Attribution Chart */}
                   {item.featureWeights && item.featureWeights.length > 0 && (
                     <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">

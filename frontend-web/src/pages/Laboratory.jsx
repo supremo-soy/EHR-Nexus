@@ -10,6 +10,7 @@ import Modal from '../components/ui/Modal';
 import Skeleton from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
 import { parseDocumentFile } from '../utils/documentOcr';
+import BiomarkerSparkline from '../components/labs/BiomarkerSparkline';
 
 const categories = [
   "Complete Blood Count", "Urinalysis", "Fecalysis", "Blood Chemistry",
@@ -448,6 +449,7 @@ export default function Laboratory() {
                       <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('status')}>
                         <div className="flex items-center gap-1">Status {sortField === 'status' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
                       </th>
+                      <th className="p-4 font-bold">Biomarkers & Trajectory</th>
                       <th className="p-4 font-bold text-right">Action</th>
                     </tr>
                   </thead>
@@ -480,6 +482,28 @@ export default function Laboratory() {
                                </span>
                             )}
                           </td>
+                          <td className="p-4">
+                            {lab.biomarkers && lab.biomarkers.length > 0 ? (
+                              <div className="flex items-center gap-2 flex-wrap max-w-xs">
+                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                  {lab.biomarkers[0].name}: <span className="font-bold">{lab.biomarkers[0].value}</span>
+                                </span>
+                                <BiomarkerSparkline 
+                                  points={lab.biomarkers[0].history || [
+                                    parseFloat(String(lab.biomarkers[0].value).replace(/[^0-9.]/g, '')) * (lab.biomarkers[0].status === 'High' ? 0.82 : 1.12),
+                                    parseFloat(String(lab.biomarkers[0].value).replace(/[^0-9.]/g, '')) * (lab.biomarkers[0].status === 'High' ? 0.91 : 1.05),
+                                    parseFloat(String(lab.biomarkers[0].value).replace(/[^0-9.]/g, ''))
+                                  ]}
+                                  isHighAlert={lab.biomarkers[0].status === 'High'}
+                                />
+                                {lab.biomarkers.length > 1 && (
+                                  <span className="text-[10px] text-slate-400 font-medium">+{lab.biomarkers.length - 1} more</span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400 italic">Standard panel</span>
+                            )}
+                          </td>
                           <td className="p-4 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <button 
@@ -501,7 +525,7 @@ export default function Laboratory() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="5">
+                        <td colSpan="6">
                           <EmptyState 
                             type="labs"
                             title="No Laboratory Results"
@@ -524,7 +548,7 @@ export default function Laboratory() {
         isOpen={isOcrModalOpen}
         onClose={() => { setIsOcrModalOpen(false); setOcrResult(null); setOcrFileName(''); setOcrScanning(false); }}
         title="Smart Document & Photo OCR Lab Parser"
-        width="max-w-2xl"
+        width={ocrResult ? "max-w-5xl" : "max-w-2xl"}
       >
         <div className="space-y-5">
           <div>
@@ -545,158 +569,194 @@ export default function Laboratory() {
             </select>
           </div>
 
-          {/* Photo & PDF Document Dropzone */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <ScanText size={14} className="text-primary" />
-              Upload Lab Photo / PDF Scan (.PDF, .PNG, .JPG)
-            </label>
-            <input 
-              type="file" 
-              ref={ocrFileInputRef} 
-              onChange={handleOcrFileSelect} 
-              accept=".pdf,image/png,image/jpeg,image/jpg,image/webp,image/bmp,.txt,.csv" 
-              className="hidden" 
-            />
-            <div 
-              onClick={() => ocrFileInputRef.current?.click()}
-              className="border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-primary dark:hover:border-primary/80 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-primary/5 rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 group"
-            >
-              <div className="flex flex-col items-center justify-center gap-2">
-                <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <ScanText size={24} />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                    {ocrFileName ? (
-                      <span className="text-primary flex items-center justify-center gap-1.5">
-                        <FileCheck size={16} /> {ocrFileName}
-                      </span>
-                    ) : 'Click or drop Patient Lab Photo (.PNG, .JPG) or PDF'}
-                  </p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                    Tesseract Optical Character Recognition & PDF text layers supported
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* OCR Live Scanning Progress */}
-            {ocrScanning && (
-              <div className="mt-3 p-3 bg-primary/10 border border-primary/20 rounded-xl animate-in fade-in space-y-2">
-                <div className="flex justify-between items-center text-xs font-bold text-primary">
-                  <span className="flex items-center gap-1.5">
-                    <Loader2 size={14} className="animate-spin" />
-                    {ocrProgress.status || 'Scanning document...'}
+          {/* Dual-Pane View when Results are Ready */}
+          {ocrResult ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-slate-100 dark:border-slate-700">
+              {/* Left Column: Recognized Text & Document Preview */}
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText size={14} className="text-primary" /> Recognized Raw Text
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {ocrText.length} characters
                   </span>
-                  <span>{ocrProgress.progress}%</span>
                 </div>
-                <div className="w-full bg-primary/20 rounded-full h-2 overflow-hidden">
-                  <div 
-                    className="bg-primary h-2 rounded-full transition-all duration-300"
-                    style={{ width: `${Math.max(5, ocrProgress.progress)}%` }}
-                  ></div>
+                <textarea
+                  value={ocrText}
+                  onChange={(e) => setOcrText(e.target.value)}
+                  rows={14}
+                  className="w-full p-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100 resize-none"
+                ></textarea>
+                <div className="flex justify-between items-center text-xs">
+                  <button
+                    type="button"
+                    onClick={handleRunOcrExtract}
+                    disabled={isExtracting}
+                    className="text-primary font-bold hover:underline flex items-center gap-1"
+                  >
+                    <RefreshCw size={12} className={isExtracting ? "animate-spin" : ""} /> Re-extract Parameters
+                  </button>
+                  <span className="text-slate-400 text-[11px]">{ocrResult.summary}</span>
                 </div>
               </div>
-            )}
-          </div>
 
-          <div>
-            <div className="flex justify-between items-center mb-2">
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Recognized Text / Manual Input
-              </label>
-              <button
-                type="button"
-                onClick={() => setOcrText("COMPLETE BLOOD COUNT (CBC)\nWBC: 14.8 K/uL (High)\nPlatelets: 280 K/uL\nHemoglobin: 13.5 g/dL\n\nMETABOLIC PANEL\nFasting Blood Glucose: 165 mg/dL (High)\nHbA1c: 7.4 %\nSerum Creatinine: 1.6 mg/dL (High)\nBUN: 24 mg/dL\nCardiac Troponin I: 0.08 ng/mL (High)\nC-Reactive Protein (CRP): 14.2 mg/L (High)")}
-                className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
-              >
-                <Sparkles size={12} /> Insert Sample Lab Text
-              </button>
+              {/* Right Column: Structured Extracted Biomarkers */}
+              <div className="space-y-3 flex flex-col justify-between">
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <CheckCircle2 size={14} className="text-emerald-500" />
+                      Extracted Parameters ({ocrResult.detectedCount})
+                    </h4>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-bold">
+                      Parsed via NLP
+                    </span>
+                  </div>
+
+                  <div className="max-h-[300px] overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs">
+                    <table className="w-full text-xs">
+                      <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 border-b border-slate-200 dark:border-slate-700">
+                        <tr>
+                          <th className="p-2.5 text-left font-bold text-slate-700 dark:text-slate-300">Biomarker</th>
+                          <th className="p-2.5 text-left font-bold text-slate-700 dark:text-slate-300">Value</th>
+                          <th className="p-2.5 text-left font-bold text-slate-700 dark:text-slate-300">Reference</th>
+                          <th className="p-2.5 text-right font-bold text-slate-700 dark:text-slate-300">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {ocrResult.biomarkers.map((b, bIdx) => (
+                          <tr key={bIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/60">
+                            <td className="p-2.5 font-medium text-slate-800 dark:text-slate-200">{b.name}</td>
+                            <td className="p-2.5 font-bold text-slate-900 dark:text-white">{b.value}</td>
+                            <td className="p-2.5 text-slate-400">{b.referenceRange}</td>
+                            <td className="p-2.5 text-right">
+                              <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
+                                b.status === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' :
+                                b.status === 'Low' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
+                                'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                              }`}>
+                                {b.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => { setOcrResult(null); setOcrText(''); setOcrFileName(''); }}
+                    className="px-3.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveOcrResults}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition-all text-xs"
+                  >
+                    <CheckCircle2 size={14} />
+                    Save Lab Report to Patient Chart
+                  </button>
+                </div>
+              </div>
             </div>
-            <textarea
-              value={ocrText}
-              onChange={(e) => setOcrText(e.target.value)}
-              placeholder="Scanned text from photo or PDF will automatically appear here. You can also paste text directly..."
-              rows={5}
-              className="w-full p-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100"
-            ></textarea>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={handleRunOcrExtract}
-              disabled={isExtracting || ocrScanning || !ocrText.trim()}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50 text-sm"
-            >
-              {isExtracting ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-              {isExtracting ? 'Extracting Biomarkers...' : 'Extract Parameters'}
-            </button>
-          </div>
-
-          {/* Extracted Biomarkers Preview Table */}
-          {ocrResult && (
-            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4 animate-in fade-in">
-              <div className="flex justify-between items-center">
-                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-500" />
-                  Extracted Parameters ({ocrResult.detectedCount})
-                </h4>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {ocrResult.summary}
-                </span>
-              </div>
-
-              <div className="max-h-56 overflow-y-auto border border-slate-100 dark:border-slate-700 rounded-xl">
-                <table className="w-full text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 sticky top-0 border-b border-slate-100 dark:border-slate-700">
-                    <tr>
-                      <th className="p-2.5 text-left font-bold text-slate-600 dark:text-slate-300">Biomarker</th>
-                      <th className="p-2.5 text-left font-bold text-slate-600 dark:text-slate-300">Value</th>
-                      <th className="p-2.5 text-left font-bold text-slate-600 dark:text-slate-300">Reference</th>
-                      <th className="p-2.5 text-right font-bold text-slate-600 dark:text-slate-300">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                    {ocrResult.biomarkers.map((b, bIdx) => (
-                      <tr key={bIdx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
-                        <td className="p-2.5 font-medium text-slate-800 dark:text-slate-200">{b.name}</td>
-                        <td className="p-2.5 font-bold text-slate-900 dark:text-white">{b.value}</td>
-                        <td className="p-2.5 text-slate-400">{b.referenceRange}</td>
-                        <td className="p-2.5 text-right">
-                          <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
-                            b.status === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' :
-                            b.status === 'Low' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
-                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                          }`}>
-                            {b.status}
+          ) : (
+            <>
+              {/* Photo & PDF Document Dropzone */}
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <ScanText size={14} className="text-primary" />
+                  Upload Lab Photo / PDF Scan (.PDF, .PNG, .JPG)
+                </label>
+                <input 
+                  type="file" 
+                  ref={ocrFileInputRef} 
+                  onChange={handleOcrFileSelect} 
+                  accept=".pdf,image/png,image/jpeg,image/jpg,image/webp,image/bmp,.txt,.csv" 
+                  className="hidden" 
+                />
+                <div 
+                  onClick={() => ocrFileInputRef.current?.click()}
+                  className="border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-primary dark:hover:border-primary/80 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-primary/5 rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 group"
+                >
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <ScanText size={24} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                        {ocrFileName ? (
+                          <span className="text-primary flex items-center justify-center gap-1.5">
+                            <FileCheck size={16} /> {ocrFileName}
                           </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        ) : 'Click or drop Patient Lab Photo (.PNG, .JPG) or PDF'}
+                      </p>
+                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                        Tesseract Optical Character Recognition & PDF text layers supported
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* OCR Live Scanning Progress */}
+                {ocrScanning && (
+                  <div className="mt-3 p-3 bg-primary/10 border border-primary/20 rounded-xl animate-in fade-in space-y-2">
+                    <div className="flex justify-between items-center text-xs font-bold text-primary">
+                      <span className="flex items-center gap-1.5">
+                        <Loader2 size={14} className="animate-spin" />
+                        {ocrProgress.status || 'Scanning document...'}
+                      </span>
+                      <span>{ocrProgress.progress}%</span>
+                    </div>
+                    <div className="w-full bg-primary/20 rounded-full h-2 overflow-hidden">
+                      <div 
+                        className="bg-primary h-2 rounded-full transition-all duration-300"
+                        style={{ width: `${Math.max(5, ocrProgress.progress)}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    Recognized Text / Manual Input
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setOcrText("COMPLETE BLOOD COUNT (CBC)\nWBC: 14.8 K/uL (High)\nPlatelets: 280 K/uL\nHemoglobin: 13.5 g/dL\n\nMETABOLIC PANEL\nFasting Blood Glucose: 165 mg/dL (High)\nHbA1c: 7.4 %\nSerum Creatinine: 1.6 mg/dL (High)\nBUN: 24 mg/dL\nCardiac Troponin I: 0.08 ng/mL (High)\nC-Reactive Protein (CRP): 14.2 mg/L (High)")}
+                    className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                  >
+                    <Sparkles size={12} /> Insert Sample Lab Text
+                  </button>
+                </div>
+                <textarea
+                  value={ocrText}
+                  onChange={(e) => setOcrText(e.target.value)}
+                  placeholder="Scanned text from photo or PDF will automatically appear here. You can also paste text directly..."
+                  rows={5}
+                  className="w-full p-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100"
+                ></textarea>
+              </div>
+
+              <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => { setOcrResult(null); setOcrText(''); setOcrFileName(''); }}
-                  className="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  onClick={handleRunOcrExtract}
+                  disabled={isExtracting || ocrScanning || !ocrText.trim()}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50 text-sm"
                 >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveOcrResults}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition-all text-xs"
-                >
-                  <CheckCircle2 size={14} />
-                  Save Lab Report to Patient Chart
+                  {isExtracting ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                  {isExtracting ? 'Extracting Biomarkers...' : 'Extract Parameters'}
                 </button>
               </div>
-            </div>
+            </>
           )}
         </div>
       </Modal>

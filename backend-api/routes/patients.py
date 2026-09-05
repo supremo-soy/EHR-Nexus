@@ -12,13 +12,24 @@ db = firestore.client()
 @requires_auth
 @requires_role(['Doctor', 'Secretary', 'Administrator'])
 def get_patients():
-    """Retrieve all patients, optionally filtered by search term or status."""
+    """Retrieve all patients, optionally filtered by search term or status, with cursor-based pagination."""
     try:
         search_query = request.args.get('search', '').lower()
         status_filter = request.args.get('status')
+        page_size_arg = request.args.get('pageSize')
+        start_after_id = request.args.get('startAfter')
+        paginate_flag = request.args.get('paginate')
+        
+        is_paginated = (paginate_flag == 'true') or bool(start_after_id) or (page_size_arg is not None)
+        
+        try:
+            page_size = int(page_size_arg) if page_size_arg else 50
+        except ValueError:
+            page_size = 50
+            
+        page_size = min(max(1, page_size), 100)
         
         patients_ref = db.collection('patients')
-        
         query = patients_ref
         
         if search_query:
@@ -29,8 +40,19 @@ def get_patients():
         if status_filter:
             query = query.where('status', '==', status_filter)
             
-        # Hard limit to prevent bandwidth exhaustion
-        docs = query.limit(50).stream()
+        if start_after_id:
+            start_after_doc = patients_ref.document(start_after_id).get()
+            if start_after_doc.exists:
+                query = query.start_after(start_after_doc)
+                
+        # Fetch 1 extra to determine has_more when paginated
+        fetch_limit = page_size + 1 if is_paginated else 50
+        docs = list(query.limit(fetch_limit).stream())
+        
+        has_more = False
+        if is_paginated and len(docs) > page_size:
+            has_more = True
+            docs = docs[:page_size]
             
         patients = []
         for doc in docs:
@@ -41,6 +63,15 @@ def get_patients():
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
         log_action(uid, user.get('email'), user.get('role'), 'READ_ALL_PATIENTS', 'patients')
+            
+        if is_paginated:
+            next_cursor = patients[-1]['id'] if (patients and has_more) else None
+            return jsonify({
+                "patients": patients,
+                "hasMore": has_more,
+                "nextCursor": next_cursor,
+                "pageSize": page_size
+            }), 200
             
         return jsonify(patients), 200
     except Exception as e:

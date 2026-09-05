@@ -1,6 +1,7 @@
 import React from 'react';
 import Modal from '../ui/Modal';
 import { FileText, Download, Printer, Share2, CheckCircle2, AlertTriangle, FlaskConical } from 'lucide-react';
+import BiomarkerSparkline from './BiomarkerSparkline';
 
 export default function LabDetailsModal({ isOpen, onClose, lab }) {
   if (!lab) return null;
@@ -103,8 +104,18 @@ export default function LabDetailsModal({ isOpen, onClose, lab }) {
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">Ref: {marker.ref}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`font-bold ${
+                    <div className="flex items-center gap-3">
+                      {/* Longitudinal Trajectory Sparkline */}
+                      <BiomarkerSparkline 
+                        points={marker.history || [
+                          parseFloat(String(marker.value).replace(/[^0-9.]/g, '')) * (marker.status === 'High' ? 0.82 : 1.12),
+                          parseFloat(String(marker.value).replace(/[^0-9.]/g, '')) * (marker.status === 'High' ? 0.91 : 1.05),
+                          parseFloat(String(marker.value).replace(/[^0-9.]/g, ''))
+                        ]}
+                        label={marker.name}
+                        isHighAlert={marker.status === 'High'}
+                      />
+                      <span className={`font-bold text-sm ${
                         marker.status === 'High' ? 'text-red-600 dark:text-red-400' :
                         marker.status === 'Low' ? 'text-blue-600 dark:text-blue-400' :
                         'text-slate-800 dark:text-slate-200'

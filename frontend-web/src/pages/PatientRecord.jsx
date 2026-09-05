@@ -26,17 +26,80 @@ export default function PatientRecord() {
 
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+
+  const fetchPatients = async (cursor = null, isInitial = false) => {
+    try {
+      if (isInitial) setLoading(true);
+      else setLoadingMore(true);
+
+      const params = {
+        paginate: true,
+        pageSize: 15,
+        startAfter: cursor || undefined
+      };
+
+      const res = await FrontendAPI.getPatients(params);
+      
+      let incoming = [];
+      let moreAvailable = false;
+      let cursorVal = null;
+
+      if (Array.isArray(res)) {
+        incoming = res;
+        moreAvailable = false;
+      } else if (res && res.patients) {
+        incoming = res.patients;
+        moreAvailable = !!res.hasMore;
+        cursorVal = res.nextCursor || null;
+      }
+
+      if (cursor) {
+        setPatients(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const uniqueIncoming = incoming.filter(p => !existingIds.has(p.id));
+          return [...prev, ...uniqueIncoming];
+        });
+      } else {
+        setPatients(incoming);
+      }
+
+      setHasMore(moreAvailable);
+      setNextCursor(cursorVal);
+    } catch (err) {
+      console.error('Failed to fetch patients:', err);
+      addToast('Failed to load patient records', 'error');
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
-    let isMounted = true;
-    FrontendAPI.getPatients().then(res => {
-      if (isMounted) {
-        setPatients(res);
-        setLoading(false);
-      }
-    });
-    return () => { isMounted = false; };
+    fetchPatients(null, true);
   }, []);
+
+  // Optimistic status update with instant UI reflection and rollback safety
+  const handleStatusChangeOptimistic = async (patientId, newStatus) => {
+    const previousPatients = [...patients];
+    setPatients(prev => prev.map(p => p.id === patientId ? { ...p, status: newStatus } : p));
+    addToast(`Status updated to ${newStatus}`, 'success');
+
+    try {
+      await FrontendAPI.updatePatient(patientId, { status: newStatus });
+    } catch (err) {
+      console.error('Failed to update patient status on server:', err);
+      setPatients(previousPatients);
+      addToast('Server sync failed. Status rolled back.', 'error');
+    }
+  };
+
+  // Optimistic handler for newly registered patient
+  const handlePatientCreatedOptimistic = (newPatient) => {
+    setPatients(prev => [newPatient, ...prev]);
+  };
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -221,13 +284,25 @@ export default function PatientRecord() {
                       <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.age || 'N/A'} yrs • {patient.gender || 'N/A'}</td>
                       <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.lastVisit || 'New Patient'}</td>
                       <td className="p-4">
-                        <span className={`px-2.5 py-1 rounded-md text-xs font-bold w-max block ${
-                          patient.status === 'Active' ? 'bg-success/10 text-success' : 
-                          patient.status === 'Critical' ? 'bg-danger/10 text-danger' : 
-                          'bg-slate-100 text-slate-500 dark:text-slate-400'
-                        }`}>
-                          {patient.status || 'Active'}
-                        </span>
+                        <div className="relative group/status inline-block">
+                          <select
+                            value={patient.status || 'Active'}
+                            onChange={(e) => handleStatusChangeOptimistic(patient.id, e.target.value)}
+                            className={`text-xs font-bold px-2.5 py-1 rounded-md cursor-pointer appearance-none pr-6 transition-all border ${
+                              patient.status === 'Active' 
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' 
+                                : patient.status === 'Critical' 
+                                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800 animate-pulse' 
+                                : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600'
+                            } focus:outline-none focus:ring-2 focus:ring-primary/40`}
+                            title="Click to change status (Instant optimistic sync)"
+                          >
+                            <option value="Active">Active</option>
+                            <option value="Critical">Critical</option>
+                            <option value="Inactive">Inactive</option>
+                          </select>
+                          <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" />
+                        </div>
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex justify-end gap-2">
@@ -256,12 +331,50 @@ export default function PatientRecord() {
               </tbody>
             </table>
           </div>
+
+          {/* Cursor Pagination & Optimistic Sync Footer */}
+          <div className="p-4 border-t border-slate-100 dark:border-slate-700/60 bg-slate-50/50 dark:bg-slate-800/50 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+              <span>Showing <strong className="text-slate-800 dark:text-slate-200 font-bold">{processedPatients.length}</strong> loaded patients</span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                Optimistic UI Sync
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {hasMore ? (
+                <button
+                  onClick={() => fetchPatients(nextCursor, false)}
+                  disabled={loadingMore}
+                  className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50"
+                >
+                  {loadingMore ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                      Loading Next Page...
+                    </>
+                  ) : (
+                    <>
+                      Load More (Next 15)
+                      <ChevronDown size={14} />
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                  All {patients.length} patients loaded
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
       <NewPatientModal 
         isOpen={isNewPatientOpen} 
         onClose={() => setIsNewPatientOpen(false)} 
+        onPatientCreated={handlePatientCreatedOptimistic}
       />
       
       <MedicalRecordDrawer 

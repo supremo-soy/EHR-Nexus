@@ -523,6 +523,31 @@ class AIEngine:
                     news2_info = AIEngine.calculate_news2_score(vitals_dict)
                     qsofa_info = AIEngine.calculate_qsofa_score(vitals_dict, current_text)
 
+                    # Build Explainable AI (XAI) Attribution Breakdown
+                    symptom_contrib = len(matched_keywords_by_disease.get(disease_name, [])) * 30
+                    lab_contrib = len(matched_labs_by_disease.get(disease_name, [])) * 40
+                    hist_contrib = len(matched_history_kws_by_disease.get(disease_name, [])) * 20
+                    rf_contrib = int(rf_probs.get(disease_name, 0.1) * 100)
+                    total_pts = max(1, symptom_contrib + lab_contrib + hist_contrib + rf_contrib)
+
+                    xai_breakdown = {
+                        "percentages": {
+                            "symptoms": round((symptom_contrib / total_pts) * 100),
+                            "labs": round((lab_contrib / total_pts) * 100),
+                            "history": round((hist_contrib / total_pts) * 100),
+                            "mlModel": round((rf_contrib / total_pts) * 100)
+                        },
+                        "symptomsEvidence": matched_keywords_by_disease.get(disease_name, []),
+                        "labEvidence": matched_labs_by_disease.get(disease_name, []),
+                        "historyEvidence": matched_history_kws_by_disease.get(disease_name, []),
+                        "vitalsImpact": {
+                            "bloodPressure": vitals_dict.get('bp', 'N/A'),
+                            "heartRate": vitals_dict.get('hr', 'N/A'),
+                            "temperature": vitals_dict.get('temp', 'N/A'),
+                            "news2Score": news2_info.get('score', 0) if isinstance(news2_info, dict) else 0
+                        }
+                    }
+
                     correlations.append({
                         "condition": f"Predicted: {disease_name}",
                         "probability": prob_percentage,
@@ -534,6 +559,7 @@ class AIEngine:
                         "recommendedMeds": recs_meds,
                         "recommendedLabs": recs_labs,
                         "featureWeights": feature_weights,
+                        "xaiBreakdown": xai_breakdown,
                         "evidenceCitation": guideline,
                         "snomedCode": vocab.get("snomed"),
                         "icd10Code": vocab.get("icd10"),

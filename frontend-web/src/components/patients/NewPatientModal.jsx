@@ -4,7 +4,7 @@ import { User, Phone, MapPin, Shield, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../ui/ToastProvider';
 import { FrontendAPI } from '../../services/api';
 
-export default function NewPatientModal({ isOpen, onClose }) {
+export default function NewPatientModal({ isOpen, onClose, onPatientCreated }) {
   const { addToast } = useToast();
   const [formData, setFormData] = useState({
     firstName: '', middleName: '', lastName: '', dob: '', gender: '', phone: '', email: '', address: '', provider: '', policy: ''
@@ -35,11 +35,13 @@ export default function NewPatientModal({ isOpen, onClose }) {
         status: 'Active'
       };
       
-      await FrontendAPI.createPatient(payload);
+      const result = await FrontendAPI.createPatient(payload);
       addToast('New patient registered successfully.', 'success');
-      // In a real app we might trigger a refresh of the patient list here
-      // For now, reload the page to fetch the new list
-      window.location.reload();
+      if (onPatientCreated) {
+        onPatientCreated(result?.patient || { ...payload, id: `PAT-${Date.now()}` });
+      } else {
+        window.location.reload();
+      }
       onClose();
     } catch (error) {
       addToast('Failed to register patient.', 'error');

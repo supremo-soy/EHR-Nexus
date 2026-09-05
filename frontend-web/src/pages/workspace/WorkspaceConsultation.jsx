@@ -10,6 +10,53 @@ export default function WorkspaceConsultation() {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const autoSaveTimerRef = useRef(null);
+  const [lastSaved, setLastSaved] = useState(null);
+  const [recoverableDraft, setRecoverableDraft] = useState(null);
+
+  const DOT_PHRASES = {
+    '.normal': '<p>Patient is alert and oriented x3, in no acute distress. Heart: regular rate and rhythm, normal S1/S2. Lungs: clear to auscultation bilaterally. Abdomen: soft, non-tender, non-distended. Extremities: no cyanosis, clubbing, or edema.</p>',
+    '.exam': '<p><strong>General:</strong> Well-developed, well-nourished. <strong>HEENT:</strong> Normocephalic, atraumatic, PERRLA. <strong>Neck:</strong> Supple, no lymphadenopathy or JVD. <strong>Cardiovascular:</strong> RRR, no murmurs, rubs, or gallops. <strong>Respiratory:</strong> Clear bilaterally, no wheezing, rales, or rhonchi. <strong>GI:</strong> Normal bowel sounds, soft, non-tender.</p>',
+    '.ros': '<p><strong>Constitutional:</strong> Denies fever, chills, or fatigue. <strong>Cardiovascular:</strong> Denies chest pain or palpitations. <strong>Respiratory:</strong> Denies shortness of breath or cough. <strong>GI:</strong> Denies nausea, vomiting, or diarrhea. <strong>Neuro:</strong> Denies dizziness or numbness.</p>',
+    '.htn': '<p>Hypertension follow-up: Patient compliant with prescribed antihypertensive medications. Home blood pressure log reviewed and demonstrates good control. Denies headaches, visual disturbances, chest discomfort, or orthostasis.</p>',
+    '.dm': '<p>Type 2 Diabetes Mellitus follow-up: Blood glucose logs reviewed, fasting levels mostly in target range. Compliant with dietary management and medications. Denies symptoms of hypoglycemia, polyuria, polydipsia, or neuropathic pain.</p>',
+    '.resp': '<p>Respiratory Evaluation: Bilateral breath sounds present and equal. No wheezing, crackles, or stridor. SpO2 within normal limits on ambient room air. Non-labored work of breathing.</p>',
+    '.cardio': '<p>Cardiovascular Exam: Normal apical impulse. Heart sounds regular rate and rhythm with normal physiologic splitting. Peripheral pulses 2+ bilaterally in radial and dorsalis pedis. Capillary refill < 2 seconds.</p>'
+  };
+
+  const draftKey = patient?.id ? `ehr_nexus_draft_${patient.id}` : null;
+
+  // Check for recoverable draft on initial mount
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.formData && (parsed.formData.subjective || parsed.formData.objective)) {
+          // Check if it has content different from empty
+          setRecoverableDraft(parsed);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to read draft from localStorage', e);
+    }
+  }, [draftKey]);
+
+  const handleRestoreDraft = () => {
+    if (recoverableDraft?.formData) {
+      setFormData(prev => ({ ...prev, ...recoverableDraft.formData }));
+      addToast(`Restored draft from ${new Date(recoverableDraft.savedAt).toLocaleTimeString()}`, 'success');
+      setRecoverableDraft(null);
+    }
+  };
+
+  const handleDiscardDraft = () => {
+    if (draftKey) {
+      localStorage.removeItem(draftKey);
+    }
+    setRecoverableDraft(null);
+    addToast('Unsaved draft discarded.', 'info');
+  };
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -19,23 +66,43 @@ export default function WorkspaceConsultation() {
     setFormData(prev => ({ ...prev, [field]: htmlContent }));
   };
 
-  // Debounced Auto-Save
+  const insertDotPhrase = (field, macroKey) => {
+    const macroContent = DOT_PHRASES[macroKey];
+    if (!macroContent) return;
+    const current = formData?.[field] || '';
+    const updated = current ? `${current}<br/>${macroContent}` : macroContent;
+    handleRichTextChange(field, updated);
+    addToast(`Inserted ${macroKey} macro`, 'info');
+  };
+
+  // Debounced Auto-Save to localStorage
   useEffect(() => {
+    if (!draftKey) return;
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
     autoSaveTimerRef.current = setTimeout(() => {
-      // Don't auto-save if completely empty initially
       if (formData?.subjective || formData?.objective || formData?.assessment || formData?.plan) {
-        addToast('Draft auto-saved.', 'info');
-        // Here we could call API to save draft
+        const now = new Date();
+        localStorage.setItem(draftKey, JSON.stringify({
+          formData,
+          savedAt: now.toISOString()
+        }));
+        setLastSaved(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       }
-    }, 3000);
+    }, 2000);
 
     return () => clearTimeout(autoSaveTimerRef.current);
-  }, [formData, addToast]);
+  }, [formData, draftKey]);
 
   const handleSave = () => {
+    if (draftKey && formData) {
+      localStorage.setItem(draftKey, JSON.stringify({
+        formData,
+        savedAt: new Date().toISOString()
+      }));
+      setLastSaved(new Date().toLocaleTimeString());
+    }
     addToast('SOAP note saved to draft.', 'success');
   };
 
@@ -75,6 +142,9 @@ export default function WorkspaceConsultation() {
       };
       
       await FrontendAPI.createConsultation(submissionData);
+      if (draftKey) {
+        localStorage.removeItem(draftKey);
+      }
       addToast('Consultation completed successfully!', 'success');
       navigate('/dashboard/consultations');
     } catch (e) {
@@ -104,12 +174,56 @@ export default function WorkspaceConsultation() {
   };
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {recoverableDraft && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 mb-6 flex items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-center gap-3">
+            <span className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 text-lg">
+              ⚠️
+            </span>
+            <div>
+              <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                Unsaved consultation draft detected
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                Last auto-saved {new Date(recoverableDraft.savedAt).toLocaleTimeString()} on this device.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRestoreDraft}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+            >
+              Restore Draft
+            </button>
+            <button
+              onClick={handleDiscardDraft}
+              className="px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-amber-100/50 text-slate-600 dark:text-slate-300 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-medium transition-all"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex justify-between items-end mb-8">
         <div>
           <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Clinical Notes (S&O)</h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">Record patient subjective complaints and objective findings.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3">
+          {lastSaved && (
+            <span className="text-xs text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1">
+              <Save size={14} className="text-emerald-500" /> Auto-saved {lastSaved}
+            </span>
+          )}
+          <button 
+            onClick={handleSave}
+            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700"
+          >
+            <Save size={16} />
+            Save Draft
+          </button>
           <button 
             onClick={handleProceedToDiagnostics}
             className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md font-bold"
@@ -211,11 +325,28 @@ export default function WorkspaceConsultation() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Subjective */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
-          <div className="flex justify-between items-center mb-4">
+          <div className="flex justify-between items-center mb-2">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Subjective</h2>
             <span className="text-xs font-bold text-primary bg-primary/10 dark:bg-primary/20 px-2 py-1 rounded">S</span>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">Patient's chief complaints and history of present illness.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Patient's chief complaints and history of present illness.</p>
+          
+          {/* Quick Macros Bar */}
+          <div className="flex items-center gap-1.5 flex-wrap mb-3 p-1.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-100 dark:border-slate-700">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Macros:</span>
+            {['.ros', '.htn', '.dm'].map(key => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => insertDotPhrase('subjective', key)}
+                className="px-2 py-0.5 text-xs font-medium rounded bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
+                title={`Insert ${key} template`}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+
           <RichTextEditor 
             content={formData?.subjective}
             onChange={(val) => handleRichTextChange('subjective', val)}
@@ -225,18 +356,34 @@ export default function WorkspaceConsultation() {
 
         {/* Objective */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
-          <div className="flex justify-between items-center mb-4">
+          <div className="flex justify-between items-center mb-2">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Objective</h2>
             <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/30 px-2 py-1 rounded">O</span>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">Measurable data, vital signs, physical exam findings.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Measurable data, vital signs, physical exam findings.</p>
+          
+          {/* Quick Macros Bar */}
+          <div className="flex items-center gap-1.5 flex-wrap mb-3 p-1.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-100 dark:border-slate-700">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Macros:</span>
+            {['.normal', '.exam', '.resp', '.cardio'].map(key => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => insertDotPhrase('objective', key)}
+                className="px-2 py-0.5 text-xs font-medium rounded bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-emerald-600 hover:border-emerald-500 border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
+                title={`Insert ${key} template`}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+
           <RichTextEditor 
             content={formData?.objective}
             onChange={(val) => handleRichTextChange('objective', val)}
             placeholder="Enter objective findings..."
           />
         </div>
-
       </div>
     </div>
   );
