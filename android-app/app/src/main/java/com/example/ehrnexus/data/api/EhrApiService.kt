@@ -1,0 +1,88 @@
+package com.example.ehrnexus.data.api
+
+import com.example.ehrnexus.data.model.*
+import retrofit2.Response
+import retrofit2.http.*
+
+interface EhrApiService {
+
+    // --- Profile & Role ---
+    @GET("profile/")
+    suspend fun getProfile(): Response<UserProfile>
+
+    // --- Dashboard ---
+    @GET("dashboard/")
+    suspend fun getDashboardStats(): Response<DashboardStats>
+
+    // --- Patients ---
+    @GET("patients/")
+    suspend fun getPatients(
+        @Query("search") search: String? = null,
+        @Query("status") status: String? = null
+    ): Response<List<Patient>>
+
+    @GET("patients/{id}")
+    suspend fun getPatientById(@Path("id") patientId: String): Response<Patient>
+
+    @POST("patients/")
+    suspend fun createPatient(@Body request: CreatePatientRequest): Response<Patient>
+
+    // --- Appointments ---
+    @GET("appointments/")
+    suspend fun getAppointments(
+        @Query("date") date: String? = null
+    ): Response<List<Appointment>>
+
+    @POST("appointments/")
+    suspend fun createAppointment(@Body appointment: Appointment): Response<Appointment>
+
+    // --- Consultations ---
+    @GET("consultations/{patientId}")
+    suspend fun getConsultations(@Path("patientId") patientId: String): Response<List<ConsultationHistoryItem>>
+
+    @GET("consultations/history")
+    suspend fun getDoctorConsultationsHistory(
+        @Query("startDate") startDate: String? = null,
+        @Query("endDate") endDate: String? = null
+    ): Response<List<ConsultationHistoryItem>>
+
+    @POST("consultations/")
+    suspend fun createConsultation(@Body request: CreateConsultationRequest): Response<CreateConsultationResponse>
+
+    @PUT("consultations/{id}")
+    suspend fun updateConsultation(
+        @Path("id") id: String,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<GenericResponse>
+
+    @POST("consultations/{id}/finalize")
+    suspend fun finalizeConsultation(@Path("id") id: String): Response<GenericResponse>
+
+    // --- Clinical Orders (Prescriptions & Labs) ---
+    @GET("orders")
+    suspend fun getOrders(): Response<List<ClinicalOrder>>
+
+    @POST("orders")
+    suspend fun createOrder(@Body order: CreateOrderRequest): Response<ClinicalOrder>
+
+    // --- AI Engine & CDS Hooks ---
+    @POST("ai/correlate")
+    suspend fun correlateDiagnostics(
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<Map<String, Any?>>
+
+    @GET("tasks/{taskId}")
+    suspend fun getTaskStatus(@Path("taskId") taskId: String): Response<Map<String, Any?>>
+
+    @POST("cds-hooks/patient-view")
+    suspend fun getCDSHooks(@Body body: Map<String, String>): Response<Map<String, Any?>>
+}
+
+// Separate interface for Google Identity Toolkit (Firebase Auth via REST)
+interface FirebaseAuthService {
+    @POST("v1/accounts:signInWithPassword")
+    suspend fun signInWithEmailPassword(
+        @Query("key") apiKey: String,
+        @Body request: FirebaseLoginRequest
+    ): Response<FirebaseLoginResponse>
+}
