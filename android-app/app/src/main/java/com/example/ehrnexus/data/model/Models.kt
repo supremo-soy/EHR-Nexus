@@ -17,6 +17,14 @@ data class FirebaseLoginResponse(
     val localId: String
 )
 
+data class DoctorAffiliation(
+    val id: Any? = null,
+    val name: String? = null,
+    val type: String? = null,
+    val startTime: String? = null,
+    val endTime: String? = null
+)
+
 data class UserProfile(
     val id: String? = null,
     val uid: String? = null,
@@ -27,6 +35,8 @@ data class UserProfile(
     val department: String? = null,
     val specialty: String? = null,
     val specialization: String? = null,
+    val clinic: String? = null,
+    val affiliations: List<DoctorAffiliation>? = emptyList(),
     val signatureUrl: String? = null
 )
 
@@ -150,6 +160,21 @@ data class Appointment(
             }
             else -> d?.toString() ?: ""
         }
+
+    val isPending: Boolean
+        get() = status?.equals("pending", ignoreCase = true) == true
+
+    val isConfirmed: Boolean
+        get() = status?.equals("confirmed", ignoreCase = true) == true || status?.equals("approved", ignoreCase = true) == true
+
+    val isCompleted: Boolean
+        get() = status?.equals("completed", ignoreCase = true) == true
+
+    val isDeclined: Boolean
+        get() = status?.equals("declined", ignoreCase = true) == true || status?.equals("cancelled", ignoreCase = true) == true
+
+    val isTelehealth: Boolean
+        get() = type?.contains("telehealth", ignoreCase = true) == true || type?.contains("online", ignoreCase = true) == true
 }
 
 // --- Consultation & Clinical Orders Models ---
@@ -267,6 +292,21 @@ data class ClinicalOrder(
             }
             return emptyList()
         }
+    val displayDate: String
+        get() = when (val d = date) {
+            is String -> d
+            is Map<*, *> -> {
+                val seconds = (d["_seconds"] as? Number)?.toLong() ?: 0L
+                if (seconds > 0) {
+                    val sdf = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+                    sdf.format(java.util.Date(seconds * 1000))
+                } else "N/A"
+            }
+            else -> d?.toString() ?: "N/A"
+        }
+
+    val displayPatient: String
+        get() = patient ?: "Unknown Patient"
 }
 
 data class CreateConsultationRequest(
@@ -290,6 +330,12 @@ data class CreateOrderRequest(
     val medications: List<OrderMedication>? = null,
     val priority: String = "Routine",
     val status: String = "pending"
+)
+
+data class CreateOrderResponse(
+    val status: String? = null,
+    val message: String? = null,
+    val order: ClinicalOrder? = null
 )
 
 data class GenericResponse(
@@ -366,3 +412,123 @@ data class LabOrderItem(
     val name: String,
     val priority: String = "Routine"
 )
+
+// --- Laboratory & Diagnostics Models ---
+data class Biomarker(
+    val name: String? = null,
+    val value: String? = null,
+    val status: String? = "Normal",
+    val ref: String? = null
+) {
+    val isHigh: Boolean
+        get() = status.equals("High", ignoreCase = true)
+
+    val isLow: Boolean
+        get() = status.equals("Low", ignoreCase = true)
+}
+
+data class LaboratoryResult(
+    val id: String? = null,
+    val patient: String? = null,
+    val patientId: String? = null,
+    val test: String? = null,
+    val type: String? = "pdf",
+    val status: String? = "ready",
+    val date: Any? = null,
+    val fileUrl: String? = null,
+    val impression: String? = null,
+    val biomarkers: List<Biomarker> = emptyList()
+) {
+    val displayDate: String
+        get() = when (val d = date) {
+            is String -> d
+            is Map<*, *> -> {
+                val seconds = (d["_seconds"] as? Number)?.toLong() ?: 0L
+                if (seconds > 0) {
+                    val sdf = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+                    sdf.format(java.util.Date(seconds * 1000))
+                } else "N/A"
+            }
+            else -> d?.toString() ?: "N/A"
+        }
+
+    val displayPatient: String
+        get() = patient ?: "Unknown Patient"
+
+    val displayTest: String
+        get() = test ?: "General Lab Test"
+
+    val isReady: Boolean
+        get() = status.equals("ready", ignoreCase = true)
+
+    val isProcessing: Boolean
+        get() = status.equals("processing", ignoreCase = true)
+
+    val isDuplicate: Boolean
+        get() = status.equals("duplicate", ignoreCase = true)
+
+    val isPdf: Boolean
+        get() = type.equals("pdf", ignoreCase = true)
+}
+
+data class CreateLabRequest(
+    val patient: String,
+    val patientId: String? = null,
+    val test: String,
+    val type: String = "pdf",
+    val status: String = "ready",
+    val fileUrl: String? = null
+)
+
+data class CreateLabResponse(
+    val status: String? = null,
+    val message: String? = null,
+    val lab: LaboratoryResult? = null
+)
+
+// --- Staff & Secretary Models ---
+
+data class Secretary(
+    val id: String? = null,
+    val uid: String? = null,
+    val email: String? = null,
+    val name: String? = null,
+    @SerializedName("f_name") val firstName: String? = null,
+    @SerializedName("m_name") val middleName: String? = null,
+    @SerializedName("l_name") val lastName: String? = null,
+    val clinic: String? = null,
+    val role: String? = "Secretary",
+    val isActive: Boolean? = true
+) {
+    val displayName: String
+        get() {
+            if (!name.isNullOrBlank()) return name
+            val parts = listOfNotNull(firstName, middleName, lastName).filter { it.isNotBlank() }
+            return if (parts.isNotEmpty()) parts.joinToString(" ") else "Secretary"
+        }
+
+    val initial: String
+        get() {
+            val fn = firstName?.trim()
+            if (!fn.isNullOrEmpty()) return fn.first().uppercase()
+            val n = name?.trim()
+            if (!n.isNullOrEmpty()) return n.first().uppercase()
+            return "S"
+        }
+}
+
+data class CreateSecretaryRequest(
+    @SerializedName("f_name") val firstName: String,
+    @SerializedName("m_name") val middleName: String = "",
+    @SerializedName("l_name") val lastName: String,
+    val email: String,
+    val password: String,
+    val clinic: String
+)
+
+data class SecretaryApiResponse<T>(
+    val status: String? = null,
+    val message: String? = null,
+    val data: T? = null
+)
+

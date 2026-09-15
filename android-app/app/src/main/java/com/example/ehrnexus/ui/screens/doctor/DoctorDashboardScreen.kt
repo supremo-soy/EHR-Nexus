@@ -37,6 +37,10 @@ import kotlinx.coroutines.launch
 fun DoctorDashboardScreen(
     onNavigateToPatients: () -> Unit,
     onNavigateToConsultations: () -> Unit,
+    onNavigateToOrders: () -> Unit,
+    onNavigateToDiagnostics: () -> Unit,
+    onNavigateToScheduling: () -> Unit,
+    onNavigateToStaff: () -> Unit,
     onStartConsultation: (patientId: String, patientName: String) -> Unit,
     onLogout: () -> Unit
 ) {
@@ -94,10 +98,15 @@ fun DoctorDashboardScreen(
                 doctorName = doctorName,
                 doctorSpecialty = "Attending Physician",
                 onNavigate = { route ->
+                    scope.launch { drawerState.close() }
                     when (route) {
                         "doctor_dashboard" -> { /* Already here */ }
                         "patient_list" -> onNavigateToPatients()
                         "consultations" -> onNavigateToConsultations()
+                        "orders" -> onNavigateToOrders()
+                        "diagnostics" -> onNavigateToDiagnostics()
+                        "scheduling" -> onNavigateToScheduling()
+                        "staff" -> onNavigateToStaff()
                         else -> onNavigateToPatients()
                     }
                 },
@@ -297,7 +306,7 @@ fun DoctorDashboardScreen(
                                     iconTint = PrimaryBlue,
                                     trendValue = appointmentsTrend,
                                     modifier = Modifier.weight(1f),
-                                    onClick = onNavigateToPatients
+                                    onClick = onNavigateToScheduling
                                 )
                                 WebStatCard(
                                     title = "Pending Consultations",
@@ -327,7 +336,7 @@ fun DoctorDashboardScreen(
                                     iconTint = EmeraldIcon,
                                     trendValue = labResultsTrend,
                                     modifier = Modifier.weight(1f),
-                                    onClick = onNavigateToPatients
+                                    onClick = onNavigateToDiagnostics
                                 )
                                 WebStatCard(
                                     title = "Active Patients",

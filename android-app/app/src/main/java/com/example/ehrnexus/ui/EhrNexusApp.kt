@@ -9,10 +9,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ehrnexus.data.local.SessionManager
+import com.example.ehrnexus.ui.screens.doctor.ClinicalOrdersScreen
 import com.example.ehrnexus.ui.screens.doctor.ConsultationListScreen
 import com.example.ehrnexus.ui.screens.doctor.ConsultationScreen
+import com.example.ehrnexus.ui.screens.doctor.DiagnosticsScreen
 import com.example.ehrnexus.ui.screens.doctor.DoctorDashboardScreen
 import com.example.ehrnexus.ui.screens.doctor.PatientListScreen
+import com.example.ehrnexus.ui.screens.doctor.SchedulingScreen
+import com.example.ehrnexus.ui.screens.doctor.StaffManagementScreen
 import com.example.ehrnexus.ui.screens.login.LoginScreen
 import com.example.ehrnexus.ui.theme.EhrNexusTheme
 import java.net.URLDecoder
@@ -25,7 +29,56 @@ fun EhrNexusApp() {
     val sessionManager = remember { SessionManager(context) }
     val navController = rememberNavController()
 
-    val startDestination = if (sessionManager.isLoggedIn()) "doctor_dashboard" else "login"
+    // Always start at the Login screen as requested by user
+    val startDestination = "login"
+
+    fun handleDrawerNavigation(route: String) {
+        when (route) {
+            "doctor_dashboard" -> {
+                navController.navigate("doctor_dashboard") {
+                    popUpTo("doctor_dashboard") { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+            "patient_list" -> {
+                navController.navigate("patient_list") {
+                    launchSingleTop = true
+                }
+            }
+            "consultations" -> {
+                navController.navigate("consultations") {
+                    launchSingleTop = true
+                }
+            }
+            "orders" -> {
+                navController.navigate("orders") {
+                    launchSingleTop = true
+                }
+            }
+            "diagnostics" -> {
+                navController.navigate("diagnostics") {
+                    launchSingleTop = true
+                }
+            }
+            "scheduling" -> {
+                navController.navigate("scheduling") {
+                    launchSingleTop = true
+                }
+            }
+            "staff" -> {
+                navController.navigate("staff") {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+
+    fun handleLogout() {
+        sessionManager.clearSession()
+        navController.navigate("login") {
+            popUpTo(0) { inclusive = true }
+        }
+    }
 
     EhrNexusTheme {
         NavHost(
@@ -35,7 +88,7 @@ fun EhrNexusApp() {
             // 1. Login Screen
             composable("login") {
                 LoginScreen(
-                    onLoginSuccess = { role ->
+                    onLoginSuccess = { _ ->
                         navController.navigate("doctor_dashboard") {
                             popUpTo("login") { inclusive = true }
                         }
@@ -52,15 +105,23 @@ fun EhrNexusApp() {
                     onNavigateToConsultations = {
                         navController.navigate("consultations")
                     },
+                    onNavigateToOrders = {
+                        navController.navigate("orders")
+                    },
+                    onNavigateToDiagnostics = {
+                        navController.navigate("diagnostics")
+                    },
+                    onNavigateToScheduling = {
+                        navController.navigate("scheduling")
+                    },
+                    onNavigateToStaff = {
+                        navController.navigate("staff")
+                    },
                     onStartConsultation = { patientId, patientName ->
                         val encodedName = URLEncoder.encode(patientName, StandardCharsets.UTF_8.toString())
                         navController.navigate("consultation/$patientId/$encodedName")
                     },
-                    onLogout = {
-                        navController.navigate("login") {
-                            popUpTo("doctor_dashboard") { inclusive = true }
-                        }
-                    }
+                    onLogout = { handleLogout() }
                 )
             }
 
@@ -86,7 +147,43 @@ fun EhrNexusApp() {
                 )
             }
 
-            // 5. Consultation Workspace Session
+            // 5. Clinical Orders Screen
+            composable("orders") {
+                ClinicalOrdersScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigate = { route -> handleDrawerNavigation(route) },
+                    onLogout = { handleLogout() }
+                )
+            }
+
+            // 6. Diagnostics & Laboratory Screen
+            composable("diagnostics") {
+                DiagnosticsScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigate = { route -> handleDrawerNavigation(route) },
+                    onLogout = { handleLogout() }
+                )
+            }
+
+            // 7. Scheduling & Appointments Screen
+            composable("scheduling") {
+                SchedulingScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigate = { route -> handleDrawerNavigation(route) },
+                    onLogout = { handleLogout() }
+                )
+            }
+
+            // 8. Staff Management Screen
+            composable("staff") {
+                StaffManagementScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigate = { route -> handleDrawerNavigation(route) },
+                    onLogout = { handleLogout() }
+                )
+            }
+
+            // 7. Consultation Workspace Session
             composable(
                 route = "consultation/{patientId}/{patientName}",
                 arguments = listOf(

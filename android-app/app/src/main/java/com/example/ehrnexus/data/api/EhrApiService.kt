@@ -36,6 +36,12 @@ interface EhrApiService {
     @POST("appointments/")
     suspend fun createAppointment(@Body appointment: Appointment): Response<Appointment>
 
+    @PUT("appointments/{id}")
+    suspend fun updateAppointment(
+        @Path("id") id: String,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<GenericResponse>
+
     // --- Consultations ---
     @GET("consultations/{patientId}")
     suspend fun getConsultations(@Path("patientId") patientId: String): Response<List<ConsultationHistoryItem>>
@@ -63,7 +69,20 @@ interface EhrApiService {
     suspend fun getOrders(): Response<List<ClinicalOrder>>
 
     @POST("orders")
-    suspend fun createOrder(@Body order: CreateOrderRequest): Response<ClinicalOrder>
+    suspend fun createOrder(@Body order: CreateOrderRequest): Response<CreateOrderResponse>
+
+    @PUT("orders/{id}")
+    suspend fun updateOrder(
+        @Path("id") id: String,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<GenericResponse>
+
+    // --- Laboratory & Diagnostics ---
+    @GET("laboratory")
+    suspend fun getLaboratoryResults(): Response<List<LaboratoryResult>>
+
+    @POST("laboratory")
+    suspend fun uploadLabResult(@Body lab: CreateLabRequest): Response<CreateLabResponse>
 
     // --- AI Engine & CDS Hooks ---
     @POST("ai/correlate")
@@ -76,6 +95,15 @@ interface EhrApiService {
 
     @POST("cds-hooks/patient-view")
     suspend fun getCDSHooks(@Body body: Map<String, String>): Response<Map<String, Any?>>
+
+    // --- Staff Management & Secretaries ---
+    @GET("doctors/secretaries")
+    suspend fun getSecretaries(): Response<SecretaryApiResponse<List<Secretary>>>
+
+    @POST("doctors/create-secretary")
+    suspend fun createSecretary(
+        @Body request: CreateSecretaryRequest
+    ): Response<SecretaryApiResponse<Secretary>>
 }
 
 // Separate interface for Google Identity Toolkit (Firebase Auth via REST)
