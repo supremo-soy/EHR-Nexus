@@ -16,11 +16,15 @@ import {
   AlertTriangle,
   ClipboardList,
   Loader2,
-  Stethoscope
+  Stethoscope,
+  UploadCloud,
+  Eye,
+  FileCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
 import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
+import UploadLabModal from '../../components/labs/UploadLabModal';
 
 export default function PatientOrders() {
   const { currentUser } = useAuth();
@@ -29,6 +33,24 @@ export default function PatientOrders() {
   const [expandedCards, setExpandedCards] = useState({});
   const [patientProfile, setPatientProfile] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedLabForUpload, setSelectedLabForUpload] = useState(null);
+
+  const handleLabUploadSuccess = (updatedOrder) => {
+    setConsultationCards(prevCards => 
+      prevCards.map(c => ({
+        ...c,
+        labRequests: c.labRequests.map(l => l.id === updatedOrder.id ? { ...l, ...updatedOrder } : l)
+      }))
+    );
+  };
+
+  const handleViewResult = (fileUrl) => {
+    if (!fileUrl) {
+      alert("No file attachment found for this laboratory result.");
+      return;
+    }
+    FrontendAPI.viewDocument(fileUrl);
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -403,38 +425,103 @@ export default function PatientOrders() {
                     {/* SECTION 2: LABORATORY REQUESTS FOR THIS CONSULTATION */}
                     {card.labRequests.length > 0 && (
                       <div className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
-                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-3">
-                          <Microscope className="text-purple-600" size={18} />
-                          Laboratory Requests ({card.labRequests.length})
-                        </h4>
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                            <Microscope className="text-purple-600" size={18} />
+                            Laboratory Requests ({card.labRequests.length})
+                          </h4>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            Upload your lab reports once tests are completed
+                          </span>
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {card.labRequests.map(lab => (
-                            <div 
-                              key={lab.id} 
-                              className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 flex justify-between items-center shadow-sm"
-                            >
-                              <div>
-                                <h5 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
-                                  {lab.details || lab.name}
-                                </h5>
-                                <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">
-                                  Ordered on {lab.date || card.date}
-                                </span>
+                          {card.labRequests.map(lab => {
+                            const hasResult = Boolean(lab.resultUrl);
+                            return (
+                              <div 
+                                key={lab.id} 
+                                className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 flex flex-col justify-between gap-3 shadow-sm hover:border-purple-200 dark:hover:border-purple-800/60 transition-all"
+                              >
+                                <div className="flex justify-between items-start gap-2">
+                                  <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <h5 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
+                                        {lab.details || lab.name}
+                                      </h5>
+                                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                        lab.priority?.toLowerCase() === 'stat' 
+                                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' 
+                                          : 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+                                      }`}>
+                                        {lab.priority || 'Routine'}
+                                      </span>
+                                    </div>
+                                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">
+                                      Ordered on {lab.date || card.date}
+                                    </span>
+                                    {lab.resultNotes && (
+                                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 bg-slate-50 dark:bg-slate-900/40 px-2 py-1 rounded border border-slate-100 dark:border-slate-800 italic">
+                                        Note: {lab.resultNotes}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  {hasResult ? (
+                                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1 flex-shrink-0">
+                                      <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" /> Result Ready
+                                    </span>
+                                  ) : (
+                                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 flex items-center gap-1 flex-shrink-0">
+                                      <Clock size={12} className="text-amber-600 dark:text-amber-400" /> Awaiting Results
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2">
+                                  {hasResult ? (
+                                    <>
+                                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium truncate max-w-[150px]">
+                                        {lab.resultFilename || 'Document attached'}
+                                      </span>
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => setSelectedLabForUpload(lab)}
+                                          title="Update or re-upload result document"
+                                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                                        >
+                                          <UploadCloud size={15} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleViewResult(lab.resultUrl)}
+                                          className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary text-primary hover:text-white rounded-lg text-xs font-bold transition-all shadow-sm"
+                                        >
+                                          <Eye size={13} /> View Result
+                                        </button>
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span className="text-xs text-slate-400 italic">
+                                        No file attached
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedLabForUpload(lab)}
+                                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm shadow-purple-600/20"
+                                      >
+                                        <UploadCloud size={14} /> Upload Lab Result
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+
                               </div>
-                              <div className="flex flex-col items-end gap-1">
-                                <span className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${
-                                  lab.priority?.toLowerCase() === 'stat' 
-                                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' 
-                                    : 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-                                }`}>
-                                  {lab.priority || 'Routine'}
-                                </span>
-                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold capitalize flex items-center gap-1">
-                                  <AlertTriangle size={10} /> {lab.status || 'Pending'}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -463,6 +550,14 @@ export default function PatientOrders() {
           })
         )}
       </div>
+      {/* Upload Laboratory Result Modal */}
+      <UploadLabModal
+        isOpen={Boolean(selectedLabForUpload)}
+        onClose={() => setSelectedLabForUpload(null)}
+        order={selectedLabForUpload}
+        onSuccess={handleLabUploadSuccess}
+        uploaderRole="patient"
+      />
     </div>
   );
 }

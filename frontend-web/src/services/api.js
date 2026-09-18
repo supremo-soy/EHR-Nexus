@@ -405,6 +405,22 @@ export const FrontendAPI = {
     }
   },
 
+  uploadLabOrderResult: async (orderId, file, notes = '') => {
+    try {
+      const uploadRes = await FrontendAPI.uploadFile(file);
+      const updateData = {
+        status: 'completed',
+        resultUrl: uploadRes.url,
+        resultFilename: uploadRes.filename || file.name,
+        resultNotes: notes
+      };
+      return await FrontendAPI.updateOrder(orderId, updateData);
+    } catch (error) {
+      console.error('Error uploading lab order result:', error);
+      throw error;
+    }
+  },
+
   getMedications: async (patientId) => {
     try {
       const headers = await getAuthHeaders();

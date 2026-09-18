@@ -263,30 +263,104 @@ def create_order():
 
 @orders_bp.route('/<order_id>', methods=['PUT'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
 def update_order(order_id):
-    """Update an order's status (e.g. to completed)"""
+    """Update an order's status and/or attach uploaded laboratory results."""
     try:
-        data = request.json
+        user = request.user
+        role = user.get('role', 'Patient')
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        email = user.get('email', '')
+
+        data = request.json or {}
         db = firestore.client()
         order_ref = db.collection('orders').document(order_id)
+        order_doc = order_ref.get()
         
-        if not order_ref.get().exists:
+        if not order_doc.exists:
             return jsonify({"status": "error", "message": "Order not found"}), 404
             
+        order_data = order_doc.to_dict()
+
+        # Permission check: Doctors, Healthcare Workers, Admins can update any order.
+        # Patients can only update orders that belong to them.
+        if role == 'Patient':
+            patient_ids = set([uid])
+            patient_docs_by_uid = db.collection('patients').where('uid', '==', uid).stream()
+            for pdoc in patient_docs_by_uid:
+                patient_ids.add(pdoc.id)
+                pdata = pdoc.to_dict()
+                if pdata.get('id'):
+                    patient_ids.add(pdata['id'])
+            patient_docs_by_email = db.collection('patients').where('email', '==', email).stream() if email else []
+            for pdoc in patient_docs_by_email:
+                patient_ids.add(pdoc.id)
+                pdata = pdoc.to_dict()
+                if pdata.get('id'):
+                    patient_ids.add(pdata['id'])
+            
+            order_patient_id = order_data.get('patientId')
+            order_patient_name = order_data.get('patient')
+            user_name = user.get('name', user.get('displayName', ''))
+            
+            is_owner = (
+                order_patient_id in patient_ids or
+                (order_patient_name and (order_patient_name == user_name or order_patient_name == email))
+            )
+            if not is_owner:
+                return jsonify({"status": "error", "message": "Unauthorized to update this order"}), 403
+
         update_data = {
-            "status": data.get('status', 'completed'),
             "updated_at": firestore.SERVER_TIMESTAMP
         }
         
+        if 'status' in data:
+            update_data["status"] = data['status']
+        elif 'resultUrl' in data:
+            update_data["status"] = 'completed'
+
+        current_date = datetime.datetime.now().strftime("%b %d, %Y")
+
+        if data.get('resultUrl'):
+            update_data["resultUrl"] = data['resultUrl']
+            update_data["resultFilename"] = data.get('resultFilename', 'lab_result')
+            update_data["resultNotes"] = data.get('resultNotes', '')
+            update_data["resultUploadedAt"] = current_date
+            update_data["resultUploadedBy"] = user.get('name', user.get('email', role))
+
+            # Sync with laboratory collection so clinic lab queue tracks this result
+            try:
+                fname = str(data.get('resultFilename', '')).lower()
+                doc_type = 'pdf' if (fname.endswith('.pdf') or 'pdf' in str(data.get('resultUrl', ''))) else 'image'
+                lab_entry = {
+                    "patient": order_data.get('patient', 'Unknown Patient'),
+                    "patientId": order_data.get('patientId', ''),
+                    "test": order_data.get('details', order_data.get('type', 'Lab Test')),
+                    "type": doc_type,
+                    "status": "ready",
+                    "date": current_date,
+                    "fileUrl": data.get('resultUrl'),
+                    "notes": data.get('resultNotes', ''),
+                    "orderId": order_id,
+                    "uploadedBy": user.get('name', user.get('email', role)),
+                    "created_at": firestore.SERVER_TIMESTAMP
+                }
+                db.collection('laboratory').add(lab_entry)
+            except Exception as lab_err:
+                print(f"Error syncing with laboratory collection: {lab_err}")
+
         order_ref.update(update_data)
         
-        user = request.user
-        log_action(user.get('uid', 'unknown'), user.get('email'), user.get('role'), 'UPDATE_ORDER', f"orders/{order_id}")
+        log_action(uid, email, role, 'UPDATE_ORDER', f"orders/{order_id}")
         
+        order_data.update(update_data)
+        order_data['id'] = order_id
+        order_data.pop('updated_at', None)
+        order_data.pop('created_at', None)
+
         return jsonify({
             "status": "success",
-            "message": f"Order {order_id} updated successfully"
+            "message": f"Order {order_id} updated successfully",
+            "order": order_data
         }), 200
         
     except Exception as e:

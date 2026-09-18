@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileSignature, Filter, Plus, Search, CheckCircle2, Clock, AlertTriangle, ChevronUp, ChevronDown, User, Loader2 } from 'lucide-react';
+import { FileSignature, Filter, Plus, Search, CheckCircle2, Clock, AlertTriangle, ChevronUp, ChevronDown, User, Loader2, UploadCloud, Eye, FileText } from 'lucide-react';
 import { useToast } from '../components/ui/ToastProvider';
 import NewOrderModal from '../components/orders/NewOrderModal';
+import UploadLabModal from '../components/labs/UploadLabModal';
 import Skeleton from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
 
@@ -11,6 +12,7 @@ export default function Orders() {
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState('pending');
   const [isNewOrderOpen, setIsNewOrderOpen] = useState(false);
+  const [selectedOrderForUpload, setSelectedOrderForUpload] = useState(null);
 
   // Search, Filter, Sort state
   const [searchQuery, setSearchQuery] = useState('');
@@ -241,7 +243,37 @@ export default function Orders() {
                         >
                           <User size={18} />
                         </button>
-                        {order.status === 'pending' ? (
+
+                        {/* If an uploaded document exists (e.g. lab result or prescription PDF), show View Document button */}
+                        {(order.resultUrl || order.pdfUrl) && (
+                          <button 
+                            onClick={() => {
+                              const fileUrl = order.resultUrl || order.pdfUrl;
+                              import('../services/api').then(({ FrontendAPI }) => FrontendAPI.viewDocument(fileUrl));
+                            }}
+                            className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                            title={order.resultUrl ? "View Uploaded Lab Result" : "View Prescription PDF"}
+                          >
+                            <Eye size={18} />
+                          </button>
+                        )}
+
+                        {/* Action based on Order Type */}
+                        {(order.type === 'Laboratory Request' || order.type === 'Laboratory' || order.type === 'Lab' || order.type === 'Lab Test') ? (
+                          order.resultUrl ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-600 font-bold text-xs px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+                              <CheckCircle2 size={13} /> Result Attached
+                            </span>
+                          ) : (
+                            <button 
+                              onClick={() => setSelectedOrderForUpload(order)}
+                              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm shadow-purple-600/20"
+                              title="Attach lab report document"
+                            >
+                              <UploadCloud size={13} /> Attach Result
+                            </button>
+                          )
+                        ) : order.status === 'pending' ? (
                           <button 
                             onClick={() => handleSignOrder(order.id)}
                             className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
@@ -279,6 +311,16 @@ export default function Orders() {
         onOrderCreated={(newOrder) => {
           setOrders(prev => [newOrder, ...prev]);
         }}
+      />
+
+      <UploadLabModal
+        isOpen={Boolean(selectedOrderForUpload)}
+        onClose={() => setSelectedOrderForUpload(null)}
+        order={selectedOrderForUpload}
+        onSuccess={(updatedOrder) => {
+          setOrders(prev => prev.map(o => o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o));
+        }}
+        uploaderRole="doctor"
       />
     </div>
   );
