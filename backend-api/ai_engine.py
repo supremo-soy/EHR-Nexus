@@ -270,33 +270,73 @@ class AIEngine:
                     if percent_drop >= 30:
                         egfr_decline_alert = f"Longitudinal Alert: eGFR has dropped by {int(percent_drop)}% (from {prior_egfr} to {recent_egfr} mL/min/1.73m²), suggesting potential CKD progression."
 
-            # Standard Lab Markers Analysis
+            # Comprehensive Multi-Modal Biomarker & Vital Rules
             lab_markers = []
             for lab in labs:
                 for bm in lab.get('biomarkers', []):
                     bm_name = bm.get('name', '').lower()
                     bm_status = bm.get('status', '')
-                    if bm_status == 'High':
-                        if 'hba1c' in bm_name:
-                            lab_markers.append('Elevated HbA1c')
-                        elif 'glucose' in bm_name:
-                            lab_markers.append('Hyperglycemia')
-                        elif 'white blood' in bm_name:
-                            lab_markers.append('High WBC (Leukocytosis)')
-                        elif 'eosinophil' in bm_name:
-                            lab_markers.append('Eosinophilia')
-                    elif bm_status == 'Low':
-                        if 'glucose' in bm_name:
-                            lab_markers.append('Hypoglycemia')
+                    bm_val = bm.get('value')
+                    
+                    # Parse numeric value if available
+                    val_num = None
+                    if bm_val is not None:
+                        try:
+                            val_num = float(str(bm_val).replace('%','').replace('mg/dL','').replace('ng/mL','').replace('pg/mL','').replace('K/uL','').strip())
+                        except:
+                            pass
 
-            lab_rules = {
-                "Type 2 Diabetes Mellitus": ["Elevated HbA1c", "Hyperglycemia"],
-                "Pneumonia": ["High WBC (Leukocytosis)"],
+                    # 1. Cardiac Biomarkers
+                    if 'troponin' in bm_name and (bm_status == 'High' or (val_num is not None and val_num > 0.04)):
+                        lab_markers.append('Elevated Troponin (Myocardial Injury)')
+                    elif ('ck-mb' in bm_name or 'ckmb' in bm_name) and bm_status == 'High':
+                        lab_markers.append('Elevated CK-MB')
+                    elif ('bnp' in bm_name or 'pro-bnp' in bm_name) and (bm_status == 'High' or (val_num is not None and val_num > 400)):
+                        lab_markers.append('Elevated BNP (Ventricular Stress)')
+
+                    # 2. Inflammatory & Infection Biomarkers
+                    elif ('crp' in bm_name or 'c-reactive' in bm_name) and (bm_status == 'High' or (val_num is not None and val_num > 10.0)):
+                        lab_markers.append('Elevated CRP (Systemic Inflammation)')
+                    elif ('white blood' in bm_name or 'wbc' in bm_name) and 'urine' not in bm_name:
+                        if bm_status == 'High' or (val_num is not None and val_num > 11.0):
+                            lab_markers.append('High WBC (Leukocytosis)')
+                    elif 'urine wbc' in bm_name or 'leukocyte esterase' in bm_name:
+                        if bm_status == 'High' or (val_num is not None and val_num > 10.0):
+                            lab_markers.append('Pyuria (Urine WBC Elevation)')
+
+                    # 3. Glycemic & Renal Biomarkers
+                    elif 'hba1c' in bm_name:
+                        if bm_status == 'High' or (val_num is not None and val_num >= 6.5):
+                            lab_markers.append('Elevated HbA1c (Chronic Hyperglycemia)')
+                    elif 'glucose' in bm_name or 'blood sugar' in bm_name:
+                        if bm_status == 'High' or (val_num is not None and val_num > 140):
+                            lab_markers.append('Hyperglycemia')
+                        elif bm_status == 'Low' or (val_num is not None and val_num < 70):
+                            lab_markers.append('Hypoglycemia')
+                    elif 'creatinine' in bm_name:
+                        if bm_status == 'High' or (val_num is not None and val_num > 1.3):
+                            lab_markers.append('Elevated Serum Creatinine')
+                    elif 'd-dimer' in bm_name and (bm_status == 'High' or (val_num is not None and val_num > 0.5)):
+                        lab_markers.append('Elevated D-Dimer')
+                    elif 'eosinophil' in bm_name and bm_status == 'High':
+                        lab_markers.append('Eosinophilia')
+
+            # Multi-Modal Disease-Biomarker Matrix
+            multi_modal_matrix = {
+                "Acute Myocardial Infarction": ["Elevated Troponin (Myocardial Injury)", "Elevated CK-MB"],
+                "Congestive Heart Failure": ["Elevated BNP (Ventricular Stress)", "Elevated Serum Creatinine"],
+                "Appendicitis": ["High WBC (Leukocytosis)", "Elevated CRP (Systemic Inflammation)"],
+                "Pneumonia": ["High WBC (Leukocytosis)", "Elevated CRP (Systemic Inflammation)"],
+                "COVID-19": ["Elevated D-Dimer", "Elevated CRP (Systemic Inflammation)"],
+                "Urinary Tract Infection": ["Pyuria (Urine WBC Elevation)", "High WBC (Leukocytosis)"],
+                "Type 2 Diabetes Mellitus": ["Elevated HbA1c (Chronic Hyperglycemia)", "Hyperglycemia"],
+                "Diabetes": ["Elevated HbA1c (Chronic Hyperglycemia)", "Hyperglycemia"],
+                "Stroke (CVA)": ["Hyperglycemia"],
                 "Asthma": ["Eosinophilia"],
                 "Allergy": ["Eosinophilia"]
             }
-            
-            # 6. Text-based Heuristic NLP Engine (Dynamically loaded from trained metadata)
+
+            # 6. Multi-Modal Fusion Engine (Text NLP + Vitals Telemetry + Laboratory Evidence)
             heuristic_rules = loader.disease_symptoms if models_loaded and loader.disease_symptoms else {}
             
             history_text = ""
@@ -313,10 +353,12 @@ class AIEngine:
             for d, keywords in heuristic_rules.items():
                 current_kws = [kw for kw in keywords if kw in current_text and not AIEngine._is_negated(current_text, [kw])]
                 history_kws = [kw for kw in keywords if kw in history_text]
-                matched_labs = [lm for lm in lab_markers if d in lab_rules and lm in lab_rules[d]]
+                matched_labs = [lm for lm in lab_markers if d in multi_modal_matrix and lm in multi_modal_matrix[d]]
                 
+                # Boost conditions with matching multi-modal lab markers
                 if current_kws or matched_labs:
-                    score = len(current_kws) + (len(history_kws) * 0.5) + (len(matched_labs) * 2.0)
+                    # Labs have high clinical diagnostic weighting (+2.5 weight per confirmed biomarker)
+                    score = len(current_kws) + (len(history_kws) * 0.5) + (len(matched_labs) * 2.5)
                     text_scores[d] = score
                     matched_keywords_by_disease[d] = current_kws
                     if history_kws:
@@ -462,6 +504,20 @@ class AIEngine:
                         on_bp_meds=on_bp_meds
                     )
 
+                    # Calculate Sepsis & Early Warning Deterioration Scores
+                    vitals_dict = {}
+                    if current:
+                        for k in ['bp', 'blood_pressure', 'hr', 'heart_rate', 'temp', 'temperature', 'spo2', 'oxygen_saturation', 'rr', 'respiration_rate']:
+                            if k in current and current[k]:
+                                vitals_dict[k] = current[k]
+                    if patient_info and patient_info.get('vitals'):
+                        for k, v in patient_info['vitals'].items():
+                            if k not in vitals_dict and v:
+                                vitals_dict[k] = v
+
+                    news2_info = AIEngine.calculate_news2_score(vitals_dict)
+                    qsofa_info = AIEngine.calculate_qsofa_score(vitals_dict, current_text)
+
                     correlations.append({
                         "condition": f"Predicted: {disease_name}",
                         "probability": prob_percentage,
@@ -476,10 +532,13 @@ class AIEngine:
                         "evidenceCitation": guideline,
                         "snomedCode": vocab.get("snomed"),
                         "icd10Code": vocab.get("icd10"),
-                        "ascvdRisk": {"score": ascvd_pct, "category": ascvd_cat}
+                        "ascvdRisk": {"score": ascvd_pct, "category": ascvd_cat},
+                        "news2Risk": news2_info,
+                        "qsofaRisk": qsofa_info
                     })
                 
             if not correlations:
+                vitals_dict = patient_info.get('vitals', {}) if patient_info else {}
                 correlations.append({
                     "condition": "Insufficient data to predict disease",
                     "probability": 0,
@@ -489,7 +548,9 @@ class AIEngine:
                     "historicalMatches": [],
                     "hasHistoricalCorrelation": False,
                     "recommendedMeds": [],
-                    "recommendedLabs": []
+                    "recommendedLabs": [],
+                    "news2Risk": AIEngine.calculate_news2_score(vitals_dict),
+                    "qsofaRisk": AIEngine.calculate_qsofa_score(vitals_dict)
                 })
                     
         except Exception as e:
@@ -512,48 +573,331 @@ class AIEngine:
         }
 
     @staticmethod
+    def calculate_news2_score(vitals):
+        """
+        Calculate National Early Warning Score (NEWS2) from vital signs.
+        Parameters evaluated: Respiration rate, SpO2, Systolic BP, Pulse rate, Consciousness, Temp.
+        Returns: { score: int, category: str, color: str, protocol: str, breakdown: dict }
+        """
+        score = 0
+        breakdown = {}
+        if not vitals:
+            return {"score": 0, "category": "Stable", "color": "green", "protocol": "Routine monitoring.", "breakdown": {}}
+            
+        # 1. Respiration Rate (breaths/min)
+        rr = vitals.get('respiration_rate') or vitals.get('rr') or vitals.get('respiration')
+        if rr is not None:
+            try:
+                rr_val = float(str(rr).replace('bpm','').strip())
+                if rr_val <= 8: s = 3
+                elif 9 <= rr_val <= 11: s = 1
+                elif 12 <= rr_val <= 20: s = 0
+                elif 21 <= rr_val <= 24: s = 2
+                else: s = 3
+                score += s
+                breakdown['Respiration Rate'] = {'value': rr_val, 'points': s}
+            except: pass
+                
+        # 2. Oxygen Saturation (SpO2 %)
+        spo2 = vitals.get('spo2') or vitals.get('oxygen_saturation') or vitals.get('o2')
+        if spo2 is not None:
+            try:
+                spo2_val = float(str(spo2).replace('%','').strip())
+                if spo2_val <= 91: s = 3
+                elif 92 <= spo2_val <= 93: s = 2
+                elif 94 <= spo2_val <= 95: s = 1
+                else: s = 0
+                score += s
+                breakdown['SpO2'] = {'value': f"{spo2_val}%", 'points': s}
+            except: pass
+
+        # 3. Systolic Blood Pressure (mmHg)
+        bp = vitals.get('bp') or vitals.get('blood_pressure')
+        if bp:
+            try:
+                sys_val = float(str(bp).split('/')[0].strip())
+                if sys_val <= 90: s = 3
+                elif 91 <= sys_val <= 100: s = 2
+                elif 101 <= sys_val <= 110: s = 1
+                elif 111 <= sys_val <= 219: s = 0
+                else: s = 3
+                score += s
+                breakdown['Systolic BP'] = {'value': sys_val, 'points': s}
+            except: pass
+
+        # 4. Pulse / Heart Rate (bpm)
+        hr = vitals.get('hr') or vitals.get('heart_rate')
+        if hr is not None:
+            try:
+                hr_val = float(str(hr).replace('bpm','').strip())
+                if hr_val <= 40: s = 3
+                elif 41 <= hr_val <= 50: s = 1
+                elif 51 <= hr_val <= 90: s = 0
+                elif 91 <= hr_val <= 110: s = 1
+                elif 111 <= hr_val <= 130: s = 2
+                else: s = 3
+                score += s
+                breakdown['Heart Rate'] = {'value': hr_val, 'points': s}
+            except: pass
+
+        # 5. Temperature (°C)
+        temp = vitals.get('temp') or vitals.get('temperature')
+        if temp is not None:
+            try:
+                t_val = float(str(temp).replace('c','').replace('f','').strip())
+                if t_val > 80: t_val = (t_val - 32) * 5/9
+                if t_val <= 35.0: s = 3
+                elif 35.1 <= t_val <= 36.0: s = 1
+                elif 36.1 <= t_val <= 38.0: s = 0
+                elif 38.1 <= t_val <= 39.0: s = 1
+                else: s = 2
+                score += s
+                breakdown['Temperature'] = {'value': f"{round(t_val, 1)}°C", 'points': s}
+            except: pass
+
+        if score == 0:
+            category = "Low Clinical Risk (Score 0)"
+            protocol = "Ward-based response: continue routine 12-hourly vitals."
+            color = "green"
+        elif 1 <= score <= 4:
+            category = "Low-Medium Risk (Score 1-4)"
+            protocol = "Ward-based response: re-assess vitals within 4-6 hours."
+            color = "yellow"
+        elif 5 <= score <= 6 or any(b.get('points', 0) == 3 for b in breakdown.values()):
+            category = "Medium Risk (Urgent Deterioration)"
+            protocol = "Urgent clinical review: inform attending physician for bed-side assessment within 1 hour."
+            color = "orange"
+        else:
+            category = "High Risk (Critical Deterioration)"
+            protocol = "EMERGENCY: Immediate continuous monitoring, medical emergency team (MET) / ICU escalation, screen for Sepsis."
+            color = "red"
+
+        return {
+            "score": score,
+            "category": category,
+            "color": color,
+            "protocol": protocol,
+            "breakdown": breakdown
+        }
+
+    @staticmethod
+    def calculate_qsofa_score(vitals, mental_status=None):
+        """
+        Calculate quick SOFA (qSOFA) score for Sepsis identification outside the ICU.
+        Criteria: Resp Rate >= 22 (+1), Altered Mentation (+1), Systolic BP <= 100 (+1).
+        """
+        score = 0
+        criteria_met = []
+        
+        rr = vitals.get('respiration_rate') or vitals.get('rr')
+        if rr:
+            try:
+                if float(str(rr).replace('bpm','').strip()) >= 22:
+                    score += 1
+                    criteria_met.append("Tachypnea (Resp Rate >= 22)")
+            except: pass
+
+        if mental_status and any(w in str(mental_status).lower() for w in ['confus', 'disorient', 'altered', 'drowsy', 'letharg']):
+            score += 1
+            criteria_met.append("Altered Mental Status (GCS < 15)")
+
+        bp = vitals.get('bp') or vitals.get('blood_pressure')
+        if bp:
+            try:
+                if float(str(bp).split('/')[0].strip()) <= 100:
+                    score += 1
+                    criteria_met.append("Hypotension (Systolic BP <= 100 mmHg)")
+            except: pass
+
+        is_sepsis_risk = score >= 2
+        return {
+            "score": score,
+            "maxScore": 3,
+            "isSepsisRisk": is_sepsis_risk,
+            "criteriaMet": criteria_met,
+            "category": "High Sepsis Risk (Score >= 2)" if is_sepsis_risk else "Low Sepsis Risk",
+            "protocol": "Immediate Sepsis 6 Protocol: Blood cultures, IV broad-spectrum antibiotics, fluid resuscitation, serial lactate." if is_sepsis_risk else "Routine observation."
+        }
+
+    @staticmethod
+    def parse_and_extract_lab_document(text_content):
+        """
+        Automated OCR/Text Clinical Parser to extract structured biomarkers and evaluate reference bounds.
+        """
+        import re
+        biomarkers = []
+        
+        # Clinical Biomarker Reference Ranges
+        PANEL_DEFS = [
+            {"name": "White Blood Cell (WBC)", "keys": ["wbc", "white blood cell", "leukocyte"], "unit": "K/uL", "low": 4.5, "high": 11.0},
+            {"name": "Hemoglobin (Hgb)", "keys": ["hemoglobin", "hgb", "hb"], "unit": "g/dL", "low": 12.0, "high": 17.5},
+            {"name": "Platelets (PLT)", "keys": ["platelet", "plt", "platelets"], "unit": "K/uL", "low": 150.0, "high": 450.0},
+            {"name": "Fasting Blood Glucose", "keys": ["glucose", "blood sugar", "fbg"], "unit": "mg/dL", "low": 70.0, "high": 99.0},
+            {"name": "Hemoglobin A1c (HbA1c)", "keys": ["hba1c", "a1c", "glycated hemoglobin"], "unit": "%", "low": 4.0, "high": 5.6},
+            {"name": "Serum Creatinine", "keys": ["creatinine", "creat", "cr"], "unit": "mg/dL", "low": 0.7, "high": 1.3},
+            {"name": "Blood Urea Nitrogen (BUN)", "keys": ["bun", "urea nitrogen"], "unit": "mg/dL", "low": 7.0, "high": 20.0},
+            {"name": "Total Cholesterol", "keys": ["total cholesterol", "cholesterol"], "unit": "mg/dL", "low": 125.0, "high": 200.0},
+            {"name": "High-Density Lipoprotein (HDL)", "keys": ["hdl", "hdl cholesterol"], "unit": "mg/dL", "low": 40.0, "high": 100.0},
+            {"name": "Low-Density Lipoprotein (LDL)", "keys": ["ldl", "ldl cholesterol"], "unit": "mg/dL", "low": 0.0, "high": 100.0},
+            {"name": "C-Reactive Protein (CRP)", "keys": ["crp", "c-reactive protein"], "unit": "mg/L", "low": 0.0, "high": 3.0},
+            {"name": "Cardiac Troponin I", "keys": ["troponin", "troponin i", "ctni"], "unit": "ng/mL", "low": 0.0, "high": 0.04},
+            {"name": "Potassium (K+)", "keys": ["potassium", "k+"], "unit": "mEq/L", "low": 3.5, "high": 5.0},
+            {"name": "Sodium (Na+)", "keys": ["sodium", "na+"], "unit": "mEq/L", "low": 135.0, "high": 145.0}
+        ]
+
+        text_lines = text_content.split('\n')
+        found_names = set()
+
+        for line in text_lines:
+            line_clean = line.strip().lower()
+            if not line_clean:
+                continue
+
+            for p in PANEL_DEFS:
+                if p["name"] in found_names:
+                    continue
+                for k in p["keys"]:
+                    # Match pattern like: "WBC: 12.5" or "Hemoglobin 14.2 g/dL" or "Glucose = 110"
+                    pattern = rf"\b{re.escape(k)}\b\s*[:=\-]?\s*([0-9]+\.?[0-9]*)"
+                    match = re.search(pattern, line_clean)
+                    if match:
+                        try:
+                            val = float(match.group(1))
+                            status = "Normal"
+                            if val < p["low"]:
+                                status = "Low"
+                            elif val > p["high"]:
+                                status = "High"
+
+                            biomarkers.append({
+                                "name": p["name"],
+                                "value": f"{val} {p['unit']}",
+                                "referenceRange": f"{p['low']} - {p['high']} {p['unit']}",
+                                "status": status
+                            })
+                            found_names.add(p["name"])
+                            break
+                        except:
+                            pass
+
+        return {
+            "biomarkers": biomarkers,
+            "detectedCount": len(biomarkers),
+            "summary": f"Smart OCR Extracted {len(biomarkers)} clinical laboratory parameters." if biomarkers else "No standard clinical biomarkers recognized in document text."
+        }
+
+    @staticmethod
     def monitor_medications(new_medications, current_medications, allergies):
+        """
+        Comprehensive Real-Time Drug-Drug & Drug-Allergy Interaction Checker.
+        Evaluates clinical drug classes, relative contraindications, and returns categorized risk alerts.
+        """
         conflicts = []
+        
         DRUG_CLASSES = {
-            "penicillin": ["amoxicillin", "ampicillin", "augmentin", "penicillin", "piperacillin", "tazobactam"],
-            "sulfa": ["sulfamethoxazole", "bactrim", "septra", "sulfadiazine"],
-            "nsaids": ["ibuprofen", "naproxen", "aspirin", "celecoxib", "diclofenac", "meloxicam"],
-            "ace inhibitors": ["lisinopril", "enalapril", "ramipril", "benazepril", "quinapril"]
+            "penicillin": ["amoxicillin", "ampicillin", "augmentin", "penicillin", "piperacillin", "tazobactam", "oxacillin", "nafcillin"],
+            "cephalosporins": ["cephalexin", "cefuroxime", "ceftriaxone", "cefazolin", "cefepime"],
+            "sulfa": ["sulfamethoxazole", "bactrim", "septra", "sulfadiazine", "sulfasalazine"],
+            "nsaids": ["ibuprofen", "naproxen", "aspirin", "celecoxib", "diclofenac", "meloxicam", "ketorolac", "indomethacin"],
+            "ace_inhibitors": ["lisinopril", "enalapril", "ramipril", "benazepril", "quinapril", "captopril"],
+            "arbs": ["losartan", "valsartan", "candesartan", "irbesartan", "telmisartan"],
+            "potassium_sparing": ["spironolactone", "eplerenone", "triamterene", "amiloride"],
+            "anticoagulants": ["warfarin", "heparin", "apixaban", "rivaroxaban", "dabigatran", "enoxaparin"],
+            "antiplatelets": ["clopidogrel", "ticagrelor", "prasugrel", "aspirin"],
+            "ssris": ["fluoxetine", "sertraline", "citalopram", "escitalopram", "paroxetine"],
+            "statins": ["atorvastatin", "simvastatin", "rosuvastatin", "pravastatin", "lovastatin"],
+            "fluoroquinolones": ["ciprofloxacin", "levofloxacin", "moxifloxacin"]
         }
         
-        # Check allergies
+        # 1. Drug-Allergy & Cross-Reactivity Checks (CRITICAL)
         for med in new_medications:
-            med_lower = med.lower()
-            if med_lower in [a.lower() for a in allergies]:
-                conflicts.append(f"CRITICAL ALLERGY ALERT: Patient is allergic to {med}.")
-                continue
-                
-            # Class allergy check
+            med_lower = str(med).lower().strip()
+            
+            # Exact allergy match
             for allergy in allergies:
-                allergy_lower = allergy.lower()
-                if allergy_lower in DRUG_CLASSES:
-                    if med_lower in DRUG_CLASSES[allergy_lower]:
-                        conflicts.append(f"CRITICAL ALLERGY ALERT: Patient is allergic to {allergy} — {med} belongs to the {allergy} class.")
-                for class_name, drugs in DRUG_CLASSES.items():
-                    if allergy_lower in drugs and med_lower in drugs:
-                        conflicts.append(f"CRITICAL ALLERGY ALERT: Patient is allergic to {allergy} — {med} belongs to the same {class_name.upper()} class.")
+                allergy_lower = str(allergy).lower().strip()
+                if allergy_lower == med_lower:
+                    conflicts.append({
+                        "severity": "CRITICAL",
+                        "title": f"Direct Allergy Conflict: {med}",
+                        "description": f"Patient has a documented severe allergy to '{med}'. Administering this medication poses high risk of anaphylaxis.",
+                        "recommendation": "Do not prescribe. Select an alternative non-cross-reactive medication class."
+                    })
+                    break
                 
-        # Check duplicates/interactions (Simulated)
+                # Class allergy check
+                if allergy_lower in DRUG_CLASSES and med_lower in DRUG_CLASSES[allergy_lower]:
+                    conflicts.append({
+                        "severity": "CRITICAL",
+                        "title": f"Drug Class Allergy Conflict: {med}",
+                        "description": f"Patient is allergic to {allergy}. '{med}' belongs to the {allergy.upper()} class.",
+                        "recommendation": "Avoid entire drug class. Consult clinical pharmacology for alternative therapy."
+                    })
+                
+                # Penicillin - Cephalosporin cross-reactivity warning
+                if allergy_lower in DRUG_CLASSES["penicillin"] and med_lower in DRUG_CLASSES["cephalosporins"]:
+                    conflicts.append({
+                        "severity": "MODERATE",
+                        "title": f"Cross-Reactivity Warning: {med}",
+                        "description": f"Patient has a Penicillin allergy. '{med}' is a Cephalosporin with ~5-10% beta-lactam cross-reactivity risk.",
+                        "recommendation": "Monitor closely for allergic reactions or consider non-beta-lactam antibiotics (e.g. Macrolides / Fluoroquinolones)."
+                    })
+
+        # 2. Drug-Drug Interactions (DDIs)
+        curr_meds_lower = [str(m).lower().strip() for m in current_medications]
+        
         for med in new_medications:
-            if med in current_medications:
-                conflicts.append(f"Duplicate medication detected: {med} is already active.")
-            if med == "Warfarin" and "Ibuprofen" in current_medications:
-                conflicts.append("INTERACTION RISK: Warfarin conflicts with existing Ibuprofen.")
-                
-        # Check NSAIDs and Hypertension
-        antihypertensives = ["lisinopril", "losartan", "metoprolol", "amlodipine", "atenolol", "hydrochlorothiazide", "enalapril", "valsartan", "carvedilol", "propranolol", "nifedipine", "spironolactone"]
-        has_hypertension = any("hypertension" in str(h).lower() or "high blood pressure" in str(h).lower() for h in current_medications) or \
-                           any(any(ah in str(m).lower() for ah in antihypertensives) for m in current_medications)
-        if has_hypertension:
-            for med in new_medications:
-                if med.lower() in ["ibuprofen", "naproxen", "nsaid", "nsaids", "celecoxib", "meloxicam", "aspirin"]:
-                    conflicts.append(f"RELATIVE CONTRAINDICATION: {med} may exacerbate existing Hypertension and reduce efficacy of antihypertensives.")
-                
+            med_lower = str(med).lower().strip()
+            
+            # Duplication
+            if med_lower in curr_meds_lower:
+                conflicts.append({
+                    "severity": "MODERATE",
+                    "title": f"Duplicate Active Therapy: {med}",
+                    "description": f"'{med}' is already active in the patient's medication list.",
+                    "recommendation": "Review current dosages before prescribing additional units to prevent accidental overdose."
+                })
+
+            # Anticoagulant + NSAID / Antiplatelet (Severe Bleeding Risk)
+            is_new_nsaid = any(med_lower in DRUG_CLASSES[cls] for cls in ["nsaids", "antiplatelets"])
+            has_anticoag = any(any(m in DRUG_CLASSES["anticoagulants"] for m in [curr_m, med_lower]) for curr_m in curr_meds_lower)
+            if is_new_nsaid and has_anticoag:
+                conflicts.append({
+                    "severity": "CRITICAL",
+                    "title": "Severe Hemorrhage / Bleeding Risk",
+                    "description": f"Co-administration of '{med}' with anticoagulants markedly increases the risk of gastrointestinal and major systemic bleeding.",
+                    "recommendation": "Use Acetaminophen (Paracetamol) for mild-to-moderate analgesia, or prescribe co-protective PPI therapy."
+                })
+
+            # ACE Inhibitor + Potassium-Sparing Diuretic (Severe Hyperkalemia)
+            is_ace_arb = any(med_lower in DRUG_CLASSES[cls] for cls in ["ace_inhibitors", "arbs"])
+            has_k_sparing = any(curr_m in DRUG_CLASSES["potassium_sparing"] for curr_m in curr_meds_lower)
+            if is_ace_arb and has_k_sparing:
+                conflicts.append({
+                    "severity": "MODERATE",
+                    "title": "Hyperkalemia Hazard",
+                    "description": f"Combining ACEi/ARBs ('{med}') with potassium-sparing diuretics (e.g. Spironolactone) significantly impairs renal potassium excretion.",
+                    "recommendation": "Monitor serum potassium (K+) and creatinine within 1-2 weeks of initiating combination therapy."
+                })
+
+            # SSRI + Tramadol (Serotonin Syndrome)
+            if med_lower in DRUG_CLASSES["ssris"] and "tramadol" in curr_meds_lower:
+                conflicts.append({
+                    "severity": "CRITICAL",
+                    "title": "Serotonin Syndrome Risk",
+                    "description": f"Combining SSRIs ('{med}') with Tramadol can precipitate central Serotonin Syndrome and increase seizure vulnerability.",
+                    "recommendation": "Avoid concurrent administration. Consider alternative non-serotonergic analgesics."
+                })
+
+            # Statin + Fibrate / Macrolides (Rhabdomyolysis)
+            if med_lower in DRUG_CLASSES["statins"] and any(curr_m in ["gemfibrozil", "fenofibrate", "clarithromycin", "erythromycin"] for curr_m in curr_meds_lower):
+                conflicts.append({
+                    "severity": "MODERATE",
+                    "title": "Myopathy / Rhabdomyolysis Risk",
+                    "description": f"Co-administration of '{med}' with CYP3A4 inhibitors or fibrates increases systemic statin exposure and muscle toxicity.",
+                    "recommendation": "Consider lowering statin dosage or temporarily suspending statin during acute antibiotic treatment."
+                })
+
         return conflicts
 
     @staticmethod

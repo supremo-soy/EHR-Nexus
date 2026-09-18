@@ -14,7 +14,7 @@ export default function WaitingRoomQueue({ queue }) {
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden transition-colors duration-300">
         <div className="divide-y divide-slate-100 dark:divide-slate-700">
           {queue && queue.length > 0 ? queue.map((patient, index) => (
-            <div key={patient.id} className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors">
+            <div key={`${patient.id}-${index}`} className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors">
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
                   {index + 1}

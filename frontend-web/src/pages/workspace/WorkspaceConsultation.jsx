@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler, FileText } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
+import { FrontendAPI } from '../../services/api';
 
 export default function WorkspaceConsultation() {
   const { patient, formData, setFormData } = useOutletContext();
@@ -34,12 +35,73 @@ export default function WorkspaceConsultation() {
     return () => clearTimeout(autoSaveTimerRef.current);
   }, [formData, addToast]);
 
+  const handleSave = () => {
+    addToast('SOAP note saved to draft.', 'success');
+  };
+
+  const handleSignAndComplete = async () => {
+    if (!formData?.subjective && !formData?.objective && !formData?.assessment && !formData?.plan) {
+      addToast('Cannot sign an empty note.', 'error');
+      return;
+    }
+
+    addToast('Signing consultation...', 'info');
+    try {
+      // Update patient profile with new vitals and problems if any exist
+      if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height || formData.allergies || formData.problems) {
+        const patientUpdate = {};
+        if (formData.bp || formData.hr || formData.temp || formData.weight || formData.height) {
+          patientUpdate.vitals = {
+            ...patient.vitals,
+            bp: formData.bp || patient.vitals?.bp,
+            hr: formData.hr || patient.vitals?.hr,
+            temp: formData.temp || patient.vitals?.temp,
+            weight: formData.weight || patient.vitals?.weight,
+            height: formData.height || patient.vitals?.height
+          };
+        }
+        if (formData.allergies) {
+          patientUpdate.allergies = formData.allergies.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        if (formData.problems) {
+          patientUpdate.activeProblems = formData.problems.split(',').map(s => s.trim()).filter(Boolean);
+        }
+        await FrontendAPI.updatePatient(patient.id, patientUpdate);
+      }
+
+      const submissionData = {
+        patientId: patient.id,
+        soap: formData
+      };
+      
+      await FrontendAPI.createConsultation(submissionData);
+      addToast('Consultation completed successfully!', 'success');
+      navigate('/dashboard/consultations');
+    } catch (e) {
+      console.error(e);
+      addToast('Failed to sign consultation.', 'error');
+    }
+  };
+
   const handleProceedToDiagnostics = () => {
-    // Save draft locally or API
-    addToast('Saving draft...', 'info');
+    addToast('Analyzing symptoms & vitals...', 'info');
     navigate(`/workspace/${patient.id}/diagnostic-engine`);
   };
 
+  const handleAISuggest = async (field) => {
+    addToast(`Generating AI suggestion for ${field}...`, 'info');
+    try {
+      const suggestion = await FrontendAPI.generateAISuggestion(field, patient, formData);
+      if (suggestion) {
+        handleRichTextChange(field, (formData?.[field] || '') + '<br/><br/>' + suggestion);
+        addToast(`AI Suggestion added to ${field}.`, 'success');
+      } else {
+        addToast('No suggestions available.', 'info');
+      }
+    } catch (e) {
+      addToast('Failed to generate AI suggestion.', 'error');
+    }
+  };
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-end mb-8">

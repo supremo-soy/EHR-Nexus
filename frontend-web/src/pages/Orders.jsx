@@ -6,6 +6,7 @@ import NewOrderModal from '../components/orders/NewOrderModal';
 import UploadLabModal from '../components/labs/UploadLabModal';
 import Skeleton from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
+import { FrontendAPI } from '../services/api';
 
 export default function Orders() {
   const navigate = useNavigate();
@@ -27,20 +28,17 @@ export default function Orders() {
 
   React.useEffect(() => {
     let isMounted = true;
-    import('../services/api').then(({ FrontendAPI }) => {
-      FrontendAPI.getOrders().then(res => {
-        if (isMounted) {
-          setOrders(res);
-          setLoading(false);
-        }
-      });
-    });
+    FrontendAPI.getOrders().then(res => {
+      if (isMounted) {
+        setOrders(res);
+        setLoading(false);
+      }
+    }).catch(console.error);
     return () => { isMounted = false };
   }, []);
 
   const handleSignOrder = async (id) => {
     try {
-      const { FrontendAPI } = await import('../services/api');
       await FrontendAPI.updateOrder(id, { status: 'completed' });
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status: 'completed' } : o));
       addToast(`Order ${id} successfully signed and routed.`, 'success');

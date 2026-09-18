@@ -361,6 +361,23 @@ export const FrontendAPI = {
     }
   },
 
+  extractLabDocument: async (textOrPayload) => {
+    try {
+      const headers = await getAuthHeaders();
+      const payload = typeof textOrPayload === 'string' ? { text: textOrPayload } : textOrPayload;
+      const response = await fetch(`${BASE_URL}/upload/extract-labs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error('Failed to extract lab document');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   getOrders: async () => {
     try {
       const headers = await getAuthHeaders();
@@ -571,6 +588,34 @@ export const FrontendAPI = {
     } catch (error) {
       console.error(error);
       throw error;
+    }
+  },
+
+  submitAIFeedback: async (feedbackPayload) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/ai/feedback`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(feedbackPayload)
+      });
+      if (!response.ok) throw new Error('Failed to submit AI feedback');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
+  getAIFeedback: async (limit = 50) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/ai/feedback?limit=${limit}`, { headers });
+      if (!response.ok) throw new Error('Failed to fetch AI feedback');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      return { feedback: [], count: 0 };
     }
   },
 

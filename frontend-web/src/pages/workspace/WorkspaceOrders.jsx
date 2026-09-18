@@ -109,11 +109,9 @@ export default function WorkspaceOrders() {
   const [allergyConflicts, setAllergyConflicts] = useState([]);
 
   useEffect(() => {
-    import('../../services/api').then(({ FrontendAPI }) => {
-      FrontendAPI.getMedications(patient.id).then(res => {
-        setActiveMeds(res.filter(m => m.status === 'Active').map(m => m.name));
-      }).catch(err => console.error(err));
-    });
+    FrontendAPI.getMedications(patient.id).then(res => {
+      setActiveMeds(res.filter(m => m.status === 'Active').map(m => m.name));
+    }).catch(err => console.error(err));
   }, [patient.id]);
 
   useEffect(() => {
@@ -122,13 +120,11 @@ export default function WorkspaceOrders() {
       return;
     }
     const newMedNames = ordersMeds.map(m => m.name);
-    import('../../services/api').then(({ FrontendAPI }) => {
-      FrontendAPI.checkMedications(newMedNames, activeMeds, patient.allergies || [])
-        .then(res => {
-          setAllergyConflicts(res.conflicts || []);
-        })
-        .catch(err => console.error(err));
-    });
+    FrontendAPI.checkMedications(newMedNames, activeMeds, patient.allergies || [])
+      .then(res => {
+        setAllergyConflicts(res.conflicts || []);
+      })
+      .catch(err => console.error(err));
   }, [ordersMeds, activeMeds, patient.allergies]);
 
   // Form Field States
@@ -227,14 +223,46 @@ export default function WorkspaceOrders() {
           </div>
           
           {allergyConflicts.length > 0 && (
-            <div className="mx-6 mt-4 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl space-y-2 animate-pulse">
-              <h4 className="font-bold flex items-center gap-2 text-sm">
-                <ShieldAlert size={16} className="text-rose-500" />
-                Allergy & Interaction Warnings:
-              </h4>
-              <ul className="list-disc pl-5 text-xs space-y-1">
-                {allergyConflicts.map((c, idx) => <li key={idx}>{c}</li>)}
-              </ul>
+            <div className="mx-6 mt-4 space-y-3">
+              {allergyConflicts.map((c, idx) => {
+                const isObj = typeof c === 'object' && c !== null;
+                const severity = isObj ? c.severity : (c.includes('CRITICAL') ? 'CRITICAL' : 'MODERATE');
+                const title = isObj ? c.title : c;
+                const description = isObj ? c.description : null;
+                const recommendation = isObj ? c.recommendation : null;
+
+                const isCrit = severity === 'CRITICAL';
+                return (
+                  <div 
+                    key={idx} 
+                    className={`p-4 rounded-xl border transition-all ${
+                      isCrit 
+                        ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200' 
+                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <h4 className="font-bold flex items-center gap-2 text-sm">
+                        <ShieldAlert size={16} className={isCrit ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'} />
+                        {title}
+                      </h4>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                        isCrit 
+                          ? 'bg-rose-200 dark:bg-rose-900 text-rose-800 dark:text-rose-200' 
+                          : 'bg-amber-200 dark:bg-amber-900 text-amber-800 dark:text-amber-200'
+                      }`}>
+                        {severity}
+                      </span>
+                    </div>
+                    {description && <p className="text-xs mt-1 leading-relaxed opacity-90">{description}</p>}
+                    {recommendation && (
+                      <div className="mt-2 pt-2 border-t border-current/10 text-[11px] font-medium flex items-start gap-1">
+                        <strong>Action:</strong> <span>{recommendation}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
           

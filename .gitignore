@@ -5,6 +5,10 @@ __pycache__/
 .env
 venv/
 env/
+request_log.txt
+
+# Executables & Binaries
+*.exe
 
 # Firebase Service Account Keys
 *firebase-adminsdk*.json
@@ -14,13 +18,6 @@ serviceAccountKey.json
 node_modules/
 dist/
 .DS_Store
-* . p k l  
- 
-# Datasets
-Ai-System/datasets/**/*.csv
-Ai-System/datasets/**/*.json
-Ai-System/datasets/**/*.txt
-Ai-System/ehr_nexus_ai/data/*.csv  
 
 # Uploads & Logs
 backend-api/uploads/
