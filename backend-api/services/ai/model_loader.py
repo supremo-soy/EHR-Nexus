@@ -34,6 +34,7 @@ class ModelLoader:
                         os.path.abspath(os.path.join(current_dir, "..", "..", "..", "Ai-System", "models")),
                         os.path.abspath(os.path.join(current_dir, "..", "..", "Ai-System", "models")),
                         os.path.abspath(os.path.join(current_dir, "..", "Ai-System", "models")),
+                        os.path.abspath(os.path.join(current_dir, "..", "models")),
                     ]
                     
                     models_dir = None
