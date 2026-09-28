@@ -8,10 +8,10 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.exceptions import HTTPException
 
-# Add Ai-System to Python path
-ai_system_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'Ai-System'))
-if ai_system_path not in sys.path:
-    sys.path.insert(0, ai_system_path)
+# Ensure backend directory takes precedence in sys.path
+backend_dir = os.path.abspath(os.path.dirname(__file__))
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
 
 from ai_engine import AIEngine
 from firebase_config import initialize_firebase, verify_token

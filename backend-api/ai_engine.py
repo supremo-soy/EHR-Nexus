@@ -1,7 +1,10 @@
-"""
-EHR NEXUS AI Engine Entrypoint.
-Backward-compatibility proxy delegating directly to the modularized services.ai package.
-"""
+import os
+import sys
+
+# Ensure backend directory takes precedence in sys.path
+_backend_dir = os.path.abspath(os.path.dirname(__file__))
+if _backend_dir not in sys.path:
+    sys.path.insert(0, _backend_dir)
 
 from services.ai import (
     AIEngine,

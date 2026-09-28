@@ -34,6 +34,16 @@ from .correlator import (
 
 from . import ai_client
 
+# Resilient microservice-first functions with local fallback
+correlate_diagnostics = ai_client.correlate_diagnostics
+calculate_news2_score = ai_client.calculate_news2_score
+calculate_qsofa_score = ai_client.calculate_qsofa_score
+calculate_ascvd_risk = ai_client.calculate_ascvd_risk
+parse_and_extract_lab_document = ai_client.parse_and_extract_lab_document
+monitor_medications = ai_client.monitor_medications
+generate_clinical_alerts = ai_client.generate_clinical_alerts
+generate_suggestion = ai_client.generate_suggestion
+
 class AIEngine:
     """
     Unified facade class connecting the EHR Nexus backend to the modularized CDSS services.
@@ -66,6 +76,16 @@ __all__ = [
     "is_negated",
     "extract_symptoms",
     "summarize_notes",
+    "parse_and_extract_lab_document",
+    "calculate_news2_score",
+    "calculate_qsofa_score",
+    "calculate_ascvd_risk",
+    "monitor_medications",
+    "generate_clinical_alerts",
+    "correlate_diagnostics",
+    "correlate_laboratories",
+    "analyze_trends",
+    "generate_suggestion",
     "local_parse_and_extract_lab_document",
     "local_calculate_news2_score",
     "local_calculate_qsofa_score",
@@ -73,8 +93,7 @@ __all__ = [
     "local_monitor_medications",
     "local_generate_clinical_alerts",
     "local_correlate_diagnostics",
-    "correlate_laboratories",
-    "analyze_trends",
     "local_generate_suggestion",
     "ai_client"
 ]
+

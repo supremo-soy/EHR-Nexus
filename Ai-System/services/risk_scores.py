@@ -86,22 +86,22 @@ def calculate_news2_score(vitals):
             breakdown['Temperature'] = {'value': f"{round(t_val, 1)}°C", 'points': s}
         except: pass
 
-    if score == 0:
-        category = "Low Clinical Risk (Score 0)"
-        protocol = "Ward-based response: continue routine 12-hourly vitals."
-        color = "green"
-    elif 1 <= score <= 4:
-        category = "Low-Medium Risk (Score 1-4)"
-        protocol = "Ward-based response: re-assess vitals within 4-6 hours."
-        color = "yellow"
+    if score >= 7:
+        category = "High Risk (Critical Deterioration)"
+        protocol = "EMERGENCY: Immediate continuous monitoring, medical emergency team (MET) / ICU escalation, screen for Sepsis."
+        color = "red"
     elif 5 <= score <= 6 or any(b.get('points', 0) == 3 for b in breakdown.values()):
         category = "Medium Risk (Urgent Deterioration)"
         protocol = "Urgent clinical review: inform attending physician for bed-side assessment within 1 hour."
         color = "orange"
+    elif 1 <= score <= 4:
+        category = "Low-Medium Risk (Score 1-4)"
+        protocol = "Ward-based response: re-assess vitals within 4-6 hours."
+        color = "yellow"
     else:
-        category = "High Risk (Critical Deterioration)"
-        protocol = "EMERGENCY: Immediate continuous monitoring, medical emergency team (MET) / ICU escalation, screen for Sepsis."
-        color = "red"
+        category = "Low Clinical Risk (Score 0)"
+        protocol = "Ward-based response: continue routine 12-hourly vitals."
+        color = "green"
 
     return {
         "score": score,

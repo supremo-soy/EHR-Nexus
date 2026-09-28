@@ -29,8 +29,8 @@ def parse_and_extract_lab_document(text_content):
             if p["name"] in found_names:
                 continue
             for k in p["keys"]:
-                # Match pattern like: "WBC: 12.5" or "Hemoglobin 14.2 g/dL" or "Glucose = 110"
-                pattern = rf"\b{re.escape(k)}\b\s*[:=\-]?\s*([0-9]+\.?[0-9]*)"
+                # Match pattern like: "WBC: 12.5" or "Hemoglobin (Hgb): 10.5 g/dL" or "Glucose = 110"
+                pattern = rf"\b{re.escape(k)}\b(?:\s*\([^)]*\))?\)?\s*[:=\-]?\s*([0-9]+\.?[0-9]*)"
                 match = re.search(pattern, line_clean)
                 if match:
                     try:
