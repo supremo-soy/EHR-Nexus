@@ -576,14 +576,14 @@ fun ConsultationScreen(
                                         val followUpDate = sdf.format(cal.time)
 
                                         api.createAppointment(
-                                            Appointment(
+                                            CreateAppointmentRequest(
                                                 patientId = patientId,
                                                 patientName = patientName,
                                                 date = followUpDate,
                                                 time = "09:00 AM",
                                                 type = "Follow-up",
                                                 status = "pending",
-                                                notes = "Follow-up consultation for $finalDiagnosis"
+                                                reason = "Follow-up consultation for $finalDiagnosis"
                                             )
                                         )
                                     }

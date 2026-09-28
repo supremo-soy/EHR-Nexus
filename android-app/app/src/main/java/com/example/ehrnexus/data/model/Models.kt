@@ -177,6 +177,38 @@ data class Appointment(
         get() = type?.contains("telehealth", ignoreCase = true) == true || type?.contains("online", ignoreCase = true) == true
 }
 
+data class CreateAppointmentRequest(
+    val patientId: String,
+    val patientName: String,
+    val patientEmail: String? = null,
+    val doctorId: String? = null,
+    val doctor: String? = null,
+    val date: String,
+    val time: String,
+    val type: String = "Online",
+    val status: String = "pending",
+    val reason: String? = null
+)
+
+data class NotificationItem(
+    val id: String? = null,
+    val title: String? = null,
+    val message: String? = null,
+    val read: Boolean = false,
+    val type: String? = null
+)
+
+data class Medication(
+    val id: String? = null,
+    val name: String? = null,
+    val dosage: String? = null,
+    val frequency: String? = null,
+    val startDate: String? = null,
+    val refillDate: String? = null,
+    val prescribedBy: String? = null,
+    val status: String? = null
+)
+
 // --- Consultation & Clinical Orders Models ---
 
 data class SoapNotes(

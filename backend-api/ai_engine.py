@@ -2,7 +2,10 @@ import sys
 import os
 import json
 import joblib
-import pandas as pd
+try:
+    import pandas as pd
+except Exception:
+    pd = None
 import numpy as np
 
 from datetime import datetime

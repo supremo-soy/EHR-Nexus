@@ -34,13 +34,22 @@ interface EhrApiService {
     ): Response<List<Appointment>>
 
     @POST("appointments/")
-    suspend fun createAppointment(@Body appointment: Appointment): Response<Appointment>
+    suspend fun createAppointment(@Body appointment: CreateAppointmentRequest): Response<Appointment>
 
     @PUT("appointments/{id}")
     suspend fun updateAppointment(
         @Path("id") id: String,
         @Body body: Map<String, @JvmSuppressWildcards Any?>
     ): Response<GenericResponse>
+
+    @GET("medications/{patientId}")
+    suspend fun getMedications(@Path("patientId") patientId: String): Response<List<Medication>>
+
+    @GET("notifications")
+    suspend fun getNotifications(): Response<List<NotificationItem>>
+
+    @PUT("notifications/{id}/read")
+    suspend fun markNotificationRead(@Path("id") id: String): Response<GenericResponse>
 
     // --- Consultations ---
     @GET("consultations/{patientId}")

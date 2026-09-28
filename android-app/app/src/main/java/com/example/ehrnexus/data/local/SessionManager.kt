@@ -39,6 +39,10 @@ class SessionManager(context: Context) {
         return prefs.getString(KEY_USER_ROLE, "Doctor") ?: "Doctor"
     }
 
+    fun getUserId(): String? {
+        return prefs.getString(KEY_USER_ID, null)
+    }
+
     fun getUserEmail(): String? {
         return prefs.getString(KEY_USER_EMAIL, null)
     }

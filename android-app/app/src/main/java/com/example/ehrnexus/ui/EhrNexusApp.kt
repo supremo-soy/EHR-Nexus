@@ -18,6 +18,10 @@ import com.example.ehrnexus.ui.screens.doctor.PatientListScreen
 import com.example.ehrnexus.ui.screens.doctor.SchedulingScreen
 import com.example.ehrnexus.ui.screens.doctor.StaffManagementScreen
 import com.example.ehrnexus.ui.screens.login.LoginScreen
+import com.example.ehrnexus.ui.screens.patient.PatientAppointmentsScreen
+import com.example.ehrnexus.ui.screens.patient.PatientDashboardScreen
+import com.example.ehrnexus.ui.screens.patient.PatientHistoryScreen
+import com.example.ehrnexus.ui.screens.patient.PatientMedicationsScreen
 import com.example.ehrnexus.ui.theme.EhrNexusTheme
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -80,6 +84,12 @@ fun EhrNexusApp() {
         }
     }
 
+    fun handlePatientNavigation(route: String) {
+        navController.navigate(route) {
+            launchSingleTop = true
+        }
+    }
+
     EhrNexusTheme {
         NavHost(
             navController = navController,
@@ -88,12 +98,33 @@ fun EhrNexusApp() {
             // 1. Login Screen
             composable("login") {
                 LoginScreen(
-                    onLoginSuccess = { _ ->
-                        navController.navigate("doctor_dashboard") {
+                    onLoginSuccess = { role ->
+                        val destination = if (role.equals("Patient", ignoreCase = true)) "patient_dashboard" else "doctor_dashboard"
+                        navController.navigate(destination) {
                             popUpTo("login") { inclusive = true }
                         }
                     }
                 )
+            }
+
+            // Patient Portal
+            composable("patient_dashboard") {
+                PatientDashboardScreen(
+                    onNavigate = { route -> handlePatientNavigation(route) },
+                    onLogout = { handleLogout() }
+                )
+            }
+
+            composable("patient_appointments") {
+                PatientAppointmentsScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable("patient_medications") {
+                PatientMedicationsScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable("patient_history") {
+                PatientHistoryScreen(onBack = { navController.popBackStack() })
             }
 
             // 2. Doctor Dashboard

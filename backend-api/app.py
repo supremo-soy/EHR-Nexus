@@ -13,7 +13,10 @@ ai_system_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '
 if ai_system_path not in sys.path:
     sys.path.insert(0, ai_system_path)
 
-from ai_engine import AIEngine
+try:
+    from ai_engine import AIEngine
+except Exception as e:
+    print(f"Warning: AIEngine not loaded at startup: {e}")
 from firebase_config import initialize_firebase, verify_token
 
 # Load environment variables
