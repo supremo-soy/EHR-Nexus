@@ -65,6 +65,21 @@ python app.py
 ```
 The backend API will run at `http://127.0.0.1:5000`.
 
+### 5. Dedicated AI Microservice (FastAPI - Port 5001)
+To run the high-speed independent AI and Clinical Decision Support (CDSS) microservice:
+
+```bash
+cd Ai-System
+pip install -r requirements.txt
+python start_ai_service.py
+```
+* The AI microservice will run at `http://127.0.0.1:5001` with interactive Swagger API docs at `http://127.0.0.1:5001/docs`.
+* **Zero-Downtime Fallback:** If the AI microservice is not started, the Flask backend automatically falls back to in-process execution.
+* For complete details and merging instructions, see [AI_MICROSERVICE_GUIDE.md](AI_MICROSERVICE_GUIDE.md).
+
+### ⚡ 1-Click Master Launcher (Windows)
+Alternatively, double-click **`START_NEXUS.bat`** in the project root to automatically launch Frontend, Backend, and AI Microservice together in 1 click!
+
 ---
 
 ## 🐳 Docker Deployment (Alternative)
