@@ -5,6 +5,8 @@ import { Calendar as CalendarIcon, Clock, Plus, CheckCircle, XCircle, Lock } fro
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { formatDoctorName } from '../../utils/clinicalFormatters';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 
 export default function PatientAppointments() {
   const { addToast } = useToast();
@@ -17,12 +19,68 @@ export default function PatientAppointments() {
   // Today in local timezone (YYYY-MM-DD) for past-date restriction
   const todayString = new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0];
 
+  // Real-time Firestore sync with status change notifications
   useEffect(() => {
-    if (currentUser) {
+    if (!currentUser?.uid) return;
+
+    fetchDoctors();
+
+    setLoading(true);
+    let isInitialLoad = true;
+    let prevAppointmentsMap = new Map();
+
+    const q = query(
+      collection(db, 'appointments'),
+      where('patientId', '==', currentUser.uid)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const liveList = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+
+      // Sort by date descending
+      liveList.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      if (!isInitialLoad) {
+        // Detect transitions and notify patient
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === 'modified') {
+            const updated = { id: change.doc.id, ...change.doc.data() };
+            const oldStatus = prevAppointmentsMap.get(updated.id)?.status?.toLowerCase();
+            const newStatus = updated.status?.toLowerCase();
+
+            if (oldStatus && newStatus && oldStatus !== newStatus) {
+              const docName = formatDoctorName(updated.doctor || updated.doctorName);
+              if (newStatus === 'confirmed' || newStatus === 'approved') {
+                addToast(`Your appointment with ${docName || 'the doctor'} has been confirmed!`, 'success');
+              } else if (newStatus === 'cancelled') {
+                addToast(`Your appointment with ${docName || 'the doctor'} was cancelled.`, 'info');
+              } else if (newStatus === 'completed') {
+                addToast(`Your consultation with ${docName || 'the doctor'} has been completed.`, 'info');
+              }
+            }
+          }
+        });
+      }
+
+      // Update map of previous states
+      const newMap = new Map();
+      liveList.forEach(apt => newMap.set(apt.id, apt));
+      prevAppointmentsMap = newMap;
+      isInitialLoad = false;
+
+      setAppointments(liveList);
+      setLoading(false);
+    }, (err) => {
+      console.error("Firestore onSnapshot error, falling back to API:", err);
+      // Graceful fallback to REST API
       fetchAppointments();
-      fetchDoctors();
-    }
-  }, [currentUser]);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser?.uid]);
 
   const fetchAppointments = async () => {
     setLoading(true);

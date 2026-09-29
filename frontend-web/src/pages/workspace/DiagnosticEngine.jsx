@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { 
   BrainCircuit, 
@@ -11,11 +11,17 @@ import {
   AlertCircle,
   Activity,
   Check,
-  X
+  X,
+  Search,
+  BookOpen,
+  Plus,
+  Tag,
+  Filter
 } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
 import { formatClinicalAge } from '../../utils/clinicalFormatters';
+import { searchICD10, ICD10_CATEGORIES } from '../../utils/icd10Data';
 
 export default function DiagnosticEngine() {
   const { id } = useParams();
@@ -26,6 +32,62 @@ export default function DiagnosticEngine() {
   const [cdsCards, setCdsCards] = useState([]);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   const [feedbackMap, setFeedbackMap] = useState({});
+
+  // ICD-10 Search & Diagnostic Coding State
+  const [icdQuery, setIcdQuery] = useState('');
+  const [selectedIcdCategory, setSelectedIcdCategory] = useState('All');
+  const [addedIcdCodes, setAddedIcdCodes] = useState(new Set());
+  const [showAllIcdResults, setShowAllIcdResults] = useState(false);
+
+  const icdResults = useMemo(() => {
+    return searchICD10(icdQuery, selectedIcdCategory);
+  }, [icdQuery, selectedIcdCategory]);
+
+  const handleAddICD10Diagnosis = (icdItem) => {
+    setAddedIcdCodes(prev => new Set(prev).add(icdItem.code));
+
+    const formattedDiag = `${icdItem.description} [ICD-10: ${icdItem.code}]`;
+    const currentFinal = formData?.finalDiagnosis || '';
+    const updatedFinal = currentFinal 
+      ? (currentFinal.includes(icdItem.code) ? currentFinal : `${currentFinal}; ${formattedDiag}`)
+      : formattedDiag;
+
+    const currentAssessment = formData?.assessment || '';
+    const assessmentSnippet = `<p><strong>Confirmed Clinical Diagnosis:</strong> ${icdItem.description} (ICD-10: ${icdItem.code})</p>`;
+    const updatedAssessment = currentAssessment 
+      ? `${currentAssessment}<br/>${assessmentSnippet}`
+      : assessmentSnippet;
+
+    setFormData(prev => ({
+      ...prev,
+      finalDiagnosis: updatedFinal,
+      assessment: updatedAssessment
+    }));
+
+    // Add to active correlations if not already present
+    setCorrelations(prev => {
+      if (prev.some(c => c.icd10Code === icdItem.code || c.condition.toLowerCase() === icdItem.description.toLowerCase())) {
+        return prev;
+      }
+      return [
+        {
+          condition: icdItem.description,
+          probability: 100,
+          confidence: 'High',
+          icd10Code: icdItem.code,
+          hasHistoricalCorrelation: false,
+          matches: ['Clinician ICD-10 Selection'],
+          summary: `Directly confirmed and coded by clinician via ICD-10 classification (${icdItem.category}).`,
+          recommendedMeds: icdItem.commonMeds || [],
+          recommendedLabs: icdItem.commonLabs || []
+        },
+        ...prev
+      ];
+    });
+
+    setFeedbackMap(prev => ({ ...prev, [icdItem.description]: 'accepted' }));
+    addToast(`Added ${icdItem.code} - ${icdItem.description} to Consultation Assessment!`, 'success');
+  };
 
   const handleFeedback = async (item, action) => {
     setFeedbackMap(prev => ({ ...prev, [item.condition]: action }));
@@ -261,6 +323,163 @@ export default function DiagnosticEngine() {
           ))}
         </div>
       )}
+
+      {/* ICD-10 Diagnostic Library & Quick Search */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+              <BookOpen size={20} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                  ICD-10 Diagnostic Library & Search
+                </h3>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 uppercase tracking-wider">
+                  Clinical Coding
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Search standard ICD-10 clinical diagnoses to attach to consultation notes, evidence-based medication orders, and lab panels.
+              </p>
+            </div>
+          </div>
+
+          {/* Added counter badge */}
+          {addedIcdCodes.size > 0 && (
+            <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1.5 self-start md:self-auto">
+              <CheckCircle2 size={14} /> {addedIcdCodes.size} Diagnosis{addedIcdCodes.size > 1 ? 'es' : ''} Added to Assessment
+            </span>
+          )}
+        </div>
+
+        {/* Search input & category filter */}
+        <div className="space-y-3 mb-5">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input 
+              type="text"
+              value={icdQuery}
+              onChange={(e) => setIcdQuery(e.target.value)}
+              placeholder="Search by diagnosis name, symptom, or code (e.g., E11, Hypertension, Asthma, Cough, Dengue, Fever)..."
+              className="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 transition-all"
+            />
+            {icdQuery && (
+              <button 
+                type="button" 
+                onClick={() => setIcdQuery('')}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          {/* Category filter pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+            <span className="text-slate-400 shrink-0 font-medium flex items-center gap-1 mr-1">
+              <Filter size={12} /> Filter:
+            </span>
+            {ICD10_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedIcdCategory(cat)}
+                className={`px-3 py-1 rounded-lg font-medium whitespace-nowrap transition-all ${
+                  selectedIcdCategory === cat
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Results grid */}
+        <div className="space-y-2.5">
+          {(showAllIcdResults ? icdResults : icdResults.slice(0, 6)).map((item) => {
+            const isAdded = addedIcdCodes.has(item.code);
+            return (
+              <div 
+                key={item.code}
+                className={`p-3.5 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                  isAdded 
+                    ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40' 
+                    : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-700/80 hover:border-teal-300 dark:hover:border-teal-700'
+                }`}
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800">
+                      {item.code}
+                    </span>
+                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
+                      {item.description}
+                    </h4>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-700/60 text-slate-600 dark:text-slate-400 font-medium">
+                      {item.category}
+                    </span>
+                  </div>
+
+                  {/* Common standard meds & labs tags */}
+                  <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap pt-0.5">
+                    {item.commonMeds && item.commonMeds.length > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Pill size={12} className="text-indigo-500" />
+                        <span className="font-medium text-slate-600 dark:text-slate-300">Suggested Rx:</span> {item.commonMeds.slice(0, 2).join(', ')}
+                      </span>
+                    )}
+                    {item.commonLabs && item.commonLabs.length > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Microscope size={12} className="text-teal-500" />
+                        <span className="font-medium text-slate-600 dark:text-slate-300">Workup:</span> {item.commonLabs.slice(0, 2).join(', ')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Action button */}
+                <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
+                  {isAdded ? (
+                    <span className="px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/40 rounded-lg flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800">
+                      <CheckCircle2 size={14} /> Added to Assessment
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleAddICD10Diagnosis(item)}
+                      className="px-3 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
+                    >
+                      <Plus size={14} /> Add to Diagnosis
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {icdResults.length === 0 && (
+            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+              No ICD-10 diagnostic codes found matching "{icdQuery}". Try searching by organ system or general symptom.
+            </div>
+          )}
+
+          {icdResults.length > 6 && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAllIcdResults(prev => !prev)}
+                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline outline-none"
+              >
+                {showAllIcdResults ? `Show Fewer Codes` : `View All ${icdResults.length} Matching Codes`}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
 
       <div className="space-y-6">
         {correlations.length > 0 ? correlations.map((item, idx) => (
