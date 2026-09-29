@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-import { Calendar as CalendarIcon, Clock, Plus, CheckCircle, XCircle } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, Plus, CheckCircle, XCircle, Lock } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { formatDoctorName } from '../../utils/clinicalFormatters';
@@ -13,6 +13,9 @@ export default function PatientAppointments() {
   const [appointments, setAppointments] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Today in local timezone (YYYY-MM-DD) for past-date restriction
+  const todayString = new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0];
 
   useEffect(() => {
     if (currentUser) {
@@ -47,8 +50,17 @@ export default function PatientAppointments() {
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedClinic, setSelectedClinic] = useState('');
-  const [formData, setFormData] = useState({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
+  const [formData, setFormData] = useState({ 
+    doctorId: '', 
+    doctorName: '', 
+    doctorSpecialty: '', 
+    date: '', 
+    time: '', 
+    reason: '' 
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
 
   const clinics = [...new Set(doctors.flatMap(d => {
     if (d.affiliations && d.affiliations.length > 0) {
@@ -64,6 +76,38 @@ export default function PatientAppointments() {
     return (d.clinic || 'General Clinic') === selectedClinic;
   }) : [];
 
+  // Fetch dynamic doctor availability for Request Appointment modal
+  useEffect(() => {
+    let isMounted = true;
+    if (formData.doctorId && formData.date) {
+      setLoadingSlots(true);
+      FrontendAPI.getDoctorAvailability(formData.doctorId, formData.date)
+        .then(slots => {
+          if (!isMounted) return;
+          const validSlots = Array.isArray(slots) ? slots : [];
+          setAvailableSlots(validSlots);
+          // If current time is no longer available in newly fetched slots, reset it
+          setFormData(prev => {
+            if (prev.time && !validSlots.includes(prev.time)) {
+              return { ...prev, time: '' };
+            }
+            return prev;
+          });
+        })
+        .catch(err => {
+          console.error("Failed to load doctor availability", err);
+          if (isMounted) setAvailableSlots([]);
+        })
+        .finally(() => {
+          if (isMounted) setLoadingSlots(false);
+        });
+    } else {
+      setAvailableSlots([]);
+      setLoadingSlots(false);
+    }
+    return () => { isMounted = false; };
+  }, [formData.doctorId, formData.date]);
+
   const isFormValid = Boolean(
     selectedClinic &&
     formData.doctorId &&
@@ -75,10 +119,57 @@ export default function PatientAppointments() {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setAcceptedTerms(false);
+    setAvailableSlots([]);
   };
 
   const [rescheduleApt, setRescheduleApt] = useState(null);
   const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
+  const [rescheduleSlots, setRescheduleSlots] = useState([]);
+  const [loadingRescheduleSlots, setLoadingRescheduleSlots] = useState(false);
+
+  // Fetch dynamic doctor availability for Reschedule modal
+  useEffect(() => {
+    let isMounted = true;
+    if (rescheduleApt?.doctorId && rescheduleData.date) {
+      setLoadingRescheduleSlots(true);
+      FrontendAPI.getDoctorAvailability(rescheduleApt.doctorId, rescheduleData.date)
+        .then(slots => {
+          if (!isMounted) return;
+          const validSlots = Array.isArray(slots) ? slots : [];
+          setRescheduleSlots(validSlots);
+          setRescheduleData(prev => {
+            if (prev.time && !validSlots.includes(prev.time)) {
+              return { ...prev, time: '' };
+            }
+            return prev;
+          });
+        })
+        .catch(err => {
+          console.error("Failed to load reschedule availability", err);
+          if (isMounted) setRescheduleSlots([]);
+        })
+        .finally(() => {
+          if (isMounted) setLoadingRescheduleSlots(false);
+        });
+    } else {
+      setRescheduleSlots([]);
+      setLoadingRescheduleSlots(false);
+    }
+    return () => { isMounted = false; };
+  }, [rescheduleApt?.doctorId, rescheduleData.date]);
+
+  const getDaysUntilAppointment = (dateStr) => {
+    try {
+      const appointmentDate = new Date(dateStr);
+      const today = new Date();
+      appointmentDate.setHours(0,0,0,0);
+      today.setHours(0,0,0,0);
+      const diffTime = appointmentDate.getTime() - today.getTime();
+      return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    } catch {
+      return 0;
+    }
+  };
 
   const handleRequestSubmit = async (e) => {
     e.preventDefault();
@@ -94,7 +185,7 @@ export default function PatientAppointments() {
       doctorId: formData.doctorId,
       doctor: formatDoctorName(formData.doctorName), // Used as doctorName in backend
       clinic: selectedClinic,
-      specialty: 'General Consultation',
+      specialty: formData.doctorSpecialty || 'General Practice',
       date: formData.date,
       time: formData.time,
       type: 'Online',
@@ -106,7 +197,8 @@ export default function PatientAppointments() {
       await FrontendAPI.createAppointment(newAppointment);
       setIsModalOpen(false);
       setSelectedClinic('');
-      setFormData({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
+      setFormData({ doctorId: '', doctorName: '', doctorSpecialty: '', date: '', time: '', reason: '' });
+      setAvailableSlots([]);
       setAcceptedTerms(false);
       addToast('Appointment request submitted successfully!', 'success');
       fetchAppointments();
@@ -255,9 +347,17 @@ export default function PatientAppointments() {
                   {apt.status || 'Pending'}
                 </span>
                 {apt.status && apt.status.toLowerCase() !== 'completed' && apt.status.toLowerCase() !== 'cancelled' && (
-                  <div className="flex gap-2">
-                    <button onClick={() => handleRescheduleClick(apt)} className="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">Reschedule</button>
-                    <button onClick={() => handleCancel(apt)} className="px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors">Cancel</button>
+                  <div className="flex items-center gap-2">
+                    {getDaysUntilAppointment(apt.date) >= 3 ? (
+                      <>
+                        <button onClick={() => handleRescheduleClick(apt)} className="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">Reschedule</button>
+                        <button onClick={() => handleCancel(apt)} className="px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors">Cancel</button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1 rounded-lg border border-amber-200/60 dark:border-amber-800/40 font-medium flex items-center gap-1.5" title="Cancellations and rescheduling are only permitted at least 3 days in advance per clinic policy.">
+                        <Lock size={12} /> Modification locked (&lt; 3 days)
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -294,7 +394,9 @@ export default function PatientAppointments() {
                 setFormData({
                   ...formData, 
                   doctorId: e.target.value, 
-                  doctorName: selectedDoc ? formatDoctorName(selectedDoc.name) : ''
+                  doctorName: selectedDoc ? formatDoctorName(selectedDoc.name) : '',
+                  doctorSpecialty: selectedDoc?.specialty || 'General Practice',
+                  time: ''
                 });
               }}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
@@ -303,7 +405,9 @@ export default function PatientAppointments() {
             >
               <option value="">Choose a doctor...</option>
               {filteredDoctors.map(doc => (
-                <option key={doc.id} value={doc.id}>{formatDoctorName(doc.name)}</option>
+                <option key={doc.id} value={doc.id}>
+                  {formatDoctorName(doc.name)} — {doc.specialty || 'General Practice'}
+                </option>
               ))}
             </select>
           </div>
@@ -312,26 +416,39 @@ export default function PatientAppointments() {
               <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Preferred Date</label>
               <input 
                 type="date"
+                min={todayString}
                 value={formData.date}
-                onChange={(e) => setFormData({...formData, date: e.target.value})}
+                onChange={(e) => setFormData({...formData, date: e.target.value, time: ''})}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 required
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Preferred Time</label>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Preferred Time
+                {loadingSlots && <span className="ml-2 text-xs font-normal text-blue-500 animate-pulse">Checking availability...</span>}
+              </label>
               <select 
                 value={formData.time}
                 onChange={(e) => setFormData({...formData, time: e.target.value})}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                disabled={!formData.doctorId || !formData.date || loadingSlots}
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-850"
                 required
               >
-                <option value="">Select time...</option>
-                <option value="09:00 AM">09:00 AM</option>
-                <option value="10:00 AM">10:00 AM</option>
-                <option value="11:30 AM">11:30 AM</option>
-                <option value="02:00 PM">02:00 PM</option>
-                <option value="04:00 PM">04:00 PM</option>
+                {!formData.doctorId || !formData.date ? (
+                  <option value="">Select doctor & date first...</option>
+                ) : loadingSlots ? (
+                  <option value="">Loading available slots...</option>
+                ) : availableSlots.length === 0 ? (
+                  <option value="">No slots available for this date</option>
+                ) : (
+                  <>
+                    <option value="">Choose a time slot ({availableSlots.length} available)...</option>
+                    {availableSlots.map((slot) => (
+                      <option key={slot} value={slot}>{slot}</option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
           </div>
@@ -397,28 +514,39 @@ export default function PatientAppointments() {
             <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">New Date</label>
             <input 
               type="date"
+              min={todayString}
               value={rescheduleData.date}
-              onChange={(e) => setRescheduleData({...rescheduleData, date: e.target.value})}
+              onChange={(e) => setRescheduleData({...rescheduleData, date: e.target.value, time: ''})}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               required
             />
           </div>
           <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">New Time</label>
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              New Time
+              {loadingRescheduleSlots && <span className="ml-2 text-xs font-normal text-blue-500 animate-pulse">Checking availability...</span>}
+            </label>
             <select 
               value={rescheduleData.time}
               onChange={(e) => setRescheduleData({...rescheduleData, time: e.target.value})}
-              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+              disabled={!rescheduleData.date || loadingRescheduleSlots}
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-850"
               required
             >
-              <option value="">Choose a time slot...</option>
-              <option value="09:00 AM">09:00 AM</option>
-              <option value="10:00 AM">10:00 AM</option>
-              <option value="11:00 AM">11:00 AM</option>
-              <option value="01:00 PM">01:00 PM</option>
-              <option value="02:00 PM">02:00 PM</option>
-              <option value="03:00 PM">03:00 PM</option>
-              <option value="04:00 PM">04:00 PM</option>
+              {!rescheduleData.date ? (
+                <option value="">Select date first...</option>
+              ) : loadingRescheduleSlots ? (
+                <option value="">Loading available slots...</option>
+              ) : rescheduleSlots.length === 0 ? (
+                <option value="">No available slots for this date</option>
+              ) : (
+                <>
+                  <option value="">Choose a time slot ({rescheduleSlots.length} available)...</option>
+                  {rescheduleSlots.map((slot) => (
+                    <option key={slot} value={slot}>{slot}</option>
+                  ))}
+                </>
+              )}
             </select>
           </div>
           

@@ -22,7 +22,8 @@ def get_doctors():
                 "name": doc_data.get('name', 'Unnamed Doctor'),
                 "email": doc_data.get('email', ''),
                 "clinic": doc_data.get('clinic', 'General Clinic'),
-                "affiliations": doc_data.get('affiliations', [])
+                "affiliations": doc_data.get('affiliations', []),
+                "specialty": doc_data.get('specialty') or doc_data.get('specialization') or 'General Practice'
             })
             
         return jsonify({
@@ -90,10 +91,20 @@ def get_doctor_availability(doctor_id):
         booked_slots = set()
         for appt in appts:
             appt_data = appt.to_dict()
-            booked_slots.add(appt_data.get('time'))
+            time_val = appt_data.get('time')
+            if time_val:
+                t_str = str(time_val).strip()
+                booked_slots.add(t_str)
+                if t_str.startswith('0'):
+                    booked_slots.add(t_str[1:])
+                elif len(t_str) > 0 and t_str[1] == ':':
+                    booked_slots.add('0' + t_str)
 
         # Filter out booked slots
-        available_slots = [slot for slot in slots if slot not in booked_slots]
+        available_slots = [
+            slot for slot in slots 
+            if slot not in booked_slots and (('0' + slot) not in booked_slots)
+        ]
 
         return jsonify({
             "status": "success",

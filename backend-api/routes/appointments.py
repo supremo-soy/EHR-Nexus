@@ -69,10 +69,17 @@ def create_appointment():
             
         doctor_id = data.get('doctorId')
         if doctor_id:
+            req_time = str(data['time']).strip()
+            time_variants = [req_time]
+            if req_time.startswith('0'):
+                time_variants.append(req_time[1:])
+            elif len(req_time) > 0 and req_time[1] == ':':
+                time_variants.append('0' + req_time)
+
             existing = db.collection('appointments') \
                 .where('doctorId', '==', doctor_id) \
                 .where('date', '==', data['date']) \
-                .where('time', '==', data['time']) \
+                .where('time', 'in', time_variants) \
                 .where('status', 'in', ['pending', 'confirmed', 'approved']) \
                 .limit(1).get()
             if len(existing) > 0:
