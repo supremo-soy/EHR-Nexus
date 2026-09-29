@@ -5,6 +5,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import NewPatientModal from '../components/patients/NewPatientModal';
 import MedicalRecordDrawer from '../components/patients/MedicalRecordDrawer';
 import { FrontendAPI } from '../services/api';
+import { formatClinicalAge, formatDateOfBirth } from '../utils/clinicalFormatters';
 import Skeleton from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
 
@@ -268,9 +269,9 @@ export default function PatientRecord() {
                                     {problem}
                                   </span>
                                 ))
-                              ) : (
-                                <span className="text-xs text-slate-400">ID: {patient.id.slice(0, 8)}</span>
-                              )}
+                              ) : patient.dob ? (
+                                <span className="text-xs text-slate-400">DOB: {formatDateOfBirth(patient.dob)}</span>
+                              ) : null}
                             </div>
                           </div>
                         </div>
@@ -281,7 +282,7 @@ export default function PatientRecord() {
                           {patient.contactNumber || 'N/A'}
                         </div>
                       </td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.age || 'N/A'} yrs • {patient.gender || 'N/A'}</td>
+                      <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{formatClinicalAge(patient)} • {patient.gender || 'N/A'}</td>
                       <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.lastVisit || 'New Patient'}</td>
                       <td className="p-4">
                         <div className="relative group/status inline-block">

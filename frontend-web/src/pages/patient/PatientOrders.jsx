@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
 import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
 import UploadLabModal from '../../components/labs/UploadLabModal';
 
@@ -408,8 +409,8 @@ export default function PatientOrders() {
                         date={pdfOrder?.date || card.date}
                         rxId={pdfOrder?.prescriptionId || pdfOrder?.id || `RX-${card.id.substring(0, 10).toUpperCase()}`}
                         patientName={pdfOrder?.patient || patientProfile?.name || currentUser?.displayName || 'Patient'}
-                        patientId={pdfOrder?.patientId || patientProfile?.id || currentUser?.uid || 'N/A'}
-                        patientAge={patientProfile?.age || '--'}
+                        patientId={patientProfile?.mrn || 'N/A'}
+                        patientAge={formatClinicalAge(patientProfile) || patientProfile?.age || '--'}
                         patientGender={patientProfile?.gender || '--'}
                         medications={displayMedications}
                         pdfUrl={pdfOrder?.pdfUrl}

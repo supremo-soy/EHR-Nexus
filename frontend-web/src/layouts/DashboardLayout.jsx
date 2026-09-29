@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import Modal from '../components/ui/Modal';
 import { FrontendAPI } from '../services/api';
+import { formatClinicalAge, formatDateOfBirth } from '../utils/clinicalFormatters';
 import { updateProfile as updateFirebaseAuthProfile } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { 
@@ -220,7 +221,10 @@ export default function DashboardLayout() {
                         }}
                       >
                         <span className="font-bold text-slate-800 dark:text-slate-100">{patient.name || `${patient.firstName} ${patient.lastName}`}</span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">ID: {patient.id?.substring(0,8) || 'N/A'} • DOB: {patient.dob || 'N/A'}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
+                          {patient.dob && ` • DOB: ${formatDateOfBirth(patient.dob)}`}
+                        </span>
                       </button>
                     ))}
                   </div>

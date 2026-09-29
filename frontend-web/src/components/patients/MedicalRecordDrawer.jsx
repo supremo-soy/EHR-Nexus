@@ -3,6 +3,7 @@ import Modal from '../ui/Modal';
 import { useNavigate } from 'react-router-dom';
 import { PlayCircle, Activity, FileText, Pill, AlertCircle, Calendar } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
+import { formatClinicalAge, formatDateOfBirth } from '../../utils/clinicalFormatters';
 
 export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
   const navigate = useNavigate();
@@ -28,7 +29,10 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-slate-800">{patient.name}</h2>
-              <p className="text-slate-500 font-medium mt-1">ID: {patient.id} • {patient.age} yrs • {patient.gender}</p>
+              <p className="text-slate-500 font-medium mt-1">
+                {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
+                {patient.dob && ` • DOB: ${formatDateOfBirth(patient.dob)}`}
+              </p>
             </div>
           </div>
         </div>

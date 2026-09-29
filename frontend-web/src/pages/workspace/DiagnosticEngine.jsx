@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
 
 export default function DiagnosticEngine() {
   const { id } = useParams();
@@ -194,7 +195,9 @@ export default function DiagnosticEngine() {
             <BrainCircuit className="text-primary" size={24} />
             <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Diagnostic Insights</h1>
           </div>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">AI-correlated differentials based on current consultation data.</p>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">
+            AI-correlated differentials for <strong className="text-slate-700 dark:text-slate-200">{patient?.name || 'Patient'}</strong> ({patient?.gender ? `${patient.gender}, ` : ''}{formatClinicalAge(patient)}) based on clinical notes, vitals, and medical history.
+          </p>
         </div>
         <button 
           onClick={() => navigate(`/workspace/${patient.id}/assessment`)}

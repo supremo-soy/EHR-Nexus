@@ -29,14 +29,25 @@ const PATH_LABELS = {
 
 export default function Breadcrumbs() {
   const location = useLocation();
-  const segments = location.pathname.split('/').filter(Boolean);
+  const rawSegments = location.pathname.split('/').filter(Boolean);
 
-  if (segments.length <= 1) return null;
+  if (rawSegments.length <= 1) return null;
 
-  const crumbs = segments.map((segment, index) => {
-    const path = '/' + segments.slice(0, index + 1).join('/');
+  // Filter out raw Firestore / Firebase UIDs (e.g. following 'workspace')
+  const validIndices = [];
+  rawSegments.forEach((segment, idx) => {
+    if (idx > 0 && rawSegments[idx - 1] === 'workspace') {
+      // Omit the raw patient ID segment from the breadcrumb trail
+      return;
+    }
+    validIndices.push(idx);
+  });
+
+  const crumbs = validIndices.map((origIdx, displayIdx) => {
+    const segment = rawSegments[origIdx];
+    const path = '/' + rawSegments.slice(0, origIdx + 1).join('/');
     const label = PATH_LABELS[segment] || segment.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    const isLast = index === segments.length - 1;
+    const isLast = displayIdx === validIndices.length - 1;
 
     return { path, label, isLast, segment };
   });

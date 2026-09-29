@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import PrescriptionModal from './PrescriptionModal';
 import PrescriptionNotePad from './PrescriptionNotePad';
 import UploadLabModal from '../labs/UploadLabModal';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
 
 export default function ConsultationCard({ consultation, orders = [] }) {
   const { addToast } = useToast();
@@ -164,8 +165,8 @@ export default function ConsultationCard({ consultation, orders = [] }) {
             date={pdfOrder?.date || dateStr}
             rxId={pdfOrder?.prescriptionId || (consultation.id ? `RX-${consultation.id.substring(0, 10).toUpperCase()}` : `RX-${Math.floor(1000000000 + Math.random() * 9000000000)}`)}
             patientName={patient?.name || pdfOrder?.patient || 'Patient'}
-            patientId={patient?.id || pdfOrder?.patientId || 'N/A'}
-            patientAge={patient?.age || '--'}
+            patientId={patient?.mrn || 'N/A'}
+            patientAge={formatClinicalAge(patient) || patient?.age || '--'}
             patientGender={patient?.gender || '--'}
             medications={allConsultationMeds}
             pdfUrl={pdfOrder?.pdfUrl}

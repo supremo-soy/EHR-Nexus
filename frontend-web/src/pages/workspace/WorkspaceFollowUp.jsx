@@ -18,6 +18,7 @@ import Modal from '../../components/ui/Modal';
 import { FrontendAPI } from '../../services/api';
 
 import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
 
 export default function WorkspaceFollowUp() {
   const { patient, formData, setFormData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs } = useOutletContext();
@@ -271,8 +272,8 @@ export default function WorkspaceFollowUp() {
         date={currentDateStr}
         rxId={rxId}
         patientName={patient?.name}
-        patientId={patient?.id || 'N/A'}
-        patientAge={patient?.age || '20'}
+        patientId={patient?.mrn || 'N/A'}
+        patientAge={formatClinicalAge(patient)}
         patientGender={patient?.gender || 'Male'}
         medications={ordersMeds}
         isEditable={true}

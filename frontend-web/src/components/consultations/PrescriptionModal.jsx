@@ -2,6 +2,7 @@ import React from 'react';
 import Modal from '../ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import PrescriptionNotePad from './PrescriptionNotePad';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
 
 export default function PrescriptionModal({ isOpen, onClose, consultation, order, patient }) {
   const { userProfile } = useAuth();
@@ -24,8 +25,8 @@ export default function PrescriptionModal({ isOpen, onClose, consultation, order
           date={order.date || (consultation?.date ? (typeof consultation.date === 'string' ? consultation.date : new Date(consultation.date._seconds * 1000).toLocaleDateString()) : 'Recent')}
           rxId={order.prescriptionId || order.id || 'RX-Note'}
           patientName={order.patient || patient?.name || 'Patient'}
-          patientId={order.patientId || patient?.id || 'N/A'}
-          patientAge={patient?.age || '--'}
+          patientId={patient?.mrn || 'N/A'}
+          patientAge={formatClinicalAge(patient) || patient?.age || '--'}
           patientGender={patient?.gender || '--'}
           medications={meds}
           pdfUrl={order.pdfUrl}

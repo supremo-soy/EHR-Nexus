@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Users } from 'lucide-react';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
 
 export default function WaitingRoomQueue({ queue }) {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export default function WaitingRoomQueue({ queue }) {
                 </div>
                 <div>
                   <p className="font-bold text-slate-800 dark:text-slate-200">{patient.name}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{patient.age} yrs • {patient.gender} • {patient.reason}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{formatClinicalAge(patient)} • {patient.gender} • {patient.reason}</p>
                 </div>
               </div>
               <button 

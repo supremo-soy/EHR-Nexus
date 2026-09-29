@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
 import { FrontendAPI } from '../services/api';
+import { formatClinicalAge, formatDateOfBirth } from '../utils/clinicalFormatters';
 
 export default function WorkspaceLayout() {
   const navigate = useNavigate();
@@ -144,7 +145,14 @@ export default function WorkspaceLayout() {
           <div className="flex items-start justify-between mb-3">
             <div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">{patient.name}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{patient.id} • {patient.gender}, {patient.age}y</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
+                {patient.dob && (
+                  <span className="text-xs text-slate-400 dark:text-slate-500 block mt-0.5">
+                    DOB: {formatDateOfBirth(patient.dob)}
+                  </span>
+                )}
+              </p>
             </div>
             <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg">
               {patient.name.split(' ').map(n => n[0]).join('')}
