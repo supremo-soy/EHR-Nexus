@@ -78,7 +78,17 @@ def get_doctor_consultations():
         start_date = request.args.get('startDate')
         end_date = request.args.get('endDate')
 
-        docs = db.collection('consultations').where('doctorId', '==', uid).stream()
+        # Include doctor's consultations plus unassigned/clinic consultations
+        docs_assigned = list(db.collection('consultations').where('doctorId', '==', uid).stream())
+        docs_all = list(db.collection('consultations').stream())
+        docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
+        
+        seen_ids = set()
+        docs = []
+        for doc in docs_assigned + docs_unassigned:
+            if doc.id not in seen_ids:
+                seen_ids.add(doc.id)
+                docs.append(doc)
             
         consultations = []
         for doc in docs:

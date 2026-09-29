@@ -22,14 +22,23 @@ def get_appointments():
         appointments_ref = db.collection('appointments')
 
         if role == 'Patient':
-            appointments_ref = appointments_ref.where('patientId', '==', uid)
+            docs = list(appointments_ref.where('patientId', '==', uid).stream())
         elif role == 'Doctor':
-            appointments_ref = appointments_ref.where('doctorId', '==', uid)
-            
-        if date_filter:
-            docs = appointments_ref.where('date', '==', date_filter).stream()
+            # Doctors see their assigned appointments + unassigned clinic appointments
+            docs_assigned = list(appointments_ref.where('doctorId', '==', uid).stream())
+            docs_all = list(appointments_ref.stream())
+            docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
+            seen_ids = set()
+            docs = []
+            for d in docs_assigned + docs_unassigned:
+                if d.id not in seen_ids:
+                    seen_ids.add(d.id)
+                    docs.append(d)
         else:
-            docs = appointments_ref.stream()
+            docs = list(appointments_ref.stream())
+
+        if date_filter:
+            docs = [d for d in docs if d.to_dict().get('date') == date_filter]
             
         appointments = []
         for doc in docs:

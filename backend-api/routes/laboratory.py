@@ -16,17 +16,25 @@ def get_laboratory_results():
         role = user.get('role', 'Patient')
 
         db = firestore.client()
-        labs_ref = db.collection('laboratory')
         
-        if role == 'Patient':
-            docs = labs_ref.where('patientId', '==', uid).stream()
-        else:
-            docs = labs_ref.stream()
+        # Merge both 'laboratory' and 'laboratories' collections so no reports are hidden
+        raw_docs = []
+        for col_name in ['laboratory', 'laboratories']:
+            col_ref = db.collection(col_name)
+            if role == 'Patient':
+                raw_docs.extend(list(col_ref.where('patientId', '==', uid).stream()))
+                raw_docs.extend(list(col_ref.where('patient_id', '==', uid).stream()))
+            else:
+                raw_docs.extend(list(col_ref.stream()))
         
         from utils.lab_ranges import analyze_biomarker
 
         labs = []
-        for doc in docs:
+        seen_ids = set()
+        for doc in raw_docs:
+            if doc.id in seen_ids:
+                continue
+            seen_ids.add(doc.id)
             lab_data = doc.to_dict()
             lab_data['id'] = doc.id
             

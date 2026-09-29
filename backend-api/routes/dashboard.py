@@ -35,14 +35,13 @@ def get_dashboard_stats():
         
         # 4. Clinical Orders (Pending)
         orders_ref = db.collection('orders')
-        orders_query = orders_ref.where('status', '==', 'pending')
-        if role == 'Doctor':
-            orders_query = orders_query.where('doctorId', '==', uid)
-        orders_count = orders_query.count().get()[0][0].value
+        orders_count = orders_ref.where('status', '==', 'pending').count().get()[0][0].value
         
-        # 5. Lab Results (New/Ready)
+        # 5. Lab Results (New/Ready) - sum from both collections
         labs_ref = db.collection('laboratory')
-        labs_count = labs_ref.where('status', '==', 'ready').count().get()[0][0].value
+        labs_count_1 = labs_ref.where('status', '==', 'ready').count().get()[0][0].value
+        labs_count_2 = db.collection('laboratories').where('status', '==', 'ready').count().get()[0][0].value
+        labs_count = labs_count_1 + labs_count_2
         
         # Fetch actual patients for "Recent Patients"
         patients_list = list(patients_ref.limit(5).stream())

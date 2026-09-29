@@ -1,6 +1,17 @@
 version: '3.8'
 
 services:
+  ai-service:
+    build:
+      context: ./Ai-System
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+    volumes:
+      - ./Ai-System:/app
+
   backend-api:
     build:
       context: .
@@ -12,11 +23,13 @@ services:
       - FLASK_ENV=development
       - FIREBASE_SERVICE_ACCOUNT_KEY_PATH=/app/backend-api/firebase-adminsdk.json
       - RATELIMIT_STORAGE_URI=redis://redis:6379/0
+      - AI_SERVICE_URL=http://ai-service:5001
     volumes:
       - ./backend-api:/app/backend-api
       - ./Ai-System:/app/Ai-System
     depends_on:
       - redis
+      - ai-service
 
   redis:
     image: redis:7-alpine
