@@ -99,3 +99,21 @@ export function formatDateOfBirth(dob) {
     return String(dob);
   }
 }
+
+/**
+ * Safely formats a doctor's name by prefixing "Dr." if not already present.
+ * Standardizes prefixes, removes redundant whitespace, and avoids duplicate "Dr. Dr." prefixes.
+ *
+ * @param {string} name - The doctor's name (e.g., "John Doe", "Dr. Jane Smith", "Doctor Carlos")
+ * @returns {string} Formatted doctor name (e.g., "Dr. John Doe", "Dr. Jane Smith")
+ */
+export function formatDoctorName(name) {
+  if (!name) return '';
+  const trimmed = String(name).trim();
+  if (!trimmed) return '';
+  if (/^(?:dr\.?|doctor)\s+/i.test(trimmed)) {
+    return trimmed.replace(/^(?:dr\.?|doctor)\s+/i, 'Dr. ');
+  }
+  return `Dr. ${trimmed}`;
+}
+

@@ -7,6 +7,7 @@ import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
+import { formatDoctorName } from '../../utils/clinicalFormatters';
 
 export default function PatientDashboard() {
   const navigate = useNavigate();
@@ -140,7 +141,7 @@ export default function PatientDashboard() {
                     {nextAppointment.status}
                   </span>
                 </div>
-                <p className="text-sm text-slate-600 dark:text-slate-300">{nextAppointment.doctor || 'Any Available Doctor'}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">{nextAppointment.doctor ? formatDoctorName(nextAppointment.doctor) : 'Any Available Doctor'}</p>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{nextAppointment.date} at {nextAppointment.time}</p>
               </>
             ) : (

@@ -4,6 +4,7 @@ import Modal from '../../components/ui/Modal';
 import { Calendar as CalendarIcon, Clock, Plus, CheckCircle, XCircle } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { formatDoctorName } from '../../utils/clinicalFormatters';
 
 export default function PatientAppointments() {
   const { addToast } = useToast();
@@ -44,6 +45,7 @@ export default function PatientAppointments() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedClinic, setSelectedClinic] = useState('');
   const [formData, setFormData] = useState({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,13 +63,27 @@ export default function PatientAppointments() {
     }
     return (d.clinic || 'General Clinic') === selectedClinic;
   }) : [];
+
+  const isFormValid = Boolean(
+    selectedClinic &&
+    formData.doctorId &&
+    formData.date &&
+    formData.time &&
+    acceptedTerms
+  );
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setAcceptedTerms(false);
+  };
+
   const [rescheduleApt, setRescheduleApt] = useState(null);
   const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
 
   const handleRequestSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.doctorId || !formData.date || !formData.time) {
-      addToast('Please fill out all required fields.', 'error');
+    if (!isFormValid) {
+      addToast('Please fill out all required fields and accept the terms & conditions.', 'error');
       return;
     }
     
@@ -76,7 +92,7 @@ export default function PatientAppointments() {
       patientName: currentUser.displayName || currentUser.email.split('@')[0],
       patientEmail: currentUser.email,
       doctorId: formData.doctorId,
-      doctor: formData.doctorName, // Used as doctorName in backend
+      doctor: formatDoctorName(formData.doctorName), // Used as doctorName in backend
       clinic: selectedClinic,
       specialty: 'General Consultation',
       date: formData.date,
@@ -91,6 +107,7 @@ export default function PatientAppointments() {
       setIsModalOpen(false);
       setSelectedClinic('');
       setFormData({ doctorId: '', doctorName: '', date: '', time: '', reason: '' });
+      setAcceptedTerms(false);
       addToast('Appointment request submitted successfully!', 'success');
       fetchAppointments();
     } catch (err) {
@@ -187,7 +204,10 @@ export default function PatientAppointments() {
           <p className="text-slate-500 dark:text-slate-400 mt-1">Manage your upcoming visits and view past history.</p>
         </div>
         <button 
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => {
+            setAcceptedTerms(false);
+            setIsModalOpen(true);
+          }}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-sm font-medium"
         >
           <Plus size={18} />
@@ -210,7 +230,7 @@ export default function PatientAppointments() {
                   <CalendarIcon size={24} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-800 dark:text-slate-100">{apt.doctor}</h3>
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100">{formatDoctorName(apt.doctor)}</h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{apt.specialty}</p>
                   <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
                     <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400 dark:text-slate-500 dark:text-slate-400" /> {new Date(apt.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
@@ -246,7 +266,7 @@ export default function PatientAppointments() {
         </div>
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Request New Appointment" width="max-w-lg">
+      <Modal isOpen={isModalOpen} onClose={handleCloseModal} title="Request New Appointment" width="max-w-lg">
         <form onSubmit={handleRequestSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Clinic</label>
@@ -271,7 +291,11 @@ export default function PatientAppointments() {
               value={formData.doctorId}
               onChange={(e) => {
                 const selectedDoc = doctors.find(d => d.id === e.target.value);
-                setFormData({...formData, doctorId: e.target.value, doctorName: selectedDoc ? selectedDoc.name : ''})
+                setFormData({
+                  ...formData, 
+                  doctorId: e.target.value, 
+                  doctorName: selectedDoc ? formatDoctorName(selectedDoc.name) : ''
+                });
               }}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               required
@@ -279,7 +303,7 @@ export default function PatientAppointments() {
             >
               <option value="">Choose a doctor...</option>
               {filteredDoctors.map(doc => (
-                <option key={doc.id} value={doc.id}>{doc.name}</option>
+                <option key={doc.id} value={doc.id}>{formatDoctorName(doc.name)}</option>
               ))}
             </select>
           </div>
@@ -331,8 +355,10 @@ export default function PatientAppointments() {
               <label className="flex items-start gap-3 cursor-pointer group">
                 <input 
                   type="checkbox" 
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
                   required 
-                  className="mt-0 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 dark:bg-slate-900 dark:border-slate-600 cursor-pointer" 
+                  className="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 dark:bg-slate-900 dark:border-slate-600 cursor-pointer" 
                 />
                 <span className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed group-hover:text-slate-800 dark:group-hover:text-slate-300 transition-colors">
                   I accept the <button type="button" onClick={(e) => { e.preventDefault(); setIsTermsOpen(true); }} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline outline-none">Terms & Conditions</button>.
@@ -342,10 +368,19 @@ export default function PatientAppointments() {
           </div>
 
           <div className="pt-4 flex justify-end gap-3">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+            <button type="button" onClick={handleCloseModal} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
               Cancel
             </button>
-            <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <button 
+              type="submit" 
+              disabled={!isFormValid || isSubmitting} 
+              className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${
+                !isFormValid || isSubmitting
+                  ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60 shadow-none'
+                  : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow active:scale-[0.98]'
+              }`}
+              title={!isFormValid ? "Please complete all required fields and accept terms to proceed" : ""}
+            >
               {isSubmitting ? 'Requesting...' : 'Request Appointment'}
             </button>
           </div>
@@ -356,7 +391,7 @@ export default function PatientAppointments() {
       <Modal isOpen={rescheduleApt !== null} onClose={() => setRescheduleApt(null)} title="Reschedule Appointment" width="max-w-md">
         <form onSubmit={handleRescheduleSubmit} className="p-6 space-y-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Rescheduling appointment with <strong className="text-slate-800 dark:text-slate-200">{rescheduleApt?.doctor}</strong>.
+            Rescheduling appointment with <strong className="text-slate-800 dark:text-slate-200">{formatDoctorName(rescheduleApt?.doctor)}</strong>.
           </p>
           <div>
             <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">New Date</label>

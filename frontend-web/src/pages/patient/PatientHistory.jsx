@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { History, Calendar, Clock, Activity, Loader2, ChevronRight } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { formatDoctorName } from '../../utils/clinicalFormatters';
 
 export default function PatientHistory() {
   const { currentUser } = useAuth();
@@ -116,7 +117,7 @@ export default function PatientHistory() {
                   {visit.doctor && (
                     <div className="mt-4 text-sm font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
                       <ChevronRight size={14} />
-                      Attending: Dr. {visit.doctor}
+                      Attending: {formatDoctorName(visit.doctor)}
                     </div>
                   )}
                 </div>
