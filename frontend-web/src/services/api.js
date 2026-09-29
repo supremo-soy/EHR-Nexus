@@ -344,10 +344,11 @@ export const FrontendAPI = {
     }
   },
   
-  getLaboratoryResults: async () => {
+  getLaboratoryResults: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/laboratory`, { headers });
+      const url = patientId ? `${BASE_URL}/laboratory?patientId=${patientId}` : `${BASE_URL}/laboratory`;
+      const response = await fetch(url, { headers });
       if (!response.ok) throw new Error('Failed to fetch laboratory results');
       return await response.json();
     } catch (error) {

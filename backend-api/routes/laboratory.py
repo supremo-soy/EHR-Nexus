@@ -17,6 +17,8 @@ def get_laboratory_results():
 
         db = firestore.client()
         
+        patient_filter = request.args.get('patientId') or request.args.get('patient_id')
+
         # Merge both 'laboratory' and 'laboratories' collections so no reports are hidden
         raw_docs = []
         for col_name in ['laboratory', 'laboratories']:
@@ -24,6 +26,9 @@ def get_laboratory_results():
             if role == 'Patient':
                 raw_docs.extend(list(col_ref.where('patientId', '==', uid).stream()))
                 raw_docs.extend(list(col_ref.where('patient_id', '==', uid).stream()))
+            elif patient_filter:
+                raw_docs.extend(list(col_ref.where('patientId', '==', patient_filter).stream()))
+                raw_docs.extend(list(col_ref.where('patient_id', '==', patient_filter).stream()))
             else:
                 raw_docs.extend(list(col_ref.stream()))
         

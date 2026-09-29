@@ -1,6 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Activity, ArrowRight, Save, Heart, Thermometer, Scale, Ruler, FileText } from 'lucide-react';
+import { 
+  Activity, 
+  ArrowRight, 
+  Save, 
+  Heart, 
+  Thermometer, 
+  Scale, 
+  Ruler, 
+  FileText,
+  FlaskConical,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
+  AlertTriangle,
+  Plus
+} from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 import { FrontendAPI } from '../../services/api';
@@ -12,6 +27,73 @@ export default function WorkspaceConsultation() {
   const autoSaveTimerRef = useRef(null);
   const [lastSaved, setLastSaved] = useState(null);
   const [recoverableDraft, setRecoverableDraft] = useState(null);
+  const [patientLabs, setPatientLabs] = useState([]);
+  const [loadingLabs, setLoadingLabs] = useState(false);
+  const [isLabsExpanded, setIsLabsExpanded] = useState(true);
+
+  // Fetch patient laboratory findings and OCR biomarkers
+  useEffect(() => {
+    let isMounted = true;
+    if (patient?.id) {
+      setLoadingLabs(true);
+      FrontendAPI.getLaboratoryResults(patient.id)
+        .then(res => {
+          if (isMounted) {
+            setPatientLabs(Array.isArray(res) ? res : []);
+            setLoadingLabs(false);
+          }
+        })
+        .catch(err => {
+          console.error('Failed to load patient labs', err);
+          if (isMounted) setLoadingLabs(false);
+        });
+    } else {
+      setPatientLabs([]);
+    }
+    return () => { isMounted = false; };
+  }, [patient?.id]);
+
+  const formatLabReportHTML = (lab) => {
+    const dateStr = lab.date ? ` (${lab.date})` : '';
+    let html = `<p><strong>${lab.test || 'Laboratory Findings'}${dateStr}:</strong></p>`;
+    if (lab.biomarkers && lab.biomarkers.length > 0) {
+      html += `<ul>`;
+      lab.biomarkers.forEach(bm => {
+        const isAbnormal = bm.status === 'High' || bm.status === 'Low';
+        const statusBadge = isAbnormal ? ` [<strong>${bm.status.toUpperCase()}</strong>]` : '';
+        const ref = (bm.referenceRange || bm.ref) && (bm.referenceRange !== 'N/A' && bm.ref !== 'N/A') ? ` (Ref: ${bm.referenceRange || bm.ref})` : '';
+        const unit = bm.unit ? ` ${bm.unit}` : '';
+        html += `<li>${bm.name}: <strong>${bm.value}${unit}</strong>${statusBadge}${ref}</li>`;
+      });
+      html += `</ul>`;
+    } else if (lab.notes || lab.findings) {
+      html += `<p>${lab.notes || lab.findings}</p>`;
+    }
+    return html;
+  };
+
+  const handleInsertLabToObjective = (lab) => {
+    const formatted = formatLabReportHTML(lab);
+    const current = formData?.objective || '';
+    const updated = current ? `${current}<br/>${formatted}` : formatted;
+    handleRichTextChange('objective', updated);
+    addToast(`Inserted ${lab.test || 'Lab report'} into Objective findings.`, 'success');
+  };
+
+  const handleInsertAllLabsToObjective = () => {
+    if (!patientLabs.length) {
+      addToast('No lab results available to insert.', 'info');
+      return;
+    }
+    let combinedHTML = '';
+    patientLabs.forEach((lab, idx) => {
+      combinedHTML += (idx > 0 ? '<br/>' : '') + formatLabReportHTML(lab);
+    });
+    const current = formData?.objective || '';
+    const updated = current ? `${current}<br/>${combinedHTML}` : combinedHTML;
+    handleRichTextChange('objective', updated);
+    addToast(`Inserted ${patientLabs.length} lab report(s) into Objective note.`, 'success');
+  };
 
   const DOT_PHRASES = {
     '.normal': '<p>Patient is alert and oriented x3, in no acute distress. Heart: regular rate and rhythm, normal S1/S2. Lungs: clear to auscultation bilaterally. Abdomen: soft, non-tender, non-distended. Extremities: no cyanosis, clubbing, or edema.</p>',
@@ -322,6 +404,152 @@ export default function WorkspaceConsultation() {
         </div>
       </div>
 
+      {/* Patient Laboratory Findings & OCR Biomarkers */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
+        <div className="flex justify-between items-center mb-2">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
+              <FlaskConical size={20} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                  Patient Laboratory Findings & OCR Biomarkers
+                </h2>
+                {patientLabs.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                    {patientLabs.length} {patientLabs.length === 1 ? 'Report' : 'Reports'}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Biomarkers parsed from clinical lab tests and OCR scanned documents.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {patientLabs.length > 0 && (
+              <button
+                type="button"
+                onClick={handleInsertAllLabsToObjective}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                title="Insert all lab findings into Objective note"
+              >
+                <Plus size={14} />
+                Insert All to Objective
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsLabsExpanded(!isLabsExpanded)}
+              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors"
+            >
+              {isLabsExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+          </div>
+        </div>
+
+        {isLabsExpanded && (
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60">
+            {loadingLabs ? (
+              <div className="flex items-center justify-center py-6 text-sm text-slate-400 gap-2">
+                <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                Loading patient laboratory reports...
+              </div>
+            ) : patientLabs.length === 0 ? (
+              <div className="text-center py-6 px-4 bg-slate-50 dark:bg-slate-700/20 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                <FlaskConical className="mx-auto text-slate-300 dark:text-slate-600 mb-2" size={28} />
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No laboratory records on file for this patient.</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                  Lab results or scanned photo/PDF reports uploaded in Laboratory Management will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {patientLabs.map((lab, index) => {
+                  const abnormalCount = (lab.biomarkers || []).filter(b => b.status === 'High' || b.status === 'Low').length;
+                  return (
+                    <div
+                      key={lab.id || index}
+                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/30 border border-slate-200/80 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600/50 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-2 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                            {lab.test || 'Laboratory Panel'}
+                          </span>
+                          {lab.type === 'ocr_extracted' && (
+                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                              OCR Parsed
+                            </span>
+                          )}
+                          {abnormalCount > 0 ? (
+                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 flex items-center gap-1 border border-rose-200 dark:border-rose-800">
+                              <AlertTriangle size={10} /> {abnormalCount} Abnormal
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                              <CheckCircle2 size={10} /> Normal
+                            </span>
+                          )}
+                          {lab.date && (
+                            <span className="text-xs text-slate-400">
+                              • {lab.date}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Biomarkers chip grid */}
+                        {lab.biomarkers && lab.biomarkers.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {lab.biomarkers.map((bm, bIdx) => {
+                              const isHigh = bm.status === 'High';
+                              const isLow = bm.status === 'Low';
+                              return (
+                                <span
+                                  key={bIdx}
+                                  className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border font-medium ${
+                                    isHigh 
+                                      ? 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 font-semibold' 
+                                      : isLow 
+                                      ? 'bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60 font-semibold' 
+                                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                  }`}
+                                >
+                                  <span>{bm.name}:</span>
+                                  <span className="font-bold">{bm.value}{bm.unit ? ` ${bm.unit}` : ''}</span>
+                                  {(isHigh || isLow) && (
+                                    <span className="text-[10px] uppercase font-bold tracking-tight">({bm.status})</span>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500 italic">No structured biomarker parameters detected.</p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleInsertLabToObjective(lab)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:border-emerald-300 transition-all shadow-2xs"
+                          title="Insert this report into Objective Note"
+                        >
+                          <Plus size={14} className="text-emerald-600" />
+                          Insert to Objective
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Subjective */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
@@ -376,6 +604,17 @@ export default function WorkspaceConsultation() {
                 {key}
               </button>
             ))}
+            {patientLabs.length > 0 && (
+              <button
+                type="button"
+                onClick={handleInsertAllLabsToObjective}
+                className="flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-all shadow-2xs ml-auto"
+                title="Insert all lab findings & biomarkers into Objective note"
+              >
+                <FlaskConical size={12} />
+                <span>+ Insert Latest Labs ({patientLabs.length})</span>
+              </button>
+            )}
           </div>
 
           <RichTextEditor 
