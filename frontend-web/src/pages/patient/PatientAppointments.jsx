@@ -612,7 +612,11 @@ export default function PatientAppointments() {
             <button type="button" onClick={() => setRescheduleApt(null)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
               Cancel
             </button>
-            <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50">
+            <button 
+              type="submit" 
+              disabled={!rescheduleData.date || !rescheduleData.time || isSubmitting} 
+              className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               {isSubmitting ? 'Submitting...' : 'Submit Request'}
             </button>
           </div>
