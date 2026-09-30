@@ -18,26 +18,33 @@ export default function SecretaryDashboard() {
 
     async function loadDashboard() {
       try {
-        const [patients, reqs] = await Promise.all([
+        const [patients, reqs, apptsData] = await Promise.all([
           FrontendAPI.getPatients(),
-          FrontendAPI.getRequests()
+          FrontendAPI.getRequests(),
+          FrontendAPI.getAppointments()
         ]);
         
-        const pendingRecs = reqs.filter(r => r.status !== 'Released');
+        const pendingRecs = (reqs || []).filter(r => r.status !== 'Released');
         setPendingRequests(pendingRecs.slice(0, 5));
 
-        unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
-          const appts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          const pendingAppts = appts.filter(a => a.status === 'pending' || a.status === 'Pending Approval');
-          
-          setStats({
-            todayAppts: appts.length,
-            pendingAppts: pendingAppts.length,
-            pendingRecords: pendingRecs.length,
-            totalPatients: patients.length
+        const updateWithAppointments = (appts) => {
+          const list = Array.isArray(appts) ? appts : [];
+          const pendingAppts = list.filter(a => {
+            const s = (a.status || '').toLowerCase();
+            return s === 'pending' || s === 'pending approval';
           });
           
-          const confirmedAppts = appts.filter(a => a.status === 'confirmed');
+          setStats({
+            todayAppts: list.length,
+            pendingAppts: pendingAppts.length,
+            pendingRecords: pendingRecs.length,
+            totalPatients: (patients || []).length
+          });
+          
+          const confirmedAppts = list.filter(a => {
+            const s = (a.status || '').toLowerCase();
+            return s === 'confirmed' || s === 'approved';
+          });
           confirmedAppts.sort((a, b) => {
             const dateA = new Date(`${a.date} ${a.time}`);
             const dateB = new Date(`${b.date} ${b.time}`);
@@ -45,7 +52,24 @@ export default function SecretaryDashboard() {
           });
           
           setUpcoming(confirmedAppts.slice(0, 5));
-        });
+        };
+
+        // Populate immediately from REST API
+        if (apptsData) {
+          updateWithAppointments(apptsData);
+        }
+
+        // Real-time listener enhancement
+        try {
+          unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
+            const liveAppts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            updateWithAppointments(liveAppts);
+          }, (err) => {
+            console.warn("Firestore snapshot unavailable on dashboard, using REST API data:", err);
+          });
+        } catch (e) {
+          console.warn("Firestore snapshot init failed:", e);
+        }
       } catch (err) {
         console.error("Dashboard fetch error:", err);
       }

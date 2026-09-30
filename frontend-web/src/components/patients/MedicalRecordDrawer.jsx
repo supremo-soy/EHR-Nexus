@@ -31,7 +31,7 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
               <h2 className="text-2xl font-bold text-slate-800">{patient.name}</h2>
               <p className="text-slate-500 font-medium mt-1">
                 {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
-                {patient.dob && ` • DOB: ${formatDateOfBirth(patient.dob)}`}
+                {(patient.dob || patient.birthdate || patient.birthDate) && ` • DOB: ${formatDateOfBirth(patient.dob || patient.birthdate || patient.birthDate)}`}
               </p>
             </div>
           </div>

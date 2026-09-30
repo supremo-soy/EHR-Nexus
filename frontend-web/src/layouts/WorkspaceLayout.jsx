@@ -147,9 +147,9 @@ export default function WorkspaceLayout() {
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">{patient.name}</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
-                {patient.dob && (
+                {(patient.dob || patient.birthdate || patient.birthDate) && (
                   <span className="text-xs text-slate-400 dark:text-slate-500 block mt-0.5">
-                    DOB: {formatDateOfBirth(patient.dob)}
+                    DOB: {formatDateOfBirth(patient.dob || patient.birthdate || patient.birthDate)}
                   </span>
                 )}
               </p>

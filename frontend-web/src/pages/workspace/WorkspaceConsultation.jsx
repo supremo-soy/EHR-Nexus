@@ -19,6 +19,7 @@ import {
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 import { FrontendAPI } from '../../services/api';
+import { cn } from '../../lib/utils';
 
 export default function WorkspaceConsultation() {
   const { patient, formData, setFormData } = useOutletContext();
@@ -235,7 +236,30 @@ export default function WorkspaceConsultation() {
     }
   };
 
+  const isFieldFilled = (val) => {
+    if (!val) return false;
+    // Strip HTML tags and whitespace/entities to check for real text
+    const text = String(val)
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .trim();
+    return text.length > 0;
+  };
+
+  const isFormEmpty = 
+    !isFieldFilled(formData?.subjective) &&
+    !isFieldFilled(formData?.objective) &&
+    !isFieldFilled(formData?.bp) &&
+    !isFieldFilled(formData?.hr) &&
+    !isFieldFilled(formData?.temp) &&
+    !isFieldFilled(formData?.weight) &&
+    !isFieldFilled(formData?.height);
+
   const handleProceedToDiagnostics = () => {
+    if (isFormEmpty) {
+      addToast('Please enter patient symptoms, notes, or vitals before proceeding to AI diagnostics.', 'warning');
+      return;
+    }
     addToast('Analyzing symptoms & vitals...', 'info');
     navigate(`/workspace/${patient.id}/diagnostic-engine`);
   };
@@ -307,8 +331,16 @@ export default function WorkspaceConsultation() {
             Save Draft
           </button>
           <button 
+            type="button"
             onClick={handleProceedToDiagnostics}
-            className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md font-bold"
+            disabled={isFormEmpty}
+            title={isFormEmpty ? "Enter clinical notes, symptoms, or vitals before proceeding to AI diagnostics" : "Proceed to AI Diagnostics"}
+            className={cn(
+              "flex items-center gap-2 px-6 py-2 rounded-xl transition-all font-bold",
+              isFormEmpty
+                ? "bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none border border-slate-300/60 dark:border-slate-600"
+                : "bg-primary text-white hover:bg-primary/90 transition-all shadow-md cursor-pointer"
+            )}
           >
             Proceed to Diagnostics
             <ArrowRight size={18} />

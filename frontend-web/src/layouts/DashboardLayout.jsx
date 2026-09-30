@@ -223,7 +223,7 @@ export default function DashboardLayout() {
                         <span className="font-bold text-slate-800 dark:text-slate-100">{patient.name || `${patient.firstName} ${patient.lastName}`}</span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">
                           {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
-                          {patient.dob && ` • DOB: ${formatDateOfBirth(patient.dob)}`}
+                          {(patient.dob || patient.birthdate || patient.birthDate) && ` • DOB: ${formatDateOfBirth(patient.dob || patient.birthdate || patient.birthDate)}`}
                         </span>
                       </button>
                     ))}

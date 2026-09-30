@@ -49,7 +49,7 @@ def get_laboratory_results():
                 name = bm.get('name', '')
                 val = bm.get('value', '')
                 status = bm.get('status', 'Normal')
-                ref = bm.get('ref', 'N/A')
+                ref = bm.get('ref') or bm.get('referenceRange', 'N/A')
                 
                 status_calc, ref_calc = analyze_biomarker(name, val)
                 if status_calc in ['High', 'Low']:
@@ -61,9 +61,12 @@ def get_laboratory_results():
                     "name": name,
                     "value": val,
                     "status": status,
-                    "ref": ref
+                    "ref": ref,
+                    "referenceRange": ref,
+                    "system": bm.get('system', '')
                 })
             lab_data['biomarkers'] = enriched_biomarkers
+            lab_data['impression'] = lab_data.get('impression', '')
             labs.append(lab_data)
             
         log_action(uid, user.get('email'), role, 'READ_LAB_RESULTS', 'laboratory')
@@ -76,7 +79,7 @@ def get_laboratory_results():
 @requires_auth
 @requires_role(['Healthcare Worker', 'Administrator', 'Doctor'])
 def upload_laboratory_result():
-    """Simulate uploading a new laboratory result metadata."""
+    """Upload a new laboratory result with structured biomarkers and AI impression."""
     try:
         data = request.json
         if not data:
@@ -84,14 +87,32 @@ def upload_laboratory_result():
             
         db = firestore.client()
         current_date = datetime.datetime.now().strftime("%b %d, %Y")
+
+        # Standardize and preserve all biomarker attributes
+        raw_biomarkers = data.get('biomarkers', [])
+        formatted_biomarkers = []
+        for bm in raw_biomarkers:
+            ref_val = bm.get('ref') or bm.get('referenceRange', 'N/A')
+            formatted_biomarkers.append({
+                "name": bm.get('name', ''),
+                "value": str(bm.get('value', '')),
+                "status": bm.get('status', 'Normal'),
+                "ref": ref_val,
+                "referenceRange": ref_val,
+                "system": bm.get('system', '')
+            })
         
         new_lab = {
             "patient": data.get('patient', 'Unknown Patient'),
+            "patientId": data.get('patientId') or data.get('patient_id', ''),
             "test": data.get('test', 'General Lab Test'),
-            "type": data.get('type', 'pdf'), # pdf or image
+            "type": data.get('type', 'pdf'), # pdf, image, or ocr_extracted
             "status": data.get('status', 'ready'), # ready, processing, duplicate
-            "date": current_date,
+            "date": data.get('date') or current_date,
             "fileUrl": data.get('fileUrl', ''),
+            "biomarkers": formatted_biomarkers,
+            "impression": data.get('impression', ''),
+            "rawText": data.get('rawText', ''),
             "created_at": firestore.SERVER_TIMESTAMP
         }
         

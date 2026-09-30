@@ -14,12 +14,12 @@
  * @param {number|string} [fallbackAge] - Optional fallback age if patientOrDob has no DOB
  * @returns {string} Formatted clinical age string (e.g., "12 days", "7 months", "34 years")
  */
-export function formatClinicalAge(patientOrDob, fallbackAge) {
+export function formatClinicalAge(patientOrDob, fallbackAge, options = {}) {
   let dob = null;
   let ageNum = fallbackAge;
 
   if (patientOrDob && typeof patientOrDob === 'object') {
-    dob = patientOrDob.dob || patientOrDob.birthDate || patientOrDob.birth_date;
+    dob = patientOrDob.birthdate || patientOrDob.dob || patientOrDob.birthDate || patientOrDob.birth_date;
     if (patientOrDob.age !== undefined && patientOrDob.age !== null && patientOrDob.age !== '') {
       ageNum = patientOrDob.age;
     }
@@ -48,7 +48,7 @@ export function formatClinicalAge(patientOrDob, fallbackAge) {
           return `${diffDays} day${diffDays === 1 ? '' : 's'}`;
         }
 
-        // 2. Infant / toddler under 24 months -> months
+        // 2. Infant / toddler under 24 months -> months (with remaining days)
         let months = (today.getFullYear() - birthDate.getFullYear()) * 12 + (today.getMonth() - birthDate.getMonth());
         if (today.getDate() < birthDate.getDate()) {
           months--;
@@ -56,14 +56,30 @@ export function formatClinicalAge(patientOrDob, fallbackAge) {
 
         if (months < 24) {
           const m = Math.max(1, months);
+          const anchorDate = new Date(today.getFullYear(), today.getMonth() - (today.getDate() < birthDate.getDate() ? 1 : 0), birthDate.getDate());
+          const daysRem = Math.max(0, Math.floor((today.getTime() - anchorDate.getTime()) / (1000 * 60 * 60 * 24)));
+          
+          if (!options.hideDays && daysRem > 0) {
+            return `${m} month${m === 1 ? '' : 's'} (${daysRem} day${daysRem === 1 ? '' : 's'})`;
+          }
           return `${m} month${m === 1 ? '' : 's'}`;
         }
 
-        // 3. Child / Adult (2 years and older) -> years
+        // 3. Child / Adult (2 years and older) -> years with elapsed days since last birthday
         let years = today.getFullYear() - birthDate.getFullYear();
         const mDiff = today.getMonth() - birthDate.getMonth();
         if (mDiff < 0 || (mDiff === 0 && today.getDate() < birthDate.getDate())) {
           years--;
+        }
+
+        let lastBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+        if (today < lastBirthday) {
+          lastBirthday = new Date(today.getFullYear() - 1, birthDate.getMonth(), birthDate.getDate());
+        }
+        const daysSinceBirthday = Math.max(0, Math.floor((today.getTime() - lastBirthday.getTime()) / (1000 * 60 * 60 * 24)));
+
+        if (!options.hideDays) {
+          return `${years} year${years === 1 ? '' : 's'} (${daysSinceBirthday} day${daysSinceBirthday === 1 ? '' : 's'})`;
         }
         return `${years} year${years === 1 ? '' : 's'}`;
       }

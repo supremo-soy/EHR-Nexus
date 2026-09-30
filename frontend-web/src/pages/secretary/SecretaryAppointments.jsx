@@ -14,18 +14,36 @@ export default function SecretaryAppointments() {
   const [loading, setLoading] = useState(true);
   const [isNewAppointmentOpen, setIsNewAppointmentOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const fetchAppointments = async () => {
+    setLoading(true);
+    try {
+      const data = await FrontendAPI.getAppointments();
+      setAllAppointments(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Failed to load appointments:", err);
+      addToast('Failed to load appointments', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setLoading(true);
-    const unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setAllAppointments(data);
-      setLoading(false);
-    }, (err) => {
-      console.error(err);
-      addToast('Failed to load appointments', 'error');
-      setLoading(false);
-    });
+    fetchAppointments();
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
+        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setAllAppointments(data);
+        setLoading(false);
+      }, (err) => {
+        console.warn("Firestore real-time subscription unavailable, using REST API:", err);
+      });
+    } catch (err) {
+      console.warn("Firestore listener initialization failed:", err);
+    }
 
     return () => unsubscribe();
   }, []);
@@ -73,7 +91,7 @@ export default function SecretaryAppointments() {
                     <div className="text-[9px] font-semibold mt-1 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/50 w-max border">{app.type}</div>
                     <div className="mt-1">
                       <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
-                        app.status === 'confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                        app.status === 'confirmed' || app.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
                       }`}>{app.status}</span>
                     </div>
                   </div>
@@ -92,7 +110,9 @@ export default function SecretaryAppointments() {
   const handleApprove = async (id) => {
     try {
       await FrontendAPI.updateAppointment(id, { status: 'confirmed' });
+      setAllAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'confirmed' } : a));
       addToast(`Appointment approved and added to calendar.`, 'success');
+      fetchAppointments();
     } catch (err) {
       addToast('Failed to approve appointment.', 'error');
     }
@@ -101,14 +121,31 @@ export default function SecretaryAppointments() {
   const handleDecline = async (id) => {
     try {
       await FrontendAPI.updateAppointment(id, { status: 'cancelled' });
+      setAllAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'cancelled' } : a));
       addToast(`Appointment request declined.`, 'info');
+      fetchAppointments();
     } catch (err) {
       addToast('Failed to decline appointment.', 'error');
     }
   };
 
-  const pendingRequests = allAppointments.filter(app => app.status === 'pending' || app.status === 'Pending Approval');
-  const scheduledAppointments = allAppointments.filter(app => app.status === 'confirmed');
+  const filteredAppointments = allAppointments.filter(app => {
+    if (!searchTerm.trim()) return true;
+    const term = searchTerm.toLowerCase();
+    const name = (app.patientName || app.patient || '').toLowerCase();
+    const doc = (app.doctorName || app.doctor || '').toLowerCase();
+    const type = (app.type || '').toLowerCase();
+    return name.includes(term) || doc.includes(term) || type.includes(term);
+  });
+
+  const pendingRequests = filteredAppointments.filter(app => {
+    const s = (app.status || '').toLowerCase();
+    return s === 'pending' || s === 'pending approval';
+  });
+  const scheduledAppointments = filteredAppointments.filter(app => {
+    const s = (app.status || '').toLowerCase();
+    return s === 'confirmed' || s === 'approved';
+  });
 
   const handlePrevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
   const handleNextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
@@ -144,7 +181,13 @@ export default function SecretaryAppointments() {
           {view === 'list' && (
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-              <input type="text" placeholder="Filter..." className="pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" />
+              <input 
+                type="text" 
+                placeholder="Filter..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" 
+              />
             </div>
           )}
           <button 
@@ -173,7 +216,7 @@ export default function SecretaryAppointments() {
                   </div>
                   <div>
                     <h3 className="font-bold text-slate-800 dark:text-slate-100">{req.patientName || req.patient}</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Requested: {req.doctor || 'Any Available'} • {req.type}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">Requested: {req.doctorName || req.doctor || 'Any Available'} • {req.type}</p>
                     <div className="flex items-center gap-4 mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
                       <span className="flex items-center gap-1.5"><CalendarIcon size={14} className="text-slate-400" /> {req.date}</span>
                       <span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400" /> Prefers {req.time}</span>
@@ -306,6 +349,7 @@ export default function SecretaryAppointments() {
         isOpen={isNewAppointmentOpen}
         onClose={() => setIsNewAppointmentOpen(false)}
         onAppointmentCreated={(newApp) => {
+          fetchAppointments();
           addToast('Appointment booked successfully.', 'success');
         }}
       />

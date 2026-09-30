@@ -225,6 +225,7 @@ export default function Laboratory() {
         type: 'ocr_extracted',
         status: 'ready',
         biomarkers: ocrResult.biomarkers,
+        impression: ocrResult.impression || '',
         date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
       };
       const res = await FrontendAPI.uploadLabResult(newLab);
@@ -548,9 +549,9 @@ export default function Laboratory() {
         isOpen={isOcrModalOpen}
         onClose={() => { setIsOcrModalOpen(false); setOcrResult(null); setOcrFileName(''); setOcrScanning(false); }}
         title="Smart Document & Photo OCR Lab Parser"
-        width={ocrResult ? "max-w-5xl" : "max-w-2xl"}
+        width={ocrResult ? "max-w-5xl" : "max-w-3xl"}
       >
-        <div className="space-y-5">
+        <div className="p-6 sm:p-8 space-y-6">
           <div>
             <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
               Assign to Patient
@@ -614,7 +615,7 @@ export default function Laboratory() {
                     </span>
                   </div>
 
-                  <div className="max-h-[300px] overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs">
+                  <div className="max-h-[190px] overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs">
                     <table className="w-full text-xs">
                       <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 border-b border-slate-200 dark:border-slate-700">
                         <tr>
@@ -644,6 +645,19 @@ export default function Laboratory() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* AI Clinical Impression Preview */}
+                  {ocrResult.impression && (
+                    <div className="mt-3 bg-primary/5 dark:bg-primary/10 border border-primary/20 rounded-xl p-3 text-xs">
+                      <div className="flex items-center gap-1.5 font-bold text-primary mb-1">
+                        <Sparkles size={13} />
+                        <span>AI Clinical Impression</span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 text-[11px] leading-relaxed whitespace-pre-line max-h-[110px] overflow-y-auto pr-1">
+                        {ocrResult.impression}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
@@ -682,21 +696,21 @@ export default function Laboratory() {
                 />
                 <div 
                   onClick={() => ocrFileInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-primary dark:hover:border-primary/80 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-primary/5 rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 group"
+                  className="border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-primary dark:hover:border-primary/80 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-primary/5 rounded-2xl p-7 text-center cursor-pointer transition-all duration-200 group"
                 >
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <ScanText size={24} />
+                  <div className="flex flex-col items-center justify-center gap-3">
+                    <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <ScanText size={28} />
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                      <p className="text-base font-bold text-slate-800 dark:text-slate-100">
                         {ocrFileName ? (
-                          <span className="text-primary flex items-center justify-center gap-1.5">
-                            <FileCheck size={16} /> {ocrFileName}
+                          <span className="text-primary flex items-center justify-center gap-2">
+                            <FileCheck size={18} /> {ocrFileName}
                           </span>
                         ) : 'Click or drop Patient Lab Photo (.PNG, .JPG) or PDF'}
                       </p>
-                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-md mx-auto">
                         Tesseract Optical Character Recognition & PDF text layers supported
                       </p>
                     </div>
@@ -705,10 +719,10 @@ export default function Laboratory() {
 
                 {/* OCR Live Scanning Progress */}
                 {ocrScanning && (
-                  <div className="mt-3 p-3 bg-primary/10 border border-primary/20 rounded-xl animate-in fade-in space-y-2">
+                  <div className="mt-3 p-3.5 bg-primary/10 border border-primary/20 rounded-xl animate-in fade-in space-y-2">
                     <div className="flex justify-between items-center text-xs font-bold text-primary">
-                      <span className="flex items-center gap-1.5">
-                        <Loader2 size={14} className="animate-spin" />
+                      <span className="flex items-center gap-2">
+                        <Loader2 size={15} className="animate-spin" />
                         {ocrProgress.status || 'Scanning document...'}
                       </span>
                       <span>{ocrProgress.progress}%</span>
@@ -731,26 +745,26 @@ export default function Laboratory() {
                   <button
                     type="button"
                     onClick={() => setOcrText("COMPLETE BLOOD COUNT (CBC)\nWBC: 14.8 K/uL (High)\nPlatelets: 280 K/uL\nHemoglobin: 13.5 g/dL\n\nMETABOLIC PANEL\nFasting Blood Glucose: 165 mg/dL (High)\nHbA1c: 7.4 %\nSerum Creatinine: 1.6 mg/dL (High)\nBUN: 24 mg/dL\nCardiac Troponin I: 0.08 ng/mL (High)\nC-Reactive Protein (CRP): 14.2 mg/L (High)")}
-                    className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                    className="text-xs text-primary font-semibold hover:underline flex items-center gap-1.5"
                   >
-                    <Sparkles size={12} /> Insert Sample Lab Text
+                    <Sparkles size={13} /> Insert Sample Lab Text
                   </button>
                 </div>
                 <textarea
                   value={ocrText}
                   onChange={(e) => setOcrText(e.target.value)}
                   placeholder="Scanned text from photo or PDF will automatically appear here. You can also paste text directly..."
-                  rows={5}
-                  className="w-full p-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100"
+                  rows={6}
+                  className="w-full p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                 ></textarea>
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={handleRunOcrExtract}
                   disabled={isExtracting || ocrScanning || !ocrText.trim()}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50 text-sm"
+                  className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50 text-sm"
                 >
                   {isExtracting ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                   {isExtracting ? 'Extracting Biomarkers...' : 'Extract Parameters'}

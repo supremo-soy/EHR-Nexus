@@ -41,7 +41,7 @@ export default function Modal({
       {/* Modal Content */}
       <div 
         className={cn(
-          "relative bg-white shadow-2xl flex flex-col overflow-hidden",
+          "relative bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden",
           isDrawer 
             ? "absolute right-0 top-0 bottom-0 w-full sm:w-[600px] lg:w-[800px] animate-in slide-in-from-right duration-300" 
             : `w-full ${width} rounded-2xl animate-in fade-in zoom-in-95 duration-300 max-h-[90vh] mx-4`
@@ -49,11 +49,11 @@ export default function Modal({
       >
         {/* Header */}
         {title && (
-          <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <h2 className="text-xl font-bold text-slate-800">{title}</h2>
+          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/40">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{title}</h2>
             <button 
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 rounded-full transition-colors"
+              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50 rounded-full transition-colors"
             >
               <X size={20} />
             </button>

@@ -24,16 +24,23 @@ def get_appointments():
         if role == 'Patient':
             docs = list(appointments_ref.where('patientId', '==', uid).stream())
         elif role == 'Doctor':
-            # Doctors see their assigned appointments + unassigned clinic appointments
-            docs_assigned = list(appointments_ref.where('doctorId', '==', uid).stream())
+            # Doctors see their assigned appointments (by doctorId or doctor name) + unassigned clinic appointments
             docs_all = list(appointments_ref.stream())
-            docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
-            seen_ids = set()
             docs = []
-            for d in docs_assigned + docs_unassigned:
-                if d.id not in seen_ids:
-                    seen_ids.add(d.id)
-                    docs.append(d)
+            seen_ids = set()
+            user_name = str(user.get('name', '')).lower()
+            for d in docs_all:
+                data = d.to_dict()
+                doc_id = data.get('doctorId')
+                doc_name = str(data.get('doctorName') or data.get('doctor') or '').lower()
+                
+                is_assigned = (doc_id == uid) or (user_name and user_name in doc_name) or (doc_name and user_name and doc_name in user_name)
+                is_unassigned = not doc_id or doc_id in ['unknown', 'None', '']
+
+                if is_assigned or is_unassigned:
+                    if d.id not in seen_ids:
+                        seen_ids.add(d.id)
+                        docs.append(d)
         else:
             docs = list(appointments_ref.stream())
 
@@ -85,12 +92,16 @@ def create_appointment():
             if len(existing) > 0:
                 return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
             
+        doc_name = data.get('doctorName') or data.get('doctor') or ''
         new_appointment = {
             "patientId": data['patientId'],
             "patientName": data['patientName'], # 'patient' in frontend mock is actually the name
             "patient": data['patientName'], # For frontend compatibility
             "doctorId": data.get('doctorId'),
-            "doctorName": data.get('doctor'), # 'doctor' in frontend is the name/ID passed from the form
+            "doctorName": doc_name,
+            "doctor": doc_name, # For frontend compatibility
+            "clinic": data.get('clinic', ''),
+            "specialty": data.get('specialty', ''),
             "date": data['date'],
             "time": data['time'],
             "type": data['type'],
@@ -168,14 +179,24 @@ def update_appointment(appointment_id):
 
             doc_ref.update(data)
             
-            # Check if status was updated to approved
-            if data.get('status') == 'approved':
+            # Check if status was updated to approved or confirmed
+            new_status = data.get('status')
+            if new_status in ['approved', 'confirmed']:
                 db.collection('notifications').add({
                     "recipientId": app_data.get('patientId'),
-                    "title": "Appointment Approved",
-                    "message": f"Your appointment on {app_data.get('date')} at {app_data.get('time')} has been approved.",
+                    "title": "Appointment Confirmed",
+                    "message": f"Your appointment on {app_data.get('date')} at {app_data.get('time')} has been confirmed.",
                     "timestamp": firestore.SERVER_TIMESTAMP,
                     "type": "appointment_approved",
+                    "read": False
+                })
+            elif new_status == 'cancelled':
+                db.collection('notifications').add({
+                    "recipientId": app_data.get('patientId'),
+                    "title": "Appointment Declined",
+                    "message": f"Your appointment request for {app_data.get('date')} at {app_data.get('time')} was declined.",
+                    "timestamp": firestore.SERVER_TIMESTAMP,
+                    "type": "appointment_cancelled",
                     "read": False
                 })
             
