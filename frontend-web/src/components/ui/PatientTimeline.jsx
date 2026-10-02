@@ -1,4 +1,5 @@
 import React from 'react';
+import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function PatientTimeline({ events }) {
   return (
@@ -31,25 +32,25 @@ export default function PatientTimeline({ events }) {
                 {event.soap.subjective && (
                   <div>
                     <span className="font-bold text-slate-700">Subjective:</span>
-                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: event.soap.subjective }} />
+                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.soap.subjective) }} />
                   </div>
                 )}
                 {event.soap.objective && (
                   <div>
                     <span className="font-bold text-slate-700">Objective:</span>
-                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: event.soap.objective }} />
+                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.soap.objective) }} />
                   </div>
                 )}
                 {event.soap.assessment && (
                   <div>
                     <span className="font-bold text-slate-700">Assessment:</span>
-                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: event.soap.assessment }} />
+                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.soap.assessment) }} />
                   </div>
                 )}
                 {event.soap.plan && (
                   <div>
                     <span className="font-bold text-slate-700">Plan:</span>
-                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: event.soap.plan }} />
+                    <div className="text-slate-600 mt-0.5 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.soap.plan) }} />
                   </div>
                 )}
               </div>
@@ -57,7 +58,7 @@ export default function PatientTimeline({ events }) {
             {event.doctor && (
               <div className="mt-4 pt-3 border-t border-slate-50 flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500">
-                  {event.doctor.split(' ').map(n => n[0]).join('')}
+                  {String(event.doctor).trim().split(/\s+/).map(n => n[0]).filter(Boolean).join('')}
                 </div>
                 <span className="text-xs font-medium text-slate-500">{event.doctor}</span>
               </div>

@@ -13,7 +13,8 @@ export default function AdminDashboard() {
     let isMounted = true;
     
     // Check API Health
-    fetch('http://127.0.0.1:5000/api/v1/health')
+    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+    fetch(`${apiBase}/health`)
       .then(res => res.json())
       .then(data => {
         if (isMounted) setApiHealth(data.status === 'success');

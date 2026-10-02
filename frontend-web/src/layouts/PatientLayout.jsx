@@ -36,6 +36,7 @@ const navItems = [
 
 export default function PatientLayout() {
   const navigate = useNavigate();
+  const { addToast } = useToast();
   const { logout, currentUser, userProfile } = useAuth();
 
   const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();

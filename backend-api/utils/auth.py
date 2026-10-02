@@ -9,16 +9,12 @@ def requires_auth(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         auth_header = request.headers.get("Authorization")
-        token = request.args.get("token")
-        
-        if not auth_header and not token:
-            return jsonify({"status": "error", "message": "Missing or invalid Authorization header"}), 401
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return jsonify({"status": "error", "message": "Missing or invalid Authorization header. Expected 'Bearer <token>'"}), 401
             
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split(" ")[1]
-        
+        token = auth_header.split(" ")[1].strip()
         if not token:
-            return jsonify({"status": "error", "message": "Missing or invalid Authorization token"}), 401
+            return jsonify({"status": "error", "message": "Missing token in Authorization header"}), 401
         decoded_token = verify_token(token)
         
         if not decoded_token or isinstance(decoded_token, str):

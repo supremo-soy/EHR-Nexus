@@ -3,7 +3,7 @@ from firebase_admin import firestore
 import datetime
 from utils.auth import requires_auth, requires_role
 from utils.audit import log_action
-from utils.validators import validate_schema
+from utils.validators import validate_schema, whitelist_fields
 
 appointments_bp = Blueprint('appointments', __name__)
 db = firestore.client()
@@ -166,7 +166,15 @@ def update_appointment(appointment_id):
                 if has_conflict:
                     return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
 
-            doc_ref.update(data)
+            allowed_update_fields = [
+                'date', 'time', 'status', 'type', 'doctorId', 'doctor', 
+                'doctorName', 'notes', 'reason', 'clinic', 'symptoms'
+            ]
+            sanitized_data = whitelist_fields(data, allowed_update_fields)
+            if not sanitized_data:
+                return jsonify({"status": "error", "message": "No valid fields to update"}), 400
+            
+            doc_ref.update(sanitized_data)
             
             # Check if status was updated to approved
             if data.get('status') == 'approved':

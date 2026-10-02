@@ -24,8 +24,9 @@ import { formatClinicalAge } from '../../utils/clinicalFormatters';
 import { searchICD10, ICD10_CATEGORIES } from '../../utils/icd10Data';
 
 export default function DiagnosticEngine() {
-  const { id } = useParams();
+  const { id, patientId: routePatientId } = useParams();
   const { patient, formData, setFormData, aiData, setAiData, setOrdersMeds, setOrdersLabs } = useOutletContext();
+  const currentPatientId = routePatientId || id || patient?.id;
   const navigate = useNavigate();
   const { addToast } = useToast();
   const [correlations, setCorrelations] = useState([]);
@@ -821,7 +822,7 @@ export default function DiagnosticEngine() {
           </button>
         )}
         <button 
-          onClick={() => navigate(`/workspace/${id}/assessment`)}
+          onClick={() => navigate(`/workspace/${currentPatientId}/assessment`)}
           className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all font-bold flex items-center gap-2 shadow-lg shadow-primary/20"
         >
           Proceed to Assessment & Plan <ChevronRight size={18} />

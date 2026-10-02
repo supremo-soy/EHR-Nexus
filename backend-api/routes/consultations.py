@@ -175,15 +175,26 @@ def create_consultation():
             
         log_action(uid, user.get('email'), user.get('role'), 'CREATE_CONSULTATION', f"consultations/{doc_ref.id}")
             
-        # Automatically mark active appointments for this patient as completed
+        # Targeted appointment completion: complete only the specific encounter appointment or today's appointment with this physician
         try:
-            appointments_ref = db.collection('appointments').where('patientId', '==', data['patientId']).stream()
-            for app_doc in appointments_ref:
-                app_data = app_doc.to_dict()
-                if app_data.get('status') in ['pending', 'confirmed']:
+            target_app_id = data.get('appointmentId')
+            if target_app_id:
+                app_doc = db.collection('appointments').document(target_app_id).get()
+                if app_doc.exists and app_doc.to_dict().get('status') in ['pending', 'confirmed']:
                     app_doc.reference.update({"status": "completed"})
+            else:
+                from datetime import datetime
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                appointments_ref = db.collection('appointments')\
+                    .where('patientId', '==', data['patientId'])\
+                    .where('doctorId', '==', uid)\
+                    .where('date', '==', today_str).stream()
+                for app_doc in appointments_ref:
+                    app_data = app_doc.to_dict()
+                    if app_data.get('status') in ['pending', 'confirmed']:
+                        app_doc.reference.update({"status": "completed"})
         except Exception as e:
-            print(f"Failed to auto-complete appointment: {e}")
+            print(f"Failed to targeted-complete appointment: {e}")
             
         # Automatically update the patient's last visit
         try:
@@ -222,6 +233,32 @@ def update_consultation(consultation_id):
         cons_data = doc.to_dict()
         if cons_data.get('doctorId') != uid:
             return jsonify({"status": "error", "message": "Unauthorized to edit this consultation"}), 403
+
+        # HIPAA Immutability: If consultation is already finalized, prevent overwriting SOAP notes
+        if cons_data.get('status') == 'Finalized':
+            if 'addendum' in data and data['addendum'].strip():
+                new_addendum = {
+                    "text": data['addendum'].strip(),
+                    "authorId": uid,
+                    "authorName": user.get('name', 'Doctor'),
+                    "timestamp": datetime.datetime.utcnow().isoformat()
+                }
+                existing_addenda = cons_data.get('addenda', [])
+                existing_addenda.append(new_addendum)
+                doc_ref.update({
+                    "addenda": existing_addenda,
+                    "updated_at": firestore.SERVER_TIMESTAMP
+                })
+                log_action(uid, user.get('email'), user.get('role'), 'ADDENDUM_CONSULTATION', f"consultations/{consultation_id}")
+                return jsonify({
+                    "status": "success",
+                    "message": "Clinical addendum recorded successfully"
+                }), 200
+            
+            return jsonify({
+                "status": "error",
+                "message": "Finalized legal medical records cannot be overwritten. Please append a signed addendum."
+            }), 400
 
         update_data = {
             "updated_at": firestore.SERVER_TIMESTAMP

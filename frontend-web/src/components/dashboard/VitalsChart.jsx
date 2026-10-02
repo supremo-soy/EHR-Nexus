@@ -4,20 +4,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 export default function VitalsChart({ vitalsHistory = [] }) {
   const [activeTab, setActiveTab] = useState('bp'); // 'bp', 'hr', 'sugar', 'temp'
 
-  const getChartData = () => {
-    // If no history, return sample data to prevent empty states looking broken
-    if (!vitalsHistory || vitalsHistory.length === 0) {
-      return [
-        { date: 'May 1', systolic: 120, diastolic: 80, hr: 72, sugar: 95, temp: 36.6 },
-        { date: 'May 15', systolic: 118, diastolic: 78, hr: 75, sugar: 98, temp: 36.7 },
-        { date: 'Jun 1', systolic: 125, diastolic: 82, hr: 80, sugar: 104, temp: 37.0 },
-        { date: 'Jun 15', systolic: 122, diastolic: 80, hr: 74, sugar: 99, temp: 36.8 }
-      ];
-    }
-    return vitalsHistory;
-  };
-
-  const chartData = getChartData();
+  const hasData = vitalsHistory && vitalsHistory.length > 0;
+  const chartData = hasData ? vitalsHistory : [];
 
   return (
     <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 transition-colors duration-300">
@@ -63,66 +51,73 @@ export default function VitalsChart({ vitalsHistory = [] }) {
       </div>
 
       <div className="h-72 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" className="dark:stroke-slate-700" />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fill: '#64748b'}} dy={10} />
-            <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b'}} dx={-10} />
-            <Tooltip 
-              contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-            />
-            {activeTab === 'bp' && (
-              <>
+        {!hasData ? (
+          <div className="h-full flex flex-col items-center justify-center text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-6 text-center">
+            <p className="text-sm font-bold text-slate-600 dark:text-slate-300">No physiological telemetry recorded</p>
+            <p className="text-xs text-slate-400 mt-1">Recorded vitals from clinical visits will generate longitudinal trends here.</p>
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" className="dark:stroke-slate-700" />
+              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fill: '#64748b'}} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b'}} dx={-10} />
+              <Tooltip 
+                contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+              />
+              {activeTab === 'bp' && (
+                <>
+                  <Line 
+                    type="monotone" 
+                    dataKey="systolic" 
+                    name="Systolic"
+                    stroke="#EF4444" 
+                    strokeWidth={3} 
+                    dot={{ r: 4 }}
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="diastolic" 
+                    name="Diastolic"
+                    stroke="#3B82F6" 
+                    strokeWidth={3} 
+                    dot={{ r: 4 }}
+                  />
+                </>
+              )}
+              {activeTab === 'hr' && (
                 <Line 
                   type="monotone" 
-                  dataKey="systolic" 
-                  name="Systolic"
-                  stroke="#EF4444" 
+                  dataKey="hr" 
+                  name="Heart Rate (BPM)"
+                  stroke="#EC4899" 
                   strokeWidth={3} 
                   dot={{ r: 4 }}
                 />
+              )}
+              {activeTab === 'sugar' && (
                 <Line 
                   type="monotone" 
-                  dataKey="diastolic" 
-                  name="Diastolic"
-                  stroke="#3B82F6" 
+                  dataKey="sugar" 
+                  name="Blood Sugar (mg/dL)"
+                  stroke="#F59E0B" 
                   strokeWidth={3} 
                   dot={{ r: 4 }}
                 />
-              </>
-            )}
-            {activeTab === 'hr' && (
-              <Line 
-                type="monotone" 
-                dataKey="hr" 
-                name="Heart Rate (BPM)"
-                stroke="#EC4899" 
-                strokeWidth={3} 
-                dot={{ r: 4 }}
-              />
-            )}
-            {activeTab === 'sugar' && (
-              <Line 
-                type="monotone" 
-                dataKey="sugar" 
-                name="Blood Sugar (mg/dL)"
-                stroke="#F59E0B" 
-                strokeWidth={3} 
-                dot={{ r: 4 }}
-              />
-            )}
-            {activeTab === 'temp' && (
-              <Line 
-                type="monotone" 
-                dataKey="temp" 
-                name="Temperature (°C)"
-                stroke="#10B981" 
-                strokeWidth={3} 
-                dot={{ r: 4 }}
-              />
-            )}
-          </LineChart>
-        </ResponsiveContainer>
+              )}
+              {activeTab === 'temp' && (
+                <Line 
+                  type="monotone" 
+                  dataKey="temp" 
+                  name="Temperature (°C)"
+                  stroke="#10B981" 
+                  strokeWidth={3} 
+                  dot={{ r: 4 }}
+                />
+              )}
+            </LineChart>
+          </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

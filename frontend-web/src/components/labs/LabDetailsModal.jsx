@@ -106,15 +106,17 @@ export default function LabDetailsModal({ isOpen, onClose, lab }) {
                     </div>
                     <div className="flex items-center gap-3">
                       {/* Longitudinal Trajectory Sparkline */}
-                      <BiomarkerSparkline 
-                        points={marker.history || [
-                          parseFloat(String(marker.value).replace(/[^0-9.]/g, '')) * (marker.status === 'High' ? 0.82 : 1.12),
-                          parseFloat(String(marker.value).replace(/[^0-9.]/g, '')) * (marker.status === 'High' ? 0.91 : 1.05),
-                          parseFloat(String(marker.value).replace(/[^0-9.]/g, ''))
-                        ]}
-                        label={marker.name}
-                        isHighAlert={marker.status === 'High'}
-                      />
+                      {marker.history && marker.history.length > 1 ? (
+                        <BiomarkerSparkline 
+                          points={marker.history}
+                          label={marker.name}
+                          isHighAlert={marker.status === 'High'}
+                        />
+                      ) : (
+                        <span className="text-[10px] text-slate-400 font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                          Baseline
+                        </span>
+                      )}
                       <span className={`font-bold text-sm ${
                         marker.status === 'High' ? 'text-red-600 dark:text-red-400' :
                         marker.status === 'Low' ? 'text-blue-600 dark:text-blue-400' :

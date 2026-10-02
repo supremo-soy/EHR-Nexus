@@ -3,7 +3,7 @@ from firebase_admin import firestore
 import datetime
 from utils.auth import requires_auth, requires_role
 from utils.audit import log_action
-from utils.validators import validate_schema
+from utils.validators import validate_schema, whitelist_fields
 
 patients_bp = Blueprint('patients', __name__)
 db = firestore.client()
@@ -57,6 +57,8 @@ def get_patients():
         patients = []
         for doc in docs:
             patient_data = doc.to_dict()
+            if patient_data.get('isDeleted') and request.args.get('includeArchived') != 'true':
+                continue
             patient_data['id'] = doc.id
             patients.append(patient_data)
             
@@ -219,13 +221,22 @@ def update_patient(patient_id):
             if not is_vitals_valid:
                 return jsonify({"status": "error", "message": vitals_err}), 400
             
-        data['updated_at'] = firestore.SERVER_TIMESTAMP
-        if 'name' in data:
-            data['name_lowercase'] = data['name'].lower()
+        allowed_patient_fields = [
+            'name', 'name_lowercase', 'age', 'gender', 'dob', 'contact', 
+            'email', 'address', 'vitals', 'allergies', 'chronicConditions', 
+            'bloodType', 'status', 'emergencyContact', 'notes', 'medicalHistory'
+        ]
+        sanitized_data = whitelist_fields(data, allowed_patient_fields)
+        if not sanitized_data and 'vitals' not in data:
+            return jsonify({"status": "error", "message": "No valid patient fields to update"}), 400
+
+        sanitized_data['updated_at'] = firestore.SERVER_TIMESTAMP
+        if 'name' in sanitized_data:
+            sanitized_data['name_lowercase'] = sanitized_data['name'].lower()
         
         doc_ref = db.collection('patients').document(patient_id)
         if doc_ref.get().exists:
-            doc_ref.update(data)
+            doc_ref.update(sanitized_data)
             
             user = request.user
             uid = user.get('uid', user.get('user_id', 'unknown'))
@@ -243,13 +254,21 @@ def update_patient(patient_id):
 @requires_auth
 @requires_role(['Administrator'])
 def delete_patient(patient_id):
-    """Delete a patient."""
+    """Soft delete a patient to preserve clinical records and HIPAA retention rules."""
     try:
-        db.collection('patients').document(patient_id).delete()
+        doc_ref = db.collection('patients').document(patient_id)
+        if not doc_ref.get().exists:
+            return jsonify({"status": "error", "message": "Patient not found"}), 404
+
+        doc_ref.update({
+            "isDeleted": True,
+            "status": "Archived",
+            "deleted_at": firestore.SERVER_TIMESTAMP
+        })
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
         log_action(uid, user.get('email'), user.get('role'), 'DELETE_PATIENT', f"patients/{patient_id}")
-        return jsonify({"status": "success", "message": "Patient deleted successfully"}), 200
+        return jsonify({"status": "success", "message": "Patient archived successfully"}), 200
     except Exception as e:
         import traceback
         traceback.print_exc()

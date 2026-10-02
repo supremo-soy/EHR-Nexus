@@ -102,7 +102,9 @@ def get_orders():
                 
                 if sig_url:
                     order_item['signatureUrl'] = sig_url
-                    # Regenerate PDF with doctor signature so downloaded PDF always contains signature
+                
+                # Only generate PDF if missing to prevent disk write DoS on GET
+                if not order_item.get('pdfUrl'):
                     try:
                         pat_id = order_item.get('patientId')
                         patient_doc = db.collection('patients').document(pat_id).get() if pat_id else None
@@ -119,9 +121,15 @@ def get_orders():
                             "details": order_item.get('details', '')
                         }
                         pdf_filename = generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info)
-                        order_item['pdfUrl'] = f"/api/v1/upload/{pdf_filename}"
+                        pdf_url = f"/api/v1/upload/{pdf_filename}"
+                        order_item['pdfUrl'] = pdf_url
+                        
+                        # Cache the generated PDF URL in the order document
+                        order_id = order_item.get('id')
+                        if order_id:
+                            db.collection('orders').document(order_id).update({'pdfUrl': pdf_url})
                     except Exception as pdf_err:
-                        print("Error regenerating PDF for order:", pdf_err)
+                        print("Error generating PDF for order:", pdf_err)
 
         log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
 

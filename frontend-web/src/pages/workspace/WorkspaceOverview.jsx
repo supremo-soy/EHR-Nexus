@@ -13,15 +13,16 @@ export default function WorkspaceOverview() {
 
   const parseVitalsFromConsultations = (conlist) => {
     if (!conlist || conlist.length === 0) return [];
-    return conlist.map(c => {
+    const validPoints = [];
+    conlist.forEach(c => {
       const objText = c.soap?.objective || '';
       const bpMatch = objText.match(/(?:bp|blood pressure|pressure)[:\s]*(\d+\/\d+)/i);
       const hrMatch = objText.match(/(?:hr|heart rate|pulse)[:\s]*(\d+)/i);
       const sugarMatch = objText.match(/(?:sugar|glucose)[:\s]*(\d+)/i);
       const tempMatch = objText.match(/(?:temp|temperature)[:\s]*(\d+(?:\.\d+)?)/i);
 
-      let systolic = 120;
-      let diastolic = 80;
+      let systolic = null;
+      let diastolic = null;
       if (bpMatch) {
         const [sys, dia] = bpMatch[1].split('/').map(Number);
         if (sys && dia) {
@@ -30,15 +31,22 @@ export default function WorkspaceOverview() {
         }
       }
 
-      return {
-        date: c.date || (c.created_at ? new Date(c.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Recent'),
-        systolic,
-        diastolic,
-        hr: hrMatch ? parseInt(hrMatch[1], 10) : 72,
-        sugar: sugarMatch ? parseInt(sugarMatch[1], 10) : 95,
-        temp: tempMatch ? parseFloat(tempMatch[1]) : 36.8
-      };
-    }).reverse();
+      const hr = hrMatch ? parseInt(hrMatch[1], 10) : null;
+      const sugar = sugarMatch ? parseInt(sugarMatch[1], 10) : null;
+      const temp = tempMatch ? parseFloat(tempMatch[1]) : null;
+
+      if (systolic !== null || hr !== null || sugar !== null || temp !== null) {
+        validPoints.push({
+          date: c.date || (c.created_at ? new Date(c.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Recent'),
+          systolic,
+          diastolic,
+          hr,
+          sugar,
+          temp
+        });
+      }
+    });
+    return validPoints.reverse();
   };
 
   useEffect(() => {

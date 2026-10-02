@@ -73,7 +73,7 @@ export default function WorkspaceLayout() {
         if (isMounted) {
           setPatient({
             ...res,
-            vitals: res.vitals || { bp: '120/80', hr: '72', temp: '36.8°C', weight: '65 kg' },
+            vitals: res.vitals || {},
             allergies: res.allergies || ['None Known']
           });
           setLoading(false);

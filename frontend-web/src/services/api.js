@@ -663,8 +663,13 @@ export const FrontendAPI = {
       if (!response.ok) throw new Error('Failed to check medications');
       return await response.json();
     } catch (error) {
-      console.error(error);
-      return { conflicts: [], is_safe: true };
+      console.error('Medication safety check failed:', error);
+      return { 
+        conflicts: [], 
+        is_safe: null, 
+        check_failed: true, 
+        message: 'Clinical drug interaction check service unavailable. Verify manually.' 
+      };
     }
   },
 
@@ -679,8 +684,8 @@ export const FrontendAPI = {
       if (!response.ok) throw new Error('Failed to get clinical alerts');
       return await response.json();
     } catch (error) {
-      console.error(error);
-      return { alerts: [] };
+      console.error('Clinical alerts check failed:', error);
+      return { alerts: [], check_failed: true };
     }
   },
   
@@ -811,12 +816,15 @@ export const FrontendAPI = {
   viewDocument: async (url) => {
     try {
       const headers = await getAuthHeaders();
-      const token = headers.Authorization ? headers.Authorization.split(' ')[1] : '';
       const fullUrl = url.startsWith('http') ? url : (url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : BASE_URL + url);
-      const urlWithToken = fullUrl + (fullUrl.includes('?') ? '&' : '?') + `token=${token}`;
-      window.open(urlWithToken, '_blank');
+      const response = await fetch(fullUrl, { headers });
+      if (!response.ok) throw new Error('Failed to fetch document');
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank');
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (error) {
-      console.error(error);
+      console.error('Failed to securely view document:', error);
       alert('Failed to open document: ' + error.message);
     }
   }

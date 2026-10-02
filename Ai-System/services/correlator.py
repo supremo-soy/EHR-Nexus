@@ -239,12 +239,15 @@ def correlate_diagnostics(patient_info, history, current):
         
         predicted_diseases = []
         
-        # 8. Hybrid Blending
+        # 8. Hybrid Blending (Calibrated Clinical Correlation)
         if text_scores:
             sorted_diseases = sorted(text_scores.items(), key=lambda x: x[1], reverse=True)
             for d, score in sorted_diseases:
                 rf_p = rf_probs.get(d, 0.05)
-                prob = min(0.4 + (score * 0.1) + (rf_p * 0.35), 0.95)
+                # Calibrated blend: weighted contribution of symptom evidence and ML model posterior
+                symptom_conf = min(score / 3.0, 1.0)
+                prob = round(float(0.50 * symptom_conf + 0.50 * rf_p), 3)
+                prob = max(0.05, min(prob, 0.95))
                 predicted_diseases.append((d, prob))
             predicted_diseases = predicted_diseases[:3]
         else:
@@ -252,14 +255,14 @@ def correlate_diagnostics(patient_info, history, current):
                 top_indices = np.argsort(probabilities)[::-1][:3]
                 top_probs = probabilities[top_indices]
                 
-                temp = 0.02
-                e_x = np.exp((top_probs - np.max(top_probs)) / temp)
-                sharpened_probs = e_x / e_x.sum()
+                # Calibrate probabilities proportionally across top differential candidates
+                prob_sum = float(top_probs.sum())
+                norm_probs = (top_probs / prob_sum) if prob_sum > 0 else top_probs
                 
                 for i, idx in enumerate(top_indices):
                     orig_prob = float(probabilities[idx])
                     if orig_prob > 0.01:
-                        display_prob = min(float(sharpened_probs[i]), 0.94)
+                        display_prob = round(float(norm_probs[i]), 3)
                         disease_name = str(loader.encoder_disease.inverse_transform([idx])[0])
                         predicted_diseases.append((disease_name, display_prob))
          

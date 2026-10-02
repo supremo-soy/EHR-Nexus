@@ -7,6 +7,7 @@ import PrescriptionModal from './PrescriptionModal';
 import PrescriptionNotePad from './PrescriptionNotePad';
 import UploadLabModal from '../labs/UploadLabModal';
 import { formatClinicalAge } from '../../utils/clinicalFormatters';
+import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function ConsultationCard({ consultation, orders = [] }) {
   const { addToast } = useToast();
@@ -141,7 +142,7 @@ export default function ConsultationCard({ consultation, orders = [] }) {
               ) : soapData[field] ? (
                 <div 
                   className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed prose dark:prose-invert max-w-none"
-                  dangerouslySetInnerHTML={{ __html: soapData[field] }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(soapData[field]) }}
                 />
               ) : (
                 <p className="text-sm text-slate-700 dark:text-slate-300"><span className="italic text-slate-400">None</span></p>

@@ -23,12 +23,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
+import { sanitizeHtml } from '../../utils/sanitize';
 import { formatClinicalAge } from '../../utils/clinicalFormatters';
 import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
 import UploadLabModal from '../../components/labs/UploadLabModal';
 
 export default function PatientOrders() {
-  const { currentUser } = useAuth();
+  const { currentUser, userProfile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [consultationCards, setConsultationCards] = useState([]);
   const [expandedCards, setExpandedCards] = useState({});
@@ -62,17 +63,20 @@ export default function PatientOrders() {
       }
 
       try {
-        const [ordersRes, consultationsRes, patientsRes] = await Promise.all([
+        const [ordersRes, consultationsRes] = await Promise.all([
           FrontendAPI.getOrders(),
-          FrontendAPI.getConsultations(currentUser.uid),
-          FrontendAPI.getPatients ? FrontendAPI.getPatients() : Promise.resolve([])
+          FrontendAPI.getConsultations(currentUser.uid)
         ]);
 
         if (!isMounted) return;
 
-        // Find patient profile matching current user
-        const pProf = (patientsRes || []).find(p => p.id === currentUser.uid || p.email === currentUser.email || p.uid === currentUser.uid);
-        if (pProf) setPatientProfile(pProf);
+        // Use patient profile from auth context
+        const pProf = userProfile || { 
+          id: currentUser.uid, 
+          name: currentUser.displayName || 'Patient', 
+          email: currentUser.email 
+        };
+        setPatientProfile(pProf);
 
         const patientIds = [currentUser.uid, pProf?.id, pProf?.patientId].filter(Boolean);
 
@@ -390,12 +394,12 @@ export default function PatientOrders() {
                         </h4>
                         {card.soap.assessment && (
                           <div className="text-sm text-slate-700 dark:text-slate-300 mb-2">
-                            <strong>Assessment:</strong> <span dangerouslySetInnerHTML={{ __html: card.soap.assessment }} />
+                            <strong>Assessment:</strong> <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(card.soap.assessment) }} />
                           </div>
                         )}
                         {card.soap.plan && (
                           <div className="text-sm text-slate-700 dark:text-slate-300">
-                            <strong>Management Plan:</strong> <span dangerouslySetInnerHTML={{ __html: card.soap.plan }} />
+                            <strong>Management Plan:</strong> <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(card.soap.plan) }} />
                           </div>
                         )}
                       </div>

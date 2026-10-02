@@ -46,16 +46,54 @@ def upload_file():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @upload_bp.route('/<filename>', methods=['GET'])
+@requires_auth
 def get_file(filename):
-    """Serve uploaded files securely."""
+    """Serve uploaded files securely with authentication and role-based access control."""
     try:
+        user = request.user
+        role = user.get('role', 'Patient')
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+
         upload_folder = current_app.config['UPLOAD_FOLDER']
-        return send_from_directory(upload_folder, filename)
+        safe_filename = secure_filename(filename)
+        file_path = os.path.join(upload_folder, safe_filename)
+        
+        if not os.path.exists(file_path):
+            return jsonify({"status": "error", "message": "File not found"}), 404
+
+        # Staff can view medical documents
+        if role in ['Doctor', 'Secretary', 'Administrator', 'Healthcare Worker']:
+            return send_from_directory(upload_folder, safe_filename)
+
+        # For Patients, verify that the document belongs to them
+        from firebase_admin import firestore
+        db = firestore.client()
+        has_access = False
+        target_url = f"/api/v1/upload/{safe_filename}"
+
+        # 1. Check orders / prescriptions
+        order_match = list(db.collection('orders').where('pdfUrl', '==', target_url).where('patientId', '==', uid).limit(1).stream())
+        if order_match:
+            has_access = True
+
+        # 2. Check laboratory results
+        if not has_access:
+            lab_match = list(db.collection('laboratory').where('fileUrl', '==', target_url).where('patientId', '==', uid).limit(1).stream())
+            if lab_match:
+                has_access = True
+
+        # 3. Check document filename convention containing user id
+        if not has_access and safe_filename.startswith(uid):
+            has_access = True
+
+        if not has_access:
+            return jsonify({"status": "error", "message": "Unauthorized access to this document"}), 403
+
+        return send_from_directory(upload_folder, safe_filename)
     except Exception as e:
         import traceback
         traceback.print_exc()
-        print(f"Error serving file: {filename} from {current_app.config.get('UPLOAD_FOLDER')}")
-        return jsonify({"status": "error", "message": "File not found", "error": str(e)}), 404
+        return jsonify({"status": "error", "message": "Failed to retrieve file", "error": str(e)}), 500
 
 @upload_bp.route('/extract-labs', methods=['POST'])
 @requires_auth

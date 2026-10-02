@@ -64,8 +64,16 @@ export default function Appointments() {
 
   const parseTimeToSlot = (timeStr) => {
     if (!timeStr) return null;
-    const [h] = timeStr.split(':');
-    const hour = parseInt(h, 10);
+    const isPM = /pm/i.test(timeStr);
+    const isAM = /am/i.test(timeStr);
+    const clean = timeStr.replace(/[^\d:]/g, '');
+    const [h] = clean.split(':');
+    let hour = parseInt(h, 10);
+    if (isNaN(hour)) return null;
+
+    if (isPM && hour < 12) hour += 12;
+    if (isAM && hour === 12) hour = 0;
+
     const ampm = hour >= 12 ? 'PM' : 'AM';
     const hour12 = hour % 12 || 12;
     return `${hour12 < 10 ? '0' : ''}${hour12}:00 ${ampm}`;

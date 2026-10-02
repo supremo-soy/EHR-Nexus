@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Stethoscope, Calendar, Clock, Activity, Loader2 } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function PatientDiagnosis() {
   const { currentUser } = useAuth();
@@ -86,7 +87,7 @@ export default function PatientDiagnosis() {
                     <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Treatment Plan</h3>
                     <div 
                       className="prose prose-slate dark:prose-invert max-w-none bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-850"
-                      dangerouslySetInnerHTML={{ __html: consultation.soap.plan }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(consultation.soap.plan) }}
                     />
                   </div>
                 )}

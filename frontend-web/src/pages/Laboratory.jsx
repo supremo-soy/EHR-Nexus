@@ -129,15 +129,6 @@ export default function Laboratory() {
     return null;
   };
 
-  const getRandomPatientName = () => {
-    if (patients && patients.length > 0) {
-      const p = patients[Math.floor(Math.random() * patients.length)];
-      return p.name || `${p.firstName} ${p.lastName}`;
-    }
-    const names = ['Michael Johnson', 'Sarah Connor', 'John Doe', 'Jane Smith', 'David Miller', 'Emily Davis'];
-    return names[Math.floor(Math.random() * names.length)];
-  };
-
   const processFiles = async (files) => {
     if (!files || files.length === 0) return;
     
@@ -150,7 +141,7 @@ export default function Laboratory() {
       try {
         const fileCategory = selectedCategory || getCategoryFromFile(file) || 'General Lab Test';
         const newLab = {
-          patient: 'Pending Assignment', // OCR will assign this
+          patient: 'Unassigned Document',
           test: fileCategory,
           type: file.type.includes('image') ? 'image' : 'pdf',
           status: 'processing'
@@ -158,10 +149,9 @@ export default function Laboratory() {
         const res = await FrontendAPI.uploadLabResult(newLab);
         setLabs(prev => [res.lab, ...prev]);
         
-        // Simulate OCR completing after a few seconds
         setTimeout(() => {
-          setLabs(prev => prev.map(l => l.id === res.lab.id ? { ...l, status: 'ready', patient: getRandomPatientName() } : l));
-        }, 4000);
+          setLabs(prev => prev.map(l => l.id === res.lab.id ? { ...l, status: 'ready', patient: 'Unassigned Document' } : l));
+        }, 2000);
       } catch (err) {
         addToast(`Failed to upload ${file.name}`, 'error');
       }
@@ -488,14 +478,16 @@ export default function Laboratory() {
                                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                                   {lab.biomarkers[0].name}: <span className="font-bold">{lab.biomarkers[0].value}</span>
                                 </span>
-                                <BiomarkerSparkline 
-                                  points={lab.biomarkers[0].history || [
-                                    parseFloat(String(lab.biomarkers[0].value).replace(/[^0-9.]/g, '')) * (lab.biomarkers[0].status === 'High' ? 0.82 : 1.12),
-                                    parseFloat(String(lab.biomarkers[0].value).replace(/[^0-9.]/g, '')) * (lab.biomarkers[0].status === 'High' ? 0.91 : 1.05),
-                                    parseFloat(String(lab.biomarkers[0].value).replace(/[^0-9.]/g, ''))
-                                  ]}
-                                  isHighAlert={lab.biomarkers[0].status === 'High'}
-                                />
+                                {lab.biomarkers[0].history && lab.biomarkers[0].history.length > 1 ? (
+                                  <BiomarkerSparkline 
+                                    points={lab.biomarkers[0].history}
+                                    isHighAlert={lab.biomarkers[0].status === 'High'}
+                                  />
+                                ) : (
+                                  <span className="text-[10px] text-slate-400 font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                                    Baseline
+                                  </span>
+                                )}
                                 {lab.biomarkers.length > 1 && (
                                   <span className="text-[10px] text-slate-400 font-medium">+{lab.biomarkers.length - 1} more</span>
                                 )}

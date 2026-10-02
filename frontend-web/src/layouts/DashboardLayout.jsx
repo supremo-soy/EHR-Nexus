@@ -395,7 +395,7 @@ export default function DashboardLayout() {
                     <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-center">
                       <img
                         key={pendingSignatureDataUrl || profileData?.signatureUrl}
-                        src={pendingSignatureDataUrl || (profileData?.signatureUrl?.startsWith('data:') || profileData?.signatureUrl?.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData?.signatureUrl?.startsWith('/') ? '' : '/'}${profileData?.signatureUrl}`)}
+                        src={pendingSignatureDataUrl || (profileData?.signatureUrl?.startsWith('data:') || profileData?.signatureUrl?.startsWith('http') ? profileData.signatureUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/api\/v1\/?$/, '')}${profileData?.signatureUrl?.startsWith('/') ? '' : '/'}${profileData?.signatureUrl}`)}
                         alt="Signature"
                         className="h-14 object-contain"
                         onLoad={(e) => { e.target.style.display = 'block'; }}
@@ -406,7 +406,7 @@ export default function DashboardLayout() {
 
                   {showSignaturePad ? (
                     <SignaturePad
-                      existingUrl={pendingSignatureDataUrl || (profileData?.signatureUrl ? (profileData.signatureUrl.startsWith('data:') || profileData.signatureUrl.startsWith('http') ? profileData.signatureUrl : `http://localhost:5000${profileData.signatureUrl.startsWith('/') ? '' : '/'}${profileData.signatureUrl}`) : null)}
+                      existingUrl={pendingSignatureDataUrl || (profileData?.signatureUrl ? (profileData.signatureUrl.startsWith('data:') || profileData.signatureUrl.startsWith('http') ? profileData.signatureUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/api\/v1\/?$/, '')}${profileData.signatureUrl.startsWith('/') ? '' : '/'}${profileData.signatureUrl}`) : null)}
                       onSave={(dataUrl, file) => {
                         setPendingSignatureDataUrl(dataUrl);
                         setPendingSignatureFile(file);

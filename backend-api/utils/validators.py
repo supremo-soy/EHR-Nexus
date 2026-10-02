@@ -34,6 +34,20 @@ def validate_schema(data, required_fields=None, type_map=None):
                         
     return True, ""
 
+def whitelist_fields(data, allowed_fields):
+    """
+    Strips any keys from data that are not explicitly present in allowed_fields,
+    preventing mass assignment vulnerabilities (e.g. overwriting role, uid, internal IDs).
+    
+    :param data: Input dictionary from request
+    :param allowed_fields: Iterable of allowed field names
+    :return: Sanitized dictionary containing only allowed keys
+    """
+    if not isinstance(data, dict):
+        return {}
+    allowed_set = set(allowed_fields)
+    return {k: v for k, v in data.items() if k in allowed_set}
+
 def validate_vitals(vitals):
     """
     Validates vital signs and checks for physiological anomalies (telemetry errors).

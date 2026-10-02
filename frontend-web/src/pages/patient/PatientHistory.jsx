@@ -3,6 +3,7 @@ import { History, Calendar, Clock, Activity, Loader2, ChevronRight } from 'lucid
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { formatDoctorName } from '../../utils/clinicalFormatters';
+import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function PatientHistory() {
   const { currentUser } = useAuth();
@@ -102,7 +103,7 @@ export default function PatientHistory() {
                       {visit.soap?.plan && (
                          <div>
                            <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Doctor's Instructions</h4>
-                           <div className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 prose prose-sm prose-slate dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: visit.soap.plan }} />
+                           <div className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 prose prose-sm prose-slate dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(visit.soap.plan) }} />
                          </div>
                       )}
                     </div>
