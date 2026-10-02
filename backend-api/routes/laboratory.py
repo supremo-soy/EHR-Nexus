@@ -134,3 +134,77 @@ def upload_laboratory_result():
         
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@laboratory_bp.route('/<lab_id>', methods=['PUT', 'PATCH'])
+@requires_auth
+@requires_role(['Healthcare Worker', 'Administrator', 'Doctor'])
+def update_laboratory_result(lab_id):
+    """Update a laboratory result (approval, biomarkers, impression, status)."""
+    try:
+        data = request.json or {}
+        db = firestore.client()
+        
+        target_ref = None
+        for col_name in ['laboratory', 'laboratories']:
+            ref = db.collection(col_name).document(lab_id)
+            if ref.get().exists:
+                target_ref = ref
+                break
+                
+        if not target_ref:
+            target_ref = db.collection('laboratory').document(lab_id)
+            
+        update_data = data.copy()
+        update_data['updated_at'] = firestore.SERVER_TIMESTAMP
+        
+        # Standardize biomarkers if provided
+        if 'biomarkers' in update_data:
+            formatted_bms = []
+            for bm in update_data['biomarkers']:
+                ref_val = bm.get('ref') or bm.get('referenceRange', 'N/A')
+                formatted_bms.append({
+                    "name": bm.get('name', ''),
+                    "value": str(bm.get('value', '')),
+                    "status": bm.get('status', 'Normal'),
+                    "ref": ref_val,
+                    "referenceRange": ref_val,
+                    "system": bm.get('system', '')
+                })
+            update_data['biomarkers'] = formatted_bms
+            
+        target_ref.set(update_data, merge=True)
+        
+        # If this lab is linked to a patient request, synchronize approval status
+        request_id = data.get('requestId')
+        if not request_id:
+            lab_doc = target_ref.get()
+            if lab_doc.exists:
+                request_id = lab_doc.to_dict().get('requestId')
+                
+        if request_id:
+            req_ref = db.collection('requests').document(request_id)
+            if req_ref.get().exists:
+                status_to_set = "Released" if update_data.get('approvalStatus') == 'Approved' else update_data.get('status', 'Released')
+                req_update = {
+                    "status": status_to_set,
+                    "releasedAt": datetime.datetime.now().strftime("%b %d, %Y"),
+                    "labId": lab_id
+                }
+                if 'biomarkers' in update_data:
+                    req_update['biomarkers'] = update_data['biomarkers']
+                if 'impression' in update_data:
+                    req_update['impression'] = update_data['impression']
+                    
+                req_ref.set(req_update, merge=True)
+                
+        user = request.user
+        uid = user.get('uid', user.get('user_id', 'unknown'))
+        log_action(uid, user.get('email'), user.get('role'), 'UPDATE_LAB_RESULT', f"laboratory/{lab_id}")
+        
+        return jsonify({
+            "status": "success",
+            "message": "Laboratory result updated successfully"
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+

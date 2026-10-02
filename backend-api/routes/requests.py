@@ -61,11 +61,42 @@ def create_request():
             "reason": data.get('reason', ''),
             "date": data['date'],
             "status": data.get('status', 'Pending Review'),
+            "fileUrl": data.get('fileUrl', ''),
+            "fileName": data.get('fileName', ''),
+            "fileType": data.get('fileType', ''),
             "created_at": firestore.SERVER_TIMESTAMP
         }
         
         update_time, doc_ref = db.collection('requests').add(new_request)
         new_request['id'] = doc_ref.id
+        
+        # If this is a Lab Report with an uploaded file, forward to Laboratory Management
+        if data.get('type') == 'Lab Report' and data.get('fileUrl'):
+            current_date = datetime.datetime.now().strftime("%b %d, %Y")
+            file_name = data.get('fileName') or 'Patient_Lab_Report'
+            clean_test = f"Lab Report: {file_name.rsplit('.', 1)[0].replace('_', ' ').replace('-', ' ')}"
+            lab_type = 'pdf' if file_name.lower().endswith('.pdf') else 'image'
+            
+            new_lab = {
+                "patient": data['patient'],
+                "patientId": patient_id,
+                "test": clean_test,
+                "type": lab_type,
+                "status": "Pending OCR",
+                "approvalStatus": "Pending Approval",
+                "date": current_date,
+                "fileUrl": data.get('fileUrl', ''),
+                "fileName": file_name,
+                "biomarkers": [],
+                "impression": "",
+                "rawText": "",
+                "source": "patient_upload",
+                "requestId": doc_ref.id,
+                "created_at": firestore.SERVER_TIMESTAMP
+            }
+            _, lab_ref = db.collection('laboratory').add(new_lab)
+            new_request['labId'] = lab_ref.id
+            doc_ref.update({"labId": lab_ref.id})
         
         response_data = new_request.copy()
         response_data.pop('created_at', None)
@@ -83,7 +114,7 @@ def create_request():
 
 @requests_bp.route('/<request_id>', methods=['PUT'])
 @requires_auth
-@requires_role(['Secretary', 'Administrator'])
+@requires_role(['Secretary', 'Administrator', 'Doctor'])
 def update_request(request_id):
     """Update record request status."""
     try:

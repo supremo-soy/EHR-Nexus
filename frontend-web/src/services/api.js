@@ -373,6 +373,22 @@ export const FrontendAPI = {
     }
   },
 
+  updateLaboratoryResult: async (labId, labData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${BASE_URL}/laboratory/${labId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(labData)
+      });
+      if (!response.ok) throw new Error('Failed to update laboratory result');
+      return await response.json();
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+
   extractLabDocument: async (textOrPayload) => {
     try {
       const headers = await getAuthHeaders();
@@ -808,16 +824,42 @@ export const FrontendAPI = {
     }
   },
 
+  getFileUrl: (url) => {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : (BASE_URL.endsWith('/') ? BASE_URL + url : `${BASE_URL}/${url}`);
+  },
+
   viewDocument: async (url) => {
     try {
-      const headers = await getAuthHeaders();
-      const token = headers.Authorization ? headers.Authorization.split(' ')[1] : '';
-      const fullUrl = url.startsWith('http') ? url : (url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : BASE_URL + url);
-      const urlWithToken = fullUrl + (fullUrl.includes('?') ? '&' : '?') + `token=${token}`;
-      window.open(urlWithToken, '_blank');
+      if (!url) return;
+      const fullUrl = FrontendAPI.getFileUrl(url);
+      window.open(fullUrl, '_blank');
     } catch (error) {
       console.error(error);
       alert('Failed to open document: ' + error.message);
+    }
+  },
+
+  downloadDocument: async (url, defaultFilename = 'lab_document') => {
+    try {
+      if (!url) return;
+      const fullUrl = FrontendAPI.getFileUrl(url);
+      const res = await fetch(fullUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      const cleanFilename = (defaultFilename || url.split('/').pop() || 'lab_document').split('?')[0];
+      a.download = cleanFilename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    } catch (err) {
+      console.error('Download error:', err);
+      window.open(FrontendAPI.getFileUrl(url), '_blank');
     }
   }
 };

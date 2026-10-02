@@ -122,7 +122,8 @@ def parse_and_extract_lab_document(text_content):
             return {
                 "biomarkers": res.get("biomarkers", []),
                 "detectedCount": res.get("detectedCount", 0),
-                "summary": res.get("summary", "")
+                "summary": res.get("summary", ""),
+                "impression": res.get("impression", "")
             }
     except Exception:
         pass

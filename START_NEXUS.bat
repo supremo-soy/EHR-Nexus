@@ -25,7 +25,7 @@ start "EHR Nexus Backend" cmd /k "cd /d ""%~dp0backend-api"" && if exist .\venv\
 
 :: 3. Start the Dedicated AI Microservice
 echo [3/3] Launching AI Microservice (http://localhost:5001)...
-start "EHR Nexus AI Service" cmd /k "cd /d ""%~dp0Ai-System"" && python start_ai_service.py"
+start "EHR Nexus AI Service" cmd /k "cd /d ""%~dp0Ai-System"" && if exist ""%~dp0.venv\Scripts\activate.bat"" (call ""%~dp0.venv\Scripts\activate.bat"") && python start_ai_service.py"
 
 echo.
 echo ===================================================

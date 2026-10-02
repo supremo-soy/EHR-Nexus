@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, FileText, FileImage, Search, Filter, AlertTriangle, CheckCircle2, ChevronRight, Loader2, Plus, FlaskConical, ChevronUp, ChevronDown, User, Sparkles, ScanText, Image as ImageIcon, FileCheck, RefreshCw } from 'lucide-react';
+import { Upload, FileText, FileImage, Search, Filter, AlertTriangle, CheckCircle2, ChevronRight, Loader2, Plus, FlaskConical, ChevronUp, ChevronDown, User, Sparkles, ScanText, Image as ImageIcon, FileCheck, RefreshCw, Clock, Download, Eye, ExternalLink } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { FrontendAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -35,8 +35,10 @@ export default function Laboratory() {
   const [isExtracting, setIsExtracting] = useState(false);
   const [ocrPatientId, setOcrPatientId] = useState('');
   const [ocrFileName, setOcrFileName] = useState('');
+  const [ocrFileUrl, setOcrFileUrl] = useState('');
   const [ocrScanning, setOcrScanning] = useState(false);
   const [ocrProgress, setOcrProgress] = useState({ progress: 0, status: '' });
+  const [targetLabId, setTargetLabId] = useState(null);
   const ocrFileInputRef = useRef(null);
 
   const processOcrDocument = async (file) => {
@@ -209,6 +211,40 @@ export default function Laboratory() {
     }
   };
 
+  const handleLoadSampleReport = async () => {
+    const sampleText = `CLINICAL PATHOLOGY LABORATORY REPORT
+Test Name                     Result      Reference Range   Units
+White Blood Cell (WBC)        12.8        4.5 - 11.0        K/uL
+Hemoglobin (Hgb)              9.5         12.0 - 17.5       g/dL
+Hematocrit (Hct)              30.2        36.0 - 50.0       %
+Platelet Count                85          150 - 450         K/uL
+Fasting Blood Glucose         145         70 - 99           mg/dL
+Hemoglobin A1c (HbA1c)        7.8         4.0 - 5.6         %
+Serum Creatinine              2.1         0.7 - 1.3         mg/dL
+Blood Urea Nitrogen (BUN)     28.0        7.0 - 20.0        mg/dL
+Total Cholesterol             235         125 - 200         mg/dL
+Triglycerides                 210         0 - 150           mg/dL
+ALT (SGPT)                    95          7 - 56            U/L
+AST (SGOT)                    82          10 - 40           U/L
+Total Bilirubin               2.4         0.1 - 1.2         mg/dL
+Potassium (K+)                5.4         3.5 - 5.0         mEq/L`;
+
+    setOcrFileName('Sample_Clinical_Report.txt');
+    setOcrText(sampleText);
+    setIsExtracting(true);
+    try {
+      const res = await FrontendAPI.extractLabDocument(sampleText);
+      if (res.status === 'success' && res.extracted) {
+        setOcrResult(res.extracted);
+        addToast(`Extracted ${res.extracted.detectedCount} biomarker parameters!`, 'success');
+      }
+    } catch (err) {
+      addToast(err.message || 'Extraction failed', 'error');
+    } finally {
+      setIsExtracting(false);
+    }
+  };
+
   const handleSaveOcrResults = async () => {
     if (!ocrResult || !ocrResult.biomarkers || ocrResult.biomarkers.length === 0) {
       addToast('No extracted biomarkers to save.', 'error');
@@ -218,25 +254,105 @@ export default function Laboratory() {
     const pName = selectedPatient ? (selectedPatient.name || `${selectedPatient.firstName} ${selectedPatient.lastName}`) : 'General Clinic Patient';
     
     try {
-      const newLab = {
-        patient: pName,
-        patientId: ocrPatientId || (selectedPatient ? selectedPatient.id : null),
-        test: 'Automated OCR Lab Panel',
-        type: 'ocr_extracted',
-        status: 'ready',
-        biomarkers: ocrResult.biomarkers,
-        impression: ocrResult.impression || '',
-        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      };
-      const res = await FrontendAPI.uploadLabResult(newLab);
-      setLabs(prev => [res.lab || newLab, ...prev]);
-      addToast('Extracted lab report saved to patient record successfully!', 'success');
+      if (targetLabId) {
+        // Update the existing lab report (e.g. from patient upload)
+        await FrontendAPI.updateLaboratoryResult(targetLabId, {
+          biomarkers: ocrResult.biomarkers,
+          impression: ocrResult.impression || '',
+          rawText: ocrText,
+          status: 'ready',
+          approvalStatus: 'Pending Approval'
+        });
+        addToast('OCR analysis saved to lab report! You can now view and approve it.', 'success');
+        setTargetLabId(null);
+        // Refresh list
+        const updatedLabs = await FrontendAPI.getLaboratoryResults();
+        setLabs(updatedLabs);
+      } else {
+        const newLab = {
+          patient: pName,
+          patientId: ocrPatientId || (selectedPatient ? selectedPatient.id : null),
+          test: 'Automated OCR Lab Panel',
+          type: 'ocr_extracted',
+          status: 'ready',
+          approvalStatus: 'Approved',
+          biomarkers: ocrResult.biomarkers,
+          impression: ocrResult.impression || '',
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        };
+        const res = await FrontendAPI.uploadLabResult(newLab);
+        setLabs(prev => [res.lab || newLab, ...prev]);
+        addToast('Extracted lab report saved to patient record successfully!', 'success');
+      }
       setIsOcrModalOpen(false);
       setOcrText('');
       setOcrResult(null);
+      setOcrFileUrl('');
     } catch (err) {
       console.error(err);
       addToast('Failed to save lab report.', 'error');
+    }
+  };
+
+  const handleRunOcrForLab = async (lab) => {
+    setTargetLabId(lab.id);
+    setOcrPatientId(lab.patientId || '');
+    const cleanFileName = lab.fileName || lab.test || 'Patient_Uploaded_Lab';
+    setOcrFileName(cleanFileName);
+    setOcrFileUrl(lab.fileUrl || '');
+    setIsOcrModalOpen(true);
+
+    if (lab.fileUrl) {
+      try {
+        setOcrScanning(true);
+        setOcrProgress({ progress: 15, status: 'Fetching patient uploaded document...' });
+        addToast(`Loading "${cleanFileName}" for OCR...`, 'info');
+        
+        const fullUrl = FrontendAPI.getFileUrl(lab.fileUrl);
+        const response = await fetch(fullUrl);
+        if (!response.ok) {
+          throw new Error(`Failed to load document from server (HTTP ${response.status})`);
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('text/html')) {
+          throw new Error('Server returned HTML instead of image or PDF document. Check file path.');
+        }
+
+        const blob = await response.blob();
+        const ext = cleanFileName.split('.').pop()?.toLowerCase();
+        let mimeType = blob.type;
+        if (!mimeType || mimeType === 'application/octet-stream') {
+          if (ext === 'pdf') mimeType = 'application/pdf';
+          else if (['jpg', 'jpeg'].includes(ext)) mimeType = 'image/jpeg';
+          else if (ext === 'png') mimeType = 'image/png';
+          else if (ext === 'webp') mimeType = 'image/webp';
+        }
+        const file = new File([blob], cleanFileName, { type: mimeType });
+        await processOcrDocument(file);
+      } catch (err) {
+        console.error('Error fetching lab file for OCR:', err);
+        addToast(err.message || 'Could not load remote file automatically. You can upload or paste text directly.', 'error');
+        setOcrScanning(false);
+      }
+    }
+  };
+
+  const handleApproveLab = async (lab) => {
+    try {
+      await FrontendAPI.updateLaboratoryResult(lab.id, {
+        status: 'Approved',
+        approvalStatus: 'Approved',
+        approvedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
+      });
+      addToast('Lab report approved & released to patient chart!', 'success');
+      setSelectedLab(null);
+      // Refresh list
+      const updatedLabs = await FrontendAPI.getLaboratoryResults();
+      setLabs(updatedLabs);
+    } catch (err) {
+      console.error(err);
+      addToast(err.message || 'Failed to approve report', 'error');
     }
   };
 
@@ -256,7 +372,13 @@ export default function Laboratory() {
       String(l.id || '').toLowerCase().includes(query) ||
       String(l.test || '').toLowerCase().includes(query);
       
-    const matchesStatus = statusFilter === 'All' || l.status === statusFilter;
+    const matchesStatus = statusFilter === 'All' || (
+      statusFilter === 'pending'
+        ? (String(l.status || '').toLowerCase().includes('pending') || String(l.approvalStatus || '').toLowerCase().includes('pending'))
+        : statusFilter === 'Approved'
+          ? (l.status === 'Approved' || l.approvalStatus === 'Approved')
+          : l.status === statusFilter
+    );
     const matchesType = typeFilter === 'All' || l.test === typeFilter;
     
     return matchesSearch && matchesStatus && matchesType;
@@ -407,7 +529,9 @@ export default function Laboratory() {
                             className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
                           >
                             <option value="All">All Statuses</option>
+                            <option value="pending">Pending</option>
                             <option value="ready">Ready for Review</option>
+                            <option value="Approved">Approved</option>
                             <option value="processing">Processing OCR</option>
                           </select>
                         </div>
@@ -472,6 +596,16 @@ export default function Laboratory() {
                                  <CheckCircle2 size={12} /> Ready for Review
                                </span>
                             )}
+                            {lab.status === 'Approved' && (
+                               <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold rounded-md flex items-center gap-1 w-max">
+                                 <CheckCircle2 size={12} /> Approved & Released
+                               </span>
+                            )}
+                            {(lab.status === 'Pending OCR' || lab.status === 'Pending Review') && (
+                               <span className="px-2.5 py-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold rounded-md flex items-center gap-1 w-max">
+                                 <Clock size={12} /> Pending OCR
+                               </span>
+                            )}
                             {lab.status === 'processing' && (
                                <span className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-bold rounded-md flex items-center gap-1 w-max">
                                  <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" /> Processing OCR
@@ -506,7 +640,39 @@ export default function Laboratory() {
                             )}
                           </td>
                           <td className="p-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              {/* View & Download patient uploaded files */}
+                              {lab.fileUrl && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => FrontendAPI.viewDocument(lab.fileUrl)}
+                                    className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1 shadow-2xs"
+                                    title="View Original Patient Document in New Tab"
+                                  >
+                                    <Eye size={13} className="text-primary" /> View File
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => FrontendAPI.downloadDocument(lab.fileUrl, lab.fileName || `${lab.patient}_${lab.test}`)}
+                                    className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1 shadow-2xs"
+                                    title="Download Original Patient Document"
+                                  >
+                                    <Download size={13} className="text-emerald-600 dark:text-emerald-400" /> Download
+                                  </button>
+                                </>
+                              )}
+
+                              {(lab.status === 'Pending OCR' || lab.source === 'patient_upload') && lab.fileUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRunOcrForLab(lab)}
+                                  className="px-3 py-1.5 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500 hover:text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs"
+                                  title="Run Smart OCR Parser on Patient Document"
+                                >
+                                  <ScanText size={14} /> Run Smart OCR
+                                </button>
+                              )}
                               <button 
                                 onClick={() => lab.patientId ? navigate(`/workspace/${lab.patientId}`) : addToast('Patient ID missing', 'error')}
                                 className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
@@ -547,11 +713,54 @@ export default function Laboratory() {
       {/* Smart OCR Extraction Modal */}
       <Modal
         isOpen={isOcrModalOpen}
-        onClose={() => { setIsOcrModalOpen(false); setOcrResult(null); setOcrFileName(''); setOcrScanning(false); }}
+        onClose={() => { setIsOcrModalOpen(false); setOcrResult(null); setOcrFileName(''); setOcrFileUrl(''); setOcrScanning(false); }}
         title="Smart Document & Photo OCR Lab Parser"
         width={ocrResult ? "max-w-5xl" : "max-w-3xl"}
       >
         <div className="p-6 sm:p-8 space-y-6">
+          {/* Linked Patient Document Banner with Direct View & Download */}
+          {ocrFileUrl && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
+                  {ocrFileName?.toLowerCase().endsWith('.pdf') ? <FileText size={20} /> : <FileImage size={20} />}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[240px]" title={ocrFileName}>
+                      {ocrFileName || 'Uploaded Document'}
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-primary/15 text-primary font-bold">
+                      Patient Attached File
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Original document uploaded by patient. You can view or download it directly.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => FrontendAPI.viewDocument(ocrFileUrl)}
+                  className="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs"
+                  title="Open file in browser new tab"
+                >
+                  <Eye size={13} className="text-primary" /> View File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => FrontendAPI.downloadDocument(ocrFileUrl, ocrFileName)}
+                  className="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs"
+                  title="Download file to computer"
+                >
+                  <Download size={13} className="text-emerald-600 dark:text-emerald-400" /> Download
+                </button>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
               Assign to Patient
@@ -626,22 +835,34 @@ export default function Laboratory() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {ocrResult.biomarkers.map((b, bIdx) => (
-                          <tr key={bIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/60">
-                            <td className="p-2.5 font-medium text-slate-800 dark:text-slate-200">{b.name}</td>
-                            <td className="p-2.5 font-bold text-slate-900 dark:text-white">{b.value}</td>
-                            <td className="p-2.5 text-slate-400">{b.referenceRange}</td>
-                            <td className="p-2.5 text-right">
-                              <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
-                                b.status === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' :
-                                b.status === 'Low' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
-                                'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                              }`}>
-                                {b.status}
-                              </span>
+                        {ocrResult.biomarkers && ocrResult.biomarkers.length > 0 ? (
+                          ocrResult.biomarkers.map((b, bIdx) => (
+                            <tr key={bIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/60">
+                              <td className="p-2.5 font-medium text-slate-800 dark:text-slate-200">{b.name}</td>
+                              <td className="p-2.5 font-bold text-slate-900 dark:text-white">{b.value}</td>
+                              <td className="p-2.5 text-slate-400">{b.referenceRange}</td>
+                              <td className="p-2.5 text-right">
+                                <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
+                                  b.status === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' :
+                                  b.status === 'Low' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
+                                  'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                                }`}>
+                                  {b.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={4} className="p-6 text-center text-slate-400">
+                              <AlertTriangle className="mx-auto mb-2 text-amber-500" size={22} />
+                              <p className="font-semibold text-slate-700 dark:text-slate-200 text-xs">No Standard Biomarkers Detected</p>
+                              <p className="text-[11px] mt-1 text-slate-400 max-w-xs mx-auto">
+                                Review the recognized raw text on the left. If words were misread or blurry, you can edit or paste lab lines directly and click <b>"Re-extract Parameters"</b>.
+                              </p>
                             </td>
                           </tr>
-                        ))}
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -663,7 +884,7 @@ export default function Laboratory() {
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
                   <button
                     type="button"
-                    onClick={() => { setOcrResult(null); setOcrText(''); setOcrFileName(''); }}
+                    onClick={() => { setOcrResult(null); setOcrText(''); setOcrFileName(''); setOcrFileUrl(''); }}
                     className="px-3.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                   >
                     Clear
@@ -715,6 +936,18 @@ export default function Laboratory() {
                       </p>
                     </div>
                   </div>
+                </div>
+
+                {/* Quick Demo Pre-loader */}
+                <div className="flex items-center justify-between mt-3 px-1">
+                  <span className="text-xs text-slate-400 dark:text-slate-500">Want to test without uploading a file?</span>
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleReport}
+                    className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 rounded-xl transition-colors"
+                  >
+                    <Sparkles size={13} /> Load Sample Lab Report
+                  </button>
                 </div>
 
                 {/* OCR Live Scanning Progress */}
@@ -779,6 +1012,7 @@ export default function Laboratory() {
         isOpen={!!selectedLab} 
         onClose={() => setSelectedLab(null)} 
         lab={selectedLab} 
+        onApprove={handleApproveLab}
       />
     </>
   );

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { FrontendAPI } from '../services/api';
 
@@ -15,8 +15,13 @@ export const AuthProvider = ({ children }) => {
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Login function
-  const login = (email, password) => {
+  // Login function with per-tab session isolation
+  const login = async (email, password) => {
+    try {
+      await setPersistence(auth, browserSessionPersistence);
+    } catch (e) {
+      console.warn('Session persistence error:', e);
+    }
     return signInWithEmailAndPassword(auth, email, password);
   };
 
@@ -53,67 +58,10 @@ export const AuthProvider = ({ children }) => {
   const [sessionExpiring, setSessionExpiring] = useState(false);
   const [countdown, setCountdown] = useState(60);
 
-  // Idle timeout detection with 60-second warning
-  useEffect(() => {
-    let warningTimeoutId;
-    let logoutTimeoutId;
-    let countdownIntervalId;
-    const WARNING_TIME = 14 * 60 * 1000; // 14 minutes
-    const LOGOUT_TIME = 15 * 60 * 1000;  // 15 minutes
-
-    const handleLogout = () => {
-      if (auth.currentUser) {
-        signOut(auth).then(() => {
-          window.location.href = '/';
-        });
-      }
-    };
-
-    const handleWarning = () => {
-      if (auth.currentUser) {
-        setSessionExpiring(true);
-        setCountdown(60);
-        countdownIntervalId = setInterval(() => {
-          setCountdown(prev => {
-            if (prev <= 1) {
-              clearInterval(countdownIntervalId);
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
-      }
-    };
-
-    const resetTimer = () => {
-      setSessionExpiring(false);
-      setCountdown(60);
-      if (countdownIntervalId) clearInterval(countdownIntervalId);
-      if (warningTimeoutId) clearTimeout(warningTimeoutId);
-      if (logoutTimeoutId) clearTimeout(logoutTimeoutId);
-
-      warningTimeoutId = setTimeout(handleWarning, WARNING_TIME);
-      logoutTimeoutId = setTimeout(handleLogout, LOGOUT_TIME);
-    };
-
-    window.addEventListener('mousemove', resetTimer);
-    window.addEventListener('keydown', resetTimer);
-    
-    resetTimer();
-
-    return () => {
-      if (countdownIntervalId) clearInterval(countdownIntervalId);
-      if (warningTimeoutId) clearTimeout(warningTimeoutId);
-      if (logoutTimeoutId) clearTimeout(logoutTimeoutId);
-      window.removeEventListener('mousemove', resetTimer);
-      window.removeEventListener('keydown', resetTimer);
-    };
-  }, []);
-
+  // Automatic idle logout is disabled so background tabs (e.g., Doctor, Patient, Secretary)
+  // remain logged in while testing and do not get automatically kicked out.
   const extendSession = () => {
     setSessionExpiring(false);
-    setCountdown(60);
-    window.dispatchEvent(new MouseEvent('mousemove'));
   };
 
   const value = {

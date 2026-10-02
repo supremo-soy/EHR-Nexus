@@ -35,7 +35,8 @@ export async function extractTextFromImage(imageFile, onProgress = null) {
   } catch (err) {
     console.error('Image OCR error:', err);
     try { await worker.terminate(); } catch (e) {}
-    throw new Error(`Failed to read image document: ${err.message}`);
+    const errMsg = (err && (err.message || err.error || (typeof err === 'string' ? err : ''))) || 'Image format or data could not be parsed by OCR engine';
+    throw new Error(`Failed to read image document: ${errMsg}`);
   }
 }
 

@@ -38,22 +38,68 @@ MULTI_MODAL_MATRIX = {
     "Allergy": ["Eosinophilia"]
 }
 
-# Standard Clinical Laboratory Panel Ranges for OCR parsing
+# Standard Clinical Laboratory Panel Ranges for OCR parsing & Clinical Decision Support
 PANEL_DEFS = [
-    {"name": "White Blood Cell (WBC)", "keys": ["wbc", "white blood cell", "leukocyte"], "unit": "K/uL", "low": 4.5, "high": 11.0},
-    {"name": "Hemoglobin (Hgb)", "keys": ["hemoglobin", "hgb", "hb"], "unit": "g/dL", "low": 12.0, "high": 17.5},
-    {"name": "Platelets (PLT)", "keys": ["platelet", "plt", "platelets"], "unit": "K/uL", "low": 150.0, "high": 450.0},
-    {"name": "Fasting Blood Glucose", "keys": ["glucose", "blood sugar", "fbg"], "unit": "mg/dL", "low": 70.0, "high": 99.0},
-    {"name": "Hemoglobin A1c (HbA1c)", "keys": ["hba1c", "a1c", "glycated hemoglobin"], "unit": "%", "low": 4.0, "high": 5.6},
-    {"name": "Serum Creatinine", "keys": ["creatinine", "creat", "cr"], "unit": "mg/dL", "low": 0.7, "high": 1.3},
-    {"name": "Blood Urea Nitrogen (BUN)", "keys": ["bun", "urea nitrogen"], "unit": "mg/dL", "low": 7.0, "high": 20.0},
-    {"name": "Total Cholesterol", "keys": ["total cholesterol", "cholesterol"], "unit": "mg/dL", "low": 125.0, "high": 200.0},
-    {"name": "High-Density Lipoprotein (HDL)", "keys": ["hdl", "hdl cholesterol"], "unit": "mg/dL", "low": 40.0, "high": 100.0},
-    {"name": "Low-Density Lipoprotein (LDL)", "keys": ["ldl", "ldl cholesterol"], "unit": "mg/dL", "low": 0.0, "high": 100.0},
-    {"name": "C-Reactive Protein (CRP)", "keys": ["crp", "c-reactive protein"], "unit": "mg/L", "low": 0.0, "high": 3.0},
-    {"name": "Cardiac Troponin I", "keys": ["troponin", "troponin i", "ctni"], "unit": "ng/mL", "low": 0.0, "high": 0.04},
-    {"name": "Potassium (K+)", "keys": ["potassium", "k+"], "unit": "mEq/L", "low": 3.5, "high": 5.0},
-    {"name": "Sodium (Na+)", "keys": ["sodium", "na+"], "unit": "mEq/L", "low": 135.0, "high": 145.0}
+    # Coagulation
+    {"name": "Prothrombin Time (PT)", "keys": ["prothrombin time", "pt patient", "pt control", "pt"], "unit": "sec", "low": 11.0, "high": 13.5, "system": "Coagulation"},
+    {"name": "International Normalized Ratio (INR)", "keys": ["pt inr", "prothrombin inr", "pt/inr", "inr"], "unit": "", "low": 0.8, "high": 1.2, "system": "Coagulation"},
+    {"name": "Activated Partial Thromboplastin Time (aPTT)", "keys": ["aptt", "partial thromboplastin time", "ptt"], "unit": "sec", "low": 25.0, "high": 35.0, "system": "Coagulation"},
+    {"name": "D-Dimer", "keys": ["d-dimer", "d dimer", "ddimer"], "unit": "mcg/mL", "low": 0.0, "high": 0.5, "system": "Coagulation"},
+
+    # Liver Function (LFT)
+    {"name": "Alanine Aminotransferase (ALT/SGPT)", "keys": ["alt (sgpt)", "alt/sgpt", "sgpt", "alt", "alanine aminotransferase", "alanine transaminase"], "unit": "U/L", "low": 7.0, "high": 56.0, "system": "Hepatic"},
+    {"name": "Aspartate Aminotransferase (AST/SGOT)", "keys": ["ast (sgot)", "ast/sgot", "sgot", "ast", "aspartate aminotransferase", "aspartate transaminase"], "unit": "U/L", "low": 10.0, "high": 40.0, "system": "Hepatic"},
+    {"name": "Total Bilirubin", "keys": ["total bilirubin", "t. bilirubin", "t-bilirubin", "bilirubin total", "bili total", "bilirubin"], "unit": "mg/dL", "low": 0.1, "high": 1.2, "system": "Hepatic"},
+    {"name": "Direct Bilirubin", "keys": ["direct bilirubin", "d. bilirubin", "d-bilirubin", "conjugated bilirubin"], "unit": "mg/dL", "low": 0.0, "high": 0.3, "system": "Hepatic"},
+    {"name": "Alkaline Phosphatase (ALP)", "keys": ["alkaline phosphatase", "alp", "alk phos"], "unit": "U/L", "low": 44.0, "high": 147.0, "system": "Hepatic"},
+    {"name": "Serum Albumin", "keys": ["serum albumin", "albumin", "alb"], "unit": "g/dL", "low": 3.4, "high": 5.4, "system": "Hepatic"},
+    {"name": "Total Protein", "keys": ["total protein", "t. protein", "serum protein"], "unit": "g/dL", "low": 6.0, "high": 8.3, "system": "Hepatic"},
+
+    # Complete Blood Count (CBC)
+    {"name": "White Blood Cell (WBC)", "keys": ["white blood cell", "white blood count", "leukocyte count", "leukocyte", "wbc"], "unit": "K/uL", "low": 4.5, "high": 11.0, "system": "Hematology"},
+    {"name": "Hemoglobin (Hgb)", "keys": ["hemoglobin", "hgb", "hb"], "unit": "g/dL", "low": 12.0, "high": 17.5, "system": "Hematology"},
+    {"name": "Hematocrit (Hct)", "keys": ["hematocrit", "packed cell volume", "hct", "pcv"], "unit": "%", "low": 36.0, "high": 50.0, "system": "Hematology"},
+    {"name": "Platelets (PLT)", "keys": ["platelet count", "platelets", "platelet", "thrombocyte", "plt"], "unit": "K/uL", "low": 150.0, "high": 450.0, "system": "Hematology"},
+    {"name": "Red Blood Cell (RBC)", "keys": ["red blood cell", "red blood count", "erythrocyte", "rbc"], "unit": "M/uL", "low": 4.2, "high": 5.9, "system": "Hematology"},
+    {"name": "Mean Corpuscular Volume (MCV)", "keys": ["mean corpuscular volume", "mcv"], "unit": "fL", "low": 80.0, "high": 100.0, "system": "Hematology"},
+    {"name": "Neutrophils", "keys": ["neutrophils", "neutrophil", "polys", "segs"], "unit": "%", "low": 40.0, "high": 75.0, "system": "Hematology"},
+    {"name": "Lymphocytes", "keys": ["lymphocytes", "lymphocyte", "lymphs"], "unit": "%", "low": 20.0, "high": 45.0, "system": "Hematology"},
+    {"name": "Monocytes", "keys": ["monocytes", "monocyte", "monos"], "unit": "%", "low": 2.0, "high": 10.0, "system": "Hematology"},
+    {"name": "Eosinophils", "keys": ["eosinophils", "eosinophil", "eos"], "unit": "%", "low": 1.0, "high": 6.0, "system": "Hematology"},
+
+    # Renal & Metabolic
+    {"name": "Fasting Blood Glucose", "keys": ["fasting blood sugar", "fasting blood glucose", "blood sugar", "glucose", "fbg", "fbs"], "unit": "mg/dL", "low": 70.0, "high": 99.0, "system": "Metabolic"},
+    {"name": "Hemoglobin A1c (HbA1c)", "keys": ["hemoglobin a1c", "glycated hemoglobin", "glycohemoglobin", "hba1c", "a1c"], "unit": "%", "low": 4.0, "high": 5.6, "system": "Metabolic"},
+    {"name": "Serum Creatinine", "keys": ["serum creatinine", "creatinine", "creat", "cr"], "unit": "mg/dL", "low": 0.7, "high": 1.3, "system": "Renal"},
+    {"name": "Blood Urea Nitrogen (BUN)", "keys": ["blood urea nitrogen", "urea nitrogen", "blood urea", "bun"], "unit": "mg/dL", "low": 7.0, "high": 20.0, "system": "Renal"},
+    {"name": "Estimated GFR (eGFR)", "keys": ["estimated glomerular filtration rate", "glomerular filtration rate", "egfr", "gfr"], "unit": "mL/min", "low": 60.0, "high": 120.0, "system": "Renal"},
+    {"name": "Serum Uric Acid", "keys": ["serum uric acid", "uric acid", "urate"], "unit": "mg/dL", "low": 3.5, "high": 7.2, "system": "Metabolic"},
+
+    # Thyroid & Endocrine
+    {"name": "Thyroid Stimulating Hormone (TSH)", "keys": ["thyroid stimulating hormone", "thyrotropin", "tsh"], "unit": "uIU/mL", "low": 0.4, "high": 4.0, "system": "Endocrine"},
+    {"name": "Free Thyroxine (FT4)", "keys": ["free thyroxine", "free t4", "ft4"], "unit": "ng/dL", "low": 0.8, "high": 1.8, "system": "Endocrine"},
+    {"name": "Free Triiodothyronine (FT3)", "keys": ["free triiodothyronine", "free t3", "ft3"], "unit": "pg/mL", "low": 2.3, "high": 4.2, "system": "Endocrine"},
+    {"name": "Serum Cortisol", "keys": ["serum cortisol", "cortisol"], "unit": "mcg/dL", "low": 5.0, "high": 23.0, "system": "Endocrine"},
+
+    # Lipids & Cardiovascular
+    {"name": "Total Cholesterol", "keys": ["total cholesterol", "cholesterol", "chol"], "unit": "mg/dL", "low": 125.0, "high": 200.0, "system": "Cardiovascular"},
+    {"name": "Triglycerides", "keys": ["triglycerides", "triglyceride", "tg"], "unit": "mg/dL", "low": 0.0, "high": 150.0, "system": "Cardiovascular"},
+    {"name": "High-Density Lipoprotein (HDL)", "keys": ["high density lipoprotein", "hdl cholesterol", "hdl"], "unit": "mg/dL", "low": 40.0, "high": 100.0, "system": "Cardiovascular"},
+    {"name": "Low-Density Lipoprotein (LDL)", "keys": ["low density lipoprotein", "ldl cholesterol", "ldl"], "unit": "mg/dL", "low": 0.0, "high": 100.0, "system": "Cardiovascular"},
+
+    # Electrolytes
+    {"name": "Sodium (Na+)", "keys": ["serum sodium", "sodium", "na+"], "unit": "mEq/L", "low": 135.0, "high": 145.0, "system": "Electrolytes"},
+    {"name": "Potassium (K+)", "keys": ["serum potassium", "potassium", "k+"], "unit": "mEq/L", "low": 3.5, "high": 5.0, "system": "Electrolytes"},
+    {"name": "Chloride (Cl-)", "keys": ["serum chloride", "chloride", "cl-"], "unit": "mEq/L", "low": 96.0, "high": 106.0, "system": "Electrolytes"},
+    {"name": "Calcium (Ca2+)", "keys": ["serum calcium", "total calcium", "calcium", "ca2+"], "unit": "mg/dL", "low": 8.5, "high": 10.5, "system": "Electrolytes"},
+    {"name": "Magnesium (Mg2+)", "keys": ["serum magnesium", "magnesium", "mg2+"], "unit": "mg/dL", "low": 1.7, "high": 2.2, "system": "Electrolytes"},
+
+    # Cardiac & Inflammatory
+    {"name": "Cardiac Troponin I", "keys": ["cardiac troponin i", "troponin i", "ctni", "troponin"], "unit": "ng/mL", "low": 0.0, "high": 0.04, "system": "Cardiovascular"},
+    {"name": "Creatine Kinase-MB (CK-MB)", "keys": ["creatine kinase-mb", "ck-mb", "ckmb"], "unit": "ng/mL", "low": 0.0, "high": 5.0, "system": "Cardiovascular"},
+    {"name": "Brain Natriuretic Peptide (BNP)", "keys": ["brain natriuretic peptide", "pro-bnp", "nt-probnp", "bnp"], "unit": "pg/mL", "low": 0.0, "high": 100.0, "system": "Cardiovascular"},
+    {"name": "C-Reactive Protein (CRP)", "keys": ["c-reactive protein", "crp"], "unit": "mg/L", "low": 0.0, "high": 3.0, "system": "Inflammatory"},
+    {"name": "Erythrocyte Sedimentation Rate (ESR)", "keys": ["erythrocyte sedimentation rate", "sed rate", "esr"], "unit": "mm/hr", "low": 0.0, "high": 20.0, "system": "Inflammatory"}
 ]
 
 # Drug Classes for Drug-Drug and Allergy Interaction Screening

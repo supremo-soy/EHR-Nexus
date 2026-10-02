@@ -2,14 +2,23 @@ import React, { useState } from 'react';
 import Modal from '../ui/Modal';
 import { FileText, Download, Printer, Share2, CheckCircle2, AlertTriangle, FlaskConical, Sparkles, Eye, FileSpreadsheet } from 'lucide-react';
 import BiomarkerSparkline from './BiomarkerSparkline';
+import { FrontendAPI } from '../../services/api';
 
-export default function LabDetailsModal({ isOpen, onClose, lab }) {
+export default function LabDetailsModal({ isOpen, onClose, lab, onApprove }) {
   const [viewMode, setViewMode] = useState('sheet'); // 'sheet' or 'file'
 
   if (!lab) return null;
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownload = () => {
+    if (lab.fileUrl) {
+      FrontendAPI.downloadDocument(lab.fileUrl, lab.fileName || `${lab.patient}_${lab.test}`);
+    } else {
+      handlePrint();
+    }
   };
 
   const handleShare = async () => {
@@ -68,10 +77,10 @@ export default function LabDetailsModal({ isOpen, onClose, lab }) {
 
           {lab.fileUrl && viewMode === 'file' ? (
             <div className="w-full h-full min-h-[350px] flex items-center justify-center bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-              {lab.type === 'pdf' ? (
-                <iframe src={lab.fileUrl} className="w-full h-full border-0 min-h-[450px]" title="Report PDF Preview" />
+              {lab.type === 'pdf' || (lab.fileUrl || '').toLowerCase().endsWith('.pdf') ? (
+                <iframe src={FrontendAPI.getFileUrl(lab.fileUrl)} className="w-full h-full border-0 min-h-[450px]" title="Report PDF Preview" />
               ) : (
-                <img src={lab.fileUrl} className="max-w-full max-h-[450px] object-contain" alt="Report Image Preview" />
+                <img src={FrontendAPI.getFileUrl(lab.fileUrl)} className="max-w-full max-h-[450px] object-contain" alt="Report Image Preview" />
               )}
             </div>
           ) : (
@@ -193,25 +202,34 @@ export default function LabDetailsModal({ isOpen, onClose, lab }) {
           )}
 
           {/* Action Bar */}
-          <div className="flex items-center gap-3 mt-4">
+          <div className="flex items-center gap-2 mt-4 flex-wrap justify-center">
             <button 
-              title="Print Lab Report"
+              title="Print Lab Report Sheet"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
+              className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
             >
               <Printer size={15} /> Print
             </button>
+            {lab.fileUrl && (
+              <button 
+                title="View Original Uploaded Document in New Tab"
+                onClick={() => FrontendAPI.viewDocument(lab.fileUrl)}
+                className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
+              >
+                <Eye size={15} className="text-primary" /> View File
+              </button>
+            )}
             <button 
-              title="Download Lab Report"
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
+              title="Download Document"
+              onClick={handleDownload}
+              className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
             >
-              <Download size={15} /> Download
+              <Download size={15} className="text-emerald-600 dark:text-emerald-400" /> Download
             </button>
             <button 
               title="Share Report"
               onClick={handleShare}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
+              className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors text-xs font-bold"
             >
               <Share2 size={15} /> Share
             </button>
@@ -311,13 +329,36 @@ export default function LabDetailsModal({ isOpen, onClose, lab }) {
             </div>
           )}
 
-          {/* Action Button */}
-          <button 
-            onClick={onClose}
-            className="w-full mt-6 py-3 bg-slate-800 dark:bg-slate-700 text-white font-bold rounded-xl shadow-md hover:bg-slate-700 dark:hover:bg-slate-600 transition-colors"
-          >
-            Acknowledge & Close
-          </button>
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row gap-3 mt-6">
+            {onApprove && lab.approvalStatus !== 'Approved' ? (
+              <>
+                <button 
+                  type="button"
+                  onClick={() => onApprove(lab)}
+                  className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md hover:shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 text-sm"
+                >
+                  <CheckCircle2 size={18} />
+                  Approve & Release to Patient
+                </button>
+                <button 
+                  type="button"
+                  onClick={onClose}
+                  className="py-3 px-5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-sm"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button 
+                type="button"
+                onClick={onClose}
+                className="w-full py-3 bg-slate-800 dark:bg-slate-700 text-white font-bold rounded-xl shadow-md hover:bg-slate-700 dark:hover:bg-slate-600 transition-colors text-sm"
+              >
+                {lab.approvalStatus === 'Approved' ? 'Report Approved • Close' : 'Acknowledge & Close'}
+              </button>
+            )}
+          </div>
 
         </div>
       </div>
