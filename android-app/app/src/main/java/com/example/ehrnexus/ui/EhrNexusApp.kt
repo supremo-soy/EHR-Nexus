@@ -20,8 +20,11 @@ import com.example.ehrnexus.ui.screens.doctor.StaffManagementScreen
 import com.example.ehrnexus.ui.screens.login.LoginScreen
 import com.example.ehrnexus.ui.screens.patient.PatientAppointmentsScreen
 import com.example.ehrnexus.ui.screens.patient.PatientDashboardScreen
+import com.example.ehrnexus.ui.screens.patient.PatientDiagnosisScreen
 import com.example.ehrnexus.ui.screens.patient.PatientHistoryScreen
 import com.example.ehrnexus.ui.screens.patient.PatientMedicationsScreen
+import com.example.ehrnexus.ui.screens.patient.PatientOrdersScreen
+import com.example.ehrnexus.ui.screens.patient.PatientRecordsScreen
 import com.example.ehrnexus.ui.theme.EhrNexusTheme
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -119,12 +122,24 @@ fun EhrNexusApp() {
                 PatientAppointmentsScreen(onBack = { navController.popBackStack() })
             }
 
+            composable("patient_diagnosis") {
+                PatientDiagnosisScreen(onBack = { navController.popBackStack() })
+            }
+
             composable("patient_medications") {
                 PatientMedicationsScreen(onBack = { navController.popBackStack() })
             }
 
+            composable("patient_orders") {
+                PatientOrdersScreen(onBack = { navController.popBackStack() })
+            }
+
             composable("patient_history") {
                 PatientHistoryScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable("patient_records") {
+                PatientRecordsScreen(onBack = { navController.popBackStack() })
             }
 
             // 2. Doctor Dashboard

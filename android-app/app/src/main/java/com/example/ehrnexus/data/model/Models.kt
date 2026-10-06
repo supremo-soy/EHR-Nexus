@@ -138,6 +138,9 @@ data class Appointment(
     val patient: String? = null,
     val doctorId: String? = null,
     val doctorName: String? = null,
+    val doctor: String? = null,
+    val clinic: String? = null,
+    val specialty: String? = null,
     val date: Any? = null,
     val time: String? = null,
     val type: String? = null,
@@ -147,6 +150,9 @@ data class Appointment(
 ) {
     val displayPatientName: String
         get() = patientName ?: patient ?: "Unknown Patient"
+
+    val displayDoctorName: String
+        get() = doctorName ?: doctor ?: "Attending Physician"
 
     val displayDate: String
         get() = when (val d = date) {
@@ -183,6 +189,8 @@ data class CreateAppointmentRequest(
     val patientEmail: String? = null,
     val doctorId: String? = null,
     val doctor: String? = null,
+    val clinic: String? = null,
+    val specialty: String = "General Consultation",
     val date: String,
     val time: String,
     val type: String = "Online",
@@ -298,6 +306,7 @@ data class ClinicalOrder(
     val consultationId: String? = null,
     val type: String? = null,
     val details: String? = null,
+    val name: String? = null,
     val medications: List<OrderMedication>? = null,
     val priority: String? = "Routine",
     val status: String? = "pending",
@@ -305,7 +314,12 @@ data class ClinicalOrder(
     val doctorName: String? = null,
     val prescriptionId: String? = null,
     val pdfUrl: String? = null,
-    val signatureUrl: String? = null
+    val signatureUrl: String? = null,
+    val resultUrl: String? = null,
+    val resultFilename: String? = null,
+    val resultNotes: String? = null,
+    val resultUploadedAt: String? = null,
+    val resultUploadedBy: String? = null
 ) {
     val isPrescription: Boolean
         get() = type.equals("Prescription", ignoreCase = true)
@@ -562,5 +576,42 @@ data class SecretaryApiResponse<T>(
     val status: String? = null,
     val message: String? = null,
     val data: T? = null
+)
+
+// --- Document & Record Request Models ---
+data class RecordRequest(
+    val id: String? = null,
+    val patient: String? = null,
+    val patientId: String? = null,
+    val type: String? = null,
+    val reason: String? = null,
+    val date: String? = null,
+    val status: String? = "Pending Review",
+    val fileUrl: String? = null,
+    val fileName: String? = null,
+    val releasedAt: String? = null
+)
+
+data class CreateRecordRequest(
+    val patient: String,
+    val patientId: String,
+    val type: String,
+    val reason: String,
+    val date: String,
+    val status: String = "Pending Review"
+)
+
+// --- Doctor Selection Models ---
+data class DoctorItem(
+    val id: String,
+    val name: String,
+    val email: String? = null,
+    val clinic: String? = null,
+    val affiliations: List<DoctorAffiliation>? = emptyList()
+)
+
+data class DoctorsResponse(
+    val status: String? = null,
+    val data: List<DoctorItem> = emptyList()
 )
 

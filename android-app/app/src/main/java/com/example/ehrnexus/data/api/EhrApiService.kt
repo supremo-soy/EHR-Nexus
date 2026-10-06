@@ -113,6 +113,24 @@ interface EhrApiService {
     suspend fun createSecretary(
         @Body request: CreateSecretaryRequest
     ): Response<SecretaryApiResponse<Secretary>>
+
+    // --- Document & Medical Certificate Requests ---
+    @GET("requests/")
+    suspend fun getRequests(): Response<List<RecordRequest>>
+
+    @POST("requests/")
+    suspend fun createRequest(@Body request: CreateRecordRequest): Response<GenericResponse>
+
+    // --- Doctors for patient selection ---
+    @GET("doctors/")
+    suspend fun getDoctors(): Response<DoctorsResponse>
+
+    // --- File Upload ---
+    @Multipart
+    @POST("upload/")
+    suspend fun uploadFile(
+        @Part file: okhttp3.MultipartBody.Part
+    ): Response<Map<String, Any?>>
 }
 
 // Separate interface for Google Identity Toolkit (Firebase Auth via REST)

@@ -22,10 +22,13 @@ import com.example.ehrnexus.ui.theme.*
 private data class PatientNavItem(val route: String, val label: String, val icon: ImageVector)
 
 private val patientNavItems = listOf(
-    PatientNavItem("patient_dashboard", "Overview", Icons.Default.Dashboard),
+    PatientNavItem("patient_dashboard", "Dashboard", Icons.Default.Dashboard),
     PatientNavItem("patient_appointments", "Appointments", Icons.Default.CalendarToday),
+    PatientNavItem("patient_diagnosis", "Clinical Diagnosis", Icons.Default.Favorite),
     PatientNavItem("patient_medications", "Medications", Icons.Default.Medication),
-    PatientNavItem("patient_history", "Visit History", Icons.Default.History)
+    PatientNavItem("patient_orders", "Doctor's Orders", Icons.Default.Assignment),
+    PatientNavItem("patient_history", "Visit History", Icons.Default.History),
+    PatientNavItem("patient_records", "Records & Certificates", Icons.Default.Description)
 )
 
 @Composable
