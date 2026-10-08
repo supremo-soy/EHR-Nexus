@@ -1,55 +1,69 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
 import WorkspaceLayout from './layouts/WorkspaceLayout';
 import Login from './pages/Login';
-import DoctorDashboard from './pages/DoctorDashboard';
-import PatientRecord from './pages/PatientRecord';
-import Consultation from './pages/Consultation';
-import Laboratory from './pages/Laboratory';
-import Appointments from './pages/Appointments';
-import Orders from './pages/Orders';
-import StaffManagement from './pages/doctor/StaffManagement';
-// Workspace Pages
-import WorkspaceOverview from './pages/workspace/WorkspaceOverview';
-import WorkspaceConsultation from './pages/workspace/WorkspaceConsultation';
-import DiagnosticEngine from './pages/workspace/DiagnosticEngine';
-import WorkspaceAssessment from './pages/workspace/WorkspaceAssessment';
-import WorkspaceOrders from './pages/workspace/WorkspaceOrders';
-import WorkspaceFollowUp from './pages/workspace/WorkspaceFollowUp';
 
-// Patient Module
+// Main Doctor Dashboard Pages (Lazy Loaded)
+const DoctorDashboard = lazy(() => import('./pages/DoctorDashboard'));
+const PatientRecord = lazy(() => import('./pages/PatientRecord'));
+const Consultation = lazy(() => import('./pages/Consultation'));
+const Laboratory = lazy(() => import('./pages/Laboratory'));
+const Appointments = lazy(() => import('./pages/Appointments'));
+const Orders = lazy(() => import('./pages/Orders'));
+const StaffManagement = lazy(() => import('./pages/doctor/StaffManagement'));
+
+// Workspace Pages (Lazy Loaded)
+const WorkspaceOverview = lazy(() => import('./pages/workspace/WorkspaceOverview'));
+const WorkspaceConsultation = lazy(() => import('./pages/workspace/WorkspaceConsultation'));
+const DiagnosticEngine = lazy(() => import('./pages/workspace/DiagnosticEngine'));
+const WorkspaceAssessment = lazy(() => import('./pages/workspace/WorkspaceAssessment'));
+const WorkspaceOrders = lazy(() => import('./pages/workspace/WorkspaceOrders'));
+const WorkspaceFollowUp = lazy(() => import('./pages/workspace/WorkspaceFollowUp'));
+
+// Patient Module (Lazy Loaded)
 import PatientLayout from './layouts/PatientLayout';
-import PatientDashboard from './pages/patient/PatientDashboard';
-import PatientAppointments from './pages/patient/PatientAppointments';
-import PatientRecords from './pages/patient/PatientRecords';
-import PatientDiagnosis from './pages/patient/PatientDiagnosis';
-import PatientOrders from './pages/patient/PatientOrders';
-import PatientHistory from './pages/patient/PatientHistory';
-import PatientMedications from './pages/patient/PatientMedications';
+const PatientDashboard = lazy(() => import('./pages/patient/PatientDashboard'));
+const PatientAppointments = lazy(() => import('./pages/patient/PatientAppointments'));
+const PatientRecords = lazy(() => import('./pages/patient/PatientRecords'));
+const PatientDiagnosis = lazy(() => import('./pages/patient/PatientDiagnosis'));
+const PatientOrders = lazy(() => import('./pages/patient/PatientOrders'));
+const PatientHistory = lazy(() => import('./pages/patient/PatientHistory'));
+const PatientMedications = lazy(() => import('./pages/patient/PatientMedications'));
 
-// Secretary Module
+// Secretary Module (Lazy Loaded)
 import SecretaryLayout from './layouts/SecretaryLayout';
-import SecretaryDashboard from './pages/secretary/SecretaryDashboard';
-import SecretaryAppointments from './pages/secretary/SecretaryAppointments';
-import SecretaryRequests from './pages/secretary/SecretaryRequests';
-import SecretaryPatients from './pages/secretary/SecretaryPatients';
+const SecretaryDashboard = lazy(() => import('./pages/secretary/SecretaryDashboard'));
+const SecretaryAppointments = lazy(() => import('./pages/secretary/SecretaryAppointments'));
+const SecretaryRequests = lazy(() => import('./pages/secretary/SecretaryRequests'));
+const SecretaryPatients = lazy(() => import('./pages/secretary/SecretaryPatients'));
 
+// Admin Module (Lazy Loaded)
 import AdminLayout from './layouts/AdminLayout';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import UserManagement from './pages/admin/UserManagement';
-import AuditLogs from './pages/admin/AuditLogs';
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
+const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
 
 import { ToastProvider } from './components/ui/ToastProvider';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+
+const PageLoader = () => (
+  <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-900">
+    <div className="flex flex-col items-center gap-3">
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Loading module...</span>
+    </div>
+  </div>
+);
 
 function App() {
   return (
     <AuthProvider>
       <ToastProvider>
         <Router>
-          <Routes>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
             {/* Public Routes */}
             <Route path="/" element={<Login />} />
 
@@ -122,6 +136,7 @@ function App() {
             <Route path="settings" element={<div className="p-8 text-slate-500">System Settings Module Coming Soon</div>} />
           </Route>
         </Routes>
+      </Suspense>
       </Router>
     </ToastProvider>
     </AuthProvider>

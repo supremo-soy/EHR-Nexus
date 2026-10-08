@@ -85,7 +85,16 @@ export const AuthProvider = ({ children }) => {
       }
     };
 
-    const resetTimer = () => {
+    let lastActivityTime = Date.now();
+
+    const resetTimer = (force = false) => {
+      const now = Date.now();
+      // Throttle rapid mousemove/keydown events to at most once per 2000ms unless forced
+      if (!force && now - lastActivityTime < 2000) {
+        return;
+      }
+      lastActivityTime = now;
+
       setSessionExpiring(false);
       setCountdown(60);
       if (countdownIntervalId) clearInterval(countdownIntervalId);
@@ -96,24 +105,25 @@ export const AuthProvider = ({ children }) => {
       logoutTimeoutId = setTimeout(handleLogout, LOGOUT_TIME);
     };
 
-    window.addEventListener('mousemove', resetTimer);
-    window.addEventListener('keydown', resetTimer);
+    const handleActivity = () => resetTimer(false);
+    window.addEventListener('mousemove', handleActivity, { passive: true });
+    window.addEventListener('keydown', handleActivity, { passive: true });
     
-    resetTimer();
+    resetTimer(true);
 
     return () => {
       if (countdownIntervalId) clearInterval(countdownIntervalId);
       if (warningTimeoutId) clearTimeout(warningTimeoutId);
       if (logoutTimeoutId) clearTimeout(logoutTimeoutId);
-      window.removeEventListener('mousemove', resetTimer);
-      window.removeEventListener('keydown', resetTimer);
+      window.removeEventListener('mousemove', handleActivity);
+      window.removeEventListener('keydown', handleActivity);
     };
   }, []);
 
   const extendSession = () => {
     setSessionExpiring(false);
     setCountdown(60);
-    window.dispatchEvent(new MouseEvent('mousemove'));
+    window.dispatchEvent(new Event('mousemove'));
   };
 
   const value = {

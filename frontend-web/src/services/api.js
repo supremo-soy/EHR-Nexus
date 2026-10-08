@@ -3,8 +3,14 @@ import { auth } from '../lib/firebase';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
 const getAuthHeaders = async () => {
-  if (!auth.currentUser) {
-    await new Promise(resolve => setTimeout(resolve, 500));
+  if (auth?.authStateReady) {
+    try {
+      await auth.authStateReady();
+    } catch {
+      // Fallback if authStateReady rejects
+    }
+  } else if (!auth.currentUser) {
+    await new Promise(resolve => setTimeout(resolve, 300));
   }
   if (!auth.currentUser) return {};
   const token = await auth.currentUser.getIdToken();

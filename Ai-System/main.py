@@ -4,9 +4,11 @@ Built with FastAPI for asynchronous, high-concurrency clinical decision support.
 """
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+import os
 import time
+from fastapi import FastAPI, HTTPException, Security, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import APIKeyHeader
 
 from schemas import (
     CorrelateRequest,
@@ -33,6 +35,21 @@ from services import (
 
 START_TIME = time.time()
 
+# Internal service communication security
+API_KEY_NAME = "X-Internal-Secret"
+api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
+INTERNAL_SECRET = os.getenv("INTERNAL_AI_SECRET", "")
+
+def verify_internal_access(api_key: str = Security(api_key_header)):
+    """Verifies internal service secret if configured."""
+    if INTERNAL_SECRET:
+        if not api_key or api_key != INTERNAL_SECRET:
+            raise HTTPException(
+                status_code=401,
+                detail="Unauthorized: Missing or invalid X-Internal-Secret header"
+            )
+    return True
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Eagerly load pre-trained clinical ML models on startup
@@ -52,10 +69,16 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for local testing and microservice gateway communication
+# Enable CORS with explicit origins to comply with CORS specs when credentials are true
+allowed_origins_raw = os.getenv(
+    "ALLOWED_ORIGINS", 
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5000,http://127.0.0.1:5000"
+)
+allowed_origins = [o.strip() for o in allowed_origins_raw.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -91,7 +114,7 @@ def health_check():
         "rf_model_active": loader.rf_model is not None
     }
 
-@app.post("/api/v1/ai/correlate")
+@app.post("/api/v1/ai/correlate", dependencies=[Depends(verify_internal_access)])
 def api_correlate(req: CorrelateRequest):
     try:
         correlations = correlate_diagnostics(
@@ -107,7 +130,7 @@ def api_correlate(req: CorrelateRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Diagnostic correlation failed: {str(e)}")
 
-@app.post("/api/v1/ai/medication-check")
+@app.post("/api/v1/ai/medication-check", dependencies=[Depends(verify_internal_access)])
 def api_medication_check(req: MedicationCheckRequest):
     try:
         conflicts = monitor_medications(
@@ -123,7 +146,7 @@ def api_medication_check(req: MedicationCheckRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Medication check failed: {str(e)}")
 
-@app.post("/api/v1/ai/alerts")
+@app.post("/api/v1/ai/alerts", dependencies=[Depends(verify_internal_access)])
 def api_alerts(req: AlertsRequest):
     try:
         alerts = generate_clinical_alerts(req.patient_data)
@@ -134,7 +157,7 @@ def api_alerts(req: AlertsRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Alert generation failed: {str(e)}")
 
-@app.post("/api/v1/ai/suggest")
+@app.post("/api/v1/ai/suggest", dependencies=[Depends(verify_internal_access)])
 def api_suggest(req: SuggestRequest):
     try:
         suggestion_html = generate_suggestion(
@@ -150,7 +173,7 @@ def api_suggest(req: SuggestRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Suggestion generation failed: {str(e)}")
 
-@app.post("/api/v1/ai/parse-lab-document")
+@app.post("/api/v1/ai/parse-lab-document", dependencies=[Depends(verify_internal_access)])
 def api_parse_lab(req: LabDocumentRequest):
     try:
         result = parse_and_extract_lab_document(req.text_content)
@@ -161,21 +184,21 @@ def api_parse_lab(req: LabDocumentRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lab document parsing failed: {str(e)}")
 
-@app.post("/api/v1/ai/calculate/news2")
+@app.post("/api/v1/ai/calculate/news2", dependencies=[Depends(verify_internal_access)])
 def api_news2(req: News2Request):
     try:
         return calculate_news2_score(req.vitals)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"NEWS2 calculation failed: {str(e)}")
 
-@app.post("/api/v1/ai/calculate/qsofa")
+@app.post("/api/v1/ai/calculate/qsofa", dependencies=[Depends(verify_internal_access)])
 def api_qsofa(req: QsofaRequest):
     try:
         return calculate_qsofa_score(req.vitals, req.mental_status)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"qSOFA calculation failed: {str(e)}")
 
-@app.post("/api/v1/ai/calculate/ascvd")
+@app.post("/api/v1/ai/calculate/ascvd", dependencies=[Depends(verify_internal_access)])
 def api_ascvd(req: AscvdRequest):
     try:
         risk_pct, category = calculate_ascvd_risk(

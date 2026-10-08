@@ -20,6 +20,8 @@ def patient_view_hook():
         if not patient_id:
             return jsonify({"cards": []}), 200
             
+        from services.ai.safety import normalize_medication_name
+
         # Fetch active medications for the patient
         # Since orders or consultations have medications, let's query the 'orders' collection
         orders_ref = db.collection('orders').where('patientId', '==', patient_id).stream()
@@ -27,7 +29,9 @@ def patient_view_hook():
         for doc in orders_ref:
             odata = doc.to_dict()
             if odata.get('type') == 'Medication' and odata.get('status') == 'active':
-                active_meds.append(odata.get('details', '').lower())
+                raw_med = odata.get('details', '')
+                if raw_med:
+                    active_meds.append(normalize_medication_name(raw_med))
                 
         # Fetch active patient conditions (problems list)
         patient_doc = db.collection('patients').document(patient_id).get()
@@ -35,8 +39,17 @@ def patient_view_hook():
         allergies = []
         if patient_doc.exists:
             pdata = patient_doc.to_dict()
-            problems = [p.strip().lower() for p in pdata.get('problems', '').split(',') if p.strip()]
-            allergies = [a.strip().lower() for a in pdata.get('allergies', []) if a.strip()]
+            raw_problems = pdata.get('problems', [])
+            if isinstance(raw_problems, str):
+                problems = [p.strip().lower() for p in raw_problems.split(',') if p.strip()]
+            elif isinstance(raw_problems, list):
+                problems = [str(p).strip().lower() for p in raw_problems if str(p).strip()]
+
+            raw_allergies = pdata.get('allergies', [])
+            if isinstance(raw_allergies, str):
+                allergies = [a.strip().lower() for a in raw_allergies.split(',') if a.strip()]
+            elif isinstance(raw_allergies, list):
+                allergies = [str(a).strip().lower() for a in raw_allergies if str(a).strip()]
 
         cards = []
         
@@ -78,7 +91,10 @@ def patient_view_hook():
         # If patient age is >= 65 and has no documented pneumococcal vaccine
         age = 30
         if patient_doc.exists:
-            age = int(patient_doc.to_dict().get('age', 30))
+            try:
+                age = int(patient_doc.to_dict().get('age', 30))
+            except (ValueError, TypeError):
+                age = 30
         if age >= 65:
             cards.append({
                 "summary": "Preventive Care: Pneumococcal Vaccination Recommended",

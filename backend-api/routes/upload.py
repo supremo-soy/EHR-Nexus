@@ -11,6 +11,25 @@ ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf', 'doc', 'docx'}
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+def validate_file_content(file_storage, ext):
+    """Inspect file header magic bytes to verify content matches extension."""
+    try:
+        header = file_storage.read(16)
+        file_storage.seek(0)
+        if ext == 'pdf':
+            return header.startswith(b'%PDF')
+        elif ext == 'png':
+            return header.startswith(b'\x89PNG\r\n\x1a\n')
+        elif ext in ('jpg', 'jpeg'):
+            return header.startswith(b'\xff\xd8\xff')
+        elif ext == 'docx':
+            return header.startswith(b'PK\x03\x04')
+        elif ext == 'doc':
+            return header.startswith(b'\xd0\xcf\x11\xe0') or header.startswith(b'PK\x03\x04')
+        return True
+    except Exception:
+        return False
+
 @upload_bp.route('/', methods=['POST'])
 @requires_auth
 def upload_file():
@@ -23,7 +42,8 @@ def upload_file():
         if file.filename == '':
             return jsonify({"status": "error", "message": "No selected file"}), 400
             
-        if file and allowed_file(file.filename):
+        ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
+        if file and allowed_file(file.filename) and validate_file_content(file, ext):
             filename = secure_filename(file.filename)
             unique_filename = f"{int(time.time())}_{filename}"
             
@@ -41,7 +61,7 @@ def upload_file():
                 "url": f"/api/v1/upload/{unique_filename}"
             }), 201
             
-        return jsonify({"status": "error", "message": "File type not allowed"}), 400
+        return jsonify({"status": "error", "message": "File type not allowed or invalid file format"}), 400
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 

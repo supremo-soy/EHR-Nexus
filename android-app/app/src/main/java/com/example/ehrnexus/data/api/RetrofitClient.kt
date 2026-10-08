@@ -64,7 +64,7 @@ class RetrofitClient private constructor(context: Context) {
     }
 
     companion object {
-        const val FIREBASE_API_KEY = "AIzaSyBNYSutOF5N7-Zg3lKI6jjkbbYkT1EKg8o"
+        const val FIREBASE_API_KEY = "AIzaSyAhNGEpgE7GL5hX5LdKpTlHh4oX4y4ERXA"
 
         @Volatile
         private var instance: RetrofitClient? = null

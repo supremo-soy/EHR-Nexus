@@ -93,6 +93,7 @@ CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
 UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = int(os.getenv('MAX_CONTENT_LENGTH', 16 * 1024 * 1024))  # 16 MB max upload limit
 
 # Register blueprints
 app.register_blueprint(patients_bp, url_prefix='/api/v1/patients')

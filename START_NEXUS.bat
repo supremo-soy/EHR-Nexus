@@ -21,11 +21,11 @@ start "EHR Nexus Frontend" cmd /k "cd /d ""%~dp0frontend-web"" && npm run dev"
 
 :: 2. Start the Flask Backend API
 echo [2/3] Launching Backend API (http://localhost:5000)...
-start "EHR Nexus Backend" cmd /k "cd /d ""%~dp0backend-api"" && if exist .\venv\Scripts\activate.bat (call .\venv\Scripts\activate.bat) && python app.py"
+start "EHR Nexus Backend" cmd /k "cd /d ""%~dp0backend-api"" && if exist .\venv\Scripts\python.exe (.\venv\Scripts\python.exe app.py) else (python app.py)"
 
 :: 3. Start the Dedicated AI Microservice
 echo [3/3] Launching AI Microservice (http://localhost:5001)...
-start "EHR Nexus AI Service" cmd /k "cd /d ""%~dp0Ai-System"" && python start_ai_service.py"
+start "EHR Nexus AI Service" cmd /k "cd /d ""%~dp0Ai-System"" && if exist ""%~dp0backend-api\venv\Scripts\python.exe"" (""%~dp0backend-api\venv\Scripts\python.exe"" start_ai_service.py) else (python start_ai_service.py)"
 
 echo.
 echo ===================================================

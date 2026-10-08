@@ -126,9 +126,12 @@ def create_patient():
             "updated_at": firestore.SERVER_TIMESTAMP
         }
         
-        # If an explicit ID is provided, use it, else let Firestore auto-generate
+        # If an explicit ID is provided, check for existing document to prevent silent overwrite
         patient_id = data.get('id')
         if patient_id:
+            existing_doc = db.collection('patients').document(patient_id).get()
+            if existing_doc.exists:
+                return jsonify({"status": "error", "message": f"Patient with ID '{patient_id}' already exists."}), 409
             db.collection('patients').document(patient_id).set(new_patient)
             new_patient['id'] = patient_id
         else:

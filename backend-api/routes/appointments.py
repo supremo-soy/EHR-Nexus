@@ -76,13 +76,15 @@ def create_appointment():
             elif len(req_time) > 0 and req_time[1] == ':':
                 time_variants.append('0' + req_time)
 
-            existing = db.collection('appointments') \
+            active_statuses = ['pending', 'confirmed', 'approved']
+            existing_docs = db.collection('appointments') \
                 .where('doctorId', '==', doctor_id) \
                 .where('date', '==', data['date']) \
-                .where('time', 'in', time_variants) \
-                .where('status', 'in', ['pending', 'confirmed', 'approved']) \
-                .limit(1).get()
-            if len(existing) > 0:
+                .where('status', 'in', active_statuses) \
+                .stream()
+
+            collision = any(doc.to_dict().get('time') in time_variants for doc in existing_docs)
+            if collision:
                 return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
             
         new_appointment = {
