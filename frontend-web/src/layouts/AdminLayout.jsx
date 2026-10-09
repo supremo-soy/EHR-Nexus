@@ -1,34 +1,25 @@
+import RequestState from '../components/ui/RequestState';
+import MobileNavigation from '../components/ui/MobileNavigation';
+import BrandLogo from '../components/ui/BrandLogo';
 import React, { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Settings, 
-  LogOut, 
-  ShieldCheck, 
-  Server, 
-  ShieldAlert,
-  Moon,
-  Sun,
-  Bell,
-  X
-} from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, ShieldCheck, Server, ShieldAlert, Moon, Sun, Bell, X } from 'lucide-react';
 
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/admin/users', label: 'User Management', icon: Users },
+  { path: '/admin/feedback', label: 'AI Feedback Review', icon: ShieldCheck },
   { path: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
-  { path: '/admin/settings', label: 'System Settings', icon: Settings },
 ];
 
 export default function AdminLayout() {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const { currentUser, logout } = useAuth();
-  const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
+  const { error: notificationError, refresh: refreshNotifications, notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
   // Dark mode state
@@ -51,7 +42,7 @@ export default function AdminLayout() {
   };
 
   React.useEffect(() => {
-    const isDark = localStorage.getItem('theme') === 'dark' || 
+    const isDark = localStorage.getItem('theme') === 'dark' ||
                    (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
       document.documentElement.classList.add('dark');
@@ -61,7 +52,7 @@ export default function AdminLayout() {
       setIsDarkMode(false);
     }
   }, []);
-  
+
   const handleLogout = () => {
     logout().then(() => {
       navigate('/');
@@ -74,14 +65,12 @@ export default function AdminLayout() {
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-      <aside className="w-64 bg-slate-900 border-r border-slate-850 flex flex-col shadow-xl z-10 text-white">
-        <div className="p-6 flex items-center gap-2 border-b border-slate-800">
-          <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold shadow-sm">
-            <ShieldCheck size={20} />
-          </div>
-          <span className="text-xl font-bold tracking-tight">System <span className="text-blue-400">Admin</span></span>
+      <aside className="hidden lg:flex shrink-0 w-64 bg-slate-900 border-r border-slate-850 flex flex-col shadow-xl z-10 text-white">
+        <div className="p-5 border-b border-slate-800">
+          <BrandLogo className="w-full" />
+          <p className="mt-3 text-xs font-semibold text-slate-300">System administration</p>
         </div>
-        
+
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
           {navItems.map((item) => (
             <NavLink
@@ -90,8 +79,8 @@ export default function AdminLayout() {
               end={item.path === '/admin'}
               className={({ isActive }) => `
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
-                ${isActive 
-                  ? 'bg-blue-600 text-white shadow-md' 
+                ${isActive
+                  ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-400 hover:bg-slate-800 hover:text-white'}
               `}
             >
@@ -100,7 +89,7 @@ export default function AdminLayout() {
             </NavLink>
           ))}
         </nav>
-        
+
         <div className="p-4 border-t border-slate-800">
           <div className="mb-4 px-4 py-2 bg-slate-800 rounded-lg flex items-center gap-3">
              <Server size={16} className="text-emerald-400" />
@@ -109,7 +98,7 @@ export default function AdminLayout() {
                <div className="text-emerald-400">Online & Stable</div>
              </div>
           </div>
-          <button 
+          <button
             onClick={handleLogout}
             className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-400/10 w-full rounded-xl transition-colors font-medium mt-1"
           >
@@ -119,23 +108,24 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-8 z-10 shadow-sm">
+      <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
+        <MobileNavigation items={navItems} onLogout={handleLogout} />
+        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-3 sm:px-6 z-10 shadow-sm">
           <div className="text-lg font-bold text-slate-800 dark:text-slate-100">IT Administration Portal</div>
-          
+
           <div className="flex items-center gap-6">
-            <button 
+            <button
               onClick={toggleDarkMode}
               className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-750"
-              title="Toggle theme"
+              aria-label="Toggle theme" title="Toggle theme"
             >
               {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
             </button>
-            
-            <button 
+
+            <button
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
               className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-750 relative"
-              title="Notifications"
+              aria-label="Notifications" title="Notifications"
             >
               <Bell size={24} />
               {unreadCount > 0 && (
@@ -157,22 +147,22 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8 relative">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
           <Outlet />
-          
+
           {/* Notifications Dropdown */}
           {isNotificationsOpen && (
-            <div className="absolute top-4 right-8 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700/60 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
+            <div className="absolute top-4 right-2 sm:right-8 w-[min(20rem,calc(100vw-1rem))] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700/60 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
               <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
                 <h3 className="font-bold text-slate-800 dark:text-slate-100">System Notifications</h3>
-                <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={16}/></button>
+                <button aria-label="Close notifications" onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={16}/></button>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-96 overflow-y-auto">
-                {notifications.length > 0 ? (
+                {notificationError ? <RequestState error={notificationError} onRetry={refreshNotifications} /> : notifications.length > 0 ? (
                   notifications.map((n) => (
-                    <div 
-                      key={n.id} 
-                      onClick={() => markAsRead(n.id)}
+                    <div
+                      key={n.id}
+                      role="button" tabIndex={0} onKeyDown={event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); markAsRead(n.id); } }} onClick={() => markAsRead(n.id)}
                       className={`p-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors cursor-pointer border-l-4 ${
                         n.read ? 'border-l-transparent opacity-60' : 'border-l-blue-500 font-semibold'
                       }`}

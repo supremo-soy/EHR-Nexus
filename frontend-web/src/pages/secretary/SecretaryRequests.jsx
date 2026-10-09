@@ -1,20 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-import { FileCheck, Search, FileText, CheckCircle, Clock, UploadCloud, X, File, Loader2, Download, Eye, ExternalLink } from 'lucide-react';
+import { Search, FileText, CheckCircle, Clock, UploadCloud, X, File, Loader2, Download, Eye } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 
 export default function SecretaryRequests() {
   const { addToast } = useToast();
 
   const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchRequests();
-  }, []);
-
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
       const data = await FrontendAPI.getRequests();
@@ -25,7 +21,11 @@ export default function SecretaryRequests() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [addToast]);
+  useEffect(() => {
+    fetchRequests();
+  }, [fetchRequests]);
+
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeRequest, setActiveRequest] = useState(null);

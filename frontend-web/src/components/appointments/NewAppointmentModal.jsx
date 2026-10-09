@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
@@ -70,7 +70,7 @@ export default function NewAppointmentModal({ isOpen, onClose, onAppointmentCrea
         onAppointmentCreated(result.appointment || result);
       }
       onClose();
-    } catch (error) {
+    } catch {
       addToast('Failed to create appointment.', 'error');
     } finally {
       setLoading(false);

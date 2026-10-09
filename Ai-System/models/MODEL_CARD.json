@@ -1,0 +1,22 @@
+{
+  "cardVersion": 1,
+  "engineVersion": "3.0.0",
+  "status": "not-approved",
+  "intendedUse": "Clinician-reviewed research ranking of documented findings",
+  "prohibitedClaims": ["Calibrated patient diagnosis probability", "Validated prescribing safety", "Automated treatment selection"],
+  "datasetProvenance": "Unverified; local CSV and derived keyword rules do not establish independent clinical evidence",
+  "independentEvaluation": null,
+  "calibration": "Not established",
+  "subgroupPerformance": "Not established",
+  "localPopulationValidation": "Not established",
+  "clinicalReviewer": null,
+  "releaseCriteria": [
+    "Verified dataset provenance, target population and reviewed outcomes",
+    "Independent patient, site and time separation from all training/tuning data",
+    "Evaluation of the complete versioned hybrid pipeline, including missing-input abstention",
+    "Reviewed per-condition and subgroup precision, recall, false-positive/negative harms and coverage",
+    "Independent calibration evaluation before any probability claim",
+    "Clinical approval of intended use, monitoring and rollback",
+    "Exact scikit-learn runtime, model/schema compatibility and SHA256-pinned artifacts"
+  ]
+}

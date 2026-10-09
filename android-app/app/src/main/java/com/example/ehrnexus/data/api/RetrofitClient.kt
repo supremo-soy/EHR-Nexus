@@ -4,7 +4,7 @@ import android.content.Context
 import com.example.ehrnexus.data.local.SessionManager
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
+import okhttp3.Authenticator
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
@@ -13,9 +13,45 @@ class RetrofitClient private constructor(context: Context) {
 
     private val sessionManager = SessionManager(context)
 
-    // Logging interceptor for debugging requests in Logcat
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+    private val refreshLock = Any()
+
+    private val tokenService: FirebaseTokenService by lazy {
+        Retrofit.Builder().baseUrl("https://securetoken.googleapis.com/")
+            .client(OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+                .connectTimeout(30, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build())
+            .addConverterFactory(GsonConverterFactory.create()).build()
+            .create(FirebaseTokenService::class.java)
+    }
+
+    // Retry once; the refresh client has no authenticator or sensitive logging.
+    private val authenticator = Authenticator { _, response ->
+        if (response.priorResponse != null) {
+            sessionManager.clearSession()
+            null
+        } else synchronized(refreshLock) {
+            val currentToken = sessionManager.getAuthToken()
+            if (currentToken == null) return@synchronized null
+            if (response.request.header("Authorization") != "Bearer $currentToken") {
+                return@synchronized response.request.newBuilder().header("Authorization", "Bearer $currentToken").build()
+            }
+            val refreshToken = sessionManager.getRefreshToken() ?: run {
+                sessionManager.clearSession()
+                return@synchronized null
+            }
+            try {
+                val refreshed = tokenService.refresh(FIREBASE_API_KEY, refreshToken = refreshToken).execute()
+                val tokens = refreshed.body()
+                if (refreshed.isSuccessful && tokens != null) {
+                    // Do not recreate a session that was signed out while refreshing.
+                    if (sessionManager.getRefreshToken() != refreshToken) return@synchronized null
+                    sessionManager.saveAuthSession(tokens.id_token, tokens.refresh_token)
+                    response.request.newBuilder().header("Authorization", "Bearer ${tokens.id_token}").build()
+                } else {
+                    if (refreshed.code() in 400..499) sessionManager.clearSession()
+                    null
+                }
+            } catch (_: Exception) { null }
+        }
     }
 
     // Auth interceptor to inject "Authorization: Bearer <token>"
@@ -33,7 +69,9 @@ class RetrofitClient private constructor(context: Context) {
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
-        .addInterceptor(loggingInterceptor)
+        .authenticator(authenticator)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
@@ -52,7 +90,10 @@ class RetrofitClient private constructor(context: Context) {
     // Google Identity Toolkit for Firebase Auth
     val firebaseAuthService: FirebaseAuthService by lazy {
         val authClient = OkHttpClient.Builder()
-            .addInterceptor(loggingInterceptor)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .build()
 
         Retrofit.Builder()

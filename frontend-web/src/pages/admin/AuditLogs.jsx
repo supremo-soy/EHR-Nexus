@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { FrontendAPI } from '../../services/api';
-import { ShieldAlert, Search, Filter, Download, ArrowUpDown, Calendar } from 'lucide-react';
+import { ShieldAlert, Search, Filter, Download } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 
 export default function AuditLogs() {
@@ -11,15 +11,18 @@ export default function AuditLogs() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const actions = [
-    'All', 'LOGIN', 'LOGOUT', 'READ_PATIENTS', 'CREATE_PATIENT', 'UPDATE_PATIENT', 
-    'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT', 'CREATE_LAB_RESULT', 
-    'READ_LAB_RESULTS', 'READ_AUDIT_LOGS'
+    'All', 'READ_ALL_PATIENTS', 'READ_PATIENT', 'POST:patients.create_patient', 'PUT:patients.update_patient',
+    'POST:appointments.create_appointment', 'PUT:appointments.update_appointment', 'FINALIZE_CONSULTATION',
+    'RECONCILE_MEDICATION', 'AI_FEEDBACK_REVIEWED', 'REVIEWED_MIGRATION', 'DIRECTORY_ACTIVATED'
   ];
 
-  const fetchLogs = async () => {
+
+  const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const filters = { limit: 100 };
+      const filters = {
+        limit: 100
+      };
       if (filterAction !== 'All') filters.action = filterAction;
       const res = await FrontendAPI.adminGetAuditLogs(filters);
       setLogs(res);
@@ -29,14 +32,13 @@ export default function AuditLogs() {
     } finally {
       setLoading(false);
     }
-  };
-
+  }, [filterAction, addToast]);
   useEffect(() => {
     fetchLogs();
-  }, [filterAction]);
+  }, [filterAction, fetchLogs]);
 
   const filteredLogs = logs.filter(log => {
-    const userMatch = (log.userEmail || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const userMatch = (log.userId || log.actorId || '').toLowerCase().includes(searchQuery.toLowerCase());
     const actionMatch = (log.action || '').toLowerCase().includes(searchQuery.toLowerCase());
     const detailsRaw = typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '');
     const detailsMatch = detailsRaw.toLowerCase().includes(searchQuery.toLowerCase());
@@ -48,26 +50,26 @@ export default function AuditLogs() {
       addToast('No logs to export.', 'info');
       return;
     }
-    const headers = ['Timestamp', 'User Email', 'Role', 'Action', 'Resource', 'Details'];
+    const headers = ['Timestamp', 'Actor ID', 'Role', 'Action', 'Resource', 'Details'];
     const rows = filteredLogs.map(l => [
       l.timestamp || '',
-      l.userEmail || '',
+      l.userId || l.actorId || '',
       l.role || '',
       l.action || '',
       l.resource || '',
       typeof l.details === 'string' ? l.details : JSON.stringify(l.details || '')
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + [headers.join(','), ...rows.map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))].join("\n");
-      
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers.join(','), ...rows.map(e => e.map(val => `"${String(val).replace(/^([\s]*[=+\-@])/, "'$1").replace(/"/g, '""')}"`).join(","))].join("\n");
+
+    const encodedUri = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     link.setAttribute("download", `ehr_nexus_audit_logs_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(encodedUri), 1000);
     addToast('Audit logs exported successfully.', 'success');
   };
 
@@ -81,7 +83,7 @@ export default function AuditLogs() {
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">Monitor system transactions and access activity logs.</p>
         </div>
-        <button 
+        <button
           onClick={exportCSV}
           className="flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/95 transition-all shadow-md shadow-primary/10 font-bold text-sm"
         >
@@ -94,8 +96,8 @@ export default function AuditLogs() {
       <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 flex flex-col md:flex-row gap-4 items-center">
         <div className="relative flex-1 w-full">
           <Search className="absolute left-4 top-3 text-slate-400" size={18} />
-          <input 
-            type="text" 
+          <input
+            type="text"
             placeholder="Search logs by email, action, details..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -141,7 +143,7 @@ export default function AuditLogs() {
                     <td className="p-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 font-mono">
                       {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'N/A'}
                     </td>
-                    <td className="p-4 font-medium text-slate-800 dark:text-slate-100">{log.userEmail || 'System'}</td>
+                    <td className="p-4 font-medium text-slate-800 dark:text-slate-100">{log.userId || log.actorId || 'Unresolved legacy actor'}</td>
                     <td className="p-4">
                       <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold">
                         {log.role || 'System'}

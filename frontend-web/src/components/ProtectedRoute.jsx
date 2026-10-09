@@ -1,4 +1,3 @@
-import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,7 +8,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
   }
 
-  if (!currentUser) {
+  if (!currentUser || !['Doctor', 'Healthcare Worker', 'Administrator', 'Secretary', 'Patient'].includes(userRole)) {
     return <Navigate to="/" replace />;
   }
 

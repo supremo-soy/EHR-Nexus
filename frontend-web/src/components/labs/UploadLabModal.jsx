@@ -1,21 +1,15 @@
-import React, { useState, useRef } from 'react';
-import { 
-  UploadCloud, 
-  FileText, 
-  FileImage, 
-  X, 
-  Loader2, 
-  CheckCircle2, 
-  AlertCircle,
-  Microscope,
-  Calendar,
-  Building
-} from 'lucide-react';
+import { useState, useRef } from 'react';
+import { UploadCloud, FileText, FileImage, X, Loader2, Microscope, Calendar, Building } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
 
-export default function UploadLabModal({ isOpen, onClose, order, onSuccess, uploaderRole = 'patient' }) {
+export default function UploadLabModal({
+  isOpen,
+  onClose,
+  order,
+  onSuccess
+}) {
   const { addToast } = useToast();
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -91,13 +85,14 @@ export default function UploadLabModal({ isOpen, onClose, order, onSuccess, uplo
     setIsUploading(true);
     try {
       const res = await FrontendAPI.uploadLabOrderResult(order.id, file, notes);
-      addToast('Laboratory result uploaded successfully!', 'success');
+      addToast('Result submitted. Clinical verification is pending.', 'success');
       if (onSuccess) {
         onSuccess(res.order || {
           ...order,
-          status: 'completed',
-          resultUrl: res.resultUrl,
-          resultFilename: res.resultFilename || file.name,
+          status: 'submitted',
+          resultId: res.lab?.id,
+          resultUrl: res.lab?.fileUrl,
+          resultFilename: res.lab?.filename || file.name,
           resultNotes: notes,
           resultUploadedAt: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
         });

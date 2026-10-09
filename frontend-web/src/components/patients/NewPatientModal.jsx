@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import Modal from '../ui/Modal';
 import { User, Phone, MapPin, Shield, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../ui/ToastProvider';
@@ -17,15 +17,11 @@ export default function NewPatientModal({ isOpen, onClose, onPatientCreated }) {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      // Calculate age from dob
-      const birthDate = new Date(formData.dob);
-      const age = new Date().getFullYear() - birthDate.getFullYear();
-      
       const payload = {
         f_name: formData.firstName,
         m_name: formData.middleName,
         l_name: formData.lastName,
-        age: isNaN(age) ? 0 : age,
+        dob: formData.dob,
         gender: formData.gender,
         contactNumber: formData.phone,
         email: formData.email,
@@ -44,7 +40,7 @@ export default function NewPatientModal({ isOpen, onClose, onPatientCreated }) {
       }
       onClose();
     } catch (error) {
-      addToast('Failed to register patient.', 'error');
+      addToast(error.message || 'Failed to register patient.', 'error');
     } finally {
       setIsSubmitting(false);
     }

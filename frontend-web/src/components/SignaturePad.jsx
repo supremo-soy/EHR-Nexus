@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { PenLine, Upload, Trash2, RotateCcw, Check, Info } from 'lucide-react';
 
 /**

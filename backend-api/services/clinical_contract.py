@@ -1,0 +1,239 @@
+"""Version 2 contracts. Unknown clinical facts are null, never synthetic defaults."""
+from datetime import date, datetime, timezone, timedelta
+import re
+from functools import wraps
+from flask import jsonify
+from firebase_admin import firestore
+
+CLINIC_TZ = timezone(timedelta(hours=8), 'Asia/Manila')
+
+class ClinicalError(ValueError):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+def clinical_errors(func):
+    @wraps(func)
+    def wrapped(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ClinicalError as exc:
+            return jsonify(status='error', message=str(exc)), exc.status
+    return wrapped
+
+def atomic(db, operation):
+    from services.audit_events import audited_operation
+    operation = audited_operation(db, operation)
+    # The Python SDK retries Aborted at commit, but not when a transactional
+    # query/read itself loses its lock. Start a fresh transaction in that case.
+    from google.api_core.exceptions import Aborted
+    import random
+    import time
+    for attempt in range(4):
+        try:
+            return firestore.transactional(operation)(db.transaction())
+        except Aborted:
+            pass
+        except ValueError as exc:
+            if not isinstance(exc.__cause__, Aborted):
+                raise
+        if attempt < 3:
+            time.sleep(random.uniform(0.03, 0.12) * (attempt + 1))
+    raise ClinicalError('Concurrent changes prevented this operation. Retry the same request.', 503)
+
+def read(ref, transaction=None):
+    return ref.get(transaction=transaction) if transaction is not None else ref.get()
+
+def object_payload(data, allowed):
+    if not isinstance(data, dict):
+        raise ClinicalError('Payload must be an object')
+    unknown = set(data) - set(allowed)
+    if unknown:
+        raise ClinicalError('Unsupported fields: ' + ', '.join(sorted(unknown)))
+    return dict(data)
+
+def text(value, field, required=False):
+    if not isinstance(value, str) or len(value) > 20000:
+        raise ClinicalError(f'{field} must be text')
+    value = value.strip()
+    if required and not re.sub(r'<[^>]*>|&nbsp;', '', value).strip():
+        raise ClinicalError(f'{field} is required')
+    return value
+
+def date_value(value, field='date'):
+    try:
+        parsed = date.fromisoformat(value)
+        if parsed.isoformat() != value:
+            raise ValueError()
+        return parsed
+    except (ValueError, TypeError):
+        raise ClinicalError(f'{field} must be YYYY-MM-DD')
+
+def age_at(dob, on_date=None):
+    if not dob:
+        return None
+    birthday = date_value(dob, 'dob')
+    day = on_date or datetime.now(CLINIC_TZ).date()
+    age = day.year - birthday.year - ((day.month, day.day) < (birthday.month, birthday.day))
+    if not 0 <= age <= 130:
+        raise ClinicalError('dob does not give a supported age on this date')
+    return age
+
+ALIASES = {'firstName': 'f_name', 'middleName': 'm_name', 'lastName': 'l_name',
+           'birthdate': 'dob', 'phone': 'contactNumber', 'mobileNumber': 'contactNumber',
+           'contact': 'contactNumber', 'chronicDiseases': 'chronicConditions'}
+PATIENT_FIELDS = {'f_name', 'm_name', 'l_name', 'name', 'age', 'dob', 'gender',
+    'contactNumber', 'email', 'address', 'insuranceProvider', 'policyNumber',
+    'allergies', 'allergyStatus', 'activeProblems', 'chronicConditions', 'vitals',
+    'bloodType', 'status', 'emergencyContact', 'notes', 'medicalHistory', 'suffixName',
+    'civilStatus', 'occupation', 'guardianName', 'isPregnant', 'cardiovascularInputs', 'allergyDetails', 'sexAtBirth'}
+
+def patient_input(data, existing=None, create=False):
+    data = object_payload(data, PATIENT_FIELDS | set(ALIASES) | {'id', 'schemaVersion', 'name_lowercase'})
+    for alias, canonical in ALIASES.items():
+        if alias in data:
+            if canonical in data and data[canonical] != data[alias]:
+                raise ClinicalError(f'Conflicting {alias} and {canonical}')
+            data[canonical] = data.pop(alias)
+    for ignored in ('id', 'schemaVersion', 'name_lowercase'):
+        data.pop(ignored, None)
+    for field in PATIENT_FIELDS - {'allergies', 'activeProblems', 'chronicConditions', 'vitals',
+                                   'age', 'emergencyContact', 'medicalHistory', 'isPregnant', 'cardiovascularInputs', 'allergyDetails'}:
+        if field in data and data[field] is not None:
+            data[field] = text(data[field], field)
+    if 'age' in data:
+        if data['age'] is not None and (type(data['age']) is not int or not 0 <= data['age'] <= 130):
+            raise ClinicalError('age must be an integer between 0 and 130 or null')
+        data['ageProvenance'] = 'reported' if data['age'] is not None else 'unknown'
+    effective_dob = data.get('dob') if 'dob' in data else (existing or {}).get('dob', (existing or {}).get('birthdate'))
+    if effective_dob:
+        if date_value(effective_dob, 'dob') > datetime.now(CLINIC_TZ).date():
+            raise ClinicalError('dob cannot be in the future')
+        data['age'] = age_at(effective_dob)
+        data['ageProvenance'] = 'derived-from-dob'
+    elif 'dob' in data and 'age' not in data:
+        data['age'] = None
+        data['ageProvenance'] = 'unknown'
+    if 'gender' in data:
+        gender = (data['gender'] or 'unknown').lower()
+        if gender not in ('male', 'female', 'other', 'unknown'):
+            raise ClinicalError('Unsupported gender')
+        data['gender'] = gender
+    if 'sexAtBirth' in data and data['sexAtBirth'] not in ('male', 'female', 'other', 'unknown', None):
+        raise ClinicalError('Unsupported recorded sex')
+    if 'allergyDetails' in data:
+        if not isinstance(data['allergyDetails'], list) or len(data['allergyDetails']) > 200:
+            raise ClinicalError('allergyDetails must be a list')
+        details = []
+        for record in data['allergyDetails']:
+            record = object_payload(record, {'substance', 'reaction', 'severity'})
+            details.append({'substance': text(record.get('substance'), 'Allergy substance', True),
+                            'reaction': text(record.get('reaction', ''), 'Reaction'),
+                            'severity': text(record.get('severity', 'unknown'), 'Severity')})
+        data['allergyDetails'] = details
+        if details:
+            data['allergyStatus'] = 'known'
+    for field in ('allergies', 'activeProblems', 'chronicConditions'):
+        if field in data:
+            value = data[field]
+            # Transitional adapter for profile text inputs.
+            if isinstance(value, str):
+                value = [v.strip() for v in value.split(',') if v.strip()]
+            if value is not None and (not isinstance(value, list) or len(value) > 200 or
+                                      any(not isinstance(v, str) for v in value)):
+                raise ClinicalError(f'{field} must be a list of text or null')
+            data[field] = value
+    if 'allergyStatus' in data and data['allergyStatus'] not in ('unknown', 'known', 'none-known'):
+        raise ClinicalError('allergyStatus must be unknown, known or none-known')
+    if 'allergies' in data and 'allergyStatus' not in data:
+        data['allergyStatus'] = 'known' if data['allergies'] else 'unknown'
+    if data.get('allergyStatus') == 'none-known' and data.get('allergies'):
+        raise ClinicalError('No-known-allergies contradicts recorded allergies')
+    if 'vitals' in data:
+        if not isinstance(data['vitals'], dict):
+            raise ClinicalError('vitals must be an object')
+        from utils.validators import validate_vitals
+        valid, message = validate_vitals(data['vitals'])
+        if not valid:
+            raise ClinicalError(message)
+    if 'cardiovascularInputs' in data:
+        factors = object_payload(data['cardiovascularInputs'], {'isSmoker', 'hasDiabetes', 'onBpMeds', 'hasASCVD', 'pceCohort', 'recordedAt', 'source'})
+        for field in ('isSmoker', 'hasDiabetes', 'onBpMeds', 'hasASCVD'):
+            if field in factors and factors[field] is not None and type(factors[field]) is not bool:
+                raise ClinicalError(f'{field} must be boolean or null')
+        if factors.get('pceCohort') not in (None, 'white', 'black', 'not-applicable'):
+            raise ClinicalError('Unsupported PCE cohort')
+        data['cardiovascularInputs'] = factors
+    if 'isPregnant' in data and type(data['isPregnant']) is not bool and data['isPregnant'] is not None:
+        raise ClinicalError('isPregnant must be boolean or null')
+    for field in ('emergencyContact', 'medicalHistory'):
+        if field in data and not isinstance(data[field], (dict, list, str, type(None))):
+            raise ClinicalError(f'Invalid {field}')
+    merged = {**(existing or {}), **data}
+    if merged.get('allergyStatus') == 'none-known' and (merged.get('allergies') or merged.get('allergyDetails')):
+        raise ClinicalError('Clear recorded allergies explicitly before recording no-known-allergies')
+    if create and not (merged.get('f_name') and merged.get('l_name')):
+        # Version 1 full-name clients remain accepted without guessing name parts.
+        if not merged.get('name'):
+            raise ClinicalError('First and last name, or a full name, are required')
+    if any(k in data for k in ('f_name', 'm_name', 'l_name')):
+        data['name'] = ' '.join(merged.get(k) or '' for k in ('f_name', 'm_name', 'l_name')).strip()
+    if 'name' in data:
+        data['name_lowercase'] = data['name'].lower()
+    data['schemaVersion'] = 2
+    if create:
+        data = {'age': None, 'ageProvenance': 'unknown', 'dob': None, 'gender': 'unknown',
+                'allergies': None, 'allergyStatus': 'unknown', 'status': 'Active', **data}
+    from services.operations import directory_fields
+    data.update(directory_fields({**(existing or {}), **data}))
+    return data
+
+def patient_view(data, patient_id, on_date=None):
+    result = dict(data)
+    for alias, canonical in ALIASES.items():
+        if canonical not in result and alias in result:
+            result[canonical] = result[alias]
+    result['id'] = patient_id
+    if result.get('dob'):
+        try:
+            result['age'] = age_at(result['dob'], on_date)
+            result['ageProvenance'] = 'derived-from-dob'
+        except ClinicalError:
+            result['age'] = None
+            result['ageProvenance'] = 'invalid-dob'
+    else:
+        result.setdefault('age', None)
+        result.setdefault('ageProvenance', 'legacy-unverified' if result['age'] is not None else 'unknown')
+    result.setdefault('allergyStatus', 'known' if result.get('allergies') else 'unknown')
+    result.setdefault('allergies', None)
+    for field in ('allergies', 'chronicConditions', 'activeProblems'):
+        if isinstance(result.get(field), str):
+            result[field] = [part.strip() for part in result[field].split(',') if part.strip()]
+    if result.get('allergies') in (['None Known'], ['None'], ['NKA']) and result.get('allergyStatus') != 'none-known':
+        result['allergies'] = None
+        result['allergyStatus'] = 'unknown'
+    return result
+
+def canonical_patient_id(db, patient_id, transaction=None):
+    text(patient_id, 'patientId', True)
+    if '/' in patient_id:
+        raise ClinicalError('Invalid patientId')
+    seen = set()
+    for _ in range(10):
+        if patient_id in seen:
+            raise ClinicalError('Patient merge mapping is invalid', 409)
+        seen.add(patient_id)
+        snap = read(db.collection('patients').document(patient_id), transaction)
+        if not snap.exists:
+            raise ClinicalError('Patient not found', 404)
+        row = snap.to_dict()
+        if not row.get('mergedInto'):
+            if row.get('isDeleted'):
+                raise ClinicalError('Patient is archived', 409)
+            return patient_id, row
+        patient_id = row['mergedInto']
+
+def soap_input(soap, complete=False):
+    soap = object_payload(soap, {'subjective', 'objective', 'assessment', 'plan'})
+    return {key: text(soap.get(key, ''), key, complete)
+            for key in ('subjective', 'objective', 'assessment', 'plan')}

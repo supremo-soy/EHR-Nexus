@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import { Calendar as CalendarIcon, Clock, CheckCircle, XCircle, Search, List, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
-import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import NewAppointmentModal from '../../components/appointments/NewAppointmentModal';
 import { Plus } from 'lucide-react';
 
@@ -11,24 +9,18 @@ export default function SecretaryAppointments() {
   const { addToast } = useToast();
 
   const [allAppointments, setAllAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [isNewAppointmentOpen, setIsNewAppointmentOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
-    const unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setAllAppointments(data);
-      setLoading(false);
-    }, (err) => {
-      console.error(err);
-      addToast('Failed to load appointments', 'error');
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+    FrontendAPI.getAppointments().then(rows => { if (!cancelled) setAllAppointments(rows); })
+      .catch(error => addToast(error.message, 'error'))
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [addToast]);
 
   const [view, setView] = useState('list'); // 'list' or 'calendar'
   const [calendarView, setCalendarView] = useState('monthly'); // 'monthly' or 'weekly'
@@ -92,8 +84,9 @@ export default function SecretaryAppointments() {
   const handleApprove = async (id) => {
     try {
       await FrontendAPI.updateAppointment(id, { status: 'confirmed' });
+      setAllAppointments(await FrontendAPI.getAppointments());
       addToast(`Appointment approved and added to calendar.`, 'success');
-    } catch (err) {
+    } catch {
       addToast('Failed to approve appointment.', 'error');
     }
   };
@@ -101,8 +94,9 @@ export default function SecretaryAppointments() {
   const handleDecline = async (id) => {
     try {
       await FrontendAPI.updateAppointment(id, { status: 'cancelled' });
+      setAllAppointments(await FrontendAPI.getAppointments());
       addToast(`Appointment request declined.`, 'info');
-    } catch (err) {
+    } catch {
       addToast('Failed to decline appointment.', 'error');
     }
   };
@@ -124,7 +118,7 @@ export default function SecretaryAppointments() {
   const totalCells = emptyStart.length + calendarDays.length;
   const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
   const emptyEnd = Array.from({ length: remainingCells }, (_, i) => i);
-  
+
   const realToday = new Date();
 
   return (
@@ -135,7 +129,7 @@ export default function SecretaryAppointments() {
           <p className="text-slate-500 dark:text-slate-400 mt-1">Review requests, schedule patients, and manage calendars.</p>
         </div>
         <div className="flex gap-3">
-          <button 
+          <button
             onClick={() => setIsNewAppointmentOpen(true)}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors shadow-sm font-bold"
           >
@@ -147,7 +141,7 @@ export default function SecretaryAppointments() {
               <input type="text" placeholder="Filter..." className="pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 text-sm" />
             </div>
           )}
-          <button 
+          <button
             onClick={() => setView(view === 'list' ? 'calendar' : 'list')}
             className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition-colors shadow-sm font-medium"
           >
@@ -181,13 +175,13 @@ export default function SecretaryAppointments() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button 
+                  <button
                     onClick={() => handleApprove(req.id)}
                     className="px-4 py-2 bg-teal-600 text-white text-sm font-bold rounded-lg hover:bg-teal-700 transition-colors flex items-center gap-2"
                   >
                     <CheckCircle size={16} /> Approve & Schedule
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleDecline(req.id)}
                     className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-bold rounded-lg hover:bg-slate-50 dark:bg-slate-800/50 transition-colors flex items-center gap-2"
                   >
@@ -197,7 +191,7 @@ export default function SecretaryAppointments() {
               </div>
             ))}
           </div>
-          
+
           <div className="p-6 border-y border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 mt-8">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Scheduled Appointments</h2>
           </div>
@@ -257,14 +251,14 @@ export default function SecretaryAppointments() {
                 {emptyStart.map((_, i) => (
                   <div key={`empty-start-${i}`} className="border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
                 ))}
-                
+
                 {calendarDays.map((day) => {
                   const currentCellDate = new Date(year, month, day);
                   const cellDateStr = new Date(currentCellDate.getTime() - (currentCellDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
                   const dayAppointments = allAppointments.filter(app => app.date === cellDateStr);
-                  
+
                   const isToday = day === realToday.getDate() && month === realToday.getMonth() && year === realToday.getFullYear();
-                  
+
                   return (
                     <div key={day} className={`border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] transition-colors hover:bg-slate-50 dark:bg-slate-800/50 cursor-pointer ${isToday ? 'bg-teal-50/30' : 'bg-white dark:bg-slate-800'}`}>
                       <div className="flex justify-between items-start">
@@ -276,7 +270,7 @@ export default function SecretaryAppointments() {
                         <div className="mt-2 space-y-1">
                           {dayAppointments.slice(0, 3).map((app, idx) => (
                             <div key={idx} className={`text-xs px-2 py-1 rounded border font-medium truncate ${
-                              app.status === 'confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 
+                              app.status === 'confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
                               'bg-amber-50 text-amber-700 border-amber-200'
                             }`}>
                               {app.time} - {app.patientName || app.patient}
@@ -292,7 +286,7 @@ export default function SecretaryAppointments() {
                     </div>
                   );
                 })}
-                
+
                 {emptyEnd.map((_, i) => (
                   <div key={`empty-end-${i}`} className="border-r border-b border-slate-100 dark:border-slate-700/60 p-2 min-h-[100px] opacity-50 bg-slate-100/50"></div>
                 ))}
@@ -302,10 +296,11 @@ export default function SecretaryAppointments() {
         </div>
       )}
 
-      <NewAppointmentModal 
+      <NewAppointmentModal
         isOpen={isNewAppointmentOpen}
         onClose={() => setIsNewAppointmentOpen(false)}
         onAppointmentCreated={(newApp) => {
+          setAllAppointments(rows => [...rows, newApp]);
           addToast('Appointment booked successfully.', 'success');
         }}
       />

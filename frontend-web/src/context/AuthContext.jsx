@@ -1,7 +1,11 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import Modal from '../components/ui/Modal';
+import { signIn } from '../services/sessionAuth';
+import { profileSignInError } from '../services/signInErrors';
 import { auth } from '../lib/firebase';
 import { FrontendAPI } from '../services/api';
+import { clearLegacyClinicalDrafts } from '../utils/draftPrivacy';
 
 const AuthContext = createContext();
 
@@ -14,41 +18,53 @@ export const AuthProvider = ({ children }) => {
   const [userRole, setUserRole] = useState(null); // Will fetch from Flask/Firestore later
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [signInError, setSignInError] = useState('');
+  const authGeneration = useRef(0);
 
   // Login function
-  const login = (email, password) => {
-    return signInWithEmailAndPassword(auth, email, password);
-  };
+  const login = useCallback((...args) => {
+    setSignInError('');
+    return signIn(...args);
+  }, []);
 
   // Logout function
-  const logout = () => {
+  const logout = useCallback(() => {
+    clearLegacyClinicalDrafts();
     return signOut(auth);
-  };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const generation = ++authGeneration.current;
+      setLoading(true);
+      setUserRole(null);
+      setUserProfile(null);
+      clearLegacyClinicalDrafts();
       setCurrentUser(user);
-      
+
       if (user) {
+        setSignInError('');
         try {
           const profile = await FrontendAPI.getProfile();
-          console.log("User logged in:", user.email, "Role:", profile.role);
+          if (generation !== authGeneration.current) return;
           setUserRole(profile.role || 'Patient');
           setUserProfile(profile);
         } catch (error) {
           console.error("Failed to fetch user profile:", error);
-          setUserRole('Patient'); // Safe default
-          setUserProfile(null);
+          if (generation !== authGeneration.current) return;
+          setSignInError(profileSignInError(error));
+          setCurrentUser(null);
+          await logout();
         }
       } else {
         setUserRole(null);
       }
-      
-      setLoading(false);
+
+      if (generation === authGeneration.current) setLoading(false);
     });
 
     return unsubscribe;
-  }, []);
+  }, [logout]);
 
   const [sessionExpiring, setSessionExpiring] = useState(false);
   const [countdown, setCountdown] = useState(60);
@@ -63,7 +79,7 @@ export const AuthProvider = ({ children }) => {
 
     const handleLogout = () => {
       if (auth.currentUser) {
-        signOut(auth).then(() => {
+        logout().then(() => {
           window.location.href = '/';
         });
       }
@@ -106,24 +122,27 @@ export const AuthProvider = ({ children }) => {
     };
 
     const handleActivity = () => resetTimer(false);
+    const forceExtend = () => resetTimer(true);
+    window.addEventListener('session-extend', forceExtend);
     window.addEventListener('mousemove', handleActivity, { passive: true });
     window.addEventListener('keydown', handleActivity, { passive: true });
-    
+
     resetTimer(true);
 
     return () => {
       if (countdownIntervalId) clearInterval(countdownIntervalId);
       if (warningTimeoutId) clearTimeout(warningTimeoutId);
       if (logoutTimeoutId) clearTimeout(logoutTimeoutId);
+      window.removeEventListener('session-extend', forceExtend);
       window.removeEventListener('mousemove', handleActivity);
       window.removeEventListener('keydown', handleActivity);
     };
-  }, []);
+  }, [logout]);
 
   const extendSession = () => {
     setSessionExpiring(false);
     setCountdown(60);
-    window.dispatchEvent(new Event('mousemove'));
+    window.dispatchEvent(new Event('session-extend'));
   };
 
   const value = {
@@ -131,6 +150,7 @@ export const AuthProvider = ({ children }) => {
     userRole,
     userProfile,
     loading,
+    signInError,
     login,
     logout,
     setUserRole,
@@ -142,33 +162,15 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider value={value}>
       {!loading && children}
-      {sessionExpiring && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl border border-slate-200 dark:border-slate-700 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 mx-auto flex items-center justify-center text-xl font-bold">
-              ⏳
-            </div>
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">Session Expiring Soon</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              You will be signed out in <span className="font-bold text-rose-500">{countdown}s</span> due to inactivity.
-            </p>
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={extendSession}
-                className="flex-1 py-2.5 px-4 bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl transition-all shadow-md shadow-primary/20"
-              >
-                Stay Logged In
-              </button>
-              <button
-                onClick={logout}
-                className="py-2.5 px-4 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold rounded-xl transition-all"
-              >
-                Logout
-              </button>
-            </div>
+      <Modal isOpen={sessionExpiring} onClose={extendSession} title="Session expiring soon" width="max-w-sm">
+        <div className="p-6 space-y-4">
+          <p role="status">You will be signed out in {countdown} seconds due to inactivity.</p>
+          <div className="flex gap-3">
+            <button type="button" onClick={extendSession} className="px-4 py-2 rounded-lg bg-blue-700 text-white">Stay logged in</button>
+            <button type="button" onClick={logout} className="px-4 py-2 rounded-lg border">Sign out</button>
           </div>
         </div>
-      )}
+      </Modal>
     </AuthContext.Provider>
   );
 };

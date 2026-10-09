@@ -25,7 +25,7 @@ interface EhrApiService {
     suspend fun getPatientById(@Path("id") patientId: String): Response<Patient>
 
     @POST("patients/")
-    suspend fun createPatient(@Body request: CreatePatientRequest): Response<Patient>
+    suspend fun createPatient(@Body request: CreatePatientRequest): Response<CreatePatientResponse>
 
     // --- Appointments ---
     @GET("appointments/")
@@ -61,6 +61,21 @@ interface EhrApiService {
         @Query("endDate") endDate: String? = null
     ): Response<List<ConsultationHistoryItem>>
 
+    @POST("consultations/complete")
+    suspend fun completeEncounter(@Body request: CompleteEncounterRequest): Response<CompleteEncounterResponse>
+
+    @GET("patients/{id}/draft")
+    suspend fun getClinicalDraft(@Path("id") patientId: String): Response<ClinicalDraftResponse>
+
+    @PUT("patients/{id}/draft")
+    suspend fun saveClinicalDraft(@Path("id") patientId: String, @Body draft: Map<String, @JvmSuppressWildcards Any?>): Response<GenericResponse>
+
+    @DELETE("patients/{id}/draft")
+    suspend fun deleteClinicalDraft(@Path("id") patientId: String, @Query("expectedRevision") expectedRevision: Int): Response<GenericResponse>
+
+    @POST("orders/{id}/document")
+    suspend fun generateOrderDocument(@Path("id") id: String): Response<GenericResponse>
+
     @POST("consultations/")
     suspend fun createConsultation(@Body request: CreateConsultationRequest): Response<CreateConsultationResponse>
 
@@ -69,6 +84,9 @@ interface EhrApiService {
         @Path("id") id: String,
         @Body body: Map<String, @JvmSuppressWildcards Any?>
     ): Response<GenericResponse>
+
+    @POST("consultations/{id}/addenda")
+    suspend fun appendConsultationAddendum(@Path("id") id: String, @Body body: Map<String, String>): Response<GenericResponse>
 
     @POST("consultations/{id}/finalize")
     suspend fun finalizeConsultation(@Path("id") id: String): Response<GenericResponse>
@@ -102,6 +120,9 @@ interface EhrApiService {
     @GET("tasks/{taskId}")
     suspend fun getTaskStatus(@Path("taskId") taskId: String): Response<Map<String, Any?>>
 
+    @POST("ai/medication-check")
+    suspend fun reviewPrescribing(@Body body: Map<String, Any?>): Response<Map<String, Any?>>
+
     @POST("cds-hooks/patient-view")
     suspend fun getCDSHooks(@Body body: Map<String, String>): Response<Map<String, Any?>>
 
@@ -122,4 +143,16 @@ interface FirebaseAuthService {
         @Query("key") apiKey: String,
         @Body request: FirebaseLoginRequest
     ): Response<FirebaseLoginResponse>
+}
+
+data class FirebaseRefreshResponse(val id_token: String, val refresh_token: String)
+
+interface FirebaseTokenService {
+    @retrofit2.http.FormUrlEncoded
+    @POST("v1/token")
+    fun refresh(
+        @Query("key") apiKey: String,
+        @retrofit2.http.Field("grant_type") grantType: String = "refresh_token",
+        @retrofit2.http.Field("refresh_token") refreshToken: String
+    ): retrofit2.Call<FirebaseRefreshResponse>
 }

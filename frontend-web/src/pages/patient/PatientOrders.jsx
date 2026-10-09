@@ -1,26 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  FileSignature, 
-  Download, 
-  Pill, 
-  Microscope, 
-  Calendar, 
-  User, 
-  Search, 
-  ChevronDown, 
-  ChevronUp, 
-  FileText,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  AlertTriangle,
-  ClipboardList,
-  Loader2,
-  Stethoscope,
-  UploadCloud,
-  Eye,
-  FileCheck
-} from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { FileSignature, Download, Pill, Microscope, Calendar, Search, ChevronDown, ChevronUp, Clock, CheckCircle2, ClipboardList, Loader2, Stethoscope, UploadCloud, Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -117,7 +96,7 @@ export default function PatientOrders() {
         myOrders.forEach(order => {
           const orderConsId = order.consultationId;
 
-          let targetCardId = null;
+          let targetCardId;
 
           // Prefer strict consultationId match
           if (orderConsId && cardMap[orderConsId]) {
@@ -196,7 +175,7 @@ export default function PatientOrders() {
 
     loadPatientRecords();
     return () => { isMounted = false; };
-  }, [currentUser]);
+  }, [currentUser, userProfile]);
 
   const toggleCard = (cardId) => {
     setExpandedCards(prev => ({ ...prev, [cardId]: !prev[cardId] }));

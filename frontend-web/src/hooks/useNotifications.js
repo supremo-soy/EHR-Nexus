@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 export function useNotifications() {
   const { currentUser } = useAuth();
+  const [error, setError] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -12,11 +13,12 @@ export function useNotifications() {
     if (!currentUser) return;
     try {
       const data = await FrontendAPI.getNotifications();
+      setError(null);
       setNotifications(data);
       const unread = data.filter(n => !n.read).length;
       setUnreadCount(unread);
     } catch (error) {
-      console.error("Failed to load notifications", error);
+      setError(error);
     } finally {
       setLoading(false);
     }
@@ -50,6 +52,7 @@ export function useNotifications() {
   };
 
   return {
+    error,
     notifications,
     unreadCount,
     loading,

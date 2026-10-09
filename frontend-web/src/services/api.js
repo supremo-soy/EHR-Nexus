@@ -20,7 +20,91 @@ const getAuthHeaders = async () => {
   };
 };
 
+const getDraftHeaders = async (ownerId) => {
+  // Bind note content to the identity that created this workspace. A delayed
+  // save must not acquire the next account's token during shared-browser use.
+  const owner = auth.currentUser;
+  if (!ownerId || owner?.uid !== ownerId) throw new Error('Draft account changed. Sign in again before saving.');
+  const token = await owner.getIdToken();
+  if (auth.currentUser?.uid !== ownerId) throw new Error('Draft account changed. Sign in again before saving.');
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+};
+
+const soapFields = (source = {}) => Object.fromEntries(['subjective', 'objective', 'assessment', 'plan'].map(key => [key, source[key] || '']));
+const consultationPayload = data => ({ ...data, soap: soapFields(data.soap),
+  ...(data.soap?.revision !== undefined ? { expectedRevision: data.soap.revision } : {}) });
+export class ApiError extends Error {
+  constructor(message, status = 0) { super(message); this.name = 'ApiError'; this.status = status; }
+}
+const pendingResponses = new WeakMap();
+const requestTimeout = () => new ApiError('The request timed out. Its result is unconfirmed. Reload records before repeating a change.', 408);
+const consumeResponse = async (response, consume) => {
+  const pending = pendingResponses.get(response);
+  try { return await consume(); }
+  catch (error) {
+    if (pending?.controller.signal.aborted) throw requestTimeout();
+    throw error;
+  } finally {
+    if (pending) clearTimeout(pending.timer);
+    pendingResponses.delete(response);
+  }
+};
+export const checkedJson = async response => consumeResponse(response, async () => {
+  let result;
+  try { result = typeof response.text === 'function' ? JSON.parse(await response.text()) : await response.json(); }
+  catch {
+    if (!response.ok) throw new ApiError(response.status === 403 ? 'Access denied.' : 'Service unavailable. Please retry.', response.status);
+    throw new ApiError('The service returned an unreadable response. Please retry.', response.status);
+  }
+  if (!response.ok) throw new ApiError(result?.message || 'Request failed. Please retry.', response.status);
+  return result;
+});
+
+const requestJson = async (url, options = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.method && options.method !== 'GET' ? 60000 : 20000);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    // Fetch resolves at headers; keep the deadline active until the body is read.
+    pendingResponses.set(response, { controller, timer });
+    return response;
+  }
+  catch (error) {
+    clearTimeout(timer);
+    if (controller.signal.aborted) throw requestTimeout();
+    if (error instanceof TypeError) {
+      throw new ApiError('Cannot connect to the backend API. Check that the EHR Nexus Backend is running and your connection is available. Then retry.');
+    }
+    throw error;
+  }
+};
+
 export const FrontendAPI = {
+  reviewAIFeedback: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/ai/feedback/${encodeURIComponent(id)}/review`, {
+    method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data)
+  })),
+  reviewPrescribing: async (patientId, medications, patientUpdate = {}) => {
+    const response = await requestJson(`${BASE_URL}/ai/medication-check`, { method: 'POST', headers: await getAuthHeaders(),
+      body: JSON.stringify({ patientId, new_medications: medications, patientUpdate }) });
+    return checkedJson(response);
+  },
+  getClinicalDraft: async (patientId, ownerId) => {
+    const headers = await getDraftHeaders(ownerId);
+    const response = await requestJson(`${BASE_URL}/patients/${encodeURIComponent(patientId)}/draft`, { headers });
+    return checkedJson(response);
+  },
+  saveClinicalDraft: async (patientId, formData, ownerId, expectedRevision = 0) => {
+    const headers = await getDraftHeaders(ownerId);
+    const response = await requestJson(`${BASE_URL}/patients/${encodeURIComponent(patientId)}/draft`, {
+      method: 'PUT', headers, body: JSON.stringify({ formData, expectedRevision })
+    });
+    return checkedJson(response);
+  },
+  deleteClinicalDraft: async (patientId, ownerId, expectedRevision = 0) => {
+    const headers = await getDraftHeaders(ownerId);
+    const response = await requestJson(`${BASE_URL}/patients/${encodeURIComponent(patientId)}/draft?expectedRevision=${expectedRevision}`, { method: 'DELETE', headers });
+    return checkedJson(response);
+  },
   getPatients: async (params = {}) => {
     try {
       const headers = await getAuthHeaders();
@@ -29,27 +113,27 @@ export const FrontendAPI = {
         const query = new URLSearchParams();
         if (params.search) query.append('search', params.search);
         if (params.status && params.status !== 'All') query.append('status', params.status);
+        if (params.gender && params.gender !== 'All') query.append('gender', params.gender.toLowerCase());
+        if (params.includeArchived) query.append('includeArchived', 'true');
         if (params.pageSize) query.append('pageSize', params.pageSize);
         if (params.startAfter) query.append('startAfter', params.startAfter);
         if (params.paginate) query.append('paginate', 'true');
         const qs = query.toString();
         if (qs) url += `?${qs}`;
       }
-      const response = await fetch(url, { headers });
-      if (!response.ok) throw new Error('Failed to fetch patients');
-      return await response.json();
+      const response = await requestJson(url, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   getPatient: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/patients/${patientId}`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch patient');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/patients/${patientId}`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -59,13 +143,12 @@ export const FrontendAPI = {
   createPatient: async (patientData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/patients/`, {
+      const response = await requestJson(`${BASE_URL}/patients/`, {
         method: 'POST',
         headers,
         body: JSON.stringify(patientData)
       });
-      if (!response.ok) throw new Error('Failed to create patient');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -75,13 +158,12 @@ export const FrontendAPI = {
   updatePatient: async (patientId, patientData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/patients/${patientId}`, {
+      const response = await requestJson(`${BASE_URL}/patients/${patientId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(patientData)
       });
-      if (!response.ok) throw new Error('Failed to update patient');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -91,25 +173,23 @@ export const FrontendAPI = {
   getAppointments: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/appointments/`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch appointments');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/appointments/`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
-  
+
   createAppointment: async (appointmentData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/appointments/`, {
+      const response = await requestJson(`${BASE_URL}/appointments/`, {
         method: 'POST',
         headers,
         body: JSON.stringify(appointmentData)
       });
-      if (!response.ok) throw new Error('Failed to create appointment');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -119,13 +199,12 @@ export const FrontendAPI = {
   updateAppointment: async (appointmentId, updateData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/appointments/${appointmentId}`, {
+      const response = await requestJson(`${BASE_URL}/appointments/${appointmentId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(updateData)
       });
-      if (!response.ok) throw new Error('Failed to update appointment');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -135,53 +214,49 @@ export const FrontendAPI = {
   deleteAppointment: async (appointmentId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/appointments/${appointmentId}`, {
+      const response = await requestJson(`${BASE_URL}/appointments/${appointmentId}`, {
         method: 'DELETE',
         headers
       });
-      if (!response.ok) throw new Error('Failed to delete appointment');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
     }
   },
-  
+
   getRequests: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/requests/`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch requests');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/requests/`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
-  
+
   getSecretaries: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/doctors/secretaries`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch secretaries');
-      const data = await response.json();
+      const response = await requestJson(`${BASE_URL}/doctors/secretaries`, { headers });
+      const data = await checkedJson(response);
       return data.data;
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   createSecretary: async (secretaryData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/doctors/create-secretary`, {
+      const response = await requestJson(`${BASE_URL}/doctors/create-secretary`, {
         method: 'POST',
         headers,
         body: JSON.stringify(secretaryData)
       });
-      if (!response.ok) throw new Error('Failed to create secretary account');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -191,13 +266,12 @@ export const FrontendAPI = {
   createRequest: async (requestData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/requests/`, {
+      const response = await requestJson(`${BASE_URL}/requests/`, {
         method: 'POST',
         headers,
         body: JSON.stringify(requestData)
       });
-      if (!response.ok) throw new Error('Failed to create request');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -207,13 +281,12 @@ export const FrontendAPI = {
   updateRequest: async (requestId, updateData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/requests/${requestId}`, {
+      const response = await requestJson(`${BASE_URL}/requests/${requestId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(updateData)
       });
-      if (!response.ok) throw new Error('Failed to update request');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -225,33 +298,29 @@ export const FrontendAPI = {
       const headers = await getAuthHeaders();
       const formData = new FormData();
       formData.append('file', file);
-      const response = await fetch(`${BASE_URL}/upload/`, {
+      const response = await requestJson(`${BASE_URL}/upload/`, {
         method: 'POST',
         headers: {
           'Authorization': headers.Authorization
         },
         body: formData
       });
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.message || 'Failed to upload file');
-      }
-      return await response.json();
+
+      return await checkedJson(response);
     } catch (error) {
       console.error('File upload error:', error);
       throw error;
     }
   },
-  
+
   getConsultations: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/consultations/${patientId}`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch consultations');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/consultations/${patientId}`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
@@ -263,26 +332,24 @@ export const FrontendAPI = {
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
       if (params.toString()) url += `?${params.toString()}`;
-      
-      const response = await fetch(url, { headers });
-      if (!response.ok) throw new Error('Failed to fetch doctor consultations');
-      return await response.json();
+
+      const response = await requestJson(url, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   updateConsultation: async (consultationId, updateData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/consultations/${consultationId}`, {
+      const response = await requestJson(`${BASE_URL}/consultations/${consultationId}`, {
         method: 'PUT',
         headers,
-        body: JSON.stringify(updateData)
+        body: JSON.stringify(consultationPayload(updateData))
       });
-      if (!response.ok) throw new Error('Failed to update consultation');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -292,87 +359,72 @@ export const FrontendAPI = {
   createConsultation: async (consultationData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/consultations/`, {
+      const response = await requestJson(`${BASE_URL}/consultations/`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(consultationData)
+        body: JSON.stringify(consultationPayload(consultationData))
       });
-      if (!response.ok) throw new Error('Failed to create consultation');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
     }
   },
 
+  appendConsultationAddendum: async (id, text, idempotencyKey) => checkedJson(await requestJson(`${BASE_URL}/consultations/${id}/addenda`, {
+    method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify({ text, idempotencyKey })
+  })),
+  completeEncounter: async (command, ownerId) => {
+    const headers = await getDraftHeaders(ownerId);
+    const response = await requestJson(`${BASE_URL}/consultations/complete`, {
+      method: 'POST', headers, body: JSON.stringify(command)
+    });
+    return checkedJson(response);
+  },
+  generateOrderDocument: async orderId => checkedJson(await requestJson(`${BASE_URL}/orders/${orderId}/document`, {
+    method: 'POST', headers: await getAuthHeaders()
+  })),
+  reviewLabResult: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/laboratory/${id}/review`, {
+    method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data)
+  })),
   finalizeConsultation: async (consultationId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/consultations/${consultationId}/finalize`, {
+      const response = await requestJson(`${BASE_URL}/consultations/${consultationId}/finalize`, {
         method: 'POST',
         headers
       });
-      if (!response.ok) {
-        const text = await response.json();
-        throw new Error(text.message || 'Failed to finalize consultation');
-      }
-      return await response.json();
+
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
     }
   },
 
-  getDashboardData: async () => {
-    try {
-      const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/dashboard`, { headers });
-      if (!response.ok) throw new Error(`Failed to fetch dashboard data: ${response.status}`);
-      const text = await response.text();
-      try {
-        return JSON.parse(text);
-      } catch (e) {
-        console.error("Failed to parse dashboard JSON:", text);
-        throw e;
-      }
-    } catch (error) {
-      console.error(error);
-      return {
-        stats: {
-          appointments: { value: "0", trend: "up", trendValue: "+0%" },
-          consultations: { value: "0", trend: "up", trendValue: "+0%" },
-          labResults: { value: "0", trend: "up", trendValue: "+0" },
-          activePatients: { value: "0", trend: "up", trendValue: "+0%" }
-        },
-        chartData: [],
-        alerts: []
-      };
-    }
-  },
-  
+  getDashboardData: async () => checkedJson(await requestJson(`${BASE_URL}/dashboard`, { headers: await getAuthHeaders() })),
+
   getLaboratoryResults: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
       const url = patientId ? `${BASE_URL}/laboratory?patientId=${patientId}` : `${BASE_URL}/laboratory`;
-      const response = await fetch(url, { headers });
-      if (!response.ok) throw new Error('Failed to fetch laboratory results');
-      return await response.json();
+      const response = await requestJson(url, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   uploadLabResult: async (labData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/laboratory`, {
+      const response = await requestJson(`${BASE_URL}/laboratory`, {
         method: 'POST',
         headers,
         body: JSON.stringify(labData)
       });
-      if (!response.ok) throw new Error('Failed to upload laboratory result');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -383,13 +435,12 @@ export const FrontendAPI = {
     try {
       const headers = await getAuthHeaders();
       const payload = typeof textOrPayload === 'string' ? { text: textOrPayload } : textOrPayload;
-      const response = await fetch(`${BASE_URL}/upload/extract-labs`, {
+      const response = await requestJson(`${BASE_URL}/upload/extract-labs`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload)
       });
-      if (!response.ok) throw new Error('Failed to extract lab document');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -399,25 +450,23 @@ export const FrontendAPI = {
   getOrders: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/orders`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch orders');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/orders`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   createOrder: async (orderData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/orders`, {
+      const response = await requestJson(`${BASE_URL}/orders`, {
         method: 'POST',
         headers,
         body: JSON.stringify(orderData)
       });
-      if (!response.ok) throw new Error('Failed to create order');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -427,13 +476,12 @@ export const FrontendAPI = {
   updateOrder: async (orderId, updateData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/orders/${orderId}`, {
+      const response = await requestJson(`${BASE_URL}/orders/${orderId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(updateData)
       });
-      if (!response.ok) throw new Error('Failed to update order');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -443,13 +491,10 @@ export const FrontendAPI = {
   uploadLabOrderResult: async (orderId, file, notes = '') => {
     try {
       const uploadRes = await FrontendAPI.uploadFile(file);
-      const updateData = {
-        status: 'completed',
-        resultUrl: uploadRes.url,
-        resultFilename: uploadRes.filename || file.name,
-        resultNotes: notes
-      };
-      return await FrontendAPI.updateOrder(orderId, updateData);
+      return checkedJson(await requestJson(`${BASE_URL}/orders/${orderId}/results`, {
+        method: 'POST', headers: await getAuthHeaders(),
+        body: JSON.stringify({ fileUrl: uploadRes.url, filename: uploadRes.filename, notes })
+      }));
     } catch (error) {
       console.error('Error uploading lab order result:', error);
       throw error;
@@ -459,25 +504,23 @@ export const FrontendAPI = {
   getMedications: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/medications/${patientId}`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch medications');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/medications/${patientId}`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   createMedication: async (medData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/medications/`, {
+      const response = await requestJson(`${BASE_URL}/medications/`, {
         method: 'POST',
         headers,
         body: JSON.stringify(medData)
       });
-      if (!response.ok) throw new Error('Failed to prescribe medication');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -487,13 +530,12 @@ export const FrontendAPI = {
   updateMedication: async (medId, updateData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/medications/${medId}`, {
+      const response = await requestJson(`${BASE_URL}/medications/${medId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(updateData)
       });
-      if (!response.ok) throw new Error('Failed to update medication');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -503,24 +545,22 @@ export const FrontendAPI = {
   getNotifications: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/notifications`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch notifications');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/notifications`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   markNotificationRead: async (notificationId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/notifications/${notificationId}/read`, {
+      const response = await requestJson(`${BASE_URL}/notifications/${notificationId}/read`, {
         method: 'PUT',
         headers
       });
-      if (!response.ok) throw new Error('Failed to mark notification as read');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -530,12 +570,11 @@ export const FrontendAPI = {
   markAllNotificationsRead: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/notifications/read-all`, {
+      const response = await requestJson(`${BASE_URL}/notifications/read-all`, {
         method: 'PUT',
         headers
       });
-      if (!response.ok) throw new Error('Failed to mark all notifications as read');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -545,15 +584,12 @@ export const FrontendAPI = {
   getProfile: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/profile`, { 
+      const response = await requestJson(`${BASE_URL}/profile`, {
         headers,
-        cache: 'no-store' 
+        cache: 'no-store'
       });
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`Profile fetch failed: ${response.status} ${text}`);
-      }
-      return await response.json();
+
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -563,13 +599,12 @@ export const FrontendAPI = {
   updateProfile: async (profileData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/profile`, {
+      const response = await requestJson(`${BASE_URL}/profile`, {
         method: 'POST',
         headers,
         body: JSON.stringify(profileData)
       });
-      if (!response.ok) throw new Error('Failed to update profile');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -579,13 +614,12 @@ export const FrontendAPI = {
   correlateDiagnostics: async (patientData, historyData, currentData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/correlate`, {
+      const response = await requestJson(`${BASE_URL}/ai/correlate`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ patient: patientData, history: historyData, current: currentData })
       });
-      if (!response.ok) throw new Error('Failed to correlate diagnostics');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -595,13 +629,22 @@ export const FrontendAPI = {
   generateAISuggestion: async (field, patientData, soapData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/suggest`, {
+      const response = await requestJson(`${BASE_URL}/ai/suggest`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ field, patient: patientData, soap: soapData })
       });
-      if (!response.ok) throw new Error('Failed to generate AI suggestion');
-      const data = await response.json();
+      const data = await checkedJson(response);
+      if (data.taskId) {
+        for (let attempt = 0; attempt < 60; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          const task = await FrontendAPI.getTaskStatus(data.taskId);
+          if (task.status === 'SUCCESS') return task.result?.suggestion || task.result;
+          if (task.status === 'FAILED') throw new ApiError(task.error || 'Suggestion unavailable. Continue writing manually.');
+        }
+        throw new ApiError('Suggestion timed out. Continue writing manually.');
+      }
+      if (typeof data.suggestion !== 'string') throw new ApiError('No suggestion was returned.');
       return data.suggestion;
     } catch (error) {
       console.error(error);
@@ -612,13 +655,12 @@ export const FrontendAPI = {
   submitAIFeedback: async (feedbackPayload) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/feedback`, {
+      const response = await requestJson(`${BASE_URL}/ai/feedback`, {
         method: 'POST',
         headers,
         body: JSON.stringify(feedbackPayload)
       });
-      if (!response.ok) throw new Error('Failed to submit AI feedback');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -628,36 +670,34 @@ export const FrontendAPI = {
   getAIFeedback: async (limit = 50) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/feedback?limit=${limit}`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch AI feedback');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/ai/feedback?limit=${limit}`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return { feedback: [], count: 0 };
+      throw error;
     }
   },
 
   summarizeNotes: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/summarize`, {
+      const response = await requestJson(`${BASE_URL}/ai/summarize`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ patientId })
       });
-      if (!response.ok) throw new Error('Failed to summarize notes');
-      const data = await response.json();
+      const data = await checkedJson(response);
       return data.summaries || [];
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   checkMedications: async (newMedications, currentMedications, allergies) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/medication-check`, {
+      const response = await requestJson(`${BASE_URL}/ai/medication-check`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -666,46 +706,38 @@ export const FrontendAPI = {
           allergies: allergies
         })
       });
-      if (!response.ok) throw new Error('Failed to check medications');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error('Medication safety check failed:', error);
-      return { 
-        conflicts: [], 
-        is_safe: null, 
-        check_failed: true, 
-        message: 'Clinical drug interaction check service unavailable. Verify manually.' 
-      };
+      throw error;
     }
   },
 
   getClinicalAlerts: async (patientData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/ai/alerts`, {
+      const response = await requestJson(`${BASE_URL}/ai/alerts`, {
         method: 'POST',
         headers,
         body: JSON.stringify(patientData)
       });
-      if (!response.ok) throw new Error('Failed to get clinical alerts');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error('Clinical alerts check failed:', error);
-      return { alerts: [], check_failed: true };
+      throw error;
     }
   },
-  
+
   // ADMIN PORTAL
   adminGetUsers: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/admin/users`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch users');
-      const json = await response.json();
+      const response = await requestJson(`${BASE_URL}/admin/users`, { headers });
+      const json = await checkedJson(response);
       return json.data || json;
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
@@ -715,56 +747,50 @@ export const FrontendAPI = {
       let url = `${BASE_URL}/admin/audit-logs?limit=${filters.limit || 50}`;
       if (filters.userId) url += `&userId=${filters.userId}`;
       if (filters.action) url += `&action=${filters.action}`;
-      
-      const response = await fetch(url, { headers });
-      if (!response.ok) throw new Error('Failed to fetch audit logs');
-      const json = await response.json();
+
+      const response = await requestJson(url, { headers });
+      const json = await checkedJson(response);
       return json.data || json;
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   getDoctors: async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/doctors/`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch doctors');
-      const json = await response.json();
+      const response = await requestJson(`${BASE_URL}/doctors/`, { headers });
+      const json = await checkedJson(response);
       return json.data || json;
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   getDoctorAvailability: async (doctorId, date) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/doctors/availability/${doctorId}?date=${date}`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch doctor availability');
-      const json = await response.json();
+      const response = await requestJson(`${BASE_URL}/doctors/availability/${doctorId}?date=${date}`, { headers });
+      const json = await checkedJson(response);
       return json.slots || [];
     } catch (error) {
       console.error(error);
-      return [];
+      throw error;
     }
   },
 
   adminCreateUser: async (userData) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/admin/users`, {
+      const response = await requestJson(`${BASE_URL}/admin/users`, {
         method: 'POST',
         headers,
         body: JSON.stringify(userData)
       });
-      if (!response.ok) {
-        const errorJson = await response.json().catch(() => ({}));
-        throw new Error(errorJson.message || 'Failed to create user');
-      }
-      return await response.json();
+
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -774,13 +800,12 @@ export const FrontendAPI = {
   adminUpdateUser: async (uid, updates) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/admin/users/${uid}`, {
+      const response = await requestJson(`${BASE_URL}/admin/users/${uid}`, {
         method: 'PATCH',
         headers,
         body: JSON.stringify(updates)
       });
-      if (!response.ok) throw new Error('Failed to update user');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -793,16 +818,15 @@ export const FrontendAPI = {
   getCDSHookCards: async (patientId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/cds-services/patient-view`, {
+      const response = await requestJson(`${BASE_URL}/cds-services/patient-view`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ patientId })
       });
-      if (!response.ok) throw new Error('Failed to fetch CDS Hook cards');
-      return await response.json();
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
-      return { cards: [] };
+      throw error;
     }
   },
 
@@ -810,9 +834,8 @@ export const FrontendAPI = {
   getTaskStatus: async (taskId) => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${BASE_URL}/tasks/${taskId}`, { headers });
-      if (!response.ok) throw new Error('Failed to fetch task status');
-      return await response.json();
+      const response = await requestJson(`${BASE_URL}/tasks/${taskId}`, { headers });
+      return await checkedJson(response);
     } catch (error) {
       console.error(error);
       throw error;
@@ -823,9 +846,9 @@ export const FrontendAPI = {
     try {
       const headers = await getAuthHeaders();
       const fullUrl = url.startsWith('http') ? url : (url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : BASE_URL + url);
-      const response = await fetch(fullUrl, { headers });
-      if (!response.ok) throw new Error('Failed to fetch document');
-      const blob = await response.blob();
+      const response = await requestJson(fullUrl, { headers });
+      if (!response.ok) await checkedJson(response);
+      const blob = await consumeResponse(response, () => response.blob());
       const blobUrl = URL.createObjectURL(blob);
       window.open(blobUrl, '_blank');
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
@@ -835,3 +858,19 @@ export const FrontendAPI = {
     }
   }
 };
+
+const latestCalls = new Map();
+for (const [operation, action] of Object.entries(FrontendAPI)) {
+  FrontendAPI[operation] = async (...args) => {
+    const call = (latestCalls.get(operation) || 0) + 1;
+    latestCalls.set(operation, call);
+    try {
+      const result = await action(...args);
+      return result;
+    } catch (cause) {
+      const error = cause instanceof ApiError || cause.status ? cause : new ApiError(cause.message || 'Connection unavailable. Please retry.');
+      if (latestCalls.get(operation) === call) window.dispatchEvent(new CustomEvent('api-failed', { detail: { operation, error } }));
+      throw error;
+    }
+  };
+}

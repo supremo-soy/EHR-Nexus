@@ -1,6 +1,7 @@
+from services.clinical_contract import atomic
 from flask import Blueprint, jsonify, request
 from firebase_admin import auth as firebase_auth, firestore
-from utils.auth import requires_auth, requires_role
+from utils.auth import requires_auth, requires_role, KNOWN_ROLES
 from datetime import datetime
 
 admin_bp = Blueprint('admin', __name__)
@@ -13,7 +14,8 @@ def get_users():
     try:
         # Fetch from Firestore 'users' collection to get roles and info
         users_ref = db.collection('users')
-        docs = users_ref.stream()
+        from services.operations import bounded_rows
+        docs = bounded_rows(users_ref)
         
         users_list = []
         for doc in docs:
@@ -43,6 +45,8 @@ def create_user():
         email = data.get('email')
         password = data.get('password')
         role = data.get('role')
+        if role not in KNOWN_ROLES:
+            return jsonify({'status': 'error', 'message': 'Invalid role'}), 400
         
         f_name = data.get('f_name', '').strip()
         m_name = data.get('m_name', '').strip()
@@ -91,7 +95,6 @@ def create_user():
             'createdAt': firestore.SERVER_TIMESTAMP,
             'isActive': True
         }
-        db.collection('users').document(user_record.uid).set(user_data)
         
         if role == 'Patient':
             patient_data = {
@@ -102,14 +105,25 @@ def create_user():
                 'name_lowercase': name.lower() if name else "",
                 'email': email,
                 'status': 'Active',
-                'age': 0,
-                'gender': 'other',
+                'age': None,
+                'gender': 'unknown',
                 'contactNumber': '',
-                'lastVisit': 'Never',
+                'lastVisit': None,
                 'created_at': firestore.SERVER_TIMESTAMP,
                 'updated_at': firestore.SERVER_TIMESTAMP
             }
-            db.collection('patients').document(user_record.uid).set(patient_data)
+            from services.clinical_contract import patient_input
+            patient_data = {**patient_data, **patient_input({'f_name': f_name, 'm_name': m_name, 'l_name': l_name, 'email': email}, create=True)}
+            user_data['patientId'] = user_record.uid
+        def persist(tx):
+            tx.create(db.collection('users').document(user_record.uid), user_data)
+            if role == 'Patient': tx.create(db.collection('patients').document(user_record.uid), patient_data)
+        try:
+            atomic(db, persist)
+        except Exception:
+            # Compensate an Auth account created before its audited DB profile.
+            firebase_auth.delete_user(user_record.uid)
+            raise
         
         user_data['id'] = user_record.uid
         user_data['createdAt'] = None # Remove non-serializable object for JSON response
@@ -130,6 +144,10 @@ def update_user(uid):
     data = request.json
     try:
         updates = {}
+        if 'role' in data and data['role'] not in KNOWN_ROLES:
+            return jsonify({'status': 'error', 'message': 'Invalid role'}), 400
+        if 'isActive' in data and not isinstance(data['isActive'], bool):
+            return jsonify({'status': 'error', 'message': 'isActive must be boolean'}), 400
         if 'isActive' in data:
             updates['isActive'] = data['isActive']
             # Also disable/enable in Firebase Auth
@@ -140,7 +158,8 @@ def update_user(uid):
             firebase_auth.set_custom_user_claims(uid, {'role': data['role']})
             
         if updates:
-            db.collection('users').document(uid).update(updates)
+            atomic(db, lambda tx: tx.update(db.collection('users').document(uid), updates))
+            firebase_auth.revoke_refresh_tokens(uid)
             
         return jsonify({"status": "success", "message": "User updated successfully"}), 200
     except Exception as e:
@@ -153,7 +172,7 @@ def get_audit_logs():
     try:
         user_id = request.args.get('userId')
         action = request.args.get('action')
-        limit = int(request.args.get('limit', 50))
+        limit = min(max(int(request.args.get('limit', 50)), 1), 100)
         
         logs_ref = db.collection('auditLogs')
         

@@ -74,37 +74,7 @@ fun DoctorDrawerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(PrimaryBlue),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Favorite, // Pulse/Activity representation
-                            contentDescription = "EHR Nexus",
-                            tint = SurfaceWhite,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Row {
-                        Text(
-                            text = "EHR ",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextDark,
-                            letterSpacing = (-0.5).sp
-                        )
-                        Text(
-                            text = "Nexus",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryBlue,
-                            letterSpacing = (-0.5).sp
-                        )
-                    }
+                    EhrNexusLogo(modifier = Modifier.width(220.dp))
                 }
 
                 HorizontalDivider(

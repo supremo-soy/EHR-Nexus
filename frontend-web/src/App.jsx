@@ -1,5 +1,5 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
 import WorkspaceLayout from './layouts/WorkspaceLayout';
 import Login from './pages/Login';
@@ -11,6 +11,7 @@ const Consultation = lazy(() => import('./pages/Consultation'));
 const Laboratory = lazy(() => import('./pages/Laboratory'));
 const Appointments = lazy(() => import('./pages/Appointments'));
 const Orders = lazy(() => import('./pages/Orders'));
+const FeedbackReview = lazy(() => import('./pages/doctor/FeedbackReview'));
 const StaffManagement = lazy(() => import('./pages/doctor/StaffManagement'));
 
 // Workspace Pages (Lazy Loaded)
@@ -47,6 +48,7 @@ const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
 import { ToastProvider } from './components/ui/ToastProvider';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import ResourceBoundary from './components/ui/ResourceBoundary';
 
 const PageLoader = () => (
   <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-900">
@@ -57,13 +59,8 @@ const PageLoader = () => (
   </div>
 );
 
-function App() {
-  return (
-    <AuthProvider>
-      <ToastProvider>
-        <Router>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<Suspense fallback={<PageLoader />}><Outlet /></Suspense>}>
             {/* Public Routes */}
             <Route path="/" element={<Login />} />
 
@@ -73,15 +70,16 @@ function App() {
               <DashboardLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<DoctorDashboard />} />
-            <Route path="patients" element={<PatientRecord />} />
-            <Route path="consultations" element={<Consultation />} />
-            <Route path="orders" element={<Orders />} />
-            <Route path="laboratories" element={<Laboratory />} />
-            <Route path="appointments" element={<Appointments />} />
-            <Route path="staff" element={<StaffManagement />} />
+            <Route index element={<ResourceBoundary key="DoctorDashboard" operations={['getDashboardData']}><DoctorDashboard /></ResourceBoundary>} />
+            <Route path="patients" element={<ResourceBoundary key="PatientRecord" operations={['getPatients']}><PatientRecord /></ResourceBoundary>} />
+            <Route path="consultations" element={<ResourceBoundary key="Consultation" operations={['getDoctorConsultations', 'getAppointments', 'getPatients']}><Consultation /></ResourceBoundary>} />
+            <Route path="orders" element={<ResourceBoundary key="Orders" operations={['getOrders', 'getPatients']}><Orders /></ResourceBoundary>} />
+            <Route path="laboratories" element={<ResourceBoundary key="Laboratory" operations={['getLaboratoryResults', 'getPatients']}><Laboratory /></ResourceBoundary>} />
+            <Route path="appointments" element={<ResourceBoundary key="Appointments" operations={['getAppointments', 'getDoctors', 'getPatients']}><Appointments /></ResourceBoundary>} />
+            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor', 'Administrator']}><ResourceBoundary key="FeedbackReview" operations={['getAIFeedback']}><FeedbackReview /></ResourceBoundary></ProtectedRoute>} />
+            <Route path="staff" element={<ResourceBoundary key="StaffManagement" operations={['getSecretaries']}><StaffManagement /></ResourceBoundary>} />
           </Route>
-          
+
           {/* Patient Workspace Layout */}
           <Route path="/workspace/:patientId" element={
             <ProtectedRoute allowedRoles={['Doctor', 'Healthcare Worker', 'Administrator']}>
@@ -103,13 +101,13 @@ function App() {
               <PatientLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<PatientDashboard />} />
-            <Route path="appointments" element={<PatientAppointments />} />
-            <Route path="records" element={<PatientRecords />} />
-            <Route path="diagnosis" element={<PatientDiagnosis />} />
-            <Route path="medications" element={<PatientMedications />} />
-            <Route path="orders" element={<PatientOrders />} />
-            <Route path="history" element={<PatientHistory />} />
+            <Route index element={<ResourceBoundary key="PatientDashboard" operations={['getAppointments', 'getOrders', 'getConsultations']}><PatientDashboard /></ResourceBoundary>} />
+            <Route path="appointments" element={<ResourceBoundary key="PatientAppointments" operations={['getAppointments', 'getDoctors']}><PatientAppointments /></ResourceBoundary>} />
+            <Route path="records" element={<ResourceBoundary key="PatientRecords" operations={['getRequests']}><PatientRecords /></ResourceBoundary>} />
+            <Route path="diagnosis" element={<ResourceBoundary key="PatientDiagnosis" operations={['getConsultations']}><PatientDiagnosis /></ResourceBoundary>} />
+            <Route path="medications" element={<ResourceBoundary key="PatientMedications" operations={['getMedications']}><PatientMedications /></ResourceBoundary>} />
+            <Route path="orders" element={<ResourceBoundary key="PatientOrders" operations={['getOrders', 'getConsultations']}><PatientOrders /></ResourceBoundary>} />
+            <Route path="history" element={<ResourceBoundary key="PatientHistory" operations={['getConsultations']}><PatientHistory /></ResourceBoundary>} />
           </Route>
 
           {/* Secretary Portal */}
@@ -118,10 +116,10 @@ function App() {
               <SecretaryLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<SecretaryDashboard />} />
-            <Route path="appointments" element={<SecretaryAppointments />} />
-            <Route path="requests" element={<SecretaryRequests />} />
-            <Route path="patients" element={<SecretaryPatients />} />
+            <Route index element={<ResourceBoundary key="SecretaryDashboard" operations={['getPatients', 'getRequests', 'getAppointments']}><SecretaryDashboard /></ResourceBoundary>} />
+            <Route path="appointments" element={<ResourceBoundary key="SecretaryAppointments" operations={['getAppointments']}><SecretaryAppointments /></ResourceBoundary>} />
+            <Route path="requests" element={<ResourceBoundary key="SecretaryRequests" operations={['getRequests']}><SecretaryRequests /></ResourceBoundary>} />
+            <Route path="patients" element={<ResourceBoundary key="SecretaryPatients" operations={['getPatients']}><SecretaryPatients /></ResourceBoundary>} />
           </Route>
 
           {/* System Admin Portal */}
@@ -130,17 +128,16 @@ function App() {
               <AdminLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<AdminDashboard />} />
-            <Route path="users" element={<UserManagement />} />
-            <Route path="audit-logs" element={<AuditLogs />} />
-            <Route path="settings" element={<div className="p-8 text-slate-500">System Settings Module Coming Soon</div>} />
+            <Route index element={<ResourceBoundary key="AdminDashboard" operations={['adminGetUsers']}><AdminDashboard /></ResourceBoundary>} />
+            <Route path="users" element={<ResourceBoundary key="UserManagement" operations={['adminGetUsers']}><UserManagement /></ResourceBoundary>} />
+            <Route path="feedback" element={<ResourceBoundary key="FeedbackReview" operations={['getAIFeedback']}><FeedbackReview /></ResourceBoundary>} />
+            <Route path="audit-logs" element={<ResourceBoundary key="AuditLogs" operations={['adminGetAuditLogs']}><AuditLogs /></ResourceBoundary>} />
+            <Route path="settings" element={<Navigate to="/admin" replace />} />
           </Route>
-        </Routes>
-      </Suspense>
-      </Router>
-    </ToastProvider>
-    </AuthProvider>
-  );
-}
+  </Route>
+));
 
+function App() {
+  return <AuthProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>;
+}
 export default App;

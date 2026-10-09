@@ -1,11 +1,11 @@
-import React from 'react';
+
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default', onClick }) {
   const isPositive = trend === 'up';
   const isNegative = trend === 'down';
-  
+
   const themeClasses = {
     default: "bg-white border-slate-100 dark:bg-slate-800 dark:border-slate-700",
     blue: "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
@@ -23,7 +23,7 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
   };
 
   return (
-    <div onClick={onClick} className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", onClick && "cursor-pointer", themeClasses[colorTheme], className)}>
+    <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `${title}: ${value}` : undefined} onKeyDown={event => { if (onClick && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onClick(); } }} onClick={onClick} className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", onClick && "cursor-pointer", themeClasses[colorTheme], className)}>
       <div className="flex justify-between items-start mb-4">
         <div>
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{title}</p>
@@ -33,7 +33,7 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
           <Icon size={20} />
         </div>
       </div>
-      
+
       {trend && (
         <div className="flex items-center gap-2 mt-2">
           <span className={cn(

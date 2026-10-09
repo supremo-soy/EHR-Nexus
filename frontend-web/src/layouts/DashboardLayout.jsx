@@ -1,4 +1,7 @@
-import React, { useRef, useState, useCallback } from 'react';
+import RequestState from '../components/ui/RequestState';
+import MobileNavigation from '../components/ui/MobileNavigation';
+import BrandLogo from '../components/ui/BrandLogo';
+import React, { useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
@@ -8,13 +11,13 @@ import { FrontendAPI } from '../services/api';
 import { formatClinicalAge, formatDateOfBirth } from '../utils/clinicalFormatters';
 import { updateProfile as updateFirebaseAuthProfile } from 'firebase/auth';
 import { auth } from '../lib/firebase';
-import { 
-  LayoutDashboard, 
-  Users, 
-  FileText, 
-  Calendar, 
-  FlaskConical, 
-  Settings, 
+import {
+  LayoutDashboard,
+  Users,
+  FileText,
+  Calendar,
+  FlaskConical,
+  Settings,
   LogOut,
   Bell,
   Search,
@@ -23,7 +26,6 @@ import {
   UserCircle,
   Moon,
   Sun,
-  Activity,
   MessageSquare,
   PenLine,
   UserPlus
@@ -37,6 +39,7 @@ const navItems = [
   { path: '/dashboard/orders', label: 'Clinical Orders', icon: FileSignature },
   { path: '/dashboard/laboratories', label: 'Diagnostics', icon: FlaskConical },
   { path: '/dashboard/appointments', label: 'Scheduling', icon: Calendar },
+  { path: '/dashboard/feedback', label: 'AI Feedback Review', icon: MessageSquare },
   { path: '/dashboard/staff', label: 'Staff Management', icon: UserPlus },
 ];
 
@@ -45,7 +48,7 @@ export default function DashboardLayout() {
   const { addToast } = useToast();
   const { currentUser, userRole, logout } = useAuth();
   const searchInputRef = useRef(null);
-  
+
   React.useEffect(() => {
     if (userRole === 'Healthcare Worker') {
       const path = window.location.pathname;
@@ -54,21 +57,21 @@ export default function DashboardLayout() {
       }
     }
   }, [userRole, navigate]);
-  
-  const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
+
+  const { error: notificationError, refresh: refreshNotifications, notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [pendingSignatureDataUrl, setPendingSignatureDataUrl] = useState(null);
-  const [pendingSignatureFile, setPendingSignatureFile] = useState(null);
+  const [, setPendingSignatureFile] = useState(null);
 
+  const [searchError, setSearchError] = useState(null);
   const [patients, setPatients] = useState([]);
   const [profileData, setProfileData] = useState(null);
-  const [alerts, setAlerts] = useState([]);
   const [affiliations, setAffiliations] = useState([]);
 
   React.useEffect(() => {
@@ -100,24 +103,20 @@ export default function DashboardLayout() {
     // Fetch real patients and profile
     let isMounted = true;
     FrontendAPI.getPatients().then(res => {
-      if (isMounted) setPatients(res);
-    }).catch(console.error);
-    
+      if (isMounted) { setPatients(res); setSearchError(null); }
+    }).catch(error => { if (isMounted) setSearchError(error); });
+
     if (currentUser?.email) {
       FrontendAPI.getProfile(currentUser.email).then(res => {
         if (isMounted) setProfileData(res);
       }).catch(console.error);
     }
-    
-    FrontendAPI.getDashboardData().then(res => {
-      if (isMounted && res.alerts) setAlerts(res.alerts);
-    }).catch(console.error);
 
     return () => { isMounted = false };
   }, [currentUser]);
 
-  const filteredPatients = patients.filter(p => 
-    String(p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+  const filteredPatients = patients.filter(p =>
+    String(p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     String(p.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     String(p.firstName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     String(p.lastName || '').toLowerCase().includes(searchQuery.toLowerCase())
@@ -138,14 +137,11 @@ export default function DashboardLayout() {
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] dark:bg-slate-900 transition-colors duration-300">
-      <aside className="w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700 flex flex-col shadow-sm z-10 transition-colors duration-300">
-        <div className="p-6 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700">
-          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white shadow-sm">
-            <Activity size={20} strokeWidth={2.5} />
-          </div>
-          <span className="text-xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">EHR <span className="text-primary">Nexus</span></span>
+      <aside className="hidden lg:flex shrink-0 w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700 flex flex-col shadow-sm z-10 transition-colors duration-300">
+        <div className="p-5 border-b border-slate-100 dark:border-slate-700">
+          <BrandLogo className="w-full" />
         </div>
-        
+
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
           {navItems.filter(item => {
             if (userRole === 'Healthcare Worker') {
@@ -159,8 +155,8 @@ export default function DashboardLayout() {
               end={item.path === '/dashboard'}
               className={({ isActive }) => `
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
-                ${isActive 
-                  ? 'bg-primary/10 text-primary' 
+                ${isActive
+                  ? 'bg-primary/10 text-primary'
                   : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 hover:text-slate-800 dark:text-slate-100 dark:hover:text-slate-200'}
               `}
             >
@@ -169,16 +165,16 @@ export default function DashboardLayout() {
             </NavLink>
           ))}
         </nav>
-        
+
         <div className="p-4 border-t border-slate-100 dark:border-slate-700">
-          <button 
+          <button
             onClick={() => setIsSettingsOpen(true)}
             className="flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 w-full rounded-xl transition-colors font-medium hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
           >
             <Settings size={20} />
             Settings
           </button>
-          <button 
+          <button
             onClick={handleLogout}
             className="flex items-center gap-3 px-4 py-3 text-danger hover:bg-danger/10 w-full rounded-xl transition-colors font-medium mt-1"
           >
@@ -188,14 +184,15 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700 flex items-center justify-between px-8 z-10 transition-colors duration-300">
-          <div className="relative w-96 group">
+      <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
+        <MobileNavigation items={navItems.filter(item => userRole !== 'Healthcare Worker' || item.path === '/dashboard/laboratories')} onLogout={handleLogout} onSettings={() => setIsSettingsOpen(true)} />
+        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700 flex items-center justify-between px-3 sm:px-6 z-10 transition-colors duration-300">
+          <div className="relative min-w-0 flex-1 max-w-96 group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" size={20} />
-            <input 
+            <input
               ref={searchInputRef}
-              id="global-search-input"
-              type="text" 
+              id="global-search-input" aria-label="Search patient directory"
+              type="text"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -203,15 +200,15 @@ export default function DashboardLayout() {
               }}
               onFocus={() => setIsSearchOpen(true)}
               onBlur={() => setTimeout(() => setIsSearchOpen(false), 200)}
-              placeholder="Search patients, results, ID..." 
+              placeholder="Search patient name or ID"
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border border-transparent dark:border-slate-700/50 rounded-xl focus:bg-white dark:bg-slate-800 dark:focus:bg-slate-800 focus:border-primary/30 dark:focus:border-primary/50 focus:ring-4 focus:ring-primary/10 dark:focus:ring-primary/20 outline-none transition-all placeholder:text-slate-400 dark:text-slate-200"
             />
             {isSearchOpen && searchQuery && (
               <div className="absolute top-full left-0 w-full mt-2 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/60 rounded-xl shadow-lg z-50 overflow-hidden">
-                {filteredPatients.length > 0 ? (
+                {searchError ? <RequestState error={searchError} onRetry={() => FrontendAPI.getPatients().then(rows => { setPatients(rows); setSearchError(null); }).catch(setSearchError)} /> : filteredPatients.length > 0 ? (
                   <div className="py-2">
                     {filteredPatients.map(patient => (
-                      <button 
+                      <button
                         key={patient.id}
                         className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:bg-slate-800/50 flex flex-col transition-colors border-b border-slate-50 last:border-0"
                         onClick={() => {
@@ -236,16 +233,16 @@ export default function DashboardLayout() {
               </div>
             )}
           </div>
-          
+
           <div className="flex items-center gap-6">
-            <button 
+            <button
               onClick={toggleDarkMode}
               className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:text-slate-300 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
-              title="Toggle Dark Mode"
+              aria-label="Toggle Dark Mode" title="Toggle Dark Mode"
             >
               {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
             </button>
-            <button 
+            <button
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
               className="relative p-2 text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:text-slate-300 dark:hover:text-white transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
             >
@@ -256,7 +253,7 @@ export default function DashboardLayout() {
                 </span>
               )}
             </button>
-            <div 
+            <div
               className="flex items-center gap-3 border-l pl-6 cursor-pointer group"
               onClick={() => setIsProfileOpen(true)}
             >
@@ -271,24 +268,24 @@ export default function DashboardLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8 relative">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
           <Outlet />
         </main>
       </div>
 
       {/* Notifications Dropdown */}
       {isNotificationsOpen && (
-        <div className="absolute top-20 right-8 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700/60 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="absolute top-20 right-2 sm:right-8 w-[min(20rem,calc(100vw-1rem))] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700/60 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
             <h3 className="font-bold text-slate-800 dark:text-slate-100">System Notifications</h3>
-            <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={16}/></button>
+            <button aria-label="Close notifications" onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={16}/></button>
           </div>
           <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
-            {notifications.length > 0 ? (
+            {notificationError ? <RequestState error={notificationError} onRetry={refreshNotifications} /> : notifications.length > 0 ? (
               notifications.map((n) => (
-                <div 
-                  key={n.id} 
-                  onClick={() => markAsRead(n.id)}
+                <div
+                  key={n.id}
+                  role="button" tabIndex={0} onKeyDown={event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); markAsRead(n.id); } }} onClick={() => markAsRead(n.id)}
                   className={`p-4 hover:bg-slate-50 dark:bg-slate-800/50 transition-colors cursor-pointer border-l-4 ${
                     n.read ? 'border-l-transparent opacity-60' : 'border-l-primary font-semibold'
                   }`}
@@ -308,7 +305,7 @@ export default function DashboardLayout() {
       )}
 
       {/* Profile Modal */}
-      <Modal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} title="Doctor Profile" width="max-w-md">
+      <Modal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} aria-label="Doctor Profile" title="Doctor Profile" width="max-w-md">
         <form className="p-6" onSubmit={async (e) => {
           e.preventDefault();
           const formData = new FormData(e.target);
@@ -333,20 +330,20 @@ export default function DashboardLayout() {
           }
           try {
             const res = await FrontendAPI.updateProfile(updatedProfile);
-            
+
             if (auth.currentUser && updatedProfile.name) {
               await updateFirebaseAuthProfile(auth.currentUser, {
                 displayName: updatedProfile.name
               });
             }
-            
+
             setProfileData(res.profile);
             setIsProfileOpen(false);
             setShowSignaturePad(false);
             setPendingSignatureDataUrl(null);
             setPendingSignatureFile(null);
             addToast('Profile updated successfully', 'success');
-          } catch (err) {
+          } catch {
             addToast('Failed to update profile', 'error');
           }
         }}>
@@ -386,10 +383,10 @@ export default function DashboardLayout() {
                     <input type="text" name="ptrNumber" defaultValue={profileData?.ptrNumber || ''} placeholder="e.g. 7654321" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-primary/50" />
                   </div>
                 </div>
-                
+
                 <div className="mb-4">
                   <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Digital Signature</label>
-                  
+
                   {/* Preview existing or pending signature */}
                   {(pendingSignatureDataUrl || profileData?.signatureUrl) && (
                     <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-center">
@@ -425,7 +422,7 @@ export default function DashboardLayout() {
                     </button>
                   )}
                 </div>
-                
+
                 <div className="flex justify-between items-center mb-2">
                   <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Affiliations</h3>
                   <button type="button" onClick={() => setAffiliations([...affiliations, { id: Date.now(), name: '', type: 'Hospital', startTime: '09:00', endTime: '17:00' }])} className="text-xs font-bold text-primary hover:text-primary/80">+ Add Affiliation</button>
@@ -456,7 +453,6 @@ export default function DashboardLayout() {
                   {affiliations.length === 0 && <p className="text-xs text-slate-500 text-center py-2">No affiliations added.</p>}
                 </div>
 
-
               </div>
             )}
             <button type="submit" className="w-full mt-4 py-2 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 transition-colors">
@@ -466,26 +462,12 @@ export default function DashboardLayout() {
         </form>
       </Modal>
 
-      {/* Settings Modal */}
-      <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} title="Clinical Settings" width="max-w-md">
-        <div className="p-6 space-y-6">
-          <div>
-            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-3">Diagnostic Engine Preferences</h3>
-            <label className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Auto-suggest Treatments</span>
-              <input type="checkbox" defaultChecked className="h-4 w-4 text-primary rounded" />
-            </label>
-            <label className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg mt-2 cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Highlight Critical Labs</span>
-              <input type="checkbox" defaultChecked className="h-4 w-4 text-primary rounded" />
-            </label>
-          </div>
-          <div>
-            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-3">Security</h3>
-            <button className="w-full py-2 bg-slate-100 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-200 transition-colors">
-              Manage E-Prescribing PIN
-            </button>
-          </div>
+      <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} aria-label="Display settings" title="Display settings" width="max-w-md">
+        <div className="p-6 space-y-4">
+          <button type="button" onClick={toggleDarkMode} className="px-4 py-2 rounded-lg bg-blue-700 text-white">
+            {isDarkMode ? 'Use light theme' : 'Use dark theme'}
+          </button>
+          <p className="text-sm text-slate-700 dark:text-slate-300">Clinic timezone: Asia/Manila (UTC+08:00). Clinical inputs show their units next to each field.</p>
         </div>
       </Modal>
 

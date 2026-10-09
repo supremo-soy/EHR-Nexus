@@ -1,40 +1,46 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Mail, Lock, LogIn, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Eye, EyeOff, ShieldCheck, LoaderCircle } from 'lucide-react';
+import './Login.css';
+import BrandLogo from '../components/ui/BrandLogo';
 import { useToast } from '../components/ui/ToastProvider';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
+import { recoverPassword } from '../services/sessionAuth';
+import { profileSignInError } from '../services/signInErrors';
 import { FrontendAPI } from '../services/api';
 
 export default function Login() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { login, setUserRole } = useAuth();
-  
+  const { login, setUserRole, signInError } = useAuth();
+
   const [email, setEmail] = useState('');
+  const [remember, setRemember] = useState(false);
+  const [message, setMessage] = useState('');
+  const [resetting, setResetting] = useState(false);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    
+    setMessage('');
+
     try {
-      await login(email, password);
-      
+      await login(email, password, remember);
+
       // Fetch user profile to determine role securely
       let role = 'Patient';
       try {
         const profile = await FrontendAPI.getProfile();
         role = profile?.role || 'Patient';
       } catch (profileErr) {
-        console.warn('Backend profile fetch failed, defaulting strictly to Patient role:', profileErr);
-        role = 'Patient';
+        throw new Error(profileSignInError(profileErr), { cause: profileErr });
       }
 
       if (setUserRole) setUserRole(role);
-      
+
       if (role === 'Patient') {
         addToast('Successfully logged in to Patient Portal.', 'success');
         navigate('/patient');
@@ -53,8 +59,8 @@ export default function Login() {
       }
     } catch (error) {
       console.error(error);
-      let errorMessage = 'Failed to sign in. Please try again.';
-      
+      let errorMessage;
+
       // Parse Firebase auth error codes
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
         errorMessage = 'Invalid email or password.';
@@ -62,138 +68,93 @@ export default function Login() {
         errorMessage = 'Too many failed login attempts. Please try again later.';
       } else if (error.code === 'auth/invalid-email') {
         errorMessage = 'Please enter a valid email address.';
+      } else if (error.code === 'auth/network-request-failed') {
+        errorMessage = 'Cannot connect to the sign-in service. Check your connection and try again.';
       } else {
         errorMessage = `System Error: ${error.message}`;
       }
-      
+
+      setMessage(errorMessage);
       addToast(errorMessage, 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleRecovery = async () => {
+    setResetting(true); setMessage('');
+    try { setMessage(await recoverPassword(email)); }
+    catch (error) { setMessage(error.code === 'auth/too-many-requests' ? 'Too many reset requests. Please try again later.' : 'Password reset could not be requested. Check your email and connection, then retry.'); }
+    finally { setResetting(false); }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] relative overflow-hidden">
-      
-      {/* Decorative background elements */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/10 blur-3xl mix-blend-multiply"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-blue-300/20 blur-3xl mix-blend-multiply"></div>
+    <main className="login-page">
+      <div className="login-shell">
+        <section className="login-card" aria-labelledby="login-title">
+          <header className="login-header">
+            <BrandLogo className="login-logo" />
+            <div className="login-eyebrow"><span aria-hidden="true" /> EHR NEXUS PORTAL</div>
+            <h1 id="login-title">Welcome back</h1>
+            <p>Sign in to access your care workspace.</p>
+          </header>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="flex justify-center items-center gap-2 mb-8">
-          <div className="w-12 h-12 bg-primary rounded-2xl flex items-center justify-center text-white shadow-lg shadow-primary/30">
-            <Activity size={28} strokeWidth={2.5} />
-          </div>
-          <span className="text-3xl font-black text-slate-800 dark:text-slate-100 tracking-tight">EHR<span className="text-primary">NEXUS</span></span>
-        </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-slate-900 tracking-tight">
-          Sign in to your portal
-        </h2>
-        <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-300">
-          Sign in with your EHR NEXUS credentials
-        </p>
-      </div>
+          {(message || signInError) && <p role="status" className="login-message">{message || signInError}</p>}
+          <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading}>
+            <div className="login-field">
+              <label htmlFor="login-email">Email address</label>
+              <div className="login-input-wrap">
+                <Mail size={19} aria-hidden="true" className="login-field-icon" />
+                <input id="login-email" name="email" autoComplete="username" type="email" required
+                  value={email} onChange={event => setEmail(event.target.value)}
+                  placeholder="you@example.com" spellCheck={false} autoCapitalize="none" />
+              </div>
+            </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
-        <div className="bg-white dark:bg-slate-800 py-8 px-4 shadow-xl sm:rounded-2xl sm:px-10 border border-slate-100 dark:border-slate-700/60/50">
-          <form className="space-y-6" onSubmit={handleLogin}>
-            
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">
-                Email address
+            <div className="login-field">
+              <div className="login-label-row">
+                <label htmlFor="login-password">Password</label>
+                <button type="button" disabled={resetting || isLoading} onClick={handleRecovery} className="login-recovery">
+                  {resetting ? 'Sending reset link?' : 'Forgot password?'}
+                </button>
+              </div>
+              <div className="login-input-wrap">
+                <Lock size={19} aria-hidden="true" className="login-field-icon" />
+                <input id="login-password" name="password" autoComplete="current-password" type={showPassword ? 'text' : 'password'} required
+                  value={password} onChange={event => setPassword(event.target.value)}
+                  placeholder="Enter your password" className="login-password-input" />
+                <button type="button" className="login-password-toggle" onClick={() => setShowPassword(value => !value)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'} aria-controls="login-password" aria-pressed={showPassword}>
+                  {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="login-device-option">
+              <label className="login-remember" htmlFor="remember-me">
+                <input id="remember-me" name="remember-me" type="checkbox" checked={remember}
+                  onChange={event => setRemember(event.target.checked)} aria-describedby="login-device-help" />
+                <span>Remember this private device</span>
               </label>
-              <div className="mt-1 relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-slate-400" />
-                </div>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="appearance-none block w-full pl-10 pr-3 py-3 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all font-medium text-slate-800 dark:text-slate-100"
-                  placeholder="doctor@hospital.org"
-                />
-              </div>
+              <p id="login-device-help">Leave unchecked on a shared computer.</p>
             </div>
 
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">
-                Password
-              </label>
-              <div className="mt-1 relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-slate-400" />
-                </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="appearance-none block w-full pl-10 pr-3 py-3 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all font-medium text-slate-800 dark:text-slate-100"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 text-primary focus:ring-primary/20 border-slate-300 rounded cursor-pointer"
-                />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-700 dark:text-slate-200 font-medium cursor-pointer">
-                  Remember me
-                </label>
-              </div>
-
-              <div className="text-sm">
-                <a href="#" className="font-bold text-primary hover:text-primary/80 transition-colors">
-                  Forgot password?
-                </a>
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-md text-sm font-bold text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all disabled:opacity-70 group"
-              >
-                {isLoading ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    Sign in <LogIn size={18} className="group-hover:translate-x-1 transition-transform" />
-                  </span>
-                )}
-              </button>
-            </div>
+            <button type="submit" disabled={isLoading || resetting} className="login-submit">
+              {isLoading ? <><LoaderCircle size={19} className="animate-spin" aria-hidden="true" /> Signing in?</>
+                : <>Sign in <ArrowRight size={19} aria-hidden="true" /></>}
+            </button>
           </form>
 
-          <div className="mt-8">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200 dark:border-slate-700" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">Internal System Access</span>
-              </div>
-            </div>
-            
-            <div className="mt-6">
-              <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex items-start gap-3">
-                <CheckCircle2 className="text-primary shrink-0 mt-0.5" size={18} />
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                  You are accessing a secured health information system. Unauthorized access is strictly prohibited.
-                </p>
-              </div>
-            </div>
+          <div className="login-session-note">
+            <ShieldCheck size={18} aria-hidden="true" />
+            <p>For your privacy, sessions end after 15 minutes of inactivity.</p>
           </div>
-        </div>
+        </section>
+        <footer className="login-footer">
+          <span>Authorized access only</span>
+          <p>Protecting patient information starts with you.</p>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }

@@ -19,3 +19,12 @@
     @apply transition-transform duration-300 hover:-translate-y-1 hover:shadow-lg dark:hover:shadow-slate-800/50;
   }
 }
+
+/* Visible keyboard focus on every actionable control. */
+:where(button, a, input, select, textarea, [contenteditable], [tabindex]):focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

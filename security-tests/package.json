@@ -1,0 +1,21 @@
+{
+  "name": "ehr-nexus-security-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project demo-ehr-nexus --config ../firebase.security-tests.json \"node --test firestore.test.mjs\"",
+    "test:privacy": "node --test draftPrivacy.test.mjs",
+    "test:drafts": "vitest run",
+    "test:workflows": "firebase emulators:exec --only firestore --project demo-ehr-nexus --config ../firebase.security-tests.json \"node run-phase2.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^15.0.0",
+    "jsdom": "^30.1.2",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": "^24.15.0"
+  }
+}

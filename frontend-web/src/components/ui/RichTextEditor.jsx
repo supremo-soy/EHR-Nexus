@@ -1,10 +1,11 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Bold, Italic, List, ListOrdered, Mic, MicOff, Wand2 } from 'lucide-react';
 
-export default function RichTextEditor({ content, onChange, placeholder, onSuggest }) {
+export default function RichTextEditor({ content, onChange, placeholder, onSuggest, label }) {
+  const recognitionRef = useRef(null);
   const [isListening, setIsListening] = useState(false);
 
   const editor = useEditor({
@@ -21,10 +22,16 @@ export default function RichTextEditor({ content, onChange, placeholder, onSugge
     },
     editorProps: {
       attributes: {
+        role: 'textbox', 'aria-multiline': 'true', 'aria-label': label || placeholder || 'Clinical note',
         class: 'prose dark:prose-invert max-w-none focus:outline-none min-h-[300px] p-4 text-sm text-slate-700 dark:text-slate-300',
       },
     },
   });
+
+  useEffect(() => {
+    if (editor && editor.getHTML() !== (content || '')) editor.commands.setContent(content || '', { emitUpdate: false });
+  }, [editor, content]);
+  useEffect(() => () => recognitionRef.current?.stop(), []);
 
   const toggleListen = useCallback(() => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
@@ -33,15 +40,11 @@ export default function RichTextEditor({ content, onChange, placeholder, onSugge
     }
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (isListening) { recognitionRef.current?.stop(); setIsListening(false); return; }
     const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
     recognition.continuous = false;
     recognition.interimResults = false;
-
-    if (isListening) {
-      setIsListening(false);
-      recognition.stop();
-      return;
-    }
 
     setIsListening(true);
     recognition.start();
@@ -57,7 +60,7 @@ export default function RichTextEditor({ content, onChange, placeholder, onSugge
     recognition.onerror = () => {
       setIsListening(false);
     };
-    
+
     recognition.onend = () => {
       setIsListening(false);
     };
@@ -69,54 +72,54 @@ export default function RichTextEditor({ content, onChange, placeholder, onSugge
     <div className="flex-1 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/50 transition-all flex flex-col">
       <div className="bg-white dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600 p-2 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1">
-          <button
+          <button type="button"
             onClick={() => editor.chain().focus().toggleBold().run()}
             className={`p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors ${editor.isActive('bold') ? 'bg-slate-200 dark:bg-slate-600 text-primary' : 'text-slate-600 dark:text-slate-300'}`}
-            title="Bold"
+            aria-label="Bold" title="Bold"
           >
             <Bold size={16} />
           </button>
-          <button
+          <button type="button"
             onClick={() => editor.chain().focus().toggleItalic().run()}
             className={`p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors ${editor.isActive('italic') ? 'bg-slate-200 dark:bg-slate-600 text-primary' : 'text-slate-600 dark:text-slate-300'}`}
-            title="Italic"
+            aria-label="Italic" title="Italic"
           >
             <Italic size={16} />
           </button>
           <div className="w-px h-4 bg-slate-300 dark:bg-slate-500 mx-1"></div>
-          <button
+          <button type="button"
             onClick={() => editor.chain().focus().toggleBulletList().run()}
             className={`p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors ${editor.isActive('bulletList') ? 'bg-slate-200 dark:bg-slate-600 text-primary' : 'text-slate-600 dark:text-slate-300'}`}
-            title="Bullet List"
+            aria-label="Bullet List" title="Bullet List"
           >
             <List size={16} />
           </button>
-          <button
+          <button type="button"
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
             className={`p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors ${editor.isActive('orderedList') ? 'bg-slate-200 dark:bg-slate-600 text-primary' : 'text-slate-600 dark:text-slate-300'}`}
-            title="Numbered List"
+            aria-label="Numbered List" title="Numbered List"
           >
             <ListOrdered size={16} />
           </button>
         </div>
-        
+
         <div className="flex items-center gap-2">
           {onSuggest && (
-            <button
+            <button type="button"
               onClick={onSuggest}
               className="flex items-center gap-1 px-2 py-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
             >
               <Wand2 size={14} /> AI Suggest
             </button>
           )}
-          <button
+          <button type="button"
             onClick={toggleListen}
             className={`flex items-center gap-1 px-2 py-1 text-xs font-bold rounded transition-colors ${
               isListening ? 'text-danger bg-danger/10 animate-pulse' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600'
             }`}
-            title="Voice Dictation"
+            aria-label="Voice Dictation" title="Voice Dictation"
           >
-            {isListening ? <MicOff size={14} /> : <Mic size={14} />} 
+            {isListening ? <MicOff size={14} /> : <Mic size={14} />}
             {isListening ? 'Listening...' : 'Dictate'}
           </button>
         </div>

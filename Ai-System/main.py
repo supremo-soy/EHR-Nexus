@@ -6,6 +6,12 @@ Built with FastAPI for asynchronous, high-concurrency clinical decision support.
 from contextlib import asynccontextmanager
 import os
 import time
+import secrets
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from clinical_core.runtime_secrets import load_ai_environment
+load_ai_environment(Path(__file__).resolve().parent)
 from fastapi import FastAPI, HTTPException, Security, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
@@ -32,33 +38,36 @@ from services import (
     calculate_qsofa_score,
     calculate_ascvd_risk
 )
+from clinical_core import ENGINE_VERSION, CONTRACT_VERSION
+from clinical_core.safety import medication_review
 
 START_TIME = time.time()
 
 # Internal service communication security
 API_KEY_NAME = "X-Internal-Secret"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
-INTERNAL_SECRET = os.getenv("INTERNAL_AI_SECRET", "")
+from clinical_core.runtime_secrets import internal_secret
+INTERNAL_SECRET = internal_secret()
 
 def verify_internal_access(api_key: str = Security(api_key_header)):
-    """Verifies internal service secret if configured."""
-    if INTERNAL_SECRET:
-        if not api_key or api_key != INTERNAL_SECRET:
-            raise HTTPException(
-                status_code=401,
-                detail="Unauthorized: Missing or invalid X-Internal-Secret header"
-            )
+    """Fail closed when an internal credential has not been configured."""
+    if not INTERNAL_SECRET:
+        raise HTTPException(status_code=503, detail='Internal service authentication is not configured')
+    if not api_key or not secrets.compare_digest(api_key, INTERNAL_SECRET):
+        raise HTTPException(status_code=401, detail='Unauthorized internal service request')
     return True
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if os.getenv('APP_ENV', 'development') == 'production' and not INTERNAL_SECRET:
+        raise RuntimeError('INTERNAL_AI_SECRET is required in production')
     # Eagerly load pre-trained clinical ML models on startup
     print("Initializing EHR NEXUS AI Microservice...")
     loaded = ModelLoader().load_models()
     if loaded:
         print("ML Models successfully loaded into memory.")
     else:
-        print("WARNING: ML Models failed to load. Operating in rule-based fallback mode.")
+        print("ML disabled: no compatible approved release. Unvalidated matched-finding rankings remain available.")
     yield
     print("Shutting down AI Microservice.")
 
@@ -88,7 +97,7 @@ app.add_middleware(
 def root():
     return {
         "service": "EHR NEXUS AI Microservice",
-        "version": "2.0.0",
+        "version": ENGINE_VERSION,
         "status": "online",
         "docs": "/docs",
         "endpoints": [
@@ -112,6 +121,8 @@ def health_check():
         "uptime_seconds": round(time.time() - START_TIME, 2),
         "models_loaded": loader.loaded,
         "rf_model_active": loader.rf_model is not None
+        ,"engineVersion": ENGINE_VERSION, "contractVersion": CONTRACT_VERSION,
+        "modelVersion": loader.model_version, "mlDisabledReason": loader.disabled_reason
     }
 
 @app.post("/api/v1/ai/correlate", dependencies=[Depends(verify_internal_access)])
@@ -123,7 +134,7 @@ def api_correlate(req: CorrelateRequest):
             current=req.current
         )
         return {
-            "status": "success",
+            "status": "success", "contractVersion": CONTRACT_VERSION,
             "correlations": correlations,
             "count": len(correlations)
         }
@@ -133,16 +144,8 @@ def api_correlate(req: CorrelateRequest):
 @app.post("/api/v1/ai/medication-check", dependencies=[Depends(verify_internal_access)])
 def api_medication_check(req: MedicationCheckRequest):
     try:
-        conflicts = monitor_medications(
-            new_medications=req.new_medications,
-            current_medications=req.current_medications,
-            allergies=req.allergies
-        )
-        return {
-            "status": "success",
-            "conflicts": conflicts,
-            "is_safe": len(conflicts) == 0
-        }
+        report = medication_review(req.new_medications, req.current_medications, req.allergies)
+        return {**report, "screeningStatus": report['status'], "status": "success", "contractVersion": CONTRACT_VERSION}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Medication check failed: {str(e)}")
 
@@ -151,7 +154,7 @@ def api_alerts(req: AlertsRequest):
     try:
         alerts = generate_clinical_alerts(req.patient_data)
         return {
-            "status": "success",
+            "status": "success", "contractVersion": CONTRACT_VERSION,
             "alerts": alerts
         }
     except Exception as e:
@@ -166,7 +169,7 @@ def api_suggest(req: SuggestRequest):
             soap_data=req.soap
         )
         return {
-            "status": "success",
+            "status": "success", "contractVersion": CONTRACT_VERSION,
             "field": req.field,
             "suggestion": suggestion_html
         }
@@ -178,7 +181,7 @@ def api_parse_lab(req: LabDocumentRequest):
     try:
         result = parse_and_extract_lab_document(req.text_content)
         return {
-            "status": "success",
+            "status": "success", "contractVersion": CONTRACT_VERSION,
             **result
         }
     except Exception as e:
@@ -187,14 +190,14 @@ def api_parse_lab(req: LabDocumentRequest):
 @app.post("/api/v1/ai/calculate/news2", dependencies=[Depends(verify_internal_access)])
 def api_news2(req: News2Request):
     try:
-        return calculate_news2_score(req.vitals)
+        return {**calculate_news2_score(req.vitals), 'contractVersion': CONTRACT_VERSION}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"NEWS2 calculation failed: {str(e)}")
 
 @app.post("/api/v1/ai/calculate/qsofa", dependencies=[Depends(verify_internal_access)])
 def api_qsofa(req: QsofaRequest):
     try:
-        return calculate_qsofa_score(req.vitals, req.mental_status)
+        return {**calculate_qsofa_score(req.vitals, req.mental_status), 'contractVersion': CONTRACT_VERSION}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"qSOFA calculation failed: {str(e)}")
 
@@ -209,10 +212,11 @@ def api_ascvd(req: AscvdRequest):
             hdl_chol=req.hdl_chol,
             is_smoker=req.is_smoker,
             has_diabetes=req.has_diabetes,
-            on_bp_meds=req.on_bp_meds
+            on_bp_meds=req.on_bp_meds, population=req.population, has_ascvd=req.has_ascvd,
+            cholesterol_unit=req.cholesterol_unit
         )
         return {
-            "status": "success",
+            "status": "success", "contractVersion": CONTRACT_VERSION,
             "risk_score": risk_pct,
             "category": category
         }

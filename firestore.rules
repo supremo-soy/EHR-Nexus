@@ -2,37 +2,42 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // By default, deny all reads and writes. 
-    // The Flask backend accesses Firestore using the Admin SDK, which bypasses these rules.
-    // Therefore, we only need to allow what the Frontend accesses directly (Messages & Users).
+    function activeUser() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isActive', true) == true;
+    }
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'Patient');
+    }
+    function isStaff() {
+      return role() in ['Doctor', 'Healthcare Worker', 'Secretary', 'Administrator'];
+    }
+    function ownsPatient(patientId) {
+      return patientId == request.auth.uid ||
+        patientId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('patientId', '') ||
+        (exists(/databases/$(database)/documents/patients/$(patientId)) &&
+         get(/databases/$(database)/documents/patients/$(patientId)).data.get('uid', '') == request.auth.uid);
+    }
+    // Client writes go through the API. Server/Admin access bypasses these
+    // rules and is separately authorized by the backend.
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Rules for users collection (prevent client modification of role field)
+    // Private profiles cannot be listed or edited by clients.
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId &&
-        (!('role' in request.resource.data) || (resource != null && request.resource.data.role == resource.data.role));
+      allow get: if activeUser() && request.auth.uid == userId;
+      allow list, write: if false;
     }
 
     // Rules for appointments collection (accessed via frontend onSnapshot)
     match /appointments/{appointmentId} {
-      allow read: if request.auth != null && (
-        resource == null ||
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid ||
-        request.auth.token.role in ['Doctor', 'Secretary', 'Administrator']
+      // Preserve existing single-clinic staff subscriptions, with live roles.
+      allow read: if activeUser() && (
+        isStaff() || (role() == 'Patient' && ownsPatient(resource.data.patientId))
       );
-      allow create: if request.auth != null && (
-        request.resource.data.patientId == request.auth.uid ||
-        request.auth.token.role in ['Doctor', 'Secretary', 'Administrator']
-      );
-      allow update, delete: if request.auth != null && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid ||
-        request.auth.token.role in ['Doctor', 'Secretary', 'Administrator']
-      );
+      allow write: if false;
     }
   }
 }

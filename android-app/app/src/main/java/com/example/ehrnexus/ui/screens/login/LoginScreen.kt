@@ -20,9 +20,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.BuildConfig
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.FirebaseLoginRequest
 import com.example.ehrnexus.ui.theme.*
+import com.example.ehrnexus.ui.components.EhrNexusLogo
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,8 +37,8 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
     val savedDoctorEmail = remember { sessionManager.getUserEmail().orEmpty() }
 
-    var email by remember { mutableStateOf(savedDoctorEmail.ifBlank { "doctor@ehrnexus.com" }) }
-    var password by remember { mutableStateOf("nexusPassword123!") }
+    var email by remember { mutableStateOf(savedDoctorEmail) }
+    var password by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -59,43 +61,7 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // App Logo & Branding matching web Login.jsx
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = PrimaryBlue,
-                    shadowElevation = 6.dp
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Favorite,
-                            contentDescription = "EHR Nexus Logo",
-                            tint = SurfaceWhite,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
-
-                Row {
-                    Text(
-                        text = "EHR",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Black,
-                        color = TextDark,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "NEXUS",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Black,
-                        color = PrimaryBlue,
-                        letterSpacing = (-0.5).sp
-                    )
-                }
-            }
+            EhrNexusLogo(modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth())
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -200,10 +166,9 @@ fun LoginScreen(
                                     val client = RetrofitClient.getInstance(context)
 
                                     // 1. Authenticate with Firebase via REST
-                                    val finalPassword = if (password.trim() == "password123" || password.trim() == "nexusPassword123") "nexusPassword123!" else password.trim()
                                     val authResponse = client.firebaseAuthService.signInWithEmailPassword(
                                         apiKey = RetrofitClient.FIREBASE_API_KEY,
-                                        request = FirebaseLoginRequest(email.trim(), finalPassword)
+                                        request = FirebaseLoginRequest(email.trim(), password)
                                     )
 
                                     if (!authResponse.isSuccessful || authResponse.body() == null) {
@@ -213,27 +178,31 @@ fun LoginScreen(
                                     }
 
                                     val authData = authResponse.body()!!
-                                    sessionManager.saveAuthToken(authData.idToken)
+                                    sessionManager.saveAuthSession(authData.idToken, authData.refreshToken)
 
                                     // 2. Fetch User Profile to get Role
                                     val profileResponse = client.getApiService().getProfile()
-                                    val role = if (profileResponse.isSuccessful) {
-                                        profileResponse.body()?.role ?: "Doctor"
-                                    } else {
-                                        "Doctor" // Default to Doctor for testing
+                                    val role = profileResponse.body()?.role
+                                    if (!profileResponse.isSuccessful || role !in listOf("Doctor", "Patient")) {
+                                        sessionManager.clearSession()
+                                        isLoading = false
+                                        errorMessage = "Unable to authorize this account. Check your account status or use the web portal."
+                                        return@launch
                                     }
 
                                     sessionManager.saveUser(
                                         userId = authData.localId,
                                         email = authData.email,
-                                        role = role,
-                                        name = profileResponse.body()?.name ?: "Doctor"
+                                        role = requireNotNull(role),
+                                        name = profileResponse.body()?.name ?: "User"
                                     )
 
                                     isLoading = false
-                                    onLoginSuccess(role)
+                                    password = ""
+                                    onLoginSuccess(requireNotNull(role))
 
                                 } catch (e: Exception) {
+                                    sessionManager.clearSession()
                                     isLoading = false
                                     errorMessage = "Connection error: Could not reach backend server. Tap 'Server Settings' below to configure server IP."
                                 }
@@ -282,7 +251,7 @@ fun LoginScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Backend API URL", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Emulator: http://10.0.2.2:5000/api/v1/\nReal Device: http://192.168.x.x:5000/api/v1/",
+                            if (BuildConfig.DEBUG) "Debug emulator: http://10.0.2.2:5000/api/v1/" else "Enter your clinic's HTTPS API URL.",
                             fontSize = 11.sp,
                             color = TextMuted
                         )
@@ -297,8 +266,12 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = {
-                                sessionManager.setBaseUrl(serverUrl)
-                                showServerConfig = false
+                                try {
+                                    sessionManager.setBaseUrl(serverUrl)
+                                    showServerConfig = false
+                                } catch (e: IllegalArgumentException) {
+                                    errorMessage = e.message
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                             shape = RoundedCornerShape(8.dp)

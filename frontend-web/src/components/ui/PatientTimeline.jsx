@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function PatientTimeline({ events }) {

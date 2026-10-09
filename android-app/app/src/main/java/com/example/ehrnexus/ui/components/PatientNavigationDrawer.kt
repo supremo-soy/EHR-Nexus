@@ -50,11 +50,7 @@ fun PatientNavigationDrawer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(PrimaryBlue), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Favorite, "EHR Nexus", tint = SurfaceWhite, modifier = Modifier.size(20.dp))
-                    }
-                    Text("EHR ", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextDark)
-                    Text("Nexus", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                    EhrNexusLogo(modifier = Modifier.width(220.dp))
                 }
                 HorizontalDivider(color = BorderSlate, modifier = Modifier.padding(vertical = 12.dp))
                 patientNavItems.forEach { item ->

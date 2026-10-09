@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Pill, Calendar, Clock, Loader2, CheckCircle2, AlertTriangle, Ban } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Pill, Calendar, Clock, Loader2, CheckCircle2, Ban } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 

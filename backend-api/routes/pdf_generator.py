@@ -1,3 +1,4 @@
+import logging
 import os
 import datetime
 import base64
@@ -8,18 +9,18 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 
-def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info):
+def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info, filename=None, upload_dir=None):
     """
     Generates a PDF for a prescription.
     Returns the file path of the generated PDF.
     """
     # Create uploads directory if it doesn't exist
-    upload_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'uploads')
+    upload_dir = upload_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'uploads')
     if not os.path.exists(upload_dir):
         os.makedirs(upload_dir)
 
     # Unique filename
-    filename = f"prescription_{prescription_data.get('prescriptionId', 'unknown')}_{int(datetime.datetime.now().timestamp())}.pdf"
+    filename = filename or f"prescription_{prescription_data.get('prescriptionId', 'unknown')}_{int(datetime.datetime.now().timestamp())}.pdf"
     filepath = os.path.join(upload_dir, filename)
 
     doc = SimpleDocTemplate(filepath, pagesize=letter,
@@ -79,6 +80,12 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     )
 
     # HEADER (Hospital Info)
+    logo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'brand', 'ehr-nexus-logo.png')
+    if os.path.isfile(logo_path):
+        logo = Image(logo_path, width=190, height=190 * 725 / 2170, mask='auto')
+        logo.hAlign = 'CENTER'
+        Story.append(logo)
+        Story.append(Spacer(1, 6))
     Story.append(Paragraph(f"<b>{hospital_info.get('name', 'EHR Nexus Hospital')}</b>", title_style))
     Story.append(Paragraph(hospital_info.get('address', '123 Medical Center Blvd, Health City, HC 12345'), header_style))
     Story.append(Paragraph(f"Contact: {hospital_info.get('contact', '(555) 123-4567')}", header_style))
@@ -113,7 +120,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     patient_data = [
         [Paragraph(f"<b>Patient Name:</b> {patient_info.get('name', 'N/A')}", info_style),
          Paragraph(f"<b>Patient ID:</b> {patient_id_val}", info_style)],
-        [Paragraph(f"<b>Age:</b> {patient_info.get('age', 'N/A')}", info_style),
+        [Paragraph(f"<b>Age:</b> {patient_info.get('age') if patient_info.get('age') is not None else 'Unrecorded'}", info_style),
          Paragraph(f"<b>Sex:</b> {patient_info.get('gender', 'N/A')}", info_style)]
     ]
     
@@ -179,7 +186,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
                 signature_img = Image(BytesIO(sig_bytes), width=2*inch, height=0.6*inch)
                 signature_img.hAlign = 'CENTER'
             except Exception as e:
-                print(f"Error loading base64 signature image: {e}")
+                logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
         else:
             if sig_path.startswith('/api/v1/upload/'):
                 sig_filename = sig_path.replace('/api/v1/upload/', '')
@@ -192,7 +199,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
                     signature_img = Image(sig_full_path, width=2*inch, height=0.6*inch)
                     signature_img.hAlign = 'CENTER'
                 except Exception as e:
-                    print(f"Error loading signature image: {e}")
+                    logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
                 
     if signature_img:
         sig_data.append([signature_img])

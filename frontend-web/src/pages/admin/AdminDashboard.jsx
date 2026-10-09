@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { FrontendAPI } from '../../services/api';
 import { Server, Users, Activity, ShieldCheck, Database, Cpu } from 'lucide-react';
 import StatCard from '../../components/ui/StatCard';
@@ -11,11 +11,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let isMounted = true;
-    
+
     // Check API Health
     const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
     fetch(`${apiBase}/health`)
-      .then(res => res.json())
+      .then(res => { if (!res.ok) throw new Error('Heartbeat unavailable'); return res.json(); })
       .then(data => {
         if (isMounted) setApiHealth(data.status === 'success');
       })
@@ -63,39 +63,37 @@ export default function AdminDashboard() {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">System Dashboard</h1>
-          <p className="text-slate-500 dark:text-slate-400">Overview of system health and access metrics</p>
+          <p className="text-slate-500 dark:text-slate-400">Account counts and API heartbeat. Database, AI release, and system load require operational monitoring.</p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div className={`w-3 h-3 rounded-full ${apiHealth ? 'bg-emerald-500' : 'bg-red-500 animate-pulse'}`}></div>
-          <span className="text-sm font-bold text-slate-700 dark:text-slate-200">API Status: {apiHealth ? 'Operational' : 'Degraded'}</span>
+          <span className="text-sm font-bold text-slate-700 dark:text-slate-200">API heartbeat: {apiHealth ? 'Responding' : 'Unavailable'}</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard 
-          title="Total Users" 
-          value={loading ? "..." : totalUsers} 
-          icon={Users} 
-          trend="+12% this month"
+        <StatCard
+          title="Total Users"
+          value={loading ? "..." : totalUsers}
+          icon={Users}
           color="bg-blue-500"
         />
-        <StatCard 
-          title="Active Doctors" 
-          value={loading ? "..." : activeDoctors} 
-          icon={Activity} 
+        <StatCard
+          title="Active Doctors"
+          value={loading ? "..." : activeDoctors}
+          icon={Activity}
           color="bg-emerald-500"
         />
-        <StatCard 
-          title="Secretaries" 
-          value={loading ? "..." : activeSecretaries} 
-          icon={ShieldCheck} 
+        <StatCard
+          title="Secretaries"
+          value={loading ? "..." : activeSecretaries}
+          icon={ShieldCheck}
           color="bg-amber-500"
         />
-        <StatCard 
-          title="System Load" 
-          value="18%" 
-          icon={Cpu} 
-          trend="Stable"
+        <StatCard
+          title="System Load"
+          value="Unmonitored"
+          icon={Cpu}
           color="bg-purple-500"
         />
       </div>
@@ -111,14 +109,14 @@ export default function AdminDashboard() {
                 <p className="font-bold text-slate-700 dark:text-slate-200">Main API Server</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">Flask • Port 5000</p>
               </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Online</span>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">{apiHealth === null ? 'Checking' : apiHealth ? 'Responding' : 'Unavailable'}</span>
             </div>
             <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
               <div>
                 <p className="font-bold text-slate-700 dark:text-slate-200">AI Diagnostic Engine</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">TensorFlow/Sklearn</p>
               </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Ready</span>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Release status not monitored</span>
             </div>
           </div>
         </div>
@@ -131,16 +129,16 @@ export default function AdminDashboard() {
             <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/60">
               <div>
                 <p className="font-bold text-slate-700 dark:text-slate-200">Firestore (Cloud)</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Read/Write operations: 142/s</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Throughput telemetry not configured</p>
               </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Connected</span>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Not independently monitored</span>
             </div>
             <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/60">
               <div>
                 <p className="font-bold text-slate-700 dark:text-slate-200">Firebase Auth</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">Identity Provider</p>
               </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Connected</span>
+              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Not independently monitored</span>
             </div>
           </div>
         </div>

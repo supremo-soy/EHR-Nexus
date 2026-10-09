@@ -1,0 +1,119 @@
+name: ehr-nexus
+services:
+  backend-api:
+    build:
+      context: .
+      dockerfile: backend-api/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment: &gateway-env
+      APP_ENV: production
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set the deployed HTTPS frontend origin}
+      FIREBASE_SERVICE_ACCOUNT_KEY_PATH: /run/secrets/firebase
+      INTERNAL_AI_SECRET_FILE: /run/secrets/internal_ai
+      AI_SERVICE_URL: http://ai-service:5001
+      RATELIMIT_STORAGE_URI: redis://redis:6379/0
+      DIRECTORY_INDEXED: ${DIRECTORY_INDEXED:-false}
+      DASHBOARD_MATERIALIZED: ${DASHBOARD_MATERIALIZED:-false}
+      LEGACY_QUERY_LIMIT: ${LEGACY_QUERY_LIMIT:-1000}
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
+    secrets: [firebase, internal_ai]
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      redis: {condition: service_healthy}
+      ai-service: {condition: service_healthy}
+    networks: [edge, private]
+  worker:
+    build:
+      context: .
+      dockerfile: backend-api/Dockerfile
+    command: [python, worker.py]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment: *gateway-env
+    secrets: [firebase, internal_ai]
+    healthcheck:
+      disable: true
+    depends_on:
+      redis: {condition: service_healthy}
+      ai-service: {condition: service_healthy}
+    networks: [private]
+  reports:
+    build:
+      context: .
+      dockerfile: backend-api/Dockerfile
+    command: [python, report_worker.py]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment: *gateway-env
+    secrets: [firebase, internal_ai]
+    healthcheck:
+      disable: true
+    networks: [private]
+  ai-service:
+    build:
+      context: .
+      dockerfile: Ai-System/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      APP_ENV: production
+      INTERNAL_AI_SECRET_FILE: /run/secrets/internal_ai
+    secrets: [internal_ai]
+    networks: [private]
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --appendonly, 'yes']
+    restart: unless-stopped
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [private]
+  frontend-web:
+    build:
+      context: .
+      dockerfile: frontend-web/Dockerfile
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:?Set the public Firebase client config}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:?Set the Firebase auth domain}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:?Set the Firebase project}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:?Set the Firebase app ID}
+    restart: unless-stopped
+    ports: ['127.0.0.1:8080:8080']
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    depends_on:
+      backend-api: {condition: service_healthy}
+    networks: [edge]
+secrets:
+  firebase:
+    file: ${FIREBASE_SERVICE_ACCOUNT_KEY_PATH:?Use a credential outside the checkout}
+  internal_ai:
+    file: ${INTERNAL_AI_SECRET_FILE:?Use a secret file outside the checkout}
+volumes:
+  uploads:
+  redis_data:
+networks:
+  edge:
+  private:
+    # Gateway/worker need outbound Firebase access; private means no host ports.
+    internal: false

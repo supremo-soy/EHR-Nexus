@@ -1,0 +1,38 @@
+"""Assemble authorized server facts once, before remote/local AI execution."""
+from services.clinical_contract import canonical_patient_id, patient_view
+from services.patient_identity import record_ids
+from services.lab_results import lab_view
+import json
+
+def assemble_context(db, patient_id, current):
+    from services.clinical_contract import ClinicalError
+    if not isinstance(current, dict):
+        raise ClinicalError('Current clinical inputs must be an object')
+    from services.clinical_contract import patient_input
+    from utils.validators import validate_vitals
+    if current.get('vitals') is not None and not isinstance(current['vitals'], dict):
+        raise ClinicalError('Current vitals must be an object')
+    valid, message = validate_vitals({**(current.get('vitals') or {}), **current})
+    if not valid:
+        raise ClinicalError(message)
+    patient_input({key: current[key] for key in ('cardiovascularInputs', 'sexAtBirth', 'isPregnant') if key in current})
+    pid, patient = canonical_patient_id(db, patient_id)
+    ids = record_ids(db, pid)
+    history, labs = [], []
+    for alias in ids:
+        for snap in db.collection('consultations').where('patientId', '==', alias).stream():
+            row = snap.to_dict()
+            if row.get('status') == 'Finalized':
+                history.append({**row, 'id': snap.id})
+        for snap in db.collection('laboratory').where('patientId', '==', alias).stream():
+            row = lab_view(snap.to_dict(), snap.id)
+            if row.get('state') == 'verified':
+                labs.append(row)
+    # A failed database read fails the request; it is not silently replaced by no labs.
+    history.sort(key=lambda row: str(row.get('finalizedAt') or row.get('date') or row['id']))
+    labs.sort(key=lambda row: str(row.get('collectedAt') or row.get('reportedAt') or row.get('date') or row['id']))
+    current = {key: value for key, value in current.items() if key in {'subjective', 'objective', 'assessment', 'plan', 'bp', 'systolic', 'hr', 'temp', 'temperatureUnit', 'rr', 'spo2', 'supplementalOxygen', 'consciousness', 'mentalStatus', 'spo2Scale', 'scale2Authorized', 'hypercapnicRespiratoryFailure', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant', 'vitals'}}
+    values = patient_view(patient, pid), history, {**current, 'clinicalContext': {
+        'status': 'assembled', 'patientIds': sorted(ids), 'laboratories': labs, 'schemaVersion': 3,
+        'source': 'authorized-gateway', 'historyCount': len(history)}}
+    return tuple(json.loads(json.dumps(values, default=lambda value: value.isoformat(), allow_nan=False)))

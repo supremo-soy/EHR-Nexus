@@ -1,48 +1,49 @@
-version: '3.8'
-
+# Development only. Production uses compose.production.yml.
 services:
   ai-service:
     build:
-      context: ./Ai-System
-      dockerfile: Dockerfile
-    ports:
-      - "5001:5001"
+      context: .
+      dockerfile: Ai-System/Dockerfile
     environment:
-      - PORT=5001
-    volumes:
-      - ./Ai-System:/app
-
+      APP_ENV: development
+      INTERNAL_AI_SECRET: ${INTERNAL_AI_SECRET:?Set a local internal AI secret}
   backend-api:
     build:
       context: .
-      dockerfile: ./backend-api/Dockerfile
-    ports:
-      - "5000:5000"
-    environment:
-      - PORT=5000
-      - FLASK_ENV=development
-      - FIREBASE_SERVICE_ACCOUNT_KEY_PATH=/app/backend-api/firebase-adminsdk.json
-      - RATELIMIT_STORAGE_URI=redis://redis:6379/0
-      - AI_SERVICE_URL=http://ai-service:5001
-    volumes:
-      - ./backend-api:/app/backend-api
-      - ./Ai-System:/app/Ai-System
-    depends_on:
-      - redis
-      - ai-service
-
+      dockerfile: backend-api/Dockerfile
+    ports: ["127.0.0.1:5000:5000"]
+    environment: &gateway-env
+      APP_ENV: development
+      ALLOWED_ORIGINS: http://localhost:5173
+      FIREBASE_SERVICE_ACCOUNT_KEY_PATH: /run/secrets/firebase
+      RATELIMIT_STORAGE_URI: redis://redis:6379/0
+      AI_SERVICE_URL: http://ai-service:5001
+      INTERNAL_AI_SECRET: ${INTERNAL_AI_SECRET:?Set a local internal AI secret}
+    secrets: [firebase]
+    volumes: [uploads:/data/uploads]
+    depends_on: [redis, ai-service]
+  worker:
+    build:
+      context: .
+      dockerfile: backend-api/Dockerfile
+    command: [python, worker.py]
+    healthcheck:
+      disable: true
+    environment: *gateway-env
+    secrets: [firebase]
+    volumes: [uploads:/data/uploads]
+    depends_on: [redis, ai-service]
   redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
+    image: redis:7.4-alpine
   frontend-web:
-    image: node:18-alpine
+    image: node:24.15-alpine
     working_dir: /app
-    volumes:
-      - ./frontend-web:/app
-    ports:
-      - "5173:5173"
-    command: sh -c "npm install && npm run dev -- --host"
-    depends_on:
-      - backend-api
+    volumes: [./frontend-web:/app, frontend_modules:/app/node_modules]
+    ports: ["127.0.0.1:5173:5173"]
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+secrets:
+  firebase:
+    file: ${FIREBASE_SERVICE_ACCOUNT_KEY_PATH:?Set the credential path outside the checkout}
+volumes:
+  uploads:
+  frontend_modules:

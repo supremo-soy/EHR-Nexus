@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar as CalendarIcon, Clock, User, Check, X, Loader2, Video } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, User, Check, X, Video } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { FrontendAPI } from '../services/api';
 import { useToast } from '../components/ui/ToastProvider';
@@ -22,7 +22,7 @@ export default function Appointments() {
         setAppointments(res);
         setLoading(false);
       }
-    });
+    }).catch(() => { if (isMounted) setLoading(false); });
     return () => { isMounted = false };
   }, []);
 
@@ -31,7 +31,7 @@ export default function Appointments() {
       await FrontendAPI.updateAppointment(id, { status: 'confirmed' });
       setAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'confirmed' } : a));
       addToast('Appointment request approved.', 'success');
-    } catch (error) {
+    } catch {
       addToast('Failed to approve appointment.', 'error');
     }
   };
@@ -41,7 +41,7 @@ export default function Appointments() {
       await FrontendAPI.deleteAppointment(id);
       setAppointments(prev => prev.filter(a => a.id !== id));
       addToast('Appointment request declined.', 'info');
-    } catch (error) {
+    } catch {
       addToast('Failed to decline appointment.', 'error');
     }
   };
@@ -81,10 +81,10 @@ export default function Appointments() {
 
   const currentDateStr = new Date(currentDate.getTime() - (currentDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
   const dailyAppointments = appointments.filter(app => app.date === currentDateStr);
-  
+
   const realToday = new Date();
-  const isActuallyToday = currentDate.getDate() === realToday.getDate() && 
-                          currentDate.getMonth() === realToday.getMonth() && 
+  const isActuallyToday = currentDate.getDate() === realToday.getDate() &&
+                          currentDate.getMonth() === realToday.getMonth() &&
                           currentDate.getFullYear() === realToday.getFullYear();
 
   const getStartOfWeek = (date) => {
@@ -124,8 +124,8 @@ export default function Appointments() {
                 {dayAppointments.map(app => (
                   <div key={app.id} onClick={() => app.patientId && navigate(`/workspace/${app.patientId}`)} className={cn(
                     "p-2 rounded-lg border text-xs cursor-pointer hover:shadow-sm transition-all",
-                    app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" : 
-                    app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" : 
+                    app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" :
+                    app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" :
                     "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   )}>
                     <div className="font-bold truncate">{app.patientName || app.patient}</div>
@@ -151,15 +151,15 @@ export default function Appointments() {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const calendarDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
     const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    
+
     // Create empty cells for start of month
     const emptyStart = Array.from({ length: firstDay }, (_, i) => i);
-    
+
     // Calculate empty cells for end of month to complete the grid
     const totalCells = emptyStart.length + calendarDays.length;
     const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
     const emptyEnd = Array.from({ length: remainingCells }, (_, i) => i);
-    
+
     return (
       <div className="flex flex-col flex-1 h-full">
         <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-700/60 bg-white dark:bg-slate-800">
@@ -178,10 +178,10 @@ export default function Appointments() {
             const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const dayAppointments = appointments.filter(a => a.date === dateStr);
             const isToday = day === currentDate.getDate() && month === currentDate.getMonth() && year === currentDate.getFullYear();
-            
+
             return (
-              <div 
-                key={day} 
+              <div
+                key={day}
                 onClick={() => {
                   setCurrentDate(new Date(year, month, day));
                   setView('daily');
@@ -197,8 +197,8 @@ export default function Appointments() {
                   {dayAppointments.slice(0, 3).map(app => (
                     <div key={app.id} className={cn(
                       "text-[10px] px-1.5 py-0.5 rounded border truncate font-medium",
-                      app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" : 
-                      app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" : 
+                      app.status === 'confirmed' ? "bg-primary/10 text-primary border-primary/20" :
+                      app.status === 'pending' ? "bg-warning/10 text-warning-dark border-warning/20" :
                       "bg-slate-100 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                     )}>
                       {app.time} - {app.patientName || app.patient}
@@ -237,7 +237,7 @@ export default function Appointments() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto h-full flex flex-col">
-      
+
       <div className="flex justify-between items-end mb-8">
         <div>
           <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Appointments</h1>
@@ -245,15 +245,15 @@ export default function Appointments() {
         </div>
         <div className="flex gap-4">
           <div className="flex bg-slate-100 rounded-xl p-1 shadow-inner border border-slate-200 dark:border-slate-700/60">
-            <button 
+            <button
               onClick={() => setView('daily')}
               className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'daily' ? "bg-white dark:bg-slate-800 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200")}
             >Daily</button>
-            <button 
+            <button
               onClick={() => setView('weekly')}
               className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'weekly' ? "bg-white dark:bg-slate-800 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200")}
             >Weekly</button>
-            <button 
+            <button
               onClick={() => setView('monthly')}
               className={cn("px-5 py-1.5 text-sm font-bold rounded-lg transition-all", view === 'monthly' ? "bg-white dark:bg-slate-800 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200")}
             >Monthly</button>
@@ -262,7 +262,7 @@ export default function Appointments() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
-        
+
         <div className="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
           <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex justify-between items-center">
             <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -274,7 +274,7 @@ export default function Appointments() {
               <button onClick={handleNextDay} className="px-3 py-1 hover:bg-slate-200 rounded-lg transition-colors">Next &gt;</button>
             </div>
           </div>
-          
+
           {view === 'monthly' ? renderMonthlyView() : view === 'weekly' ? renderWeeklyView() : (
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'].map((time) => (
@@ -283,19 +283,19 @@ export default function Appointments() {
                   <div className="flex-1 border-t border-slate-100 dark:border-slate-700/60 pt-2 pb-6 relative group">
                     {dailyAppointments.map(app => {
                       const matches = parseTimeToSlot(app.time) === time;
-                      
+
                       return matches ? (
                       <div key={app.id} className={cn(
                         "relative mb-2 w-full p-4 rounded-xl border-l-4 shadow-sm transition-all hover:shadow-md z-10",
-                        app.status === 'confirmed' ? "bg-primary/5 border-primary" : 
-                        app.status === 'pending' ? "bg-warning/10 border-warning-dark" : 
+                        app.status === 'confirmed' ? "bg-primary/5 border-primary" :
+                        app.status === 'pending' ? "bg-warning/10 border-warning-dark" :
                         "bg-slate-50 dark:bg-slate-800/50 border-slate-300 opacity-60"
                       )}>
                         <div className="flex justify-between items-start">
                           <div>
                             <p className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                               {app.patientName || app.patient}
-                              <button 
+                              <button
                                 onClick={() => app.patientId ? navigate(`/workspace/${app.patientId}`) : addToast('Patient ID missing', 'error')}
                                 className="text-slate-400 hover:text-primary transition-colors p-1 rounded hover:bg-white dark:bg-slate-800"
                                 title="View Patient Workspace"
@@ -321,7 +321,7 @@ export default function Appointments() {
                         </div>
                       </div>
                     ) : null})}
-                    
+
                   </div>
                 </div>
               ))}
@@ -355,7 +355,7 @@ export default function Appointments() {
                 </div>
               ))}
               {appointments.filter(a => a.status === 'pending').length === 0 && (
-                <EmptyState 
+                <EmptyState
                   type="appointments"
                   title="No Pending Appointments"
                   description="All appointment requests have been processed. You're all caught up!"

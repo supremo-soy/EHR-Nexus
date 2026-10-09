@@ -40,7 +40,7 @@ fun NewPatientDialog(
     var firstName by remember { mutableStateOf("") }
     var middleName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf("") }
+    var dob by remember { mutableStateOf("") }
     var selectedGender by remember { mutableStateOf("Male") }
     var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -157,11 +157,11 @@ fun NewPatientDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = age,
-                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) age = it },
-                            label = { Text("Age *") },
-                            placeholder = { Text("e.g. 35") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            value = dob,
+                            onValueChange = { dob = it },
+                            label = { Text("Date of birth (YYYY-MM-DD) *") },
+                            placeholder = { Text("2000-01-31") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             modifier = Modifier.weight(0.8f),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp)
@@ -258,12 +258,11 @@ fun NewPatientDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (firstName.isBlank() || lastName.isBlank() || age.isBlank()) {
-                                errorMessage = "First Name, Last Name, and Age are required."
+                            if (firstName.isBlank() || lastName.isBlank() || dob.isBlank()) {
+                                errorMessage = "First Name, Last Name, and Date of Birth are required."
                                 return@Button
                             }
 
-                            val ageInt = age.toIntOrNull() ?: 0
                             val allergiesList = allergiesText.split(",")
                                 .map { it.trim() }
                                 .filter { it.isNotBlank() }
@@ -278,7 +277,7 @@ fun NewPatientDialog(
                                         firstName = firstName.trim(),
                                         middleName = middleName.trim().ifBlank { null },
                                         lastName = lastName.trim(),
-                                        age = ageInt,
+                                        dob = dob.trim(),
                                         gender = selectedGender,
                                         contactNumber = phone.trim().ifBlank { null },
                                         email = email.trim().ifBlank { null },
@@ -287,8 +286,8 @@ fun NewPatientDialog(
                                     )
 
                                     val response = api.createPatient(request)
-                                    if (response.isSuccessful && response.body() != null) {
-                                        val created = response.body()!!
+                                    if (response.isSuccessful && response.body()?.patient != null) {
+                                        val created = response.body()!!.patient!!
                                         Toast.makeText(context, "Patient registered successfully!", Toast.LENGTH_SHORT).show()
                                         onPatientCreated(created)
                                         onDismiss()

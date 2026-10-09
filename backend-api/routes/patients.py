@@ -1,7 +1,12 @@
+import logging
 from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
 import datetime
-from utils.auth import requires_auth, requires_role
+from utils.auth import requires_auth, requires_role, patient_access_error, STAFF_ROLES
+from services.clinical_contract import clinical_errors, patient_input, patient_view, canonical_patient_id, ClinicalError
+from services.dashboard_metrics import visible_patient
+from services.operations import indexed_directory, bounded_rows, directory_fields
+import os
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
 
@@ -10,17 +15,26 @@ db = firestore.client()
 
 @patients_bp.route('/', methods=['GET'])
 @requires_auth
-@requires_role(['Doctor', 'Secretary', 'Administrator'])
+@requires_role(STAFF_ROLES)
+@clinical_errors
 def get_patients():
     """Retrieve all patients, optionally filtered by search term or status, with cursor-based pagination."""
     try:
         search_query = request.args.get('search', '').lower()
         status_filter = request.args.get('status')
+        gender_filter = request.args.get('gender', '').lower()
         page_size_arg = request.args.get('pageSize')
         start_after_id = request.args.get('startAfter')
         paginate_flag = request.args.get('paginate')
         
         is_paginated = (paginate_flag == 'true') or bool(start_after_id) or (page_size_arg is not None)
+        if is_paginated and os.getenv('DIRECTORY_INDEXED', 'false').lower() == 'true':
+            marker = db.collection('operations').document('directory').get()
+            if not marker.exists or marker.to_dict().get('version') != 3:
+                raise ClinicalError('The indexed directory requires a reviewed complete backfill.', 503)
+            page = indexed_directory(db, request.args)
+            log_action(request.user['uid'], None, request.user['role'], 'READ_ALL_PATIENTS', 'patients')
+            return jsonify(page), 200
         
         try:
             page_size = int(page_size_arg) if page_size_arg else 50
@@ -29,39 +43,34 @@ def get_patients():
             
         page_size = min(max(1, page_size), 100)
         
-        patients_ref = db.collection('patients')
-        query = patients_ref
-        
-        if search_query:
-            # Native prefix matching using name_lowercase
-            query = query.where('name_lowercase', '>=', search_query)\
-                         .where('name_lowercase', '<=', search_query + '\uf8ff')
-        
-        if status_filter:
-            query = query.where('status', '==', status_filter)
-            
-        if start_after_id:
-            start_after_doc = patients_ref.document(start_after_id).get()
-            if start_after_doc.exists:
-                query = query.start_after(start_after_doc)
-                
-        # Fetch 1 extra to determine has_more when paginated
-        fetch_limit = page_size + 1 if is_paginated else 50
-        docs = list(query.limit(fetch_limit).stream())
-        
-        has_more = False
-        if is_paginated and len(docs) > page_size:
-            has_more = True
-            docs = docs[:page_size]
-            
+        # Filter before taking a page; legacy rows have no isDeleted field.
+        # Phase 5 replaces this compatibility scan with migrated indexed queries.
+        include_archived = request.args.get('includeArchived') == 'true' or (status_filter or '').lower() in ('inactive', 'archived')
         patients = []
-        for doc in docs:
-            patient_data = doc.to_dict()
-            if patient_data.get('isDeleted') and request.args.get('includeArchived') != 'true':
+        for doc in bounded_rows(db.collection('patients')):
+            raw = doc.to_dict()
+            if raw.get('mergedInto') or (not include_archived and not visible_patient(raw)):
                 continue
-            patient_data['id'] = doc.id
-            patients.append(patient_data)
-            
+            if raw.get('isDeleted') and request.args.get('includeArchived') != 'true':
+                continue
+            if gender_filter and str(raw.get('gender', 'unknown')).lower() != gender_filter:
+                continue
+            if status_filter and str(raw.get('status', 'Active')).lower() != status_filter.lower():
+                continue
+            name = str(raw.get('name_lowercase') or raw.get('name', '')).lower()
+            if search_query and not name.startswith(search_query):
+                continue
+            patients.append(patient_view(raw, doc.id))
+        patients.sort(key=lambda row: (str(row.get('name', '')).casefold(), row['id']))
+        if start_after_id:
+            cursor = next((i for i, row in enumerate(patients) if row['id'] == start_after_id), None)
+            if cursor is None:
+                return jsonify(status='error', message='The directory changed. Refresh before requesting the next page.'), 409
+            patients = patients[cursor + 1:]
+        has_more = is_paginated and len(patients) > page_size
+        if is_paginated:
+            patients = patients[:page_size]
+
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
         log_action(uid, user.get('email'), user.get('role'), 'READ_ALL_PATIENTS', 'patients')
@@ -76,85 +85,34 @@ def get_patients():
             }), 200
             
         return jsonify(patients), 200
+    except ClinicalError:
+        raise
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @patients_bp.route('/', methods=['POST'])
 @requires_auth
-@requires_role(['Doctor', 'Secretary', 'Administrator'])
+@requires_role(STAFF_ROLES)
+@clinical_errors
 def create_patient():
-    """Create a new patient."""
+    data = request.get_json(silent=True)
+    row = patient_input(data, create=True)
+    row.update(created_at=firestore.SERVER_TIMESTAMP, updated_at=firestore.SERVER_TIMESTAMP, lastVisit=None)
+    ref = db.collection('patients').document(data.get('id') or None)
+    if '/' in ref.id:
+        raise ClinicalError('Invalid patient ID')
+    from google.api_core.exceptions import AlreadyExists
     try:
-        data = request.json
-        
-        is_valid, error_msg = validate_schema(
-            data=data,
-            required_fields=['f_name', 'l_name', 'age', 'gender'],
-            type_map={'f_name': str, 'm_name': str, 'l_name': str, 'name': str, 'age': int, 'gender': str, 'contactNumber': str, 'allergies': list}
-        )
-        if not is_valid:
-            # Fallback for old tests / frontend calls that might still use 'name'
-            if 'name' in data and not ('f_name' in data and 'l_name' in data):
-                parts = data['name'].split()
-                data['f_name'] = parts[0] if parts else ""
-                data['l_name'] = parts[-1] if len(parts) > 1 else ""
-                data['m_name'] = " ".join(parts[1:-1]) if len(parts) > 2 else ""
-            else:
-                return jsonify({"status": "error", "message": error_msg}), 400
-                
-        f_name = data.get('f_name', '').strip()
-        m_name = data.get('m_name', '').strip()
-        l_name = data.get('l_name', '').strip()
-        
-        name_parts = [f_name]
-        if m_name: name_parts.append(m_name)
-        name_parts.append(l_name)
-        full_name = " ".join(name_parts)
-            
-        new_patient = {
-            "f_name": f_name,
-            "m_name": m_name,
-            "l_name": l_name,
-            "name": full_name,  # Backwards compatibility
-            "name_lowercase": full_name.lower(),
-            "age": data.get('age'),
-            "gender": data.get('gender'),
-            "contactNumber": data.get('contactNumber', ''),
-            "status": data.get('status', 'Active'),
-            "lastVisit": "Never",
-            "created_at": firestore.SERVER_TIMESTAMP,
-            "updated_at": firestore.SERVER_TIMESTAMP
-        }
-        
-        # If an explicit ID is provided, check for existing document to prevent silent overwrite
-        patient_id = data.get('id')
-        if patient_id:
-            existing_doc = db.collection('patients').document(patient_id).get()
-            if existing_doc.exists:
-                return jsonify({"status": "error", "message": f"Patient with ID '{patient_id}' already exists."}), 409
-            db.collection('patients').document(patient_id).set(new_patient)
-            new_patient['id'] = patient_id
-        else:
-            update_time, doc_ref = db.collection('patients').add(new_patient)
-            new_patient['id'] = doc_ref.id
-            
-        # Prevent JSON serialization error for Sentinel object
-        response_data = new_patient.copy()
-        response_data.pop('created_at', None)
-        response_data.pop('updated_at', None)
-            
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-        log_action(uid, user.get('email'), user.get('role'), 'CREATE_PATIENT', f"patients/{new_patient['id']}")
-
-        return jsonify({"status": "success", "patient": response_data}), 201
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({"status": "error", "message": str(e)}), 500
+        from services.clinical_contract import atomic
+        atomic(db, lambda tx: tx.create(ref, row))
+    except AlreadyExists:
+        raise ClinicalError('Patient ID already exists', 409)
+    response = {k: v for k, v in row.items() if k not in ('created_at', 'updated_at')}
+    return jsonify(status='success', patient=patient_view(response, ref.id)), 201
 
 @patients_bp.route('/<patient_id>', methods=['GET'])
 @requires_auth
+@clinical_errors
 def get_patient(patient_id):
     """Get a specific patient by ID."""
     try:
@@ -162,13 +120,22 @@ def get_patient(patient_id):
         role = user.get('role')
         uid = user.get('uid', user.get('user_id', 'unknown'))
         
-        if role == 'Patient' and uid != patient_id:
-            return jsonify({"status": "error", "message": "Access denied. Insufficient permissions."}), 403
+        denied = patient_access_error(patient_id, clinical=False)
+        if denied:
+            return denied
 
+        if role == 'Patient' and patient_id == uid:
+            if user.get('patientId'):
+                patient_id = user['patientId']
+            elif not db.collection('patients').document(patient_id).get().exists:
+                linked = list(db.collection('patients').where('uid', '==', uid).limit(1).stream())
+                if linked:
+                    patient_id = linked[0].id
+        patient_id, _ = canonical_patient_id(db, patient_id)
         doc_ref = db.collection('patients').document(patient_id)
         doc = doc_ref.get()
         if doc.exists:
-            patient_data = doc.to_dict()
+            patient_data = patient_view(doc.to_dict(), doc.id)
             patient_data['id'] = doc.id
             
             user = request.user
@@ -177,81 +144,26 @@ def get_patient(patient_id):
             
             return jsonify(patient_data), 200
         else:
-            # Fallback: Check if they are a registered user without a clinical record yet
-            user_doc = db.collection('users').document(patient_id).get()
-            if user_doc.exists:
-                user_data = user_doc.to_dict()
-                if user_data.get('role') == 'Patient':
-                    # Auto-initialize clinical record
-                    patient_data = {
-                        "f_name": user_data.get('f_name', ''),
-                        "m_name": user_data.get('m_name', ''),
-                        "l_name": user_data.get('l_name', ''),
-                        "name": user_data.get('name', 'Unknown Patient'),
-                        "email": user_data.get('email', ''),
-                        "age": 30,
-                        "gender": "Unknown",
-                        "contactNumber": "",
-                        "allergies": ["None Known"],
-                        "status": "active"
-                    }
-                    db.collection('patients').document(patient_id).set(patient_data)
-                    patient_data['id'] = patient_id
-                    return jsonify(patient_data), 200
-            
-            return jsonify({"status": "error", "message": "Patient not found"}), 404
+            return jsonify({'status': 'error', 'message': 'Patient not found; registration or an authorized identity link is required'}), 404
+    except ClinicalError:
+        raise
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @patients_bp.route('/<patient_id>', methods=['PUT'])
 @requires_auth
-@requires_role(['Doctor', 'Secretary', 'Administrator'])
+@requires_role(STAFF_ROLES)
+@clinical_errors
 def update_patient(patient_id):
-    """Update a specific patient."""
-    try:
-        data = request.json
-        
-        is_valid, error_msg = validate_schema(
-            data=data,
-            type_map={'name': str, 'age': int, 'gender': str, 'contactNumber': str, 'allergies': list, 'status': str}
-        )
-        if not is_valid:
-            return jsonify({"status": "error", "message": error_msg}), 400
-            
-        if 'vitals' in data:
-            from utils.validators import validate_vitals
-            is_vitals_valid, vitals_err = validate_vitals(data['vitals'])
-            if not is_vitals_valid:
-                return jsonify({"status": "error", "message": vitals_err}), 400
-            
-        allowed_patient_fields = [
-            'name', 'name_lowercase', 'age', 'gender', 'dob', 'contact', 
-            'email', 'address', 'vitals', 'allergies', 'chronicConditions', 
-            'bloodType', 'status', 'emergencyContact', 'notes', 'medicalHistory'
-        ]
-        sanitized_data = whitelist_fields(data, allowed_patient_fields)
-        if not sanitized_data and 'vitals' not in data:
-            return jsonify({"status": "error", "message": "No valid patient fields to update"}), 400
-
-        sanitized_data['updated_at'] = firestore.SERVER_TIMESTAMP
-        if 'name' in sanitized_data:
-            sanitized_data['name_lowercase'] = sanitized_data['name'].lower()
-        
-        doc_ref = db.collection('patients').document(patient_id)
-        if doc_ref.get().exists:
-            doc_ref.update(sanitized_data)
-            
-            user = request.user
-            uid = user.get('uid', user.get('user_id', 'unknown'))
-            log_action(uid, user.get('email'), user.get('role'), 'UPDATE_PATIENT', f"patients/{patient_id}")
-            
-            return jsonify({"status": "success", "message": "Patient updated successfully"}), 200
-        else:
-            return jsonify({"status": "error", "message": "Patient not found"}), 404
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({"status": "error", "message": str(e)}), 500
+    from services.clinical_contract import atomic, read
+    data = request.get_json(silent=True)
+    def update(tx):
+        pid, old = canonical_patient_id(db, patient_id, tx)
+        changes = patient_input(data, old)
+        tx.update(db.collection('patients').document(pid), {**changes, 'updated_at': firestore.SERVER_TIMESTAMP})
+        return pid
+    pid = atomic(db, update)
+    return jsonify(status='success', patientId=pid), 200
 
 @patients_bp.route('/<patient_id>', methods=['DELETE'])
 @requires_auth
@@ -263,16 +175,42 @@ def delete_patient(patient_id):
         if not doc_ref.get().exists:
             return jsonify({"status": "error", "message": "Patient not found"}), 404
 
-        doc_ref.update({
+        from services.clinical_contract import atomic
+        changes = {
             "isDeleted": True,
             "status": "Archived",
             "deleted_at": firestore.SERVER_TIMESTAMP
-        })
+        }
+        from services.clinical_contract import read
+        def archive(tx):
+            current = read(doc_ref, tx)
+            if not current.exists: raise ClinicalError('Patient not found', 404)
+            tx.update(doc_ref, {**changes, **directory_fields({**current.to_dict(), **changes})})
+        atomic(db, archive)
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
-        log_action(uid, user.get('email'), user.get('role'), 'DELETE_PATIENT', f"patients/{patient_id}")
         return jsonify({"status": "success", "message": "Patient archived successfully"}), 200
     except Exception as e:
         import traceback
-        traceback.print_exc()
+        logging.getLogger('operations').error('operation_failed')
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@patients_bp.route('/<patient_id>/identity-link', methods=['POST'])
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def identity_link(patient_id):
+    from services.patient_identity import link_account
+    from services.clinical_contract import object_payload
+    data = object_payload(request.get_json(silent=True), {'accountId'})
+    pid = link_account(db, patient_id, data.get('accountId'), request.user['uid'])
+    return jsonify(status='success', patientId=pid), 200
+
+@patients_bp.route('/<source_id>/merge/<target_id>', methods=['POST'])
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def merge_patient(source_id, target_id):
+    from services.patient_identity import merge_patients
+    pid = merge_patients(db, source_id, target_id, request.get_json(silent=True), request.user['uid'])
+    return jsonify(status='success', patientId=pid), 200

@@ -1,6 +1,7 @@
-import React from 'react';
-import { Plus, Trash2, Download, Save, FileSignature } from 'lucide-react';
+
+import { Plus, Trash2, Download, Save } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
+import BrandLogo from '../ui/BrandLogo';
 
 export default function PrescriptionNotePad({
   doctorName = 'Dr. Healthcare Provider',
@@ -9,7 +10,7 @@ export default function PrescriptionNotePad({
   ptrNo = 'N/A',
   licNo = 'N/A',
   date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-  rxId = `RX-${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+  rxId = 'Unissued',
   patientName = 'Patient Name',
   patientId = 'N/A',
   patientAge = '--',
@@ -79,6 +80,7 @@ export default function PrescriptionNotePad({
 
       {/* Hospital Letterhead Header */}
       <div className="text-center space-y-1 mb-8">
+        <BrandLogo className="mx-auto w-60" />
         <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">EHR Nexus Hospital</h2>
         <p className="text-sm font-medium text-slate-700">123 Medical Center Blvd</p>
         <p className="text-sm font-medium text-slate-700">Contact: (555) 123-4567</p>

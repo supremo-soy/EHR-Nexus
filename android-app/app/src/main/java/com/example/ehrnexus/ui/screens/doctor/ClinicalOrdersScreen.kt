@@ -130,18 +130,21 @@ fun ClinicalOrdersScreen(
             signingOrderId = orderId
             try {
                 val api = RetrofitClient.getInstance(context).getApiService()
-                val response = api.updateOrder(orderId, mapOf("status" to "completed"))
+                val response = api.generateOrderDocument(orderId)
                 if (response.isSuccessful) {
-                    orders = orders.map { if (it.id == orderId) it.copy(status = "completed") else it }
-                    snackbarHostState.showSnackbar("Order #$orderId successfully signed & routed.")
-                    if (selectedOrderForDetails?.id == orderId) {
-                        selectedOrderForDetails = selectedOrderForDetails?.copy(status = "completed")
+                    val refreshed = api.getOrders()
+                    if (refreshed.isSuccessful && refreshed.body() != null) {
+                        orders = refreshed.body()!!
+                        if (selectedOrderForDetails?.id == orderId) {
+                            selectedOrderForDetails = orders.find { it.id == orderId }
+                        }
                     }
+                    snackbarHostState.showSnackbar("Prescription document generated.")
                 } else {
-                    snackbarHostState.showSnackbar("Failed to sign order. Server returned error.")
+                    snackbarHostState.showSnackbar("Document generation failed. The encounter remains signed; retry generation.")
                 }
             } catch (e: Exception) {
-                snackbarHostState.showSnackbar("Error communicating with server to sign order.")
+                snackbarHostState.showSnackbar("Document generation could not be confirmed. Retry generation.")
             } finally {
                 signingOrderId = null
             }
@@ -783,7 +786,7 @@ fun OrderCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isPending) "Pending" else "Completed",
+                                text = order.status?.replaceFirstChar { it.uppercase() } ?: "Unknown",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isPending) Color(0xFFB45309) else Color(0xFF065F46)
@@ -837,7 +840,7 @@ fun OrderCard(
                     }
                 }
 
-                if (isPending) {
+                if (order.needsDocumentGeneration) {
                     Button(
                         onClick = onSign,
                         enabled = !isSigning,
@@ -854,7 +857,7 @@ fun OrderCard(
                         } else {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Sign Order", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Generate PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 } else {
@@ -864,7 +867,7 @@ fun OrderCard(
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Signed", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SuccessGreen)
+                        Text(if (order.isPrescription) "PDF: ${order.documentStatus ?: "unavailable"}" else order.status ?: "Unknown", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextMuted)
                     }
                 }
             }
@@ -1112,7 +1115,7 @@ fun NewOrderDialog(
     var expandedTypeDropdown by remember { mutableStateOf(false) }
     var expandedPriorityDropdown by remember { mutableStateOf(false) }
 
-    val orderTypes = listOf("Laboratory Request", "Prescription", "Imaging / Radiology", "Specialist Referral")
+    val orderTypes = listOf("Laboratory Request", "Imaging / Radiology", "Specialist Referral")
     val priorities = listOf("Routine", "Urgent", "STAT")
 
     val selectedPatient = remember(patients, selectedPatientId) {
@@ -1389,6 +1392,7 @@ fun OrderDetailsDialog(
                     DetailRow(label = "Order Type", value = order.type ?: "General")
                     DetailRow(label = "Priority", value = order.priority ?: "Routine")
                     DetailRow(label = "Status", value = order.status?.replaceFirstChar { it.uppercase() } ?: "Pending")
+                    if (order.isPrescription) DetailRow(label = "Document", value = order.documentStatus ?: "Unavailable")
                     DetailRow(label = "Date", value = order.displayDate)
                     if (!order.doctorName.isNullOrBlank()) {
                         DetailRow(label = "Prescribing Doctor", value = order.doctorName)
@@ -1450,7 +1454,7 @@ fun OrderDetailsDialog(
                         Text("Close", color = TextDark)
                     }
 
-                    if (isPending) {
+                    if (order.needsDocumentGeneration) {
                         Button(
                             onClick = onSign,
                             enabled = !isSigning,
@@ -1463,7 +1467,7 @@ fun OrderDetailsDialog(
                             } else {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Sign Order")
+                                Text("Generate PDF")
                             }
                         }
                     }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileSignature, Filter, Plus, Search, CheckCircle2, Clock, AlertTriangle, ChevronUp, ChevronDown, User, Loader2, UploadCloud, Eye, FileText } from 'lucide-react';
+import { Filter, Plus, Search, CheckCircle2, AlertTriangle, ChevronUp, ChevronDown, User, UploadCloud, Eye } from 'lucide-react';
 import { useToast } from '../components/ui/ToastProvider';
 import NewOrderModal from '../components/orders/NewOrderModal';
 import UploadLabModal from '../components/labs/UploadLabModal';
@@ -37,14 +37,12 @@ export default function Orders() {
     return () => { isMounted = false };
   }, []);
 
-  const handleSignOrder = async (id) => {
+  const handleSignOrder = async id => {
     try {
-      await FrontendAPI.updateOrder(id, { status: 'completed' });
-      setOrders(prev => prev.map(o => o.id === id ? { ...o, status: 'completed' } : o));
-      addToast(`Order ${id} successfully signed and routed.`, 'success');
-    } catch (err) {
-      addToast(`Failed to sign order ${id}.`, 'error');
-    }
+      const result = await FrontendAPI.generateOrderDocument(id);
+      setOrders(previous => previous.map(order => order.id === id ? { ...order, pdfUrl: result.document.url, documentStatus: 'ready' } : order));
+      addToast('Prescription document generated.', 'success');
+    } catch (error) { addToast(error.message, 'error'); }
   };
 
   const handleSort = (field) => {
@@ -271,16 +269,16 @@ export default function Orders() {
                               <UploadCloud size={13} /> Attach Result
                             </button>
                           )
-                        ) : order.status === 'pending' ? (
+                        ) : order.type === 'Prescription' && !order.pdfUrl ? (
                           <button 
                             onClick={() => handleSignOrder(order.id)}
                             className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
                           >
-                            Sign
+                            Generate PDF
                           </button>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-success font-bold text-sm px-4 py-2">
-                            <CheckCircle2 size={16} /> Signed
+                            <CheckCircle2 size={16} /> {order.status}
                           </span>
                         )}
                       </div>
@@ -323,5 +321,4 @@ export default function Orders() {
     </div>
   );
 }
-
 

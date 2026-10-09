@@ -1,29 +1,58 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
 import { Calendar as CalendarIcon, Clock, Plus, CheckCircle, XCircle, Lock } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { formatDoctorName } from '../../utils/clinicalFormatters';
+import { clinicDateKey, formatDoctorName } from '../../utils/clinicalFormatters';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
 export default function PatientAppointments() {
   const { addToast } = useToast();
 
-  const { currentUser } = useAuth();
+  const { currentUser, userProfile } = useAuth();
+  const patientIdsKey = JSON.stringify(userProfile?.patientIds || [currentUser?.uid]);
   const [appointments, setAppointments] = useState([]);
   const [doctors, setDoctors] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
 
   // Today in local timezone (YYYY-MM-DD) for past-date restriction
-  const todayString = new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+  const todayString = clinicDateKey();
 
   // Real-time Firestore sync with status change notifications
+  const fetchAppointments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await FrontendAPI.getAppointments();
+      setAppointments(data);
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to load appointments', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [addToast]);
+
+  const fetchDoctors = useCallback(async () => {
+    try {
+      const data = await FrontendAPI.getDoctors();
+      setDoctors(data);
+    } catch (err) {
+      console.error("Failed to load doctors", err);
+    }
+  }, []);
   useEffect(() => {
     if (!currentUser?.uid) return;
 
     fetchDoctors();
+
+    const linkedIds = JSON.parse(patientIdsKey).filter(Boolean);
+    // Keep Firestore dependency reads bounded; the API returns all linked IDs.
+    if (linkedIds.length > 10) {
+      fetchAppointments();
+      return;
+    }
 
     setLoading(true);
     let isInitialLoad = true;
@@ -31,7 +60,7 @@ export default function PatientAppointments() {
 
     const q = query(
       collection(db, 'appointments'),
-      where('patientId', '==', currentUser.uid)
+      where('patientId', 'in', linkedIds)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -80,43 +109,25 @@ export default function PatientAppointments() {
     });
 
     return () => unsubscribe();
-  }, [currentUser?.uid]);
+  }, [currentUser?.uid, patientIdsKey, fetchAppointments, fetchDoctors, addToast]);
 
-  const fetchAppointments = async () => {
-    setLoading(true);
-    try {
-      const data = await FrontendAPI.getAppointments();
-      setAppointments(data);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to load appointments', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const fetchDoctors = async () => {
-    try {
-      const data = await FrontendAPI.getDoctors();
-      setDoctors(data);
-    } catch (err) {
-      console.error("Failed to load doctors", err);
-    }
-  };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedClinic, setSelectedClinic] = useState('');
-  const [formData, setFormData] = useState({ 
-    doctorId: '', 
-    doctorName: '', 
-    doctorSpecialty: '', 
-    date: '', 
-    time: '', 
-    reason: '' 
+  const [formData, setFormData] = useState({
+    doctorId: '',
+    doctorName: '',
+    doctorSpecialty: '',
+    date: '',
+    time: '',
+    reason: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const [rescheduleError, setRescheduleError] = useState('');
   const [availableSlots, setAvailableSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
 
@@ -126,7 +137,7 @@ export default function PatientAppointments() {
     }
     return [d.clinic || 'General Clinic'];
   }))];
-  
+
   const filteredDoctors = selectedClinic ? doctors.filter(d => {
     if (d.affiliations && d.affiliations.length > 0) {
       return d.affiliations.some(a => a.name === selectedClinic);
@@ -171,11 +182,14 @@ export default function PatientAppointments() {
     formData.doctorId &&
     formData.date &&
     formData.time &&
+    !loadingSlots && availableSlots.includes(formData.time) &&
     acceptedTerms
   );
 
   const handleCloseModal = () => {
+    if (isSubmitting) return;
     setIsModalOpen(false);
+    setRequestError('');
     setAcceptedTerms(false);
     setAvailableSlots([]);
   };
@@ -231,22 +245,24 @@ export default function PatientAppointments() {
 
   const handleRequestSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setRequestError('');
     if (!isFormValid) {
       addToast('Please fill out all required fields and accept the terms & conditions.', 'error');
       return;
     }
-    
+
     const newAppointment = {
-      patientId: currentUser.uid,
+      patientId: userProfile?.patientId || currentUser.uid,
       patientName: currentUser.displayName || currentUser.email.split('@')[0],
       patientEmail: currentUser.email,
       doctorId: formData.doctorId,
       doctor: formatDoctorName(formData.doctorName), // Used as doctorName in backend
-      clinic: selectedClinic,
-      specialty: formData.doctorSpecialty || 'General Practice',
+      // Clinic and specialty filter doctor selection; they are not booking fields.
       date: formData.date,
       time: formData.time,
       type: 'Online',
+      reason: formData.reason,
       status: 'pending'
     };
 
@@ -261,8 +277,7 @@ export default function PatientAppointments() {
       addToast('Appointment request submitted successfully!', 'success');
       fetchAppointments();
     } catch (err) {
-      console.error(err);
-      addToast('Failed to request appointment.', 'error');
+      setRequestError(err.message || 'The appointment request could not be confirmed. Refresh your appointments before retrying.');
     } finally {
       setIsSubmitting(false);
     }
@@ -273,21 +288,21 @@ export default function PatientAppointments() {
     const today = new Date();
     appointmentDate.setHours(0,0,0,0);
     today.setHours(0,0,0,0);
-    
+
     const diffTime = appointmentDate.getTime() - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays < 3) {
       addToast('Cancellations are only allowed up to 3 days before the appointment.', 'error');
       return;
     }
 
     try {
-      await FrontendAPI.updateAppointment(apt.id, { status: 'cancelled' });
+      await FrontendAPI.updateAppointment(apt.id, { status: 'cancelled', ...(apt.revision !== undefined ? { expectedRevision: apt.revision } : {}) });
       addToast('Appointment cancelled.', 'info');
       fetchAppointments();
     } catch (err) {
-      addToast('Failed to cancel appointment.', 'error');
+      addToast(err.message || 'Failed to cancel appointment.', 'error');
     }
   };
 
@@ -296,15 +311,16 @@ export default function PatientAppointments() {
     const today = new Date();
     appointmentDate.setHours(0,0,0,0);
     today.setHours(0,0,0,0);
-    
+
     const diffTime = appointmentDate.getTime() - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays < 3) {
       addToast('Rescheduling is only allowed up to 3 days before the appointment.', 'error');
       return;
     }
 
+    setRescheduleError('');
     setRescheduleApt(apt);
     let dateVal = '';
     try {
@@ -312,8 +328,8 @@ export default function PatientAppointments() {
       if (!isNaN(parsedDate.getTime())) {
         dateVal = parsedDate.toISOString().split('T')[0];
       }
-    } catch(e) {}
-    
+    } catch { /* Error handling must not interrupt dialog cleanup. */ }
+
     setRescheduleData({
       date: dateVal,
       time: apt.time || ''
@@ -322,7 +338,9 @@ export default function PatientAppointments() {
 
   const handleRescheduleSubmit = async (e) => {
     e.preventDefault();
-    if (!rescheduleData.date || !rescheduleData.time) {
+    if (isSubmitting) return;
+    setRescheduleError('');
+    if (!rescheduleData.date || !rescheduleData.time || loadingRescheduleSlots || !rescheduleSlots.includes(rescheduleData.time)) {
       addToast('Please fill out all fields.', 'error');
       return;
     }
@@ -334,14 +352,13 @@ export default function PatientAppointments() {
       await FrontendAPI.updateAppointment(rescheduleApt.id, {
         date: formattedDate,
         time: rescheduleData.time,
-        status: 'pending'
+        ...(rescheduleApt.revision !== undefined ? { expectedRevision: rescheduleApt.revision } : {})
       });
       addToast('Reschedule request submitted successfully. Pending approval.', 'success');
       setRescheduleApt(null);
       fetchAppointments();
     } catch (err) {
-      console.error(err);
-      addToast('Failed to submit reschedule request.', 'error');
+      setRescheduleError(err.message || 'The reschedule could not be confirmed. Refresh your appointments before retrying.');
     } finally {
       setIsSubmitting(false);
     }
@@ -353,7 +370,7 @@ export default function PatientAppointments() {
           <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">My Appointments</h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">Manage your upcoming visits and view past history.</p>
         </div>
-        <button 
+        <button
           onClick={() => {
             setAcceptedTerms(false);
             setIsModalOpen(true);
@@ -391,7 +408,7 @@ export default function PatientAppointments() {
               <div className="flex flex-col items-end gap-3">
                 <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
                   apt.status && (apt.status.toLowerCase() === 'confirmed' || apt.status.toLowerCase() === 'approved')
-                    ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400' 
+                    ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400'
                     : apt.status && apt.status.toLowerCase() === 'completed'
                     ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
                     : apt.status && apt.status.toLowerCase() === 'cancelled'
@@ -426,13 +443,15 @@ export default function PatientAppointments() {
 
       <Modal isOpen={isModalOpen} onClose={handleCloseModal} title="Request New Appointment" width="max-w-lg">
         <form onSubmit={handleRequestSubmit} className="p-6 space-y-4">
+          {requestError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{requestError}</p>}
           <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Clinic</label>
-            <select 
+            <label htmlFor="request-clinic" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Clinic</label>
+            <select
+              id="request-clinic"
               value={selectedClinic}
               onChange={(e) => {
                 setSelectedClinic(e.target.value);
-                setFormData({...formData, doctorId: '', doctorName: ''});
+                setFormData({...formData, doctorId: '', doctorName: '', time: ''});
               }}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               required
@@ -444,14 +463,15 @@ export default function PatientAppointments() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Doctor</label>
-            <select 
+            <label htmlFor="request-doctor" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Select Doctor</label>
+            <select
+              id="request-doctor"
               value={formData.doctorId}
               onChange={(e) => {
                 const selectedDoc = doctors.find(d => d.id === e.target.value);
                 setFormData({
-                  ...formData, 
-                  doctorId: e.target.value, 
+                  ...formData,
+                  doctorId: e.target.value,
                   doctorName: selectedDoc ? formatDoctorName(selectedDoc.name) : '',
                   doctorSpecialty: selectedDoc?.specialty || 'General Practice',
                   time: ''
@@ -471,8 +491,9 @@ export default function PatientAppointments() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Preferred Date</label>
-              <input 
+              <label htmlFor="request-date" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Preferred Date</label>
+              <input
+                id="request-date"
                 type="date"
                 min={todayString}
                 value={formData.date}
@@ -482,11 +503,12 @@ export default function PatientAppointments() {
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="request-time" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                 Preferred Time
                 {loadingSlots && <span className="ml-2 text-xs font-normal text-blue-500 animate-pulse">Checking availability...</span>}
               </label>
-              <select 
+              <select
+                id="request-time"
                 value={formData.time}
                 onChange={(e) => setFormData({...formData, time: e.target.value})}
                 disabled={!formData.doctorId || !formData.date || loadingSlots}
@@ -511,16 +533,18 @@ export default function PatientAppointments() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Reason for Visit (Optional)</label>
-            <textarea 
+            <label htmlFor="request-reason" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Reason for Visit (Optional)</label>
+            <textarea
+              id="request-reason"
               value={formData.reason}
               onChange={(e) => setFormData({...formData, reason: e.target.value})}
               rows="3"
+              maxLength={20000}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
               placeholder="Briefly describe your symptoms or reason for visit..."
             ></textarea>
           </div>
-          
+
           <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-xl space-y-3">
             <div className="flex justify-between items-center">
               <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Consultation Fee</span>
@@ -528,12 +552,12 @@ export default function PatientAppointments() {
             </div>
             <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
               <label className="flex items-start gap-3 cursor-pointer group">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  required 
-                  className="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 dark:bg-slate-900 dark:border-slate-600 cursor-pointer" 
+                  required
+                  className="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 dark:bg-slate-900 dark:border-slate-600 cursor-pointer"
                 />
                 <span className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed group-hover:text-slate-800 dark:group-hover:text-slate-300 transition-colors">
                   I accept the <button type="button" onClick={(e) => { e.preventDefault(); setIsTermsOpen(true); }} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline outline-none">Terms & Conditions</button>.
@@ -546,9 +570,9 @@ export default function PatientAppointments() {
             <button type="button" onClick={handleCloseModal} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
               Cancel
             </button>
-            <button 
-              type="submit" 
-              disabled={!isFormValid || isSubmitting} 
+            <button
+              type="submit"
+              disabled={!isFormValid || isSubmitting}
               className={`px-4 py-2 font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${
                 !isFormValid || isSubmitting
                   ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60 shadow-none'
@@ -563,14 +587,15 @@ export default function PatientAppointments() {
       </Modal>
 
       {/* Reschedule Modal */}
-      <Modal isOpen={rescheduleApt !== null} onClose={() => setRescheduleApt(null)} title="Reschedule Appointment" width="max-w-md">
+      <Modal isOpen={rescheduleApt !== null} onClose={() => { if (!isSubmitting) setRescheduleApt(null); }} title="Reschedule Appointment" width="max-w-md">
         <form onSubmit={handleRescheduleSubmit} className="p-6 space-y-4">
+          {rescheduleError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{rescheduleError}</p>}
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Rescheduling appointment with <strong className="text-slate-800 dark:text-slate-200">{formatDoctorName(rescheduleApt?.doctor)}</strong>.
           </p>
           <div>
             <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">New Date</label>
-            <input 
+            <input
               type="date"
               min={todayString}
               value={rescheduleData.date}
@@ -584,7 +609,7 @@ export default function PatientAppointments() {
               New Time
               {loadingRescheduleSlots && <span className="ml-2 text-xs font-normal text-blue-500 animate-pulse">Checking availability...</span>}
             </label>
-            <select 
+            <select
               value={rescheduleData.time}
               onChange={(e) => setRescheduleData({...rescheduleData, time: e.target.value})}
               disabled={!rescheduleData.date || loadingRescheduleSlots}
@@ -607,14 +632,14 @@ export default function PatientAppointments() {
               )}
             </select>
           </div>
-          
+
           <div className="pt-4 flex justify-end gap-3">
-            <button type="button" onClick={() => setRescheduleApt(null)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+            <button type="button" disabled={isSubmitting} onClick={() => setRescheduleApt(null)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
               Cancel
             </button>
-            <button 
-              type="submit" 
-              disabled={!rescheduleData.date || !rescheduleData.time || isSubmitting} 
+            <button
+              type="submit"
+              disabled={!rescheduleData.date || !rescheduleData.time || loadingRescheduleSlots || !rescheduleSlots.includes(rescheduleData.time) || isSubmitting}
               className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? 'Submitting...' : 'Submit Request'}

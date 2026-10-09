@@ -1,25 +1,13 @@
+import RequestState from '../components/ui/RequestState';
+import MobileNavigation from '../components/ui/MobileNavigation';
+import BrandLogo from '../components/ui/BrandLogo';
 import React, { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../hooks/useNotifications';
 import Modal from '../components/ui/Modal';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Calendar, 
-  FileCheck,
-  Settings, 
-  LogOut,
-  Bell,
-  Search,
-  UserCog,
-  X,
-  Activity,
-  Moon,
-  Sun,
-  MessageSquare
-} from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, FileCheck, Settings, LogOut, Bell, Search, UserCog, X, Moon, Sun } from 'lucide-react';
 
 const navItems = [
   { path: '/secretary', label: 'Dashboard', icon: LayoutDashboard },
@@ -33,7 +21,7 @@ export default function SecretaryLayout() {
   const { addToast } = useToast();
   const { logout, currentUser } = useAuth();
 
-  const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
+  const { error: notificationError, refresh: refreshNotifications, notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -58,7 +46,7 @@ export default function SecretaryLayout() {
   };
 
   React.useEffect(() => {
-    const isDark = localStorage.getItem('theme') === 'dark' || 
+    const isDark = localStorage.getItem('theme') === 'dark' ||
                    (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
       document.documentElement.classList.add('dark');
@@ -81,14 +69,11 @@ export default function SecretaryLayout() {
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-      <aside className="w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700/60 flex flex-col shadow-sm z-10 text-slate-800 dark:text-slate-200">
-        <div className="p-6 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700">
-          <div className="w-8 h-8 bg-teal-600 rounded-lg flex items-center justify-center text-white font-bold shadow-sm">
-            <Activity size={20} />
-          </div>
-          <span className="text-xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">EHR <span className="text-teal-600">Nexus</span></span>
+      <aside className="hidden lg:flex shrink-0 w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700/60 flex flex-col shadow-sm z-10 text-slate-800 dark:text-slate-200">
+        <div className="p-5 border-b border-slate-100 dark:border-slate-700">
+          <BrandLogo className="w-full" />
         </div>
-        
+
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
           {navItems.map((item) => (
             <NavLink
@@ -97,8 +82,8 @@ export default function SecretaryLayout() {
               end={item.path === '/secretary'}
               className={({ isActive }) => `
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
-                ${isActive 
-                  ? 'bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400' 
+                ${isActive
+                  ? 'bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400'
                   : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 hover:text-slate-800 dark:text-slate-100 dark:hover:text-slate-100'}
               `}
             >
@@ -107,16 +92,16 @@ export default function SecretaryLayout() {
             </NavLink>
           ))}
         </nav>
-        
+
         <div className="p-4 border-t border-slate-100 dark:border-slate-700">
-          <button 
+          <button
             onClick={() => setIsSettingsOpen(true)}
             className="flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 w-full rounded-xl transition-colors font-medium"
           >
             <Settings size={20} />
             Settings
           </button>
-          <button 
+          <button
             onClick={handleLogout}
             className="flex items-center gap-3 px-4 py-3 text-danger hover:bg-danger/10 dark:hover:bg-danger/20 w-full rounded-xl transition-colors font-medium mt-1"
           >
@@ -126,25 +111,26 @@ export default function SecretaryLayout() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-8 z-10">
-          <div className="relative w-96 group">
+      <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
+        <MobileNavigation items={navItems} onLogout={handleLogout} onSettings={() => setIsSettingsOpen(true)} />
+        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-3 sm:px-6 z-10">
+          <div className="relative min-w-0 flex-1 max-w-96 group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 dark:text-slate-400 group-focus-within:text-teal-600 transition-colors" size={20} />
-            <input 
-              type="text" 
-              placeholder="Search patients, requests..." 
+            <input
+              type="text"
+              placeholder="Search patients, requests..."
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-transparent dark:border-slate-700 rounded-xl focus:bg-white dark:bg-slate-800 dark:focus:bg-slate-850 focus:border-teal-600/30 focus:ring-4 focus:ring-teal-600/10 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 text-slate-800 dark:text-slate-100"
             />
           </div>
           <div className="flex items-center gap-4">
-            <button 
+            <button
               onClick={toggleDarkMode}
               className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
-              title="Toggle theme"
+              aria-label="Toggle theme" title="Toggle theme"
             >
               {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
             </button>
-            <button 
+            <button
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
               className="relative p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
             >
@@ -155,7 +141,7 @@ export default function SecretaryLayout() {
                 </span>
               )}
             </button>
-            <div 
+            <div
               className="flex items-center gap-3 border-l dark:border-slate-700 pl-6 cursor-pointer group"
               onClick={() => setIsProfileOpen(true)}
             >
@@ -170,24 +156,24 @@ export default function SecretaryLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8 relative">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
           <Outlet />
         </main>
       </div>
 
       {/* Notifications Dropdown */}
       {isNotificationsOpen && (
-        <div className="absolute top-20 right-8 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="absolute top-20 right-2 sm:right-8 w-[min(20rem,calc(100vw-1rem))] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 flex justify-between items-center">
             <h3 className="font-bold text-slate-800 dark:text-slate-100">System Alerts</h3>
-            <button onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:text-slate-400 dark:hover:text-slate-350"><X size={16}/></button>
+            <button aria-label="Close notifications" onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:text-slate-400 dark:hover:text-slate-350"><X size={16}/></button>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-700/60 max-h-96 overflow-y-auto">
-            {notifications.length > 0 ? (
+            {notificationError ? <RequestState error={notificationError} onRetry={refreshNotifications} /> : notifications.length > 0 ? (
               notifications.map((n) => (
-                <div 
-                  key={n.id} 
-                  onClick={() => markAsRead(n.id)}
+                <div
+                  key={n.id}
+                  role="button" tabIndex={0} onKeyDown={event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); markAsRead(n.id); } }} onClick={() => markAsRead(n.id)}
                   className={`p-4 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700/40 transition-colors cursor-pointer border-l-4 ${
                     n.read ? 'border-l-transparent opacity-60' : 'border-l-teal-500 font-semibold'
                   }`}
@@ -207,7 +193,7 @@ export default function SecretaryLayout() {
       )}
 
       {/* Profile Modal */}
-      <Modal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} title="Secretary Profile" width="max-w-md">
+      <Modal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} aria-label="Secretary Profile" title="Secretary Profile" width="max-w-md">
         <div className="p-6">
           <div className="flex flex-col items-center mb-6">
             <div className="w-24 h-24 rounded-full bg-teal-100 flex items-center justify-center text-teal-700 mb-4">
@@ -232,26 +218,12 @@ export default function SecretaryLayout() {
         </div>
       </Modal>
 
-      {/* Settings Modal */}
-      <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} title="System Settings" width="max-w-md">
-        <div className="p-6 space-y-6">
-          <div>
-            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-3">Workspace Preferences</h3>
-            <label className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Auto-refresh Dashboard</span>
-              <input type="checkbox" defaultChecked className="h-4 w-4 text-teal-600 rounded" />
-            </label>
-            <label className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg mt-2 cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Desktop Notifications</span>
-              <input type="checkbox" defaultChecked className="h-4 w-4 text-teal-600 rounded" />
-            </label>
-          </div>
-          <div>
-            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-3">Security</h3>
-            <button className="w-full py-2 bg-slate-100 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-200 transition-colors">
-              Change Password
-            </button>
-          </div>
+      <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} aria-label="Display settings" title="Display settings" width="max-w-md">
+        <div className="p-6 space-y-4">
+          <button type="button" onClick={toggleDarkMode} className="px-4 py-2 rounded-lg bg-blue-700 text-white">
+            {isDarkMode ? 'Use light theme' : 'Use dark theme'}
+          </button>
+          <p className="text-sm text-slate-700 dark:text-slate-300">Clinic timezone: Asia/Manila (UTC+08:00). Clinical inputs show their units next to each field.</p>
         </div>
       </Modal>
 

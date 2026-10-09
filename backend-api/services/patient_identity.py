@@ -1,0 +1,85 @@
+"""Explicit administrative identity links and reviewed, non-destructive merges."""
+from firebase_admin import firestore
+from services.clinical_contract import ClinicalError, atomic, read, canonical_patient_id, patient_input, object_payload, text
+
+def record_ids(db, patient_id, transaction=None):
+    pid, _ = canonical_patient_id(db, patient_id, transaction)
+    ids = {pid}
+    pending = [pid]
+    while pending:
+        target = pending.pop()
+        for snap in db.collection('patients').where('mergedInto', '==', target).stream(transaction=transaction):
+            if snap.id not in ids:
+                ids.add(snap.id)
+                pending.append(snap.id)
+        if len(ids) > 100:
+            raise ClinicalError('Patient merge history needs administrative review', 409)
+    return ids
+
+def link_account(db, patient_id, account_id, actor_id):
+    text(account_id, 'accountId', True)
+    user_ref = db.collection('users').document(account_id)
+    def link(tx):
+        pid, patient = canonical_patient_id(db, patient_id, tx)
+        user = read(user_ref, tx)
+        if not user.exists or user.to_dict().get('role') != 'Patient':
+            raise ClinicalError('Select a registered patient account')
+        profile = user.to_dict()
+        if profile.get('patientId') not in (None, '', pid) or patient.get('uid') not in (None, '', account_id):
+            raise ClinicalError('An existing identity link requires reviewed reconciliation', 409)
+        linked_profiles = db.collection('users').where('patientId', '==', pid).stream(transaction=tx)
+        if any(snap.id != account_id and snap.to_dict().get('role') == 'Patient' for snap in linked_profiles):
+            raise ClinicalError('Another protected account already points to this patient', 409)
+        for linked_patient in db.collection('patients').where('uid', '==', account_id).stream(transaction=tx):
+            if canonical_patient_id(db, linked_patient.id, tx)[0] != pid:
+                raise ClinicalError('This account has another clinical identity; review duplicates first', 409)
+        tx.update(user_ref, {'patientId': pid, 'identityLinkedBy': actor_id, 'identityLinkedAt': firestore.SERVER_TIMESTAMP})
+        tx.update(db.collection('patients').document(pid), {'uid': account_id})
+        return pid
+    return atomic(db, link)
+
+def merge_patients(db, source_id, target_id, payload, actor_id):
+    payload = object_payload(payload, {'reason', 'reviewedPatient'})
+    reason = text(payload.get('reason'), 'Merge review reason', True)
+    if source_id == target_id:
+        raise ClinicalError('Select distinct patient records')
+    source_ref = db.collection('patients').document(source_id)
+    def merge(tx):
+        source = read(source_ref, tx)
+        if not source.exists:
+            raise ClinicalError('Source record not found', 404)
+        old = source.to_dict()
+        if old.get('mergedInto'):
+            if old['mergedInto'] == target_id:
+                return target_id
+            raise ClinicalError('Source was already merged', 409)
+        target_id_resolved, target = canonical_patient_id(db, target_id, tx)
+        if target_id_resolved == source_id:
+            raise ClinicalError('Merge would create a cycle')
+        if old.get('uid') and target.get('uid') and old['uid'] != target['uid']:
+            raise ClinicalError('Different account identities require separate identity review', 409)
+        account_ids = {value for value in (old.get('uid'), target.get('uid')) if value}
+        for pid in (source_id, target_id_resolved):
+            for profile in db.collection('users').where('patientId', '==', pid).stream(transaction=tx):
+                if profile.to_dict().get('role') == 'Patient':
+                    account_ids.add(profile.id)
+        if len(account_ids) > 1:
+            raise ClinicalError('Multiple protected account links require separate identity review', 409)
+        changes = patient_input(payload.get('reviewedPatient', {}), target)
+        uid = next(iter(account_ids), None)
+        account_ref = db.collection('users').document(uid) if uid else None
+        account = read(account_ref, tx) if account_ref else None
+        if account and account.exists and account.to_dict().get('patientId') not in (None, source_id, target_id_resolved):
+            raise ClinicalError('Account points to another record', 409)
+        # Historical references, including signed encounters, are retained exactly.
+        tx.update(source_ref, {'mergedInto': target_id_resolved, 'directoryStatus': 'merged', 'mergeReason': reason,
+                             'mergedBy': actor_id, 'mergedAt': firestore.SERVER_TIMESTAMP})
+        tx.update(db.collection('patients').document(target_id_resolved), {**changes, **({'uid': uid} if uid else {}),
+                    'updated_at': firestore.SERVER_TIMESTAMP})
+        if account and account.exists:
+            tx.update(account_ref, {'patientId': target_id_resolved})
+        tx.create(db.collection('patient_merge_reviews').document(), {'sourceId': source_id, 'targetId': target_id_resolved,
+                  'sourceSnapshot': old, 'targetSnapshot': target, 'reviewedPatient': changes, 'reason': reason,
+                  'actorId': actor_id, 'created_at': firestore.SERVER_TIMESTAMP})
+        return target_id_resolved
+    return atomic(db, merge)

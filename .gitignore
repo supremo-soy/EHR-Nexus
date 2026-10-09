@@ -26,3 +26,12 @@ request_log.txt
 
 # Test Models
 test_models/
+.test-tmp/
+.cache/
+
+# Operational exports and independent recovery secrets
+*.enc
+*.key
+backups/
+frontend-web/cypress/screenshots/
+frontend-web/cypress/videos/

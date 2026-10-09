@@ -9,7 +9,7 @@
 /**
  * Calculates and formats a patient's exact clinical age dynamically from their Date of Birth,
  * with graceful fallback to their stored numeric age.
- * 
+ *
  * @param {Object|string|number} patientOrDob - The patient object, DOB string, or numeric age
  * @param {number|string} [fallbackAge] - Optional fallback age if patientOrDob has no DOB
  * @returns {string} Formatted clinical age string (e.g., "12 days", "7 months", "34 years")
@@ -20,6 +20,7 @@ export function formatClinicalAge(patientOrDob, fallbackAge) {
 
   if (patientOrDob && typeof patientOrDob === 'object') {
     dob = patientOrDob.dob || patientOrDob.birthDate || patientOrDob.birth_date;
+    if (!dob && ['unknown', 'legacy-unverified', 'invalid-dob'].includes(patientOrDob.ageProvenance)) return 'Age unverified';
     if (patientOrDob.age !== undefined && patientOrDob.age !== null && patientOrDob.age !== '') {
       ageNum = patientOrDob.age;
     }
@@ -85,7 +86,7 @@ export function formatClinicalAge(patientOrDob, fallbackAge) {
 
 /**
  * Formats a Date of Birth string into a localized, human-readable date.
- * 
+ *
  * @param {string|Date} dob - The DOB to format
  * @returns {string} Formatted date (e.g., "May 14, 1998")
  */
@@ -94,7 +95,7 @@ export function formatDateOfBirth(dob) {
   try {
     const d = new Date(dob);
     if (isNaN(d.getTime())) return String(dob);
-    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return d.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' });
   } catch {
     return String(dob);
   }
@@ -117,3 +118,14 @@ export function formatDoctorName(name) {
   return `Dr. ${trimmed}`;
 }
 
+
+export function clinicDateKey(value = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value));
+  const part = type => parts.find(item => item.type === type).value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+export function formatClinicDateTime(value) {
+  if (!value) return 'Date not recorded';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date not recorded' : date.toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) + ' (Asia/Manila)';
+}

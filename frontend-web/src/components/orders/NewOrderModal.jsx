@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
@@ -10,7 +10,7 @@ export default function NewOrderModal({ isOpen, onClose, onOrderCreated }) {
 
   const [formData, setFormData] = useState({
     patientId: '',
-    type: 'Laboratory',
+    type: 'Laboratory Request',
     details: '',
     priority: 'Routine'
   });
@@ -44,12 +44,12 @@ export default function NewOrderModal({ isOpen, onClose, onOrderCreated }) {
       onClose();
       setFormData({
         patientId: '',
-        type: 'Laboratory',
+        type: 'Laboratory Request',
         details: '',
         priority: 'Routine'
       });
     } catch (error) {
-      addToast('Failed to create order.', 'error');
+      addToast(error.message || 'Failed to create order.', 'error');
     } finally {
       setLoading(false);
     }
@@ -83,11 +83,11 @@ export default function NewOrderModal({ isOpen, onClose, onOrderCreated }) {
               value={formData.type}
               onChange={(e) => setFormData({...formData, type: e.target.value})}
             >
-              <option value="Laboratory">Laboratory Request</option>
-              <option value="Prescription">Prescription</option>
+              <option value="Laboratory Request">Laboratory Request</option>
               <option value="Imaging">Imaging / Radiology</option>
               <option value="Referral">Specialist Referral</option>
             </select>
+            <p className="text-xs text-slate-500 mt-1">Prescriptions are issued when signing a consultation.</p>
           </div>
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1">Priority *</label>

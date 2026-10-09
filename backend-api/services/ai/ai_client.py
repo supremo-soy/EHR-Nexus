@@ -8,6 +8,8 @@ import os
 import json
 import urllib.request
 import urllib.error
+import logging
+from functools import wraps
 
 # Import local fallback implementations
 from .correlator import (
@@ -32,15 +34,32 @@ from .nlp import summarize_notes as local_summarize_notes
 
 AI_SERVICE_URL = os.getenv('AI_SERVICE_URL', 'http://127.0.0.1:5001').rstrip('/')
 REQUEST_TIMEOUT_SECONDS = float(os.getenv('AI_SERVICE_TIMEOUT', '3.0'))
+from clinical_core.runtime_secrets import internal_secret
+INTERNAL_SECRET = internal_secret()
+logger = logging.getLogger(__name__)
 
+def observe_fallback(func):
+    @wraps(func)
+    def call(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except Exception as error:
+            # No payload, URL credentials, patient data or provider details.
+            logger.warning('AI gateway unavailable; local fallback will be used (%s)', type(error).__name__)
+            raise
+    return call
+
+@observe_fallback
 def _post_json(endpoint: str, payload: dict) -> dict:
     """Helper to send HTTP POST request to FastAPI microservice using standard library urllib."""
+    if not INTERNAL_SECRET:
+        raise RuntimeError('Internal AI credential is not configured')
     url = f"{AI_SERVICE_URL}{endpoint}"
     data = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(
         url,
         data=data,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={"Content-Type": "application/json", "Accept": "application/json", 'X-Internal-Secret': INTERNAL_SECRET},
         method="POST"
     )
     with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as response:
@@ -69,12 +88,18 @@ def correlate_diagnostics(patient_info, history, current):
             "history": history or [],
             "current": current or {}
         })
-        if res.get("status") == "success" and "correlations" in res:
+        if res.get("status") == "success" and res.get('contractVersion') == 3 and "correlations" in res:
+            for item in res['correlations']:
+                item.setdefault('provenance', {})['executionPath'] = 'remote-shared-core'
             return res["correlations"]
     except Exception as e:
         # Microservice offline or unreachable: fall back to local in-process engine
         pass
-    return local_correlate(patient_info, history, current)
+    correlations = local_correlate(patient_info, history, current)
+    for item in correlations:
+        item.setdefault('provenance', {})['executionPath'] = 'local-shared-core'
+        item['provenance']['fallbackReason'] = 'remote-unavailable-or-incompatible-contract'
+    return correlations
 
 def monitor_medications(new_medications, current_medications, allergies):
     try:
@@ -83,7 +108,7 @@ def monitor_medications(new_medications, current_medications, allergies):
             "current_medications": current_medications or [],
             "allergies": allergies or []
         })
-        if res.get("status") == "success" and "conflicts" in res:
+        if res.get("status") == "success" and res.get("contractVersion") == 3 and "conflicts" in res:
             return res["conflicts"]
     except Exception:
         pass
@@ -94,7 +119,7 @@ def generate_clinical_alerts(patient_data):
         res = _post_json("/api/v1/ai/alerts", {
             "patient_data": patient_data or {}
         })
-        if res.get("status") == "success" and "alerts" in res:
+        if res.get("status") == "success" and res.get("contractVersion") == 3 and "alerts" in res:
             return res["alerts"]
     except Exception:
         pass
@@ -107,7 +132,7 @@ def generate_suggestion(field, patient_info, soap_data):
             "patient": patient_info or {},
             "soap": soap_data or {}
         })
-        if res.get("status") == "success" and "suggestion" in res:
+        if res.get("status") == "success" and res.get("contractVersion") == 3 and "suggestion" in res:
             return res["suggestion"]
     except Exception:
         pass
@@ -118,7 +143,7 @@ def parse_and_extract_lab_document(text_content):
         res = _post_json("/api/v1/ai/parse-lab-document", {
             "text_content": text_content or ""
         })
-        if res.get("status") == "success":
+        if res.get("status") == "success" and res.get("contractVersion") == 3:
             return {
                 "biomarkers": res.get("biomarkers", []),
                 "detectedCount": res.get("detectedCount", 0),
@@ -133,7 +158,7 @@ def calculate_news2_score(vitals):
         res = _post_json("/api/v1/ai/calculate/news2", {
             "vitals": vitals or {}
         })
-        if "score" in res:
+        if res.get("contractVersion") == 3 and "score" in res:
             return res
     except Exception:
         pass
@@ -145,13 +170,13 @@ def calculate_qsofa_score(vitals, mental_status=None):
             "vitals": vitals or {},
             "mental_status": mental_status
         })
-        if "score" in res:
+        if res.get("contractVersion") == 3 and "score" in res:
             return res
     except Exception:
         pass
     return local_qsofa(vitals, mental_status)
 
-def calculate_ascvd_risk(age, gender, systolic, total_chol, hdl_chol, is_smoker=False, has_diabetes=False, on_bp_meds=False):
+def calculate_ascvd_risk(age, gender, systolic, total_chol, hdl_chol, is_smoker=None, has_diabetes=None, on_bp_meds=None, **context):
     try:
         res = _post_json("/api/v1/ai/calculate/ascvd", {
             "age": age,
@@ -161,13 +186,13 @@ def calculate_ascvd_risk(age, gender, systolic, total_chol, hdl_chol, is_smoker=
             "hdl_chol": hdl_chol,
             "is_smoker": is_smoker,
             "has_diabetes": has_diabetes,
-            "on_bp_meds": on_bp_meds
+            "on_bp_meds": on_bp_meds, **context
         })
-        if res.get("status") == "success":
+        if res.get("status") == "success" and res.get("contractVersion") == 3:
             return res["risk_score"], res["category"]
     except Exception:
         pass
-    return local_ascvd(age, gender, systolic, total_chol, hdl_chol, is_smoker, has_diabetes, on_bp_meds)
+    return local_ascvd(age, gender, systolic, total_chol, hdl_chol, is_smoker, has_diabetes, on_bp_meds, **context)
 
 correlate_laboratories = local_correlate_labs
 analyze_trends = local_analyze_trends

@@ -1,4 +1,4 @@
-import React from 'react';
+
 import Modal from '../ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import PrescriptionNotePad from './PrescriptionNotePad';

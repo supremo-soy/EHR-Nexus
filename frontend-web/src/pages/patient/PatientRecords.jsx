@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-import { FileText, FileBadge, Download, Clock, Eye, MessageSquare } from 'lucide-react';
+import { FileText, FileBadge, Download, Clock, Eye } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
@@ -10,24 +10,13 @@ export default function PatientRecords() {
 
   const { currentUser } = useAuth();
   const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (currentUser) {
-      fetchRequests();
-    }
-  }, [currentUser]);
-
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
       const data = await FrontendAPI.getRequests();
-      const myRequests = data.filter(req => 
-        req.patient === currentUser.email || 
-        req.patient === currentUser.displayName || 
-        req.patientId === currentUser.uid ||
-        !req.patientId // fallback for legacy requests
-      );
+      const myRequests = data;
       setRequests(myRequests);
     } catch (err) {
       console.error(err);
@@ -35,7 +24,13 @@ export default function PatientRecords() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [addToast]);
+  useEffect(() => {
+    if (currentUser) {
+      fetchRequests();
+    }
+  }, [currentUser, fetchRequests]);
+
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedType, setSelectedType] = useState('');
@@ -73,7 +68,7 @@ export default function PatientRecords() {
       setIsModalOpen(false);
       addToast(`Successfully requested ${selectedType}`, 'success');
       fetchRequests();
-    } catch (err) {
+    } catch {
       addToast('Failed to request document.', 'error');
     }
   };

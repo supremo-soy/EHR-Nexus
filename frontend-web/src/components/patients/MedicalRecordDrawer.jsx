@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Modal from '../ui/Modal';
-import { useNavigate } from 'react-router-dom';
-import { PlayCircle, Activity, FileText, Pill, AlertCircle, Calendar } from 'lucide-react';
+
+import { Activity, FileText, Pill, AlertCircle, Calendar } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { formatClinicalAge, formatDateOfBirth } from '../../utils/clinicalFormatters';
 
 export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
-  const navigate = useNavigate();
+
   const [consultations, setConsultations] = useState([]);
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} position="right" title="Medical Record Overview">
       <div className="flex flex-col h-full bg-slate-50/30">
-        
+
         {/* Header Profile */}
         <div className="p-6 bg-white border-b border-slate-100 flex items-start justify-between">
           <div className="flex items-center gap-4">
@@ -39,7 +39,7 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
 
         {/* Content Body */}
         <div className="p-6 space-y-6 flex-1 overflow-y-auto">
-          
+
           {/* Quick Vitals */}
           <section>
             <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-3">
@@ -81,7 +81,7 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
                 )}
               </ul>
             </section>
-            
+
             <section>
               <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-3">
                 <Pill className="text-warning-dark" size={16} /> Allergies
@@ -105,9 +105,9 @@ export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
             <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-4">
               <Calendar className="text-primary" size={16} /> Recent Encounters
             </h3>
-            
+
             <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-200 before:to-transparent">
-              
+
               {consultations.length > 0 ? consultations.map((cons, idx) => (
                 <div key={cons.id} className={`relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group ${idx === 0 ? 'is-active' : ''}`}>
                   <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white ${idx === 0 ? 'bg-primary text-white' : 'bg-slate-200 text-slate-500'} shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10`}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlayCircle, Clock, CheckCircle2, User, FileText, Loader2, Calendar, Search } from 'lucide-react';
 import { FrontendAPI } from '../services/api';
@@ -14,11 +14,18 @@ export default function Consultation() {
   const [orders, setOrders] = useState([]);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  
-  const fetchQueue = () => {
+
+
+
+  const fetchQueue = useCallback(() => {
     setLoading(true);
     FrontendAPI.getAppointments().then(res => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
       const validQueue = res.filter(app => {
         // Only show pending/approved/confirmed for the queue, completed go to history
         const isActive = app.status === 'confirmed' || app.status === 'approved' || app.status === 'pending';
@@ -41,18 +48,14 @@ export default function Consultation() {
         if (!b.time) return -1;
         return a.time.localeCompare(b.time);
       });
-
       setQueue(validQueue);
       setLoading(false);
     });
-  };
+  }, []);
 
-  const fetchHistory = () => {
+  const fetchHistory = useCallback(() => {
     setLoading(true);
-    Promise.all([
-      FrontendAPI.getDoctorConsultations(startDate, endDate),
-      FrontendAPI.getOrders()
-    ]).then(([consRes, ordersRes]) => {
+    Promise.all([FrontendAPI.getDoctorConsultations(startDate, endDate), FrontendAPI.getOrders()]).then(([consRes, ordersRes]) => {
       setHistory(consRes);
       setOrders(Array.isArray(ordersRes) ? ordersRes : []);
       setLoading(false);
@@ -60,15 +63,14 @@ export default function Consultation() {
       console.error("Failed to fetch history or orders", err);
       setLoading(false);
     });
-  };
-
+  }, [startDate, endDate]);
   useEffect(() => {
     if (activeTab === 'queue') {
       fetchQueue();
     } else {
       fetchHistory();
     }
-  }, [activeTab]);
+  }, [activeTab, fetchHistory, fetchQueue]);
 
   if (loading) {
     return (
@@ -143,7 +145,7 @@ export default function Consultation() {
                   </span>
                 ) : (
                   <button 
-                    onClick={() => navigate(`/workspace/${patient.patientId || patient.patient_id || patient.id}/overview`)}
+                    onClick={() => navigate(`/workspace/${patient.patientId || patient.patient_id || patient.id}/overview?appointmentId=${encodeURIComponent(patient.id)}`)}
                     className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold opacity-90 group-hover:opacity-100"
                   >
                     <PlayCircle size={18} />

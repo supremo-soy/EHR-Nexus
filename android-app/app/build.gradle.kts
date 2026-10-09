@@ -22,7 +22,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:5000/api/v1/\"")
+        }
         release {
+            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL").orElse("").get()
+            require(apiUrl.isEmpty() || (apiUrl.startsWith("https://") && !apiUrl.contains('"') && !apiUrl.contains('\\'))) {
+                "EHR_API_BASE_URL must be an HTTPS URL"
+            }
+            buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -38,6 +46,7 @@ android {
         jvmTarget = "17"
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
     composeOptions {

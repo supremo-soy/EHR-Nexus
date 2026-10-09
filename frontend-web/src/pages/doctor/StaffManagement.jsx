@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import { FrontendAPI } from '../../services/api';
-import { UserPlus, Users, Mail, Lock, User, Building } from 'lucide-react';
+import { UserPlus, Users, Mail, Lock, Building } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function StaffManagement() {
@@ -12,7 +12,8 @@ export default function StaffManagement() {
   const [secretaries, setSecretaries] = useState([]);
   const [isLoadingSecretaries, setIsLoadingSecretaries] = useState(true);
 
-  const fetchSecretaries = async () => {
+
+  const fetchSecretaries = useCallback(async () => {
     setIsLoadingSecretaries(true);
     try {
       const data = await FrontendAPI.getSecretaries();
@@ -23,13 +24,12 @@ export default function StaffManagement() {
     } finally {
       setIsLoadingSecretaries(false);
     }
-  };
-
+  }, [addToast]);
   useEffect(() => {
     fetchSecretaries();
-  }, []);
+  }, [fetchSecretaries]);
 
-  const affiliations = userProfile?.affiliations || [];
+  const affiliations = useMemo(() => userProfile?.affiliations || [], [userProfile?.affiliations]);
   
   useEffect(() => {
     if (!formData.clinic && affiliations.length > 0) {
@@ -50,7 +50,7 @@ export default function StaffManagement() {
       addToast('Secretary account created successfully!', 'success');
       setFormData({ f_name: '', m_name: '', l_name: '', email: '', password: '', clinic: affiliations.length > 0 ? affiliations[0].name : '' });
       fetchSecretaries();
-    } catch (err) {
+    } catch {
       addToast('Failed to create secretary account. Email might already exist.', 'error');
     } finally {
       setIsSubmitting(false);

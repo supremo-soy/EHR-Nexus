@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
-import { Users, Search, Plus, UserPlus, Mail, Phone, Calendar as CalendarIcon, Edit, ChevronRight } from 'lucide-react';
+import { Users, Search, UserPlus, Mail, Phone, Calendar as CalendarIcon, Edit, ChevronRight } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import { FrontendAPI } from '../../services/api';
 
@@ -8,13 +8,9 @@ export default function SecretaryPatients() {
   const { addToast } = useToast();
 
   const [patients, setPatients] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchPatients();
-  }, []);
-
-  const fetchPatients = async () => {
+  const fetchPatients = useCallback(async () => {
     setLoading(true);
     try {
       const data = await FrontendAPI.getPatients();
@@ -25,7 +21,11 @@ export default function SecretaryPatients() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [addToast]);
+  useEffect(() => {
+    fetchPatients();
+  }, [fetchPatients]);
+
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -56,7 +56,7 @@ export default function SecretaryPatients() {
       addToast(`Patient ${newPatient.name} registered successfully.`, 'success');
       setIsModalOpen(false);
       fetchPatients();
-    } catch (err) {
+    } catch {
       addToast('Failed to register patient.', 'error');
     } finally {
       setIsSubmitting(false);
@@ -91,7 +91,7 @@ export default function SecretaryPatients() {
       setIsEditModalOpen(false);
       addToast(`Patient ${selectedPatient.name} updated successfully.`, 'success');
       fetchPatients();
-    } catch (err) {
+    } catch {
       addToast('Failed to update patient.', 'error');
     } finally {
       setIsSubmitting(false);

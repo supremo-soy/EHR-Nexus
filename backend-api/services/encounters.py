@@ -1,0 +1,152 @@
+"""Atomic, repeatable encounter completion. No external IO in transactions."""
+from datetime import datetime
+import hashlib
+import json
+from firebase_admin import firestore
+from services.clinical_contract import (ClinicalError, atomic, read, object_payload,
+    canonical_patient_id, patient_input, patient_view, soap_input, text, CLINIC_TZ)
+from services.scheduling import normalize, prepare_booking, write_locks
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+
+def order_rows(patient_id, patient, doctor, encounter_id, medications, labs):
+    if not isinstance(medications, list) or not isinstance(labs, list) or len(medications) + len(labs) > 100:
+        raise ClinicalError('Orders must be lists with at most 100 entries')
+    meds = []
+    for med in medications:
+        med = object_payload(med, {'id', 'name', 'genericName', 'ingredients', 'dosage', 'frequency', 'duration', 'sig', 'quantity'})
+        med = {k: v for k, v in med.items() if k != 'id'}
+        med['name'] = text(med.get('name'), 'Medication name', True)
+        if 'genericName' in med:
+            med['genericName'] = text(med['genericName'], 'Generic name', True)
+        if 'ingredients' in med and (not isinstance(med['ingredients'], list) or not med['ingredients'] or any(not isinstance(v, str) or not v.strip() for v in med['ingredients'])):
+            raise ClinicalError('ingredients must be a non-empty list of ingredient names')
+        for field in ('dosage', 'frequency', 'duration'):
+            med[field] = text(med.get(field, ''), field, True)
+        meds.append(med)
+    base = {'patientId': patient_id, 'patient': patient.get('name'), 'doctorId': doctor['uid'],
+            'doctorName': doctor.get('name') or doctor.get('email'), 'consultationId': encounter_id,
+            'schemaVersion': 2, 'status': 'pending', 'date': datetime.now(CLINIC_TZ).date().isoformat(),
+            'created_at': firestore.SERVER_TIMESTAMP}
+    rows = []
+    if meds:
+        rows.append((f'{encounter_id}-rx', {**base, 'type': 'Prescription', 'medications': meds,
+                     'details': '; '.join(m['name'] for m in meds), 'prescriptionId': f'RX-{encounter_id}',
+                     'documentStatus': 'pending'}))
+    for index, lab in enumerate(labs):
+        lab = object_payload(lab, {'id', 'name', 'priority'})
+        rows.append((f'{encounter_id}-lab-{index}', {**base, 'type': 'Laboratory Request',
+                     'details': text(lab.get('name'), 'Lab test', True), 'priority': lab.get('priority', 'Routine')}))
+    return rows
+
+def complete_encounter(db, user, payload, consultation_id=None):
+    payload = object_payload(payload, {'idempotencyKey', 'consultationId', 'patientId', 'soap',
+        'finalDiagnosis', 'aiData', 'appointmentId', 'expectedRevision', 'patientUpdate',
+        'medications', 'labs', 'followUp', 'medicationReview'})
+    key = text(payload.get('idempotencyKey'), 'idempotencyKey', True)
+    if len(json.dumps(payload).encode()) > 256 * 1024:
+        raise ClinicalError('Completion request exceeds 256 KB')
+    if 'aiData' in payload and not isinstance(payload['aiData'], dict):
+        raise ClinicalError('aiData must be an object')
+    if len(key) > 128:
+        raise ClinicalError('idempotencyKey exceeds 128 characters')
+    command_id = digest([user['uid'], key])
+    fingerprint = digest(payload)
+    consultation_id = consultation_id or payload.get('consultationId') or command_id[:32]
+    ref = db.collection('consultations').document(consultation_id)
+    receipt_ref = db.collection('encounter_commands').document(command_id)
+    def commit(tx):
+        receipt = read(receipt_ref, tx)
+        if receipt.exists:
+            if receipt.to_dict()['fingerprint'] != fingerprint or receipt.to_dict()['consultationId'] != consultation_id:
+                raise ClinicalError('This completion key was already used for different content', 409)
+            return receipt.to_dict()['outcome']
+        snap = read(ref, tx)
+        old = snap.to_dict() if snap.exists else {}
+        if old and old.get('doctorId') != user['uid']:
+            raise ClinicalError('Only the encounter doctor may sign', 403)
+        if old.get('status') == 'Finalized':
+            raise ClinicalError('Encounter is already signed; reload its completion receipt', 409)
+        if old and payload.get('expectedRevision') != old.get('revision', 0):
+            raise ClinicalError('Consultation changed; reload before signing', 409)
+        requested_pid = payload.get('patientId', old.get('patientId'))
+        pid, patient = canonical_patient_id(db, requested_pid, tx)
+        if old and canonical_patient_id(db, old.get('patientId'), tx)[0] != pid:
+            raise ClinicalError('Encounter patient cannot be changed')
+        soap = soap_input(payload.get('soap', old.get('soap', {})), complete=True)
+        diagnosis = text(payload.get('finalDiagnosis', old.get('finalDiagnosis', '')), 'Final diagnosis', True)
+        update = patient_input(payload.get('patientUpdate', {}), patient)
+        # Demographics are edited independently; signing accepts only current clinical findings.
+        if set(payload.get('patientUpdate', {})) - {'vitals', 'allergies', 'allergyStatus', 'allergyDetails', 'activeProblems', 'chronicConditions', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant'}:
+            raise ClinicalError('Encounter patientUpdate accepts clinical findings only')
+        appointment_id = payload.get('appointmentId', old.get('appointmentId'))
+        appointment_ref = None
+        appointment_locks = []
+        if old.get('appointmentId') and appointment_id != old['appointmentId']:
+            raise ClinicalError('Encounter appointment cannot be changed')
+        if appointment_id:
+            appointment_ref = db.collection('appointments').document(appointment_id)
+            appointment = read(appointment_ref, tx)
+            row = appointment.to_dict() if appointment.exists else {}
+            if not row.get('patientId') or canonical_patient_id(db, row.get('patientId'), tx)[0] != pid or row.get('doctorId') != user['uid']:
+                raise ClinicalError('Appointment must belong to this patient and doctor', 409)
+            if row.get('status') not in ('pending', 'confirmed', 'approved'):
+                raise ClinicalError('Appointment is not open for this encounter', 409)
+            # Completion retains the reservation; no scheduling query is needed.
+        rows = order_rows(pid, patient, user, ref.id, payload.get('medications', []), payload.get('labs', []))
+        reviewed = None
+        if payload.get('medications'):
+            from services.prescribing import build_review, require_review
+            report, medication_lock, medication_revision = build_review(db, pid, payload['medications'], payload.get('patientUpdate'), tx)
+            reviewed = require_review(report, payload.get('medicationReview'))
+        doctor_doc = read(db.collection('users').document(user['uid']), tx)
+        doctor_snapshot = doctor_doc.to_dict() or {}
+        follow = payload.get('followUp')
+        follow_ref = None
+        if follow:
+            follow = object_payload(follow, {'date', 'time', 'durationMinutes', 'reason'})
+            follow_ref = db.collection('appointments').document(f'{ref.id}-followup')
+            follow = normalize({**follow, 'patientId': pid, 'patientName': patient.get('name'),
+                                'doctorId': user['uid'], 'type': 'Follow-up', 'status': 'confirmed'})
+            appointment_locks = prepare_booking(db, tx, follow, follow_ref.id)
+        now = firestore.SERVER_TIMESTAMP
+        outcome = {'consultationId': ref.id, 'status': 'Finalized', 'orderIds': [key for key, _ in rows],
+                   'followUpId': follow_ref.id if follow_ref else None,
+                   'documentStatus': 'pending' if payload.get('medications') else 'not-required',
+                   'revision': old.get('revision', 0) + 1}
+        signed = {**old, 'schemaVersion': 2, 'patientId': pid, 'doctorId': user['uid'], 'encounterDate': datetime.now(CLINIC_TZ).date().isoformat(),
+                  'soap': soap, 'finalDiagnosis': diagnosis, 'status': 'Finalized', 'date': old.get('date', now),
+                  'aiData': payload.get('aiData', old.get('aiData', {})), 'appointmentId': appointment_id,
+                  'encounterAge': patient_view(patient, pid)['age'], 'ageProvenance': patient_view(patient, pid)['ageProvenance'],
+                  'finalizedBy': user['uid'], 'finalizedAt': now, 'updated_at': now,
+                  'clinicalSnapshot': {key: {**patient, **update}.get(key) for key in ('vitals', 'allergies', 'allergyDetails', 'allergyStatus', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant')},
+                  'clinicalSnapshotReviewedBy': user['uid'], 'clinicalSnapshotReviewedAt': now,
+                  'prescribingReviewId': ref.id if reviewed else None,
+                  'revision': outcome['revision'], 'completion': outcome, 'completionKey': command_id}
+        tx.set(ref, signed)
+        tx.update(db.collection('patients').document(pid), {**update, 'lastVisit': datetime.now(CLINIC_TZ).date().isoformat(), 'updated_at': now})
+        if appointment_ref:
+            tx.update(appointment_ref, {'status': 'completed', 'consultationId': ref.id, 'completed_at': now})
+        if follow_ref:
+            tx.create(follow_ref, {**follow, 'created_at': now, 'createdBy': user['uid'], 'revision': 1})
+        write_locks(tx, appointment_locks)
+        if reviewed:
+            tx.set(medication_lock, {'revision': medication_revision + 1, 'updated_at': now})
+            tx.create(db.collection('prescribing_reviews').document(ref.id), {**reviewed, 'doctorId': user['uid'], 'consultationId': ref.id, 'reviewedAt': now})
+        for order_id, row in rows:
+            tx.create(db.collection('orders').document(order_id), row)
+            if row['type'] == 'Prescription':
+                for index, med in enumerate(row['medications']):
+                    tx.create(db.collection('medications').document(f'{order_id}-{index}'), {
+                        **med, 'patientId': pid, 'consultationId': ref.id, 'prescriptionId': row['prescriptionId'],
+                        'status': 'Active', 'created_at': now, 'startDate': row['date']})
+                tx.create(db.collection('document_jobs').document(order_id), {
+                    'orderId': order_id, 'patientId': pid, 'doctorId': user['uid'], 'status': 'pending',
+                    'prescription': {k: v for k, v in row.items() if k != 'created_at'},
+                    'doctor': doctor_snapshot, 'patient': patient_view(patient, pid), 'created_at': now})
+        tx.create(receipt_ref, {'fingerprint': fingerprint, 'consultationId': ref.id, 'outcome': outcome, 'created_at': now})
+        tx.create(db.collection('auditLogs').document(), {'action': 'FINALIZE_CONSULTATION', 'userId': user['uid'], 'role': user['role'],
+                  'resource': f'consultations/{ref.id}', 'timestamp': now, 'commandId': command_id})
+        return outcome
+    return atomic(db, commit)

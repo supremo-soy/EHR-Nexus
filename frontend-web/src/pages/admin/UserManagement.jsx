@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
-import { Search, Plus, Filter, Shield, User, MoreVertical } from 'lucide-react';
+import { Search, Plus, Filter, Shield, User } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 
 export default function UserManagement() {
@@ -13,31 +13,28 @@ export default function UserManagement() {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isInviting, setIsInviting] = useState(false);
 
+  const fetchUsers = useCallback(() => {
+    setLoading(true);
+    FrontendAPI.adminGetUsers().then(data => {
+      setUsers(data);
+    }).catch(err => {
+      addToast('Failed to fetch users', 'error');
+      console.error(err);
+    }).finally(() => {
+      setLoading(false);
+    });
+  }, [addToast]);
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
-  const fetchUsers = () => {
-    setLoading(true);
-    FrontendAPI.adminGetUsers()
-      .then(data => {
-        setUsers(data);
-      })
-      .catch(err => {
-        addToast('Failed to fetch users', 'error');
-        console.error(err);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  };
 
   const handleToggleStatus = async (uid, currentStatus) => {
     try {
       await FrontendAPI.adminUpdateUser(uid, { isActive: !currentStatus });
       addToast(`User ${!currentStatus ? 'activated' : 'deactivated'} successfully`, 'success');
       fetchUsers(); // Refresh list
-    } catch (err) {
+    } catch {
       addToast('Failed to update user status', 'error');
     }
   };

@@ -1,7 +1,10 @@
+from services.operations import bounded_rows
+import logging
 from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
 import datetime
-from utils.auth import requires_auth, requires_role
+from utils.auth import requires_auth, requires_role, patient_ids_for, patient_access_error
+from services.clinical_contract import atomic, read, canonical_patient_id, ClinicalError, object_payload
 from utils.audit import log_action
 
 requests_bp = Blueprint('requests', __name__)
@@ -18,9 +21,9 @@ def get_requests():
 
         requests_ref = db.collection('requests')
         if role == 'Patient':
-            docs = requests_ref.where('patientId', '==', uid).stream()
+            docs = [doc for pid in patient_ids_for(user) for doc in bounded_rows(requests_ref.where('patientId', '==', pid))]
         else:
-            docs = requests_ref.stream()
+            docs = bounded_rows(requests_ref)
             
         requests_list = []
         for doc in docs:
@@ -34,7 +37,7 @@ def get_requests():
         return jsonify(requests_list), 200
     except Exception as e:
         import traceback
-        traceback.print_exc()
+        logging.getLogger('operations').error('operation_failed')
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @requests_bp.route('/', methods=['POST'])
@@ -52,19 +55,23 @@ def create_request():
         role = user.get('role', 'Patient')
         
         # Determine patient ID link
-        patient_id = uid if role == 'Patient' else data.get('patientId', uid)
+        patient_id = user.get('patientId') or uid if role == 'Patient' else data.get('patientId')
+        denied = patient_access_error(patient_id, clinical=False)
+        if denied: return denied
+        patient_id, patient = canonical_patient_id(db, patient_id)
 
         new_request = {
-            "patient": data['patient'],
+            "patient": patient.get('name'),
             "patientId": patient_id,
             "type": data['type'],
             "reason": data.get('reason', ''),
             "date": data['date'],
-            "status": data.get('status', 'Pending Review'),
+            "status": 'Pending Review',
             "created_at": firestore.SERVER_TIMESTAMP
         }
         
-        update_time, doc_ref = db.collection('requests').add(new_request)
+        doc_ref = db.collection('requests').document()
+        atomic(db, lambda tx: tx.create(doc_ref, new_request))
         new_request['id'] = doc_ref.id
         
         response_data = new_request.copy()
@@ -72,7 +79,6 @@ def create_request():
         
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
-        log_action(uid, user.get('email'), user.get('role'), 'CREATE_REQUEST', f"requests/{doc_ref.id}")
         
         return jsonify({
             "status": "success",
@@ -87,17 +93,28 @@ def create_request():
 def update_request(request_id):
     """Update record request status."""
     try:
-        data = request.json
+        data = object_payload(request.json, {'status', 'fileUrl', 'fileName', 'releasedAt'})
+        if data.get('status') not in ('Pending Review', 'Approved', 'Released', 'Declined'):
+            raise ClinicalError('Unsupported request status')
         doc_ref = db.collection('requests').document(request_id)
-        if doc_ref.get().exists:
-            doc_ref.update(data)
+        def update(tx):
+            snap = read(doc_ref, tx)
+            if not snap.exists: raise ClinicalError('Request not found', 404)
+            attachment = None
+            if data.get('fileUrl'):
+                from services.uploads import filename_from_url
+                filename = filename_from_url(data['fileUrl'])
+                attachment = db.collection('uploaded_files').document(filename)
+                file = read(attachment, tx)
+                row = file.to_dict() if file.exists else {}
+                if row.get('ownerId') != request.user['uid'] or row.get('state') != 'unattached':
+                    raise ClinicalError('The attachment is unavailable to this actor', 403)
+            tx.update(doc_ref, {**data, 'updated_at': firestore.SERVER_TIMESTAMP})
+            if attachment: tx.update(attachment, {'state': 'linked', 'requestId': request_id, 'patientId': snap.to_dict().get('patientId')})
+        atomic(db, update)
+        return jsonify({"status": "success", "message": "Request updated"}), 200
             
-            user = request.user
-            uid = user.get('uid', user.get('user_id', 'unknown'))
-            log_action(uid, user.get('email'), user.get('role'), 'UPDATE_REQUEST', f"requests/{request_id}")
-            
-            return jsonify({"status": "success", "message": "Request updated"}), 200
-        else:
-            return jsonify({"status": "error", "message": "Request not found"}), 404
+    except ClinicalError as exc:
+        return jsonify(status='error', message=str(exc)), exc.status
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500

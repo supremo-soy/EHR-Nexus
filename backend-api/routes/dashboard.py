@@ -1,149 +1,46 @@
+import os
 from flask import Blueprint, jsonify, request
 from firebase_admin import firestore
-import datetime
-import traceback
-from utils.auth import requires_auth, requires_role
+from utils.auth import requires_auth, requires_role, STAFF_ROLES
+from services.dashboard_metrics import metrics
+from services.operations import bounded_rows
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
 @dashboard_bp.route('/', methods=['GET'])
 @requires_auth
-@requires_role(['Doctor', 'Secretary', 'Administrator'])
+@requires_role(STAFF_ROLES)
 def get_dashboard_stats():
-    """Aggregate statistics for the dashboard from multiple collections."""
     try:
         db = firestore.client()
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-        role = user.get('role', 'Patient')
-        
-        # 1. Active Patients (Using aggregation count for performance)
-        patients_ref = db.collection('patients')
-        patients_count = patients_ref.count().get()[0][0].value
-        
-        # 2. Appointments / Consultations (Pending)
-        appointments_ref = db.collection('appointments')
-        appointments_query = appointments_ref.where('status', 'in', ['pending', 'confirmed'])
-        completed_query = appointments_ref.where('status', '==', 'completed')
-        
-        if role == 'Doctor':
-            appointments_query = appointments_query.where('doctorId', '==', uid)
-            completed_query = completed_query.where('doctorId', '==', uid)
-            
-        appointments_count = appointments_query.count().get()[0][0].value
-        completed_appointments_count = completed_query.count().get()[0][0].value
-        
-        # 4. Clinical Orders (Pending)
-        orders_ref = db.collection('orders')
-        orders_count = orders_ref.where('status', '==', 'pending').count().get()[0][0].value
-        
-        # 5. Lab Results (New/Ready) - sum from both collections
-        labs_ref = db.collection('laboratory')
-        labs_count_1 = labs_ref.where('status', '==', 'ready').count().get()[0][0].value
-        labs_count_2 = db.collection('laboratories').where('status', '==', 'ready').count().get()[0][0].value
-        labs_count = labs_count_1 + labs_count_2
-        
-        # Fetch actual patients for "Recent Patients"
-        patients_list = list(patients_ref.limit(5).stream())
-        
-        recent_patients = []
-        for doc in patients_list:
-            pdata = doc.to_dict()
-            recent_patients.append({
-                "id": doc.id,
-                "name": pdata.get("name", "Unknown"),
-                "initials": "".join([n[0] for n in pdata.get("name", "U N").split()[:2]])
-            })
-            
-        # Fetch actual patients for "Up Next" queue from confirmed appointments
-        confirmed_query = appointments_ref.where('status', '==', 'confirmed')
-        if role == 'Doctor':
-            confirmed_query = confirmed_query.where('doctorId', '==', uid)
-        confirmed_apps = list(confirmed_query.stream())
-        up_next = []
-        for i, app_doc in enumerate(confirmed_apps):
-            if i >= 5: break
-            app_data = app_doc.to_dict()
-            p_id = app_data.get('patientId')
-            if p_id:
-                p_doc = patients_ref.document(p_id).get()
-                if p_doc.exists:
-                    pdata = p_doc.to_dict()
-                    up_next.append({
-                        "id": p_doc.id,
-                        "name": pdata.get("name", "Unknown"),
-                        "age": pdata.get("age", ""),
-                        "gender": pdata.get("gender", ""),
-                        "reason": app_data.get("type", "General Checkup"),
-                        "time": app_data.get("time", "Waiting")
-                    })
-
-        # Simulate some trend data for the chart
-        chart_data = [
-            {"name": "Mon", "patients": max(0, patients_count - 5)},
-            {"name": "Tue", "patients": max(0, patients_count - 3)},
-            {"name": "Wed", "patients": max(0, patients_count - 1)},
-            {"name": "Thu", "patients": patients_count},
-            {"name": "Fri", "patients": patients_count + 2},
-            {"name": "Sat", "patients": patients_count + 1},
-            {"name": "Sun", "patients": patients_count}
-        ]
-        
-        # Fetch actual pending orders and ready labs for alerts
-        pending_orders_query = orders_ref.where('status', '==', 'pending')
-        if role == 'Doctor':
-            pending_orders_query = pending_orders_query.where('doctorId', '==', uid)
-        pending_orders = list(pending_orders_query.limit(5).stream())
-        
-        ready_labs = list(labs_ref.where('status', '==', 'ready').limit(5).stream())
-        
-        alerts = []
-        
-        for doc in ready_labs:
-            lab_data = doc.to_dict()
-            alerts.append({
-                "id": f"lab-{doc.id}",
-                "type": "warning",
-                "title": "New Lab Result",
-                "patient": lab_data.get("patient", "Unknown Patient"),
-                "message": f"{lab_data.get('type', 'Laboratory Test')} is ready for review.",
-                "time": "Just now"
-            })
-            
-        for doc in pending_orders:
-            order_data = doc.to_dict()
-            alerts.append({
-                "id": f"order-{doc.id}",
-                "type": "critical",
-                "title": "Pending Order",
-                "patient": order_data.get("patient", "Unknown Patient"),
-                "message": f"{order_data.get('type', 'Order')}: {order_data.get('details', '')}",
-                "time": "Recent"
-            })
-            
-        if len(alerts) == 0:
-            alerts.append({
-                "id": "alert-0",
-                "type": "success",
-                "title": "All Caught Up",
-                "patient": "N/A",
-                "message": "No active alerts at this time.",
-                "time": "Just now"
-            })
-
-        return jsonify({
-            "stats": {
-                "appointments": {"value": str(appointments_count + completed_appointments_count), "trend": "up", "trendValue": "+10%"},
-                "consultations": {"value": str(appointments_count), "trend": "down", "trendValue": "-2"},
-                "labResults": {"value": str(labs_count), "trend": "up", "trendValue": "+3"},
-                "activePatients": {"value": str(patients_count), "trend": "up", "trendValue": "+5%"}
-            },
-            "chartData": chart_data,
-            "alerts": alerts,
-            "upNext": up_next,
-            "recentPatients": recent_patients
-        }), 200
-        
-    except Exception as e:
-        print(f"Dashboard Error: {traceback.format_exc()}")
-        return jsonify({"status": "error", "message": str(e)}), 500
+        profile = db.collection('users').document(request.user['uid']).get()
+        clinic_id = (profile.to_dict() or {}).get('clinicId') if profile.exists else None
+        clinic_id = clinic_id or os.getenv('CLINIC_ID')
+        if os.getenv('DASHBOARD_MATERIALIZED', 'false').lower() == 'true':
+            from services.dashboard_reports import read_report
+            return jsonify(read_report(db, request.user, clinic_id)), 200
+        def rows(collection, doctor_scope=False):
+            query = db.collection(collection)
+            if clinic_id:
+                query = query.where('clinicId', '==', clinic_id)
+            if doctor_scope and request.user['role'] == 'Doctor':
+                query = query.where('doctorId', '==', request.user['uid'])
+            return [{**doc.to_dict(), 'id': doc.id} for doc in bounded_rows(query)]
+        # Canonical results only; legacy results must be reviewed/migrated first.
+        appointments, consultations, orders = rows('appointments', True), rows('consultations', True), rows('orders', True)
+        if request.user['role'] == 'Doctor':
+            cohort = sorted({row['patientId'] for row in appointments + consultations + orders if row.get('patientId')})
+            if len(cohort) > int(os.getenv('LEGACY_QUERY_LIMIT', '1000')):
+                raise ValueError('Dashboard cohort requires an aggregate migration')
+            patients = [{**doc.to_dict(), 'id': doc.id} for doc in db.get_all([db.collection('patients').document(pid) for pid in cohort]) if doc.exists] if cohort else []
+            labs = []
+            for start in range(0, len(cohort), 30):
+                query = db.collection('laboratory').where('patientId', 'in', cohort[start:start + 30])
+                if clinic_id: query = query.where('clinicId', '==', clinic_id)
+                labs.extend({**doc.to_dict(), 'id': doc.id} for doc in bounded_rows(query))
+                if len(labs) > int(os.getenv('LEGACY_QUERY_LIMIT', '1000')): raise ValueError('Dashboard review workload requires an aggregate migration')
+        else:
+            patients, labs = rows('patients'), rows('laboratory')
+        return jsonify(metrics(patients, appointments, consultations, labs, orders, request.user, clinic_id)), 200
+    except Exception:
+        return jsonify(status='error', message='Dashboard records are unavailable. Please retry.'), 503

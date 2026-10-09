@@ -34,8 +34,8 @@ export async function extractTextFromImage(imageFile, onProgress = null) {
     return ret.data.text || '';
   } catch (err) {
     console.error('Image OCR error:', err);
-    try { await worker.terminate(); } catch (e) {}
-    throw new Error(`Failed to read image document: ${err.message}`);
+    try { await worker.terminate(); } catch { /* The worker may already have exited. */ }
+    throw new Error(`Failed to read image document: ${err.message}`, { cause: err });
   }
 }
 
@@ -93,7 +93,7 @@ export async function extractTextFromTextFile(textFile) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => resolve(e.target.result || '');
-    reader.onerror = (e) => reject(new Error('Failed to read text file'));
+    reader.onerror = () => reject(new Error('Failed to read text file'));
     reader.readAsText(textFile);
   });
 }

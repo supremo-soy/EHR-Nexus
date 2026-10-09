@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import StatCard from '../../components/ui/StatCard';
 import { Calendar, Users, FileCheck, Activity } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { FrontendAPI } from '../../services/api';
-import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { clinicDateKey } from '../../utils/clinicalFormatters';
 
 export default function SecretaryDashboard() {
   const navigate = useNavigate();
@@ -14,47 +13,23 @@ export default function SecretaryDashboard() {
   const [pendingRequests, setPendingRequests] = useState([]);
 
   useEffect(() => {
-    let unsubscribe;
-
+    let cancelled = false;
     async function loadDashboard() {
       try {
-        const [patients, reqs] = await Promise.all([
-          FrontendAPI.getPatients(),
-          FrontendAPI.getRequests()
-        ]);
-        
-        const pendingRecs = reqs.filter(r => r.status !== 'Released');
+        const [patients, reqs, appts] = await Promise.all([FrontendAPI.getPatients(), FrontendAPI.getRequests(), FrontendAPI.getAppointments()]);
+        if (cancelled) return;
+        const today = clinicDateKey();
+        const pendingRecs = reqs.filter(row => row.status !== 'Released');
+        const pendingAppts = appts.filter(row => ['pending', 'Pending Approval'].includes(row.status));
         setPendingRequests(pendingRecs.slice(0, 5));
-
-        unsubscribe = onSnapshot(collection(db, 'appointments'), (snapshot) => {
-          const appts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-          const pendingAppts = appts.filter(a => a.status === 'pending' || a.status === 'Pending Approval');
-          
-          setStats({
-            todayAppts: appts.length,
-            pendingAppts: pendingAppts.length,
-            pendingRecords: pendingRecs.length,
-            totalPatients: patients.length
-          });
-          
-          const confirmedAppts = appts.filter(a => a.status === 'confirmed');
-          confirmedAppts.sort((a, b) => {
-            const dateA = new Date(`${a.date} ${a.time}`);
-            const dateB = new Date(`${b.date} ${b.time}`);
-            return dateA - dateB;
-          });
-          
-          setUpcoming(confirmedAppts.slice(0, 5));
-        });
-      } catch (err) {
-        console.error("Dashboard fetch error:", err);
-      }
+        setStats({ todayAppts: appts.filter(row => row.date === today && !['cancelled', 'declined'].includes(row.status)).length,
+          pendingAppts: pendingAppts.length, pendingRecords: pendingRecs.length, totalPatients: patients.length });
+        setUpcoming(appts.filter(row => row.status === 'confirmed' && row.date >= today)
+          .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)).slice(0, 5));
+      } catch (error) { console.error('Dashboard unavailable:', error); }
     }
     loadDashboard();
-
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
+    return () => { cancelled = true; };
   }, []);
 
   return (
@@ -67,9 +42,9 @@ export default function SecretaryDashboard() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Total Appointments" value={stats.todayAppts} icon={Calendar} trend="up" trendValue="15%" />
-        <StatCard title="Pending Appointments" value={stats.pendingAppts} icon={Users} trend="down" trendValue="2%" />
-        <StatCard title="Pending Records" value={stats.pendingRecords} icon={FileCheck} trend="up" trendValue="5%" />
+        <StatCard title="Today's Appointments (Manila)" value={stats.todayAppts} icon={Calendar} />
+        <StatCard title="Pending Appointments" value={stats.pendingAppts} icon={Users} />
+        <StatCard title="Pending Records" value={stats.pendingRecords} icon={FileCheck} />
         <StatCard title="Total Patients" value={stats.totalPatients} icon={Activity} />
       </div>
 

@@ -1,7 +1,8 @@
+from services.operations import bounded_rows
 from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
 import datetime
-from utils.auth import requires_auth, requires_role
+from utils.auth import requires_auth, requires_role, patient_ids_for, patient_access_error
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
 
@@ -22,11 +23,13 @@ def get_appointments():
         appointments_ref = db.collection('appointments')
 
         if role == 'Patient':
-            docs = list(appointments_ref.where('patientId', '==', uid).stream())
+            docs = []
+            for patient_id in patient_ids_for(user):
+                docs.extend(bounded_rows(appointments_ref.where('patientId', '==', patient_id)))
         elif role == 'Doctor':
             # Doctors see their assigned appointments + unassigned clinic appointments
-            docs_assigned = list(appointments_ref.where('doctorId', '==', uid).stream())
-            docs_all = list(appointments_ref.stream())
+            docs_assigned = list(bounded_rows(appointments_ref.where('doctorId', '==', uid)))
+            docs_all = list(bounded_rows(appointments_ref))
             docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
             seen_ids = set()
             docs = []
@@ -35,7 +38,7 @@ def get_appointments():
                     seen_ids.add(d.id)
                     docs.append(d)
         else:
-            docs = list(appointments_ref.stream())
+            docs = list(bounded_rows(appointments_ref))
 
         if date_filter:
             docs = [d for d in docs if d.to_dict().get('date') == date_filter]
@@ -52,163 +55,83 @@ def get_appointments():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
+from services.clinical_contract import atomic, read, ClinicalError, clinical_errors, canonical_patient_id
+from services.scheduling import normalize, prepare_booking, write_locks, FIELDS
+
 @appointments_bp.route('/', methods=['POST'])
 @requires_auth
+@clinical_errors
 def create_appointment():
-    """Create a new appointment."""
-    try:
-        data = request.json
-        
-        is_valid, error_msg = validate_schema(
-            data=data,
-            required_fields=['patientId', 'patientName', 'date', 'time', 'type'],
-            type_map={'patientId': str, 'patientName': str, 'date': str, 'time': str, 'type': str}
-        )
-        if not is_valid:
-            return jsonify({"status": "error", "message": error_msg}), 400
-            
-        doctor_id = data.get('doctorId')
-        if doctor_id:
-            req_time = str(data['time']).strip()
-            time_variants = [req_time]
-            if req_time.startswith('0'):
-                time_variants.append(req_time[1:])
-            elif len(req_time) > 0 and req_time[1] == ':':
-                time_variants.append('0' + req_time)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ClinicalError('Payload must be an object')
+    denied = patient_access_error(data.get('patientId'), clinical=False)
+    if denied:
+        return denied
+    user = request.user
+    if user['role'] == 'Patient' and data.get('status', 'pending') != 'pending':
+        raise ClinicalError('Patients may only request pending appointments', 403)
+    if data.get('status') == 'completed':
+        raise ClinicalError('Complete an appointment by signing its consultation')
+    ref = db.collection('appointments').document()
+    def book(tx):
+        pid = data['patientId']
+        if user['role'] == 'Patient' and pid == user['uid'] and user.get('patientId'):
+            pid = user['patientId']
+        pid, patient = canonical_patient_id(db, pid, tx)
+        row = normalize({**data, 'patientId': pid})
+        row.update(patientName=patient.get('name'), patient=patient.get('name'), revision=1,
+                   createdBy=user['uid'], created_at=firestore.SERVER_TIMESTAMP)
+        locks = prepare_booking(db, tx, row, ref.id)
+        tx.create(ref, row)
+        write_locks(tx, locks)
+        return {k: v for k, v in row.items() if k != 'created_at'}
+    row = atomic(db, book)
+    return jsonify(status='success', appointment={**row, 'id': ref.id}), 201
 
-            active_statuses = ['pending', 'confirmed', 'approved']
-            existing_docs = db.collection('appointments') \
-                .where('doctorId', '==', doctor_id) \
-                .where('date', '==', data['date']) \
-                .where('status', 'in', active_statuses) \
-                .stream()
-
-            collision = any(doc.to_dict().get('time') in time_variants for doc in existing_docs)
-            if collision:
-                return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
-            
-        new_appointment = {
-            "patientId": data['patientId'],
-            "patientName": data['patientName'], # 'patient' in frontend mock is actually the name
-            "patient": data['patientName'], # For frontend compatibility
-            "doctorId": data.get('doctorId'),
-            "doctorName": data.get('doctor'), # 'doctor' in frontend is the name/ID passed from the form
-            "date": data['date'],
-            "time": data['time'],
-            "type": data['type'],
-            "status": data.get('status', 'pending'),
-            "created_at": firestore.SERVER_TIMESTAMP
-        }
-        
-        update_time, doc_ref = db.collection('appointments').add(new_appointment)
-        new_appointment['id'] = doc_ref.id
-        
-        response_data = new_appointment.copy()
-        response_data.pop('created_at', None)
-        
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-        log_action(uid, user.get('email'), user.get('role'), 'CREATE_APPOINTMENT', f"appointments/{doc_ref.id}")
-        
-        return jsonify({
-            "status": "success",
-            "appointment": response_data
-        }), 201
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-@appointments_bp.route('/<appointment_id>', methods=['PUT'])
+@appointments_bp.route('/<appointment_id>', methods=['PUT', 'DELETE'])
 @requires_auth
+@clinical_errors
 def update_appointment(appointment_id):
-    """Update appointment status (e.g. confirm or decline)."""
-    try:
-        data = request.json
-        
-        is_valid, error_msg = validate_schema(
-            data=data,
-            type_map={'status': str, 'date': str, 'time': str}
-        )
-        if not is_valid:
-            return jsonify({"status": "error", "message": error_msg}), 400
-            
-        doc_ref = db.collection('appointments').document(appointment_id)
-        doc = doc_ref.get()
-        if doc.exists:
-            app_data = doc.to_dict()
-            user = request.user
-            uid = user.get('uid', user.get('user_id', 'unknown'))
-            role = user.get('role', 'Patient')
-
-            # Enforce ownership/access rules
-            if role == 'Patient' and app_data.get('patientId') != uid:
-                return jsonify({"status": "error", "message": "Unauthorized access to this appointment"}), 403
-            elif role == 'Doctor' and app_data.get('doctorId') != uid:
-                return jsonify({"status": "error", "message": "Unauthorized access to this appointment"}), 403
-
-            # Check for doctor availability conflicts
-            new_date = data.get('date', app_data.get('date'))
-            new_time = data.get('time', app_data.get('time'))
-            new_status = data.get('status', app_data.get('status'))
-            new_doctor_id = data.get('doctorId', app_data.get('doctorId'))
-
-            if new_doctor_id and new_status in ['pending', 'confirmed', 'approved']:
-                conflict_query = db.collection('appointments') \
-                    .where('doctorId', '==', new_doctor_id) \
-                    .where('date', '==', new_date) \
-                    .where('time', '==', new_time) \
-                    .where('status', 'in', ['pending', 'confirmed', 'approved']) \
-                    .get()
-                
-                has_conflict = False
-                for doc_item in conflict_query:
-                    if doc_item.id != appointment_id:
-                        has_conflict = True
-                        break
-                
-                if has_conflict:
-                    return jsonify({"status": "error", "message": "This doctor already has an appointment at this date and time."}), 409
-
-            allowed_update_fields = [
-                'date', 'time', 'status', 'type', 'doctorId', 'doctor', 
-                'doctorName', 'notes', 'reason', 'clinic', 'symptoms'
-            ]
-            sanitized_data = whitelist_fields(data, allowed_update_fields)
-            if not sanitized_data:
-                return jsonify({"status": "error", "message": "No valid fields to update"}), 400
-            
-            doc_ref.update(sanitized_data)
-            
-            # Check if status was updated to approved
-            if data.get('status') == 'approved':
-                db.collection('notifications').add({
-                    "recipientId": app_data.get('patientId'),
-                    "title": "Appointment Approved",
-                    "message": f"Your appointment on {app_data.get('date')} at {app_data.get('time')} has been approved.",
-                    "timestamp": firestore.SERVER_TIMESTAMP,
-                    "type": "appointment_approved",
-                    "read": False
-                })
-            
-            user = request.user
-            uid = user.get('uid', user.get('user_id', 'unknown'))
-            log_action(uid, user.get('email'), user.get('role'), 'UPDATE_APPOINTMENT', f"appointments/{appointment_id}")
-            
-            return jsonify({"status": "success", "message": "Appointment updated"}), 200
-        else:
-            return jsonify({"status": "error", "message": "Appointment not found"}), 404
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-@appointments_bp.route('/<appointment_id>', methods=['DELETE'])
-@requires_auth
-@requires_role(['Administrator', 'Secretary'])
-def delete_appointment(appointment_id):
-    """Delete an appointment."""
-    try:
-        db.collection('appointments').document(appointment_id).delete()
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-        log_action(uid, user.get('email'), user.get('role'), 'DELETE_APPOINTMENT', f"appointments/{appointment_id}")
-        return jsonify({"status": "success", "message": "Appointment deleted"}), 200
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+    user = request.user
+    data = request.get_json(silent=True) or {}
+    if request.method == 'DELETE':
+        if user['role'] not in ('Administrator', 'Secretary'):
+            raise ClinicalError('Access denied', 403)
+        data = {'status': 'cancelled'}
+    ref = db.collection('appointments').document(appointment_id)
+    authorized_ids = patient_ids_for(user) if user['role'] == 'Patient' else set()
+    def update(tx):
+        snap = read(ref, tx)
+        if not snap.exists:
+            raise ClinicalError('Appointment not found', 404)
+        old = snap.to_dict()
+        if user['role'] == 'Patient':
+            if old.get('patientId') not in authorized_ids:
+                raise ClinicalError('Access denied', 403)
+            if set(data) - {'date', 'time', 'reason', 'notes', 'symptoms', 'status', 'expectedRevision'}:
+                raise ClinicalError('Patients may only reschedule or cancel their own booking', 403)
+            if 'status' in data and data['status'] != 'cancelled':
+                raise ClinicalError('Patients cannot approve appointments', 403)
+        elif user['role'] == 'Doctor' and old.get('doctorId') not in (None, '', user['uid']):
+            raise ClinicalError('Access denied to another doctor booking', 403)
+        if old.get('status') in ('completed', 'cancelled', 'declined'):
+            if data == {'status': old['status']}:
+                return old
+            raise ClinicalError('Closed bookings cannot be edited; create a new booking', 409)
+        if data.get('status') == 'completed':
+            raise ClinicalError('Complete an appointment by signing its consultation')
+        if data.get('expectedRevision', old.get('revision', 0)) != old.get('revision', 0):
+            raise ClinicalError('Appointment was changed; reload before retrying', 409)
+        if 'patientId' in data and data['patientId'] != old.get('patientId'):
+            raise ClinicalError('Patient assignment cannot be changed')
+        row = normalize(data, old)
+        if user['role'] == 'Patient' and row['status'] != 'cancelled' and any(field in data for field in ('date', 'time')):
+            row['status'] = 'pending'
+        row.update(revision=old.get('revision', 0) + 1, updated_at=firestore.SERVER_TIMESTAMP)
+        locks = prepare_booking(db, tx, row, ref.id, old)
+        tx.set(ref, row)
+        write_locks(tx, locks)
+        return {k: v for k, v in row.items() if k not in ('created_at', 'updated_at')}
+    row = atomic(db, update)
+    return jsonify(status='success', appointment={**row, 'id': ref.id}), 200

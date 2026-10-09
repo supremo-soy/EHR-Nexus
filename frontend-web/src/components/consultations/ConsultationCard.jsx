@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { FileText, Edit, CheckCircle2, XCircle, FileSpreadsheet, Building, FileSignature, Download, Pill, Microscope, Eye, UploadCloud, Clock } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { FileText, Edit, CheckCircle2, XCircle, Building, FileSignature, Microscope, Eye, UploadCloud, Clock } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
@@ -11,7 +11,10 @@ import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function ConsultationCard({ consultation, orders = [] }) {
   const { addToast } = useToast();
-  const { userProfile } = useAuth();
+  const { userProfile, userRole } = useAuth();
+  const [revision, setRevision] = useState(consultation.revision || 0);
+  const [addendum, setAddendum] = useState('');
+  const [addendumKey, setAddendumKey] = useState(() => crypto.randomUUID());
   const [isEditing, setIsEditing] = useState(false);
   const [soapData, setSoapData] = useState(consultation.soap || { subjective: '', objective: '', assessment: '', plan: '' });
   const [isSaving, setIsSaving] = useState(false);
@@ -35,11 +38,12 @@ export default function ConsultationCard({ consultation, orders = [] }) {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await FrontendAPI.updateConsultation(consultation.id, { soap: soapData });
+      const result = await FrontendAPI.updateConsultation(consultation.id, { soap: soapData, expectedRevision: revision });
+      setRevision(result.consultation.revision);
       addToast('Consultation notes updated successfully!', 'success');
       setIsEditing(false);
     } catch (error) {
-      addToast('Failed to update consultation notes.', 'error');
+      addToast(error.message || 'Failed to update consultation notes.', 'error');
     } finally {
       setIsSaving(false);
     }
@@ -99,11 +103,22 @@ export default function ConsultationCard({ consultation, orders = [] }) {
         </div>
       </div>
 
+      {consultation.status === 'Finalized' && userRole === 'Doctor' && <div className="p-6 border-b space-y-3">
+        <p>Signed note ? {consultation.finalizedBy || 'Legacy signing metadata unavailable'}. Signed content is retained.</p>
+        {(consultation.addenda || []).map(item => <p key={item.id}>Addendum: {item.text}</p>)}
+        <label className="block">Signed addendum<textarea value={addendum} onChange={event => setAddendum(event.target.value)} className="block w-full border rounded p-2" /></label>
+        <button disabled={!addendum.trim() || isSaving} onClick={async () => {
+          setIsSaving(true);
+          try { await FrontendAPI.appendConsultationAddendum(consultation.id, addendum, addendumKey); setAddendum(''); setAddendumKey(crypto.randomUUID()); addToast('Addendum saved. Reload history to view it.', 'success'); }
+          catch (error) { addToast(error.message, 'error'); }
+          finally { setIsSaving(false); }
+        }}>Append signed addendum</button>
+      </div>}
       {/* Progress Notes */}
       <div className="p-6 border-b border-slate-200 dark:border-slate-700">
         <div className="flex justify-between items-center mb-4">
           <h4 className="font-bold text-slate-700 dark:text-slate-200">Progress Notes</h4>
-          {!isEditing ? (
+          {consultation.status !== 'Finalized' && userRole === 'Doctor' && (!isEditing ? (
             <button 
               onClick={() => setIsEditing(true)}
               className="text-sm flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-md transition-colors font-bold"
@@ -126,7 +141,7 @@ export default function ConsultationCard({ consultation, orders = [] }) {
                 <CheckCircle2 size={14} /> {isSaving ? 'Saving...' : 'Save'}
               </button>
             </div>
-          )}
+          ))}
         </div>
 
         <div className="space-y-4">
@@ -164,7 +179,7 @@ export default function ConsultationCard({ consultation, orders = [] }) {
             doctorName={pdfOrder?.doctorName || consultation.doctorName || 'Dr. Healthcare Provider'}
             specialty="Internal Medicine"
             date={pdfOrder?.date || dateStr}
-            rxId={pdfOrder?.prescriptionId || (consultation.id ? `RX-${consultation.id.substring(0, 10).toUpperCase()}` : `RX-${Math.floor(1000000000 + Math.random() * 9000000000)}`)}
+            rxId={pdfOrder?.prescriptionId || 'Unissued'}
             patientName={patient?.name || pdfOrder?.patient || 'Patient'}
             patientId={patient?.mrn || 'N/A'}
             patientAge={formatClinicalAge(patient) || patient?.age || '--'}

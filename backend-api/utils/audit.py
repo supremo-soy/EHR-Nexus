@@ -1,5 +1,7 @@
 from firebase_admin import firestore
-import datetime
+import logging
+from services.clinical_contract import ClinicalError
+from services.audit_events import event
 
 db = firestore.client()
 
@@ -8,17 +10,9 @@ def log_action(user_id, user_email, role, action, resource, details=None):
     Logs an action to the 'auditLogs' collection in Firestore.
     """
     try:
-        log_entry = {
-            "userId": user_id,
-            "userEmail": user_email,
-            "role": role,
-            "action": action,
-            "resource": resource,
-            "details": details or {},
-            "timestamp": firestore.SERVER_TIMESTAMP
-        }
+        log_entry = event({'uid': user_id, 'role': role}, action, [resource])
         db.collection('auditLogs').add(log_entry)
         return True
-    except Exception as e:
-        print(f"Failed to write audit log: {e}")
-        return False
+    except Exception:
+        logging.getLogger(__name__).error('audit_write_failed')
+        raise ClinicalError('Required audit recording is unavailable. Please retry.', 503)

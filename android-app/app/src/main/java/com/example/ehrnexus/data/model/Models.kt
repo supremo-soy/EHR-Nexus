@@ -53,7 +53,11 @@ data class Patient(
     val contactNumber: String? = null,
     val address: String? = null,
     val email: String? = null,
-    val allergies: List<String>? = emptyList(),
+    val allergies: List<String>? = null,
+    val allergyStatus: String? = "unknown",
+    val insuranceProvider: String? = null,
+    val policyNumber: String? = null,
+    val chronicConditions: List<String>? = null,
     val activeProblems: List<String>? = emptyList(),
     val bloodType: String? = null,
     val status: String? = "Active",
@@ -71,7 +75,10 @@ data class CreatePatientRequest(
     @SerializedName("f_name") val firstName: String,
     @SerializedName("m_name") val middleName: String? = null,
     @SerializedName("l_name") val lastName: String,
-    val age: Int,
+    val age: Int? = null,
+    val dob: String? = null,
+    val insuranceProvider: String? = null,
+    val policyNumber: String? = null,
     val gender: String,
     val contactNumber: String? = null,
     val email: String? = null,
@@ -86,7 +93,10 @@ data class DashboardStats(
     val recentPatients: List<RecentPatientSummary> = emptyList(),
     @SerializedName("upNext") val upNext: List<UpNextQueueItem> = emptyList(),
     val alerts: List<DashboardAlert> = emptyList(),
-    val chartData: List<ChartDataPoint> = emptyList()
+    val chartData: List<ChartDataPoint> = emptyList(),
+    val clinicDate: String? = null,
+    val timezone: String? = null,
+    val scope: String? = null
 )
 
 data class StatsWrapper(
@@ -98,8 +108,8 @@ data class StatsWrapper(
 
 data class StatItem(
     val value: String = "0",
-    val trend: String = "up",
-    val trendValue: String = "+0%"
+    val trend: String? = null,
+    val trendValue: String? = null
 )
 
 data class RecentPatientSummary(
@@ -250,6 +260,8 @@ data class ConsultationHistoryItem(
     val doctorId: String? = null,
     val doctorName: String? = null,
     val date: Any? = null,
+    val revision: Int = 0,
+    val finalizedBy: String? = null,
     val status: String? = null,
     val finalDiagnosis: String? = null,
     val soap: SoapNotes? = null,
@@ -305,6 +317,7 @@ data class ClinicalOrder(
     val doctorName: String? = null,
     val prescriptionId: String? = null,
     val pdfUrl: String? = null,
+    val documentStatus: String? = null,
     val signatureUrl: String? = null
 ) {
     val isPrescription: Boolean
@@ -312,6 +325,9 @@ data class ClinicalOrder(
 
     val isLaboratory: Boolean
         get() = type?.contains("Lab", ignoreCase = true) == true
+
+    val needsDocumentGeneration: Boolean
+        get() = isPrescription && documentStatus != null && documentStatus != "ready"
 
     val allMedications: List<OrderMedication>
         get() {
@@ -343,10 +359,30 @@ data class ClinicalOrder(
 
 data class CreateConsultationRequest(
     val patientId: String,
-    val status: String = "Finalized",
+    val status: String = "Draft",
     val finalDiagnosis: String = "",
     val soap: SoapNotes = SoapNotes()
 )
+
+data class CreatePatientResponse(val status: String?, val patient: Patient?)
+data class CompleteEncounterRequest(
+    val idempotencyKey: String,
+    val appointmentId: String? = null,
+    val patientId: String,
+    val soap: SoapNotes,
+    val finalDiagnosis: String,
+    val medications: List<OrderMedication> = emptyList(),
+    val labs: List<LabOrderItem> = emptyList(),
+    val followUp: FollowUpBooking? = null,
+    val patientUpdate: Map<String, Any?> = emptyMap(),
+    val medicationReview: Map<String, Any?>? = null
+)
+data class FollowUpBooking(val date: String, val time: String)
+data class CompleteEncounterResponse(val status: String?, val completion: EncounterCompletion?)
+data class EncounterCompletion(val consultationId: String?, val status: String?, val documentStatus: String?)
+data class ClinicalDraftResponse(val draft: ClinicalDraft?, val revision: Int = 0)
+data class ClinicalDraft(val formData: DraftContent?)
+data class DraftContent(val completionCommand: CompleteEncounterRequest?)
 
 data class CreateConsultationResponse(
     val status: String? = null,
@@ -372,7 +408,8 @@ data class CreateOrderResponse(
 
 data class GenericResponse(
     val status: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val revision: Int? = null
 )
 
 // Legacy Consultation & Vitals for Workspace Session form
@@ -412,20 +449,21 @@ data class PrescriptionItem(
 data class AiCorrelationItem(
     val condition: String? = null,
     val probability: Any? = null,
+    val rankingScore: Double? = null,
     val icd10Code: String? = null,
     val snomedCode: String? = null,
     val summary: String? = null,
     val recommendedMeds: List<String>? = emptyList(),
     val recommendedLabs: List<String>? = emptyList(),
     val evidenceCitation: String? = null,
+    val provenance: Map<String, Any?>? = null,
+    val news2Risk: Map<String, Any?>? = null,
+    val qsofaRisk: Map<String, Any?>? = null,
+    val ascvdRisk: Map<String, Any?>? = null,
     val confidence: String? = null
 ) {
     val displayProbability: String
-        get() = when (val p = probability) {
-            null -> ""
-            is Number -> "${p.toInt()}%"
-            else -> "$p%"
-        }
+        get() = rankingScore?.let { "Ranking score $it; not a probability" } ?: "Ranking unavailable"
 }
 
 data class CdsCard(
@@ -449,7 +487,9 @@ data class LabOrderItem(
 data class Biomarker(
     val name: String? = null,
     val value: String? = null,
-    val status: String? = "Normal",
+    val status: String? = null,
+    val unit: String? = null,
+    val referenceRange: Any? = null,
     val ref: String? = null
 ) {
     val isHigh: Boolean
@@ -465,10 +505,20 @@ data class LaboratoryResult(
     val patientId: String? = null,
     val test: String? = null,
     val type: String? = "pdf",
-    val status: String? = "ready",
+    val state: String? = "unreviewed-legacy",
+    val status: String? = null,
     val date: Any? = null,
     val fileUrl: String? = null,
     val impression: String? = null,
+    val orderId: String? = null,
+    val consultationId: String? = null,
+    val specimen: String? = null,
+    val collectedAt: String? = null,
+    val reportedAt: String? = null,
+    val reviewedBy: String? = null,
+    val uploadedBy: String? = null,
+    val revision: Int = 0,
+    val ocrProvenance: Map<String, Any?>? = null,
     val biomarkers: List<Biomarker> = emptyList()
 ) {
     val displayDate: String
@@ -491,7 +541,7 @@ data class LaboratoryResult(
         get() = test ?: "General Lab Test"
 
     val isReady: Boolean
-        get() = status.equals("ready", ignoreCase = true)
+        get() = state.equals("verified", ignoreCase = true)
 
     val isProcessing: Boolean
         get() = status.equals("processing", ignoreCase = true)
@@ -508,8 +558,13 @@ data class CreateLabRequest(
     val patientId: String? = null,
     val test: String,
     val type: String = "pdf",
-    val status: String = "ready",
-    val fileUrl: String? = null
+    val fileUrl: String? = null,
+    val biomarkers: List<Biomarker> = emptyList(),
+    val notes: String? = null,
+    val specimen: String? = null,
+    val collectedAt: String? = null,
+    val reportedAt: String? = null,
+    val ocrProvenance: Map<String, Any?>? = null
 )
 
 data class CreateLabResponse(

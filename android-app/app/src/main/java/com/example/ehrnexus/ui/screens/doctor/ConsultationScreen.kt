@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ehrnexus.data.api.RetrofitClient
-import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.*
 import com.example.ehrnexus.ui.components.SignatureDialog
 import com.example.ehrnexus.ui.theme.*
@@ -36,12 +35,12 @@ import java.util.*
 @Composable
 fun ConsultationScreen(
     patientId: String,
+    appointmentId: String? = null,
     patientName: String,
     onBack: () -> Unit,
     onConsultationComplete: () -> Unit
 ) {
     val context = LocalContext.current
-    val sessionManager = remember { SessionManager(context) }
     val scope = rememberCoroutineScope()
     val api = remember { RetrofitClient.getInstance(context).getApiService() }
 
@@ -60,6 +59,7 @@ fun ConsultationScreen(
     var temperature by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf("") }
     var oxygenSaturation by remember { mutableStateOf("") }
+    var clinicalInputs by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
 
     var subjective by remember { mutableStateOf("") }
     var objective by remember { mutableStateOf("") }
@@ -90,7 +90,25 @@ fun ConsultationScreen(
     var signatureDataUrl by remember { mutableStateOf<String?>(null) }
     var showSignatureDialog by remember { mutableStateOf(false) }
 
+    var followUpTime by remember { mutableStateOf("") }
+    var pendingCompletion by remember { mutableStateOf<CompleteEncounterRequest?>(null) }
+    var draftRevision by remember { mutableIntStateOf(0) }
+    var draftReady by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+
+    var prescribingReport by remember { mutableStateOf<Map<String, Any?>?>(null) }
+    var prescribingReason by remember { mutableStateOf("") }
+    var coverageAcknowledged by remember { mutableStateOf(false) }
+    var unknownAllergiesAcknowledged by remember { mutableStateOf(false) }
+    var overrideConflicts by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var reviewError by remember { mutableStateOf("") }
+    var reviewing by remember { mutableStateOf(false) }
+    LaunchedEffect(prescriptions.toList()) {
+        prescribingReport = null
+        coverageAcknowledged = false
+        unknownAllergiesAcknowledged = false
+        overrideConflicts = emptySet()
+    }
 
     // Load Patient Profile & Past Consultations on Start
     LaunchedEffect(patientId) {
@@ -99,21 +117,35 @@ fun ConsultationScreen(
             val pRes = api.getPatientById(patientId)
             if (pRes.isSuccessful && pRes.body() != null) {
                 patientData = pRes.body()
-                // Initialize baseline vitals if present
-                patientData?.vitals?.let { v ->
-                    if (bloodPressure.isBlank()) bloodPressure = v["bp"]?.toString() ?: ""
-                    if (heartRate.isBlank()) heartRate = v["hr"]?.toString() ?: ""
-                    if (temperature.isBlank()) temperature = v["temp"]?.toString() ?: ""
-                    if (weight.isBlank()) weight = v["weight"]?.toString() ?: ""
-                }
+
             }
 
+            val draftResponse = api.getClinicalDraft(patientId)
+            if (!draftResponse.isSuccessful) error("Private draft is unavailable. Reload before signing.")
+            draftRevision = draftResponse.body()?.revision ?: 0
+            if (draftResponse.body()?.draft != null && draftResponse.body()?.draft?.formData?.completionCommand == null) error("A web clinical draft exists. Restore or discard it in the web portal first.")
+            draftResponse.body()?.draft?.formData?.completionCommand?.let { recovered ->
+                if (recovered.patientId != patientData?.id && recovered.patientId != patientId) error("Recovered request belongs to another patient.")
+                pendingCompletion = recovered
+                prescriptions.clear()
+                prescriptions.addAll(recovered.medications.map { PrescriptionItem(it.name.orEmpty(), it.dosage.orEmpty(), it.frequency.orEmpty(), it.duration.orEmpty()) })
+                labRequests.clear()
+                labRequests.addAll(recovered.labs)
+                subjective = recovered.soap.subjective.orEmpty()
+                objective = recovered.soap.objective.orEmpty()
+                assessment = recovered.soap.assessment.orEmpty()
+                plan = recovered.soap.plan.orEmpty()
+                finalDiagnosis = recovered.finalDiagnosis
+                currentStep = 5
+                Toast.makeText(context, "A signing request was recovered. Review it and retry to confirm its outcome.", Toast.LENGTH_LONG).show()
+            }
+            draftReady = true
             val cRes = api.getConsultations(patientId)
             if (cRes.isSuccessful) {
                 pastConsultations = cRes.body() ?: emptyList()
             }
         } catch (e: Exception) {
-            // Non-fatal
+            Toast.makeText(context, "Unable to load patient or draft. Reopen the encounter before signing.", Toast.LENGTH_LONG).show()
         } finally {
             isPatientLoading = false
         }
@@ -153,104 +185,46 @@ fun ConsultationScreen(
                         "gender" to (patientData?.gender ?: "--")
                     ),
                     "history" to pastConsultations.map { mapOf("soap" to it.soap) },
-                    "current" to mapOf(
+                    "current" to (clinicalInputs + mapOf(
                         "subjective" to subjective,
                         "objective" to objective,
                         "bp" to bloodPressure,
                         "hr" to heartRate,
-                        "temp" to temperature
-                    )
+                        "temp" to temperature, "spo2" to oxygenSaturation, "temperatureUnit" to "C"
+                    ))
                 )
 
                 val corrRes = api.correlateDiagnostics(payload)
-                if (corrRes.isSuccessful && corrRes.body() != null) {
-                    val resBody = corrRes.body()!!
-                    val rawCorrelations = resBody["correlations"] as? List<*>
-                    if (rawCorrelations != null) {
-                        aiCorrelations = rawCorrelations.mapNotNull { c ->
-                            val cmap = c as? Map<*, *>
-                            if (cmap != null) {
-                                AiCorrelationItem(
-                                    condition = cmap["condition"] as? String,
-                                    probability = cmap["probability"],
-                                    icd10Code = cmap["icd10Code"] as? String,
-                                    snomedCode = cmap["snomedCode"] as? String,
-                                    summary = cmap["summary"] as? String,
-                                    recommendedMeds = (cmap["recommendedMeds"] as? List<*>)?.mapNotNull { it as? String },
-                                    recommendedLabs = (cmap["recommendedLabs"] as? List<*>)?.mapNotNull { it as? String }
-                                )
-                            } else null
+                if (!corrRes.isSuccessful) error("Diagnostic service unavailable")
+                var result = corrRes.body() ?: error("No diagnostic response")
+                if (result["status"] == "accepted") {
+                    val taskId = result["taskId"] as? String ?: error("No diagnostic task")
+                    var finished = false
+                    for (attempt in 0 until 40) {
+                        kotlinx.coroutines.delay(500)
+                        val task = api.getTaskStatus(taskId)
+                        if (!task.isSuccessful) error("Unable to read diagnostic task")
+                        val state = task.body() ?: error("No task response")
+                        if (state["status"] == "FAILED") error("Diagnostic analysis failed")
+                        if (state["status"] == "SUCCESS") {
+                            result = mapOf("correlations" to state["result"])
+                            finished = true
+                            break
                         }
                     }
+                    if (!finished) error("Diagnostic analysis timed out; retry")
                 }
-
-                // Smart Fallback if backend returned empty correlations or async task
-                if (aiCorrelations.isEmpty()) {
-                    val sLower = subjective.lowercase()
-                    val fallbackList = mutableListOf<AiCorrelationItem>()
-                    if (sLower.contains("cough") || sLower.contains("breath") || sLower.contains("fever") || sLower.contains("chest")) {
-                        fallbackList.add(
-                            AiCorrelationItem(
-                                condition = "Acute Bronchitis",
-                                probability = 84,
-                                icd10Code = "J20.9",
-                                snomedCode = "10509002",
-                                summary = "Patient presents with cough and respiratory symptoms consistent with acute bronchitis.",
-                                recommendedMeds = listOf("Amoxicillin 500mg", "Dextromethorphan 15mg", "Albuterol Inhaler"),
-                                recommendedLabs = listOf("Chest X-Ray", "Complete Blood Count (CBC)")
-                            )
-                        )
-                        fallbackList.add(
-                            AiCorrelationItem(
-                                condition = "Upper Respiratory Tract Infection (URTI)",
-                                probability = 72,
-                                icd10Code = "J06.9",
-                                snomedCode = "54150009",
-                                summary = "Symptoms indicate viral or bacterial upper respiratory infection.",
-                                recommendedMeds = listOf("Paracetamol 500mg", "Cetirizine 10mg"),
-                                recommendedLabs = listOf("Throat Swab", "Rapid Antigen Test")
-                            )
-                        )
-                    } else if (sLower.contains("urine") || sLower.contains("dysuria") || sLower.contains("pain") || sLower.contains("flank")) {
-                        fallbackList.add(
-                            AiCorrelationItem(
-                                condition = "Urinary Tract Infection (UTI)",
-                                probability = 88,
-                                icd10Code = "N39.0",
-                                snomedCode = "68566005",
-                                summary = "Presentation correlates with lower urinary tract infection.",
-                                recommendedMeds = listOf("Co-Amoxiclav 625mg", "Phenazopyridine 100mg"),
-                                recommendedLabs = listOf("Urinalysis", "Urine Culture & Sensitivity")
-                            )
-                        )
-                    } else {
-                        fallbackList.add(
-                            AiCorrelationItem(
-                                condition = "General Medical Examination",
-                                probability = 90,
-                                icd10Code = "Z00.00",
-                                snomedCode = "185349003",
-                                summary = "Routine clinical consultation and health status evaluation.",
-                                recommendedMeds = listOf("Multivitamins"),
-                                recommendedLabs = listOf("Routine Health Panel", "Fasting Blood Sugar")
-                            )
-                        )
-                    }
-                    aiCorrelations = fallbackList
-                }
+                aiCorrelations = (result["correlations"] as? List<*>)?.mapNotNull { row ->
+                    val values = row as? Map<*, *> ?: return@mapNotNull null
+                    AiCorrelationItem(condition = values["condition"] as? String,
+                        rankingScore = (values["rankingScore"] as? Number)?.toDouble(),
+                        icd10Code = values["icd10Code"] as? String, snomedCode = values["snomedCode"] as? String,
+                        summary = values["summary"] as? String, confidence = values["confidence"] as? String,
+                        provenance = values["provenance"] as? Map<String, Any?>,
+                        news2Risk = values["news2Risk"] as? Map<String, Any?>, qsofaRisk = values["qsofaRisk"] as? Map<String, Any?>, ascvdRisk = values["ascvdRisk"] as? Map<String, Any?>)
+                } ?: emptyList()
             } catch (e: Exception) {
-                // Fallback on network error
-                aiCorrelations = listOf(
-                    AiCorrelationItem(
-                        condition = "Clinical Consultation",
-                        probability = 85,
-                        icd10Code = "Z00.00",
-                        snomedCode = "185349003",
-                        summary = "Assessment based on presenting symptoms and observations.",
-                        recommendedMeds = listOf("Paracetamol 500mg"),
-                        recommendedLabs = listOf("Standard Blood Panel")
-                    )
-                )
+                aiCorrelations = listOf(AiCorrelationItem(condition = "Diagnostic analysis unavailable", summary = "${e.message}. Use clinician assessment; retry the server analysis."))
             } finally {
                 isAiAnalyzing = false
             }
@@ -388,6 +362,9 @@ fun ConsultationScreen(
                         temp = temperature, onTempChange = { temperature = it },
                         weight = weight, onWeightChange = { weight = it },
                         o2 = oxygenSaturation, onO2Change = { oxygenSaturation = it },
+                        clinicalFields = {
+                            Phase3ClinicalInputs(oxygenSaturation, { oxygenSaturation = it }, clinicalInputs, { clinicalInputs = it })
+                        },
                         subjective = subjective, onSubjectiveChange = { subjective = it },
                         objective = objective, onObjectiveChange = { objective = it },
                         onProceed = {
@@ -403,7 +380,7 @@ fun ConsultationScreen(
                         onRunDiagnostics = { runAiDiagnostics() },
                         onAddMed = { medName ->
                             if (prescriptions.none { it.medication.equals(medName, ignoreCase = true) }) {
-                                prescriptions.add(PrescriptionItem(medication = medName, dosage = "Standard", frequency = "Once daily", duration = "7 days"))
+                                prescriptions.add(PrescriptionItem(medication = medName, dosage = "", frequency = "", duration = ""))
                                 Toast.makeText(context, "$medName added to orders", Toast.LENGTH_SHORT).show()
                             }
                         },
@@ -449,11 +426,11 @@ fun ConsultationScreen(
                         newMedFrequency = newMedFrequency, onNewMedFrequencyChange = { newMedFrequency = it },
                         newMedDuration = newMedDuration, onNewMedDurationChange = { newMedDuration = it },
                         onAddPrescription = {
-                            if (newMedName.isNotBlank()) {
+                            if (newMedName.isNotBlank() && newMedDosage.isNotBlank()) {
                                 prescriptions.add(
                                     PrescriptionItem(
                                         medication = newMedName.trim(),
-                                        dosage = newMedDosage.trim().ifBlank { "Standard" },
+                                        dosage = newMedDosage.trim(),
                                         frequency = newMedFrequency,
                                         duration = newMedDuration
                                     )
@@ -484,15 +461,71 @@ fun ConsultationScreen(
                         temp = temperature,
                         prescriptions = prescriptions,
                         labRequests = labRequests,
+                        recoveredFollowUp = pendingCompletion?.followUp?.let { "${it.date} ${it.time} (Asia/Manila)" },
+                        followUpTime = followUpTime,
+                        onFollowUpTimeChange = { followUpTime = it },
                         followUpInterval = followUpInterval,
                         onFollowUpChange = { followUpInterval = it },
                         signatureDataUrl = signatureDataUrl,
                         onOpenSignature = { showSignatureDialog = true },
                         isSubmitting = isSubmitting,
+                        prescribingReview = {
+                            if (prescriptions.isNotEmpty() && pendingCompletion == null) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Prescribing review", fontWeight = FontWeight.Bold)
+                                    Button(enabled = !reviewing, onClick = {
+                                        reviewing = true
+                                        prescribingReport = null
+                                        scope.launch {
+                                            try {
+                                                val meds = prescriptions.map { OrderMedication(it.medication, it.dosage, it.frequency, it.duration) }
+                                                val response = api.reviewPrescribing(mapOf("patientId" to patientId, "new_medications" to meds))
+                                                if (!response.isSuccessful) error("Prescribing review unavailable; signing blocked")
+                                                prescribingReport = response.body()
+                                                coverageAcknowledged = false
+                                                unknownAllergiesAcknowledged = false
+                                                overrideConflicts = emptySet()
+                                                reviewError = ""
+                                            } catch (e: Exception) { reviewError = e.message ?: "Review failed" }
+                                            finally { reviewing = false }
+                                        }
+                                    }) { Text(if (reviewing) "Loading review..." else "Refresh medication and allergy review") }
+                                    if (reviewError.isNotBlank()) Text(reviewError)
+                                    prescribingReport?.let { report ->
+                                        Text(report["coverage"] as? String ?: "Limited screening; no safety guarantee")
+                                        val active = (report["activeMedications"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.get("name")?.toString() }.orEmpty()
+                                        Text("Recorded active medications: ${active.joinToString().ifBlank { "No active entries recorded" }}")
+                                        val unsupported = (report["unsupportedIngredients"] as? List<*>).orEmpty()
+                                        if (unsupported.isNotEmpty()) Text("Unsupported ingredients: ${unsupported.joinToString()}. Consult a current drug reference.")
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = coverageAcknowledged, onCheckedChange = { coverageAcknowledged = it })
+                                            Text("I reviewed the regimen and limited screening coverage.")
+                                        }
+                                        if (report["allergyStatus"] == "unknown") Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = unknownAllergiesAcknowledged, onCheckedChange = { unknownAllergiesAcknowledged = it })
+                                            Text("I reviewed the uncertainty in the unrecorded allergy history.")
+                                        }
+                                        (report["conflicts"] as? List<*>)?.forEach { conflict ->
+                                            val entry = conflict as? Map<*, *>
+                                            val conflictId = entry?.get("id") as? String
+                                            Text("${entry?.get("title")}: ${entry?.get("description")}")
+                                            if (conflictId != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = conflictId in overrideConflicts, onCheckedChange = { checked ->
+                                                    overrideConflicts = if (checked) overrideConflicts + conflictId else overrideConflicts - conflictId
+                                                })
+                                                Text("Explicitly override this conflict for the documented reason.")
+                                            }
+                                        }
+                                        OutlinedTextField(value = prescribingReason, onValueChange = { prescribingReason = it }, label = { Text("Clinical review rationale (required)") })
+                                    }
+                                }
+                            } else if (pendingCompletion != null) Text("A saved signing command is pending. Retry it unchanged.")
+                        },
                         onFinalize = {
                             isSubmitting = true
                             scope.launch {
                                 try {
+                                    if (!draftReady) error("Private draft recovery must complete before signing.")
                                     // 1. Build combined objective notes with vitals
                                     val vitalsList = listOfNotNull(
                                         bloodPressure.takeIf { it.isNotBlank() }?.let { "BP: $it" },
@@ -507,93 +540,55 @@ fun ConsultationScreen(
                                         objective.takeIf { it.isNotBlank() }
                                     ).joinToString("\n")
 
-                                    // 2. Submit Consultation
-                                    val req = CreateConsultationRequest(
-                                        patientId = patientId,
-                                        status = "Finalized",
-                                        finalDiagnosis = finalDiagnosis,
-                                        soap = SoapNotes(
-                                            subjective = subjective,
-                                            objective = finalObjective,
-                                            assessment = assessment.ifBlank { finalDiagnosis },
-                                            plan = plan
-                                        )
-                                    )
-
-                                    val consResponse = api.createConsultation(req)
-                                    val consId = consResponse.body()?.consultation?.id
-
-                                    // 3. Create Prescription Order if any
-                                    if (prescriptions.isNotEmpty()) {
-                                        val orderMeds = prescriptions.map {
-                                            OrderMedication(
-                                                name = it.medication,
-                                                dosage = it.dosage,
-                                                frequency = it.frequency,
-                                                duration = it.duration,
-                                                sig = "${it.medication} ${it.dosage} (${it.frequency} for ${it.duration})"
-                                            )
-                                        }
-                                        api.createOrder(
-                                            CreateOrderRequest(
-                                                patientId = patientId,
-                                                patient = patientName,
-                                                consultationId = consId,
-                                                type = "Prescription",
-                                                details = orderMeds.joinToString("; ") { it.sig ?: it.name.orEmpty() },
-                                                medications = orderMeds,
-                                                priority = "Routine",
-                                                status = "pending"
-                                            )
-                                        )
-                                    }
-
-                                    // 4. Create Lab Orders if any
-                                    for (lab in labRequests) {
-                                        api.createOrder(
-                                            CreateOrderRequest(
-                                                patientId = patientId,
-                                                patient = patientName,
-                                                consultationId = consId,
-                                                type = "Laboratory Request",
-                                                details = lab.name,
-                                                priority = lab.priority,
-                                                status = "pending"
-                                            )
-                                        )
-                                    }
-
-                                    // 5. Create Follow-up Appointment if selected
-                                    if (followUpInterval != "None") {
-                                        val cal = Calendar.getInstance()
+                                    if (pendingCompletion == null && followUpInterval != "None" && followUpTime.isBlank()) error("Select a follow-up time (HH:mm).")
+                                    val followUp = if (followUpInterval != "None") {
+                                        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Manila"))
                                         when (followUpInterval) {
                                             "1w" -> cal.add(Calendar.DAY_OF_YEAR, 7)
                                             "2w" -> cal.add(Calendar.DAY_OF_YEAR, 14)
                                             "1m" -> cal.add(Calendar.MONTH, 1)
                                             "3m" -> cal.add(Calendar.MONTH, 3)
                                         }
-                                        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                                        val followUpDate = sdf.format(cal.time)
-
-                                        api.createAppointment(
-                                            CreateAppointmentRequest(
-                                                patientId = patientId,
-                                                patientName = patientName,
-                                                date = followUpDate,
-                                                time = "09:00 AM",
-                                                type = "Follow-up",
-                                                status = "pending",
-                                                reason = "Follow-up consultation for $finalDiagnosis"
-                                            )
-                                        )
+                                        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Manila") }
+                                        FollowUpBooking(sdf.format(cal.time), followUpTime)
+                                    } else null
+                                    val medicationApproval = if (prescriptions.isNotEmpty() && pendingCompletion == null) {
+                                        val report = prescribingReport ?: error("Refresh the prescribing review before signing")
+                                        if (!coverageAcknowledged || prescribingReason.trim().length < 10) error("Acknowledge coverage and document the clinical rationale")
+                                        mapOf<String, Any?>("fingerprint" to report["fingerprint"], "coverageAcknowledged" to coverageAcknowledged,
+                                            "unknownAllergiesAcknowledged" to unknownAllergiesAcknowledged, "overrideConflictIds" to overrideConflicts.toList(), "reason" to prescribingReason.trim())
+                                    } else null
+                                    val command = pendingCompletion ?: CompleteEncounterRequest(
+                                        idempotencyKey = UUID.randomUUID().toString(), patientId = patientId, appointmentId = appointmentId,
+                                        finalDiagnosis = finalDiagnosis,
+                                        soap = SoapNotes(subjective, finalObjective, assessment, plan),
+                                        medications = prescriptions.map { OrderMedication(it.medication, it.dosage, it.frequency, it.duration) },
+                                        labs = labRequests.toList(), followUp = followUp, medicationReview = medicationApproval,
+                                        patientUpdate = mapOf("vitals" to listOf("bp" to bloodPressure, "hr" to heartRate, "temp" to temperature, "weight" to weight, "spo2" to oxygenSaturation).filter { it.second.isNotBlank() }.toMap() + clinicalInputs,
+                                            "isPregnant" to clinicalInputs["isPregnant"])
+                                    )
+                                    pendingCompletion = command
+                                    val saved = api.saveClinicalDraft(patientId, mapOf("formData" to mapOf("completionCommand" to command), "expectedRevision" to draftRevision))
+                                    if (!saved.isSuccessful) error(if (saved.code() == 409) "Draft changed on another device. Reopen the encounter to review it." else "Unable to preserve the signing request. Retry after draft access is restored.")
+                                    draftRevision = saved.body()?.revision ?: (draftRevision + 1)
+                                    val response = api.completeEncounter(command)
+                                    if (!response.isSuccessful) {
+                                        if (response.code() in listOf(400, 401, 403, 404, 409, 422)) {
+                                            pendingCompletion = null
+                                            prescribingReport = null
+                                            api.deleteClinicalDraft(patientId, draftRevision).also { cleared ->
+                                                if (cleared.isSuccessful) draftRevision = cleared.body()?.revision ?: (draftRevision + 1)
+                                            }
+                                        }
+                                        val message = runCatching { com.google.gson.JsonParser.parseString(response.errorBody()?.string()).asJsonObject.get("message").asString }.getOrNull()
+                                        error(message ?: "Signing was not confirmed. Retry the same request.")
                                     }
-
-                                    // 6. Finalize Endpoint
-                                    if (!consId.isNullOrBlank()) {
-                                        try { api.finalizeConsultation(consId) } catch (e: Exception) {}
-                                    }
-
-                                    Toast.makeText(context, "Consultation session finalized & all records saved!", Toast.LENGTH_LONG).show()
+                                    if (response.body()?.completion?.status != "Finalized") error("Signing was not acknowledged. Retry.")
+                                    // Cleanup failure cannot undo the authoritative signed result.
+                                    runCatching { api.deleteClinicalDraft(patientId, draftRevision).also { cleared ->
+                                                if (cleared.isSuccessful) draftRevision = cleared.body()?.revision ?: (draftRevision + 1)
+                                            } }
+                                    Toast.makeText(context, "Encounter signed and records saved. Prescription PDF can be generated from Orders.", Toast.LENGTH_LONG).show()
                                     onConsultationComplete()
                                 } catch (e: Exception) {
                                     Toast.makeText(context, "Error saving consultation: ${e.message}", Toast.LENGTH_LONG).show()
@@ -682,13 +677,13 @@ private fun Step1Overview(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = if (allergies.isNotEmpty()) "Active Allergies" else "No Known Drug Allergies",
+                        text = if (allergies.isNotEmpty()) "Active Allergies" else if (patient?.allergyStatus == "none-known") "No Known Drug Allergies (recorded)" else "Allergy status unrecorded",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = if (allergies.isNotEmpty()) Color(0xFF9F1239) else Color(0xFF166534)
                     )
                     Text(
-                        text = if (allergies.isNotEmpty()) allergies.joinToString(", ") else "Patient has no recorded allergies.",
+                        text = if (allergies.isNotEmpty()) allergies.joinToString(", ") else if (patient?.allergyStatus == "none-known") "No known allergies explicitly recorded." else "Allergy history must be confirmed.",
                         fontSize = 12.sp,
                         color = if (allergies.isNotEmpty()) Color(0xFFBE123C) else Color(0xFF15803D)
                     )
@@ -707,10 +702,10 @@ private fun Step1Overview(
                 Text(text = "Baseline Vitals", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextDark)
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    VitalsMiniItem(label = "BP", value = patient?.vitals?.get("bp")?.toString() ?: "120/80")
-                    VitalsMiniItem(label = "HR", value = "${patient?.vitals?.get("hr")?.toString() ?: "72"} bpm")
-                    VitalsMiniItem(label = "Temp", value = patient?.vitals?.get("temp")?.toString() ?: "36.8°C")
-                    VitalsMiniItem(label = "Weight", value = patient?.vitals?.get("weight")?.toString() ?: "65 kg")
+                    VitalsMiniItem(label = "BP", value = patient?.vitals?.get("bp")?.toString() ?: "Unrecorded")
+                    VitalsMiniItem(label = "HR", value = "${patient?.vitals?.get("hr")?.toString() ?: "Unrecorded"} bpm")
+                    VitalsMiniItem(label = "Temp", value = patient?.vitals?.get("temp")?.toString() ?: "Unrecorded")
+                    VitalsMiniItem(label = "Weight", value = patient?.vitals?.get("weight")?.toString() ?: "Unrecorded")
                 }
             }
         }
@@ -787,7 +782,8 @@ private fun Step2ClinicalNotes(
     subjective: String, onSubjectiveChange: (String) -> Unit,
     objective: String, onObjectiveChange: (String) -> Unit,
     onProceed: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    clinicalFields: @Composable () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -841,6 +837,8 @@ private fun Step2ClinicalNotes(
                 }
             }
         }
+
+        clinicalFields()
 
         // Subjective (Chief Complaint & HPI)
         Card(
@@ -1023,6 +1021,13 @@ private fun Step3AiDiagnostics(
                         if (!item.summary.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(text = item.summary, fontSize = 13.sp, color = Color(0xFF334155))
+                        }
+
+                        item.provenance?.let { p ->
+                            Text("Engine ${p["engineVersion"]}; ${p["executionPath"]}. Clinical validation pending. ML: ${p["mlStatus"]}. ${p["mlReason"]}", fontSize = 12.sp)
+                        }
+                        listOf("NEWS2" to item.news2Risk, "qSOFA" to item.qsofaRisk, "2013 PCE" to item.ascvdRisk).forEach { (name, risk) ->
+                            risk?.let { Text("$name: ${it["score"] ?: "Incomplete"}; ${it["category"]}. ${it["protocol"] ?: ""}", fontSize = 12.sp) }
                         }
 
                         // Suggested Medications
@@ -1492,11 +1497,15 @@ private fun Step6FollowUpFinalize(
     prescriptions: List<PrescriptionItem>,
     labRequests: List<LabOrderItem>,
     followUpInterval: String,
+    recoveredFollowUp: String?,
+    followUpTime: String,
+    onFollowUpTimeChange: (String) -> Unit,
     onFollowUpChange: (String) -> Unit,
     signatureDataUrl: String?,
     onOpenSignature: () -> Unit,
     isSubmitting: Boolean,
     onFinalize: () -> Unit,
+    prescribingReview: @Composable () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -1549,9 +1558,12 @@ private fun Step6FollowUpFinalize(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                recoveredFollowUp?.let { Text("Preserved follow-up booking: $it") }
                 Text(text = "Schedule Follow-up Appointment", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextDark)
                 Spacer(modifier = Modifier.height(10.dp))
 
+                if (followUpInterval != "None") OutlinedTextField(value = followUpTime, onValueChange = onFollowUpTimeChange,
+                    label = { Text("Follow-up time HH:mm (Asia/Manila)") }, supportingText = { Text("Working hours and availability are checked when signing.") })
                 val intervals = listOf("None", "1w", "2w", "1m", "3m")
                 val intervalLabels = listOf("No Follow-up", "1 Week", "2 Weeks", "1 Month", "3 Months")
 
@@ -1578,6 +1590,8 @@ private fun Step6FollowUpFinalize(
                 }
             }
         }
+
+        prescribingReview()
 
         // Digital Signature Card
         Card(
@@ -1655,6 +1669,42 @@ private fun Step6FollowUpFinalize(
                     Text(text = "Finalize Consultation", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Phase3ClinicalInputs(spo2: String, onSpo2Change: (String) -> Unit, values: Map<String, Any?>, onChange: (Map<String, Any?>) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Current clinical inputs (unrecorded values remain unknown)", fontWeight = FontWeight.Bold)
+        OutlinedTextField(value = spo2, onValueChange = onSpo2Change, label = { Text("SpO2 (%)") })
+        OutlinedTextField(value = values["rr"]?.toString().orEmpty(), onValueChange = { onChange(values + ("rr" to it)) }, label = { Text("Respiratory rate (breaths/min)") })
+        Phase3Choice("Supplemental oxygen", values["supplementalOxygen"], listOf("Unrecorded" to null, "Air" to false, "Oxygen" to true)) { onChange(values + ("supplementalOxygen" to it)) }
+        Phase3Choice("Consciousness (ACVPU)", values["consciousness"], listOf("Unrecorded" to null, "Alert" to "A", "New confusion" to "C", "Voice" to "V", "Pain" to "P", "Unresponsive" to "U")) {
+            onChange(values + ("consciousness" to it) + ("mentalStatus" to (if (it == null) null else it != "A")))
+        }
+        Phase3Choice("SpO2 scale", values["spo2Scale"], listOf("Unrecorded" to null, "Scale 1" to 1, "Scale 2" to 2)) { onChange(values + ("spo2Scale" to it)) }
+        if (values["spo2Scale"] == 2) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = values["hypercapnicRespiratoryFailure"] == true, onCheckedChange = { onChange(values + ("hypercapnicRespiratoryFailure" to it)) })
+                Text("Confirmed hypercapnic respiratory failure")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = values["scale2Authorized"] == true, onCheckedChange = { onChange(values + ("scale2Authorized" to it)) })
+                Text("Qualified clinician authorized scale 2")
+            }
+        }
+        Phase3Choice("Pregnancy status", values["isPregnant"], listOf("Unrecorded" to null, "No" to false, "Yes" to true)) { onChange(values + ("isPregnant" to it)) }
+        Text("PCE requires recorded sex, supported cohort, risk factors and a verified lipid panel. Complete those records in the web consultation before use.", fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Phase3Choice(label: String, value: Any?, choices: List<Pair<String, Any?>>, change: (Any?) -> Unit) {
+    Text(label)
+    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        choices.forEach { (name, choice) ->
+            TextButton(onClick = { change(choice) }) { Text(if (value == choice) "[$name]" else name) }
         }
     }
 }

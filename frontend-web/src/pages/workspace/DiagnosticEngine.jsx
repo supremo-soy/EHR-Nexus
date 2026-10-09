@@ -1,833 +1,156 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { 
-  BrainCircuit, 
-  CheckCircle2, 
-  Microscope, 
-  Pill,
-  ArrowRight,
-  ChevronRight,
-  ShieldAlert,
-  AlertCircle,
-  Activity,
-  Check,
-  X,
-  Search,
-  BookOpen,
-  Plus,
-  Tag,
-  Filter
-} from 'lucide-react';
+import { BrainCircuit, ArrowRight, ArrowLeft, RefreshCw, BookOpen, Search, Plus, Check, X, ShieldAlert, LoaderCircle } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
-import { formatClinicalAge } from '../../utils/clinicalFormatters';
-import { searchICD10, ICD10_CATEGORIES } from '../../utils/icd10Data';
+import { searchICD10, ICD10_CATEGORIES, ICD10_DATABASE } from '../../utils/icd10Data';
+import { diagnosticScoreLabel } from '../../utils/clinicalCommands';
+import { analyzeDiagnostics, hasDiagnosticFindings } from '../../utils/diagnosticAnalysis';
+
+const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700';
+const escapeHtml = value => String(value || '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 export default function DiagnosticEngine() {
-  const { id, patientId: routePatientId } = useParams();
-  const { patient, formData, setFormData, aiData, setAiData, setOrdersMeds, setOrdersLabs } = useOutletContext();
-  const currentPatientId = routePatientId || id || patient?.id;
+  const { id, patientId } = useParams();
+  const { patient, formData, setFormData, setAiData } = useOutletContext();
+  const currentPatientId = patientId || id || patient.id;
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const [correlations, setCorrelations] = useState([]);
-  const [cdsCards, setCdsCards] = useState([]);
-  const [isAnalyzing, setIsAnalyzing] = useState(true);
+  const [analysis, setAnalysis] = useState({status:'loading',correlations:[]});
+  const [cds, setCds] = useState({cards:[],error:null});
+  const [retry, setRetry] = useState(0);
+  const taskRef = useRef(null);
   const [feedbackMap, setFeedbackMap] = useState({});
-
-  // ICD-10 Search & Diagnostic Coding State
+  const [feedbackSaving, setFeedbackSaving] = useState(null);
   const [icdQuery, setIcdQuery] = useState('');
-  const [selectedIcdCategory, setSelectedIcdCategory] = useState('All');
-  const [addedIcdCodes, setAddedIcdCodes] = useState(new Set());
-  const [showAllIcdResults, setShowAllIcdResults] = useState(false);
+  const [category, setCategory] = useState('All');
+  const [browseCodes, setBrowseCodes] = useState(false);
+  const clinicalKey = JSON.stringify(Object.fromEntries(['subjective','objective','bp','hr','temp','temperatureUnit','rr','spo2','supplementalOxygen','consciousness','mentalStatus','spo2Scale','scale2Authorized','hypercapnicRespiratoryFailure','cardiovascularInputs','sexAtBirth','isPregnant'].filter(key=>formData?.[key] !== undefined).map(key=>[key,formData[key]])));
+  const current = useMemo(()=>JSON.parse(clinicalKey),[clinicalKey]);
+  const requestKey = `${currentPatientId}:${clinicalKey}`;
+  const findingsPresent = hasDiagnosticFindings(current);
+  const calculatorInputsPresent = ['rr','spo2','spo2Scale','consciousness','cardiovascularInputs'].some(key=>current[key] !== undefined && current[key] !== null && current[key] !== '');
+  const visibleAnalysis = analysis.key === requestKey ? analysis : {status:'loading',correlations:[]};
+  const results = visibleAnalysis.correlations.filter(item=>item.rankingScore != null);
+  const provenance = visibleAnalysis.correlations.find(item=>item.provenance)?.provenance;
+  const calculatorResult = visibleAnalysis.correlations[0];
+  const chosenCodes = new Set([...String(formData.finalDiagnosis || '').matchAll(/\[ICD-10: ([^\]]+)\]/g)].map(match=>match[1]));
+  const icdResults = useMemo(()=>searchICD10(icdQuery,category),[icdQuery,category]);
 
-  const icdResults = useMemo(() => {
-    return searchICD10(icdQuery, selectedIcdCategory);
-  }, [icdQuery, selectedIcdCategory]);
+  useEffect(()=>{
+    let active = true;
+    FrontendAPI.getCDSHookCards(currentPatientId).then(response=>{ if(active) setCds({cards:response.cards || [],error:null}); }).catch(()=>{ if(active) setCds({cards:[],error:'Medication screening could not be loaded. Use the prescribing review before signing.'}); });
+    return ()=>{active=false;};
+  },[currentPatientId,retry]);
 
-  const handleAddICD10Diagnosis = (icdItem) => {
-    setAddedIcdCodes(prev => new Set(prev).add(icdItem.code));
-
-    const formattedDiag = `${icdItem.description} [ICD-10: ${icdItem.code}]`;
-    const currentFinal = formData?.finalDiagnosis || '';
-    const updatedFinal = currentFinal 
-      ? (currentFinal.includes(icdItem.code) ? currentFinal : `${currentFinal}; ${formattedDiag}`)
-      : formattedDiag;
-
-    const currentAssessment = formData?.assessment || '';
-    const assessmentSnippet = `<p><strong>Confirmed Clinical Diagnosis:</strong> ${icdItem.description} (ICD-10: ${icdItem.code})</p>`;
-    const updatedAssessment = currentAssessment 
-      ? `${currentAssessment}<br/>${assessmentSnippet}`
-      : assessmentSnippet;
-
-    setFormData(prev => ({
-      ...prev,
-      finalDiagnosis: updatedFinal,
-      assessment: updatedAssessment
-    }));
-
-    // Add to active correlations if not already present
-    setCorrelations(prev => {
-      if (prev.some(c => c.icd10Code === icdItem.code || c.condition.toLowerCase() === icdItem.description.toLowerCase())) {
-        return prev;
+  useEffect(()=>{
+    let active = true;
+    const run = async () => {
+      setAnalysis({key:requestKey,status:'loading',correlations:[]});
+      setFeedbackMap({});
+      setAiData?.({correlations:[]});
+      if (!findingsPresent && !calculatorInputsPresent) {
+        setAnalysis({key:requestKey,status:'missing-findings',correlations:[]});
+        return;
       }
-      return [
-        {
-          condition: icdItem.description,
-          probability: 100,
-          confidence: 'High',
-          icd10Code: icdItem.code,
-          hasHistoricalCorrelation: false,
-          matches: ['Clinician ICD-10 Selection'],
-          summary: `Directly confirmed and coded by clinician via ICD-10 classification (${icdItem.category}).`,
-          recommendedMeds: icdItem.commonMeds || [],
-          recommendedLabs: icdItem.commonLabs || []
-        },
-        ...prev
-      ];
-    });
-
-    setFeedbackMap(prev => ({ ...prev, [icdItem.description]: 'accepted' }));
-    addToast(`Added ${icdItem.code} - ${icdItem.description} to Consultation Assessment!`, 'success');
-  };
-
-  const handleFeedback = async (item, action) => {
-    setFeedbackMap(prev => ({ ...prev, [item.condition]: action }));
-    try {
-      await FrontendAPI.submitAIFeedback({
-        patientId: patient?.id,
-        condition: item.condition,
-        action: action,
-        metadata: {
-          probability: item.probability,
-          confidence: item.confidence,
-          snomedCode: item.snomedCode,
-          icd10Code: item.icd10Code
-        }
-      });
-      if (action === 'accepted') {
-        addToast(`Diagnosis '${item.condition}' confirmed & recorded to active learning model.`, 'success');
-      } else {
-        addToast(`Diagnosis '${item.condition}' dismissed. Feedback recorded.`, 'info');
-      }
-    } catch (err) {
-      console.error("Failed to submit feedback:", err);
-      addToast("Feedback could not be synced.", "error");
-    }
-  };
-
-  const handleAddMed = (medName) => {
-    if (setOrdersMeds) {
-      setOrdersMeds(prev => [...prev, { name: medName }]);
-      addToast(`${medName} added to pending orders.`, 'success');
-    }
-  };
-
-  const handleAddLab = (labName) => {
-    if (setOrdersLabs) {
-      setOrdersLabs(prev => [...prev, { name: labName }]);
-      addToast(`${labName} added to pending lab requests.`, 'success');
-    }
-  };
-
-  const handleUseAIResults = () => {
-    if (!correlations || correlations.length === 0) return;
-    
-    let aiAssessmentText = '';
-    let aiPlanText = '';
-    
-    correlations.forEach(item => {
-       aiAssessmentText += `Possible Diagnosis: ${item.condition}<br/>`;
-       if (item.summary) aiAssessmentText += `Clinical Reasoning: ${item.summary}<br/>`;
-       aiAssessmentText += `<br/>`;
-       
-       if (item.recommendedMeds && item.recommendedMeds.length > 0) {
-           aiPlanText += `Suggested Medications: ${item.recommendedMeds.join(', ')}<br/>`;
-       }
-       if (item.recommendedLabs && item.recommendedLabs.length > 0) {
-           aiPlanText += `Suggested Labs: ${item.recommendedLabs.join(', ')}<br/>`;
-       }
-    });
-    
-    const existingAssessment = formData?.assessment || '';
-    const existingPlan = formData?.plan || '';
-    
-    setFormData(prev => ({
-      ...prev,
-      assessment: existingAssessment + (existingAssessment ? '<br/><br/>' : '') + aiAssessmentText,
-      plan: existingPlan + (existingPlan ? '<br/><br/>' : '') + aiPlanText
-    }));
-    
-    addToast('AI results copied to Assessment and Plan.', 'success');
-    navigate(`/workspace/${patient.id}/assessment`);
-  };
-
-  useEffect(() => {
-    let isMounted = true;
-    const analyze = async () => {
       try {
-        // 1. Fetch CDS Hooks cards
-        try {
-          const cdsRes = await FrontendAPI.getCDSHookCards(patient.id);
-          if (isMounted) {
-            setCdsCards(cdsRes.cards || []);
-          }
-        } catch (e) {
-          console.error("CDS Hooks failed:", e);
-        }
-
-        // 2. Fetch history and run async correlation task
-        const history = await FrontendAPI.getConsultations(patient.id);
-        const currentData = formData || {};
-        const response = await FrontendAPI.correlateDiagnostics(patient, history, currentData);
-        
-        let finalCorrelations = [];
-        if (response.status === 'accepted' && response.taskId) {
-          const taskId = response.taskId;
-          // Poll for task execution status
-          for (let i = 0; i < 40; i++) {
-            await new Promise(r => setTimeout(r, 500));
-            if (!isMounted) return;
-            
-            const task = await FrontendAPI.getTaskStatus(taskId);
-            if (task.status === 'SUCCESS') {
-              finalCorrelations = task.result || [];
-              break;
-            } else if (task.status === 'FAILED') {
-              console.error("Task execution failed:", task.error);
-              break;
-            }
-          }
-        } else {
-          finalCorrelations = response.correlations || [];
-        }
-        
-        if (isMounted) {
-          setCorrelations(finalCorrelations);
-          if (setAiData) setAiData({ correlations: finalCorrelations });
-          setIsAnalyzing(false);
-        }
-      } catch (err) {
-        console.error(err);
-        if (isMounted) setIsAnalyzing(false);
+        const result = await analyzeDiagnostics(FrontendAPI, {
+          patientId:currentPatientId,current,
+          taskId:taskRef.current?.key === requestKey ? taskRef.current.id : undefined,
+          onTaskId:taskId=>{taskRef.current={key:requestKey,id:taskId};}, isCurrent:()=>active,
+        });
+        if (!active || result.status === 'cancelled') return;
+        setAnalysis({...result,key:requestKey});
+        if (result.status === 'success') setAiData?.({correlations:result.correlations});
+      } catch(error) {
+        if(active) setAnalysis({key:requestKey,status:'error',correlations:[],restartTask:error.restartTask,error:error.message || 'Diagnostic support is unavailable. Please retry.'});
       }
     };
-    
-    // Add small delay for realistic loading effect
-    const timer = setTimeout(() => {
-      analyze();
-    }, 1500);
-    
-    return () => { 
-      isMounted = false;
-      clearTimeout(timer);
-    };
-  }, [patient.id]);
+    // This delay avoids submitting a separate durable job for every keystroke.
+    const timer=setTimeout(run,350);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[currentPatientId,current,findingsPresent,calculatorInputsPresent,requestKey,retry,setAiData]);
 
-  if (isAnalyzing) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center min-h-[60vh] max-w-2xl mx-auto text-center space-y-6">
-        <div className="relative w-24 h-24">
-          <div className="absolute inset-0 rounded-full border-4 border-slate-100 dark:border-slate-800"></div>
-          <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin"></div>
-          <BrainCircuit className="absolute inset-0 m-auto text-primary animate-pulse" size={40} />
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Correlation Engine Running</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-2">Analyzing Patient Symptoms (SOAP), Vital Signs, and Past Clinical History...</p>
-        </div>
-        
-        <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-          <div className="bg-primary h-1.5 rounded-full animate-[progress_2.5s_ease-in-out_forwards]" style={{width: '0%'}}></div>
-        </div>
-        <style dangerouslySetInnerHTML={{__html: `
-          @keyframes progress {
-            0% { width: 0%; }
-            50% { width: 60%; }
-            100% { width: 100%; }
-          }
-        `}} />
+  const refreshAnalysis = () => {
+    if (visibleAnalysis.status === 'success' || visibleAnalysis.restartTask) taskRef.current=null;
+    setRetry(value=>value+1);
+  };
+  const goTo = step => navigate(`/workspace/${currentPatientId}/${step}${window.location.search}`);
+  const addDiagnosis = item => {
+    if(chosenCodes.has(item.code)) return;
+    setFormData(previous=>({...previous,
+      finalDiagnosis:[previous.finalDiagnosis,`${item.description} [ICD-10: ${item.code}]`].filter(Boolean).join('; '),
+      assessment:[previous.assessment,`<p><strong>Clinician-selected diagnosis:</strong> ${escapeHtml(item.description)} (ICD-10: ${item.code})</p>`].filter(Boolean).join(''),
+    }));
+    addToast(`Added ${item.code} to your assessment.`, 'success');
+  };
+  const recordFeedback = async (item,action) => {
+    setFeedbackSaving(item.predictionId || item.condition);
+    try {
+      await FrontendAPI.submitAIFeedback({patientId:currentPatientId,condition:item.condition,action,
+        metadata:{taskId:item.taskId,predictionId:item.predictionId,confidence:item.confidence,snomedCode:item.snomedCode,icd10Code:item.icd10Code}});
+      setFeedbackMap(previous=>({...previous,[item.predictionId || item.condition]:action}));
+      addToast('Review feedback recorded. No model update was performed.','success');
+    } catch(error) { addToast(error.message || 'Feedback could not be saved.','error'); }
+    finally { setFeedbackSaving(null); }
+  };
+  const accepted = results.filter(item=>feedbackMap[item.predictionId || item.condition] === 'accepted');
+  const copyReviewed = () => {
+    if(!accepted.length) return;
+    const text=accepted.map(item=>`<p><strong>Reviewed differential:</strong> ${escapeHtml(item.condition)}<br/>${escapeHtml(item.summary)}</p>`).join('');
+    setFormData(previous=>({...previous,assessment:(previous.assessment || '')+text}));
+    goTo('assessment');
+  };
+
+  return <div className="mx-auto max-w-6xl space-y-6 pb-8">
+    <header className="flex flex-wrap items-center justify-between gap-4">
+      <div><h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><BrainCircuit size={24} className="text-primary"/>Diagnostic support</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Review documented findings, then record your clinical assessment.</p></div>
+      <button type="button" onClick={()=>goTo('assessment')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-blue-700">Assessment &amp; Plan<ArrowRight size={16}/></button>
+    </header>
+
+    <section aria-label="Diagnostic analysis" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+        <div><h2 className="text-base font-semibold text-slate-900 dark:text-white">Finding-based suggestions</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Uses Subjective and Objective notes. Your Assessment is preserved separately.</p></div>
+        <button type="button" disabled={visibleAnalysis.status === 'loading'} onClick={refreshAnalysis} className={buttonClass}><RefreshCw size={14}/>{visibleAnalysis.status === 'pending' ? 'Check existing job' : 'Run again'}</button>
       </div>
-    );
-  }
-
-  return (
-    <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex justify-between items-end mb-8">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <BrainCircuit className="text-primary" size={24} />
-            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Diagnostic Insights</h1>
+      <div className="p-5">
+        {visibleAnalysis.status === 'loading' && <div role="status" className="flex items-center gap-3 py-5 text-sm text-slate-600 dark:text-slate-300"><LoaderCircle size={20} className="animate-spin text-primary"/>Analyzing documented findings. You can continue to Assessment &amp; Plan.</div>}
+        {visibleAnalysis.status === 'error' && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"><h3 className="font-semibold">Analysis could not complete</h3><p className="mt-1">{visibleAnalysis.error}</p></div>}
+        {visibleAnalysis.status === 'pending' && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200"><h3 className="font-semibold">Calculation is still queued or running</h3><p className="mt-1">The worker has not returned a result yet. Check the existing job to continue waiting.</p></div>}
+        {visibleAnalysis.status === 'missing-findings' && <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900/40"><h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Add findings to use diagnostic support</h3><p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">An Assessment alone does not generate a ranking. Record symptoms and examination findings in Clinical Notes (S&amp;O), or continue with your own assessment.</p><button type="button" onClick={()=>goTo('consultation')} className={`${buttonClass} mt-3`}><ArrowLeft size={14}/>Edit clinical notes</button></div>}
+        {visibleAnalysis.status === 'success' && results.length === 0 && <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900/40"><h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Analysis complete: no supported finding matches</h3><p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">The current rules did not produce a ranking from the documented findings. This does not rule out a condition. Continue with clinician assessment or revise the notes.</p><button type="button" onClick={()=>goTo('consultation')} className={`${buttonClass} mt-3`}>Review clinical notes<ArrowRight size={14}/></button></div>}
+        {results.length > 0 && <div className="space-y-3">{results.map(item=><article key={item.predictionId || item.condition} className="rounded-xl border border-slate-200 p-4 dark:border-slate-600">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold text-slate-900 dark:text-white">{item.condition}</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{diagnosticScoreLabel(item)}{item.icd10Code ? ` / ICD-10 ${item.icd10Code}` : ''}</p></div>
+            <div className="flex gap-2">{feedbackMap[item.predictionId || item.condition] ? <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">{feedbackMap[item.predictionId || item.condition] === 'accepted' ? 'Acceptance recorded' : 'Dismissed'}</span> : <><button type="button" disabled={feedbackSaving !== null} onClick={()=>recordFeedback(item,'accepted')} className={buttonClass}><Check size={14}/>Accept</button><button type="button" disabled={feedbackSaving !== null} onClick={()=>recordFeedback(item,'rejected')} className={buttonClass}><X size={14}/>Dismiss</button></>}</div>
           </div>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
-            AI-correlated differentials for <strong className="text-slate-700 dark:text-slate-200">{patient?.name || 'Patient'}</strong> ({patient?.gender ? `${patient.gender}, ` : ''}{formatClinicalAge(patient)}) based on clinical notes, vitals, and medical history.
-          </p>
-        </div>
-        <button 
-          onClick={() => navigate(`/workspace/${patient.id}/assessment`)}
-          className="flex items-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl transition-all shadow-md font-bold"
-        >
-          Proceed to Assessment & Plan
-          <ArrowRight size={20} />
-        </button>
+          <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{item.summary}</p>
+          <details className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"><summary className="cursor-pointer rounded font-medium">Evidence and optional calculator results</summary>
+            <div className="mt-3 space-y-2 leading-5"><p>Matched findings: {(item.matches || []).join(', ') || 'None'}</p><p>Historical matches: {(item.historicalMatches || []).join(', ') || 'None'}</p><p>Reviewed lab findings: {(item.xaiBreakdown?.labEvidence || []).join('; ') || 'None supplied'}</p>
+            {item.news2Risk && <p>NEWS2: {item.news2Risk.score ?? 'Unavailable'} / {item.news2Risk.category}. {item.news2Risk.protocol} {item.news2Risk.missingInputs?.length ? `Missing: ${item.news2Risk.missingInputs.join(', ')}` : ''}</p>}
+            {item.qsofaRisk && <p>qSOFA: {item.qsofaRisk.score ?? 'Unavailable'} / {item.qsofaRisk.score == null ? 'Required inputs missing' : item.qsofaRisk.isSepsisRisk ? 'Assessment prompt' : 'Sepsis is not excluded'}</p>}
+            {item.ascvdRisk && <p>2013 PCE estimate: {item.ascvdRisk.score == null ? 'Unavailable' : `${item.ascvdRisk.score}%`} / {item.ascvdRisk.category}. {item.ascvdRisk.limitation}</p>}
+            </div>
+          </details>
+        </article>)}{accepted.length > 0 && <button type="button" onClick={copyReviewed} className={buttonClass}>Copy accepted differentials to Assessment<ArrowRight size={14}/></button>}</div>}
+        {calculatorResult && [calculatorResult.news2Risk,calculatorResult.qsofaRisk,calculatorResult.ascvdRisk].some(result=>result?.score != null) && <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Available calculator results</h3>
+          {calculatorResult.news2Risk?.score != null && <div role={['red','orange'].includes(calculatorResult.news2Risk.color) ? 'alert' : undefined} className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><strong>NEWS2: {calculatorResult.news2Risk.score} / {calculatorResult.news2Risk.category}</strong><p>{calculatorResult.news2Risk.protocol}</p></div>}
+          {calculatorResult.qsofaRisk?.score != null && <p className="text-xs text-slate-600 dark:text-slate-300">qSOFA: {calculatorResult.qsofaRisk.score}/3 / {calculatorResult.qsofaRisk.isSepsisRisk ? 'Assessment prompt' : 'Sepsis is not excluded'}</p>}
+          {calculatorResult.ascvdRisk?.score != null && <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">2013 PCE reference estimate: {calculatorResult.ascvdRisk.score}%. {calculatorResult.ascvdRisk.limitation}</p>}
+        </div>}
+        {provenance && <details className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"><summary className="cursor-pointer rounded">Engine status and limitations</summary><p className="mt-2 leading-5">Engine {provenance.engineVersion}. ML: {provenance.mlStatus}. {provenance.mlReason} Execution: {provenance.executionPath}. Context: {provenance.contextStatus}; verified reports: {provenance.verifiedLabCount}. Clinical validation pending.</p></details>}
       </div>
+      <p className="flex items-start gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-900/20 dark:text-slate-400"><ShieldAlert size={15} className="mt-0.5 shrink-0"/>Suggestions are unvalidated finding matches and require clinician review. Diagnosis, prescribing, and testing remain clinician decisions.</p>
+    </section>
 
-      <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 rounded-xl p-4 mb-8 flex items-start gap-4">
-        <ShieldAlert className="text-amber-500 shrink-0 mt-0.5" size={24} />
-        <div>
-          <h4 className="font-bold text-amber-800 dark:text-amber-300">Clinical Decision Support</h4>
-          <p className="text-sm text-amber-700 dark:text-amber-400 mt-1 leading-relaxed">
-            These suggestions are generated by the EHR Nexus Correlation Engine. They are intended to support, not replace, clinical judgment. Please review all correlations before finalizing orders.
-          </p>
-        </div>
-      </div>
+    {cds.error && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{cds.error}</p>}
+    {cds.cards.filter(card=>card.indicator === 'critical').map((card,index)=><div key={index} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"><h3 className="text-sm font-semibold">{card.summary}</h3><p className="mt-1 text-sm leading-6">{card.detail}</p></div>)}
+    {cds.cards.some(card=>card.indicator !== 'critical') && <details className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"><summary className="cursor-pointer rounded text-sm font-semibold text-slate-700 dark:text-slate-200">Medication screening notes</summary><div className="mt-3 space-y-3">{cds.cards.filter(card=>card.indicator !== 'critical').map((card,index)=><div key={index}><h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">{card.summary}</h3><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{card.detail}</p></div>)}</div></details>}
 
-      {/* CDS Alerts (CDS Hooks Cards) */}
-      {cdsCards.length > 0 && (
-        <div className="space-y-4 mb-8">
-          {cdsCards.map((card, cIdx) => (
-            <div 
-              key={cIdx} 
-              className={`p-5 rounded-2xl border flex items-start gap-4 transition-all duration-300 ${
-                card.indicator === 'critical' 
-                  ? 'bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/30 text-rose-800 dark:text-rose-200 shadow-sm shadow-rose-100 dark:shadow-none' 
-                  : 'bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/30 text-blue-800 dark:text-blue-200 shadow-sm shadow-blue-100 dark:shadow-none'
-              }`}
-            >
-              <AlertCircle className={card.indicator === 'critical' ? 'text-rose-500 shrink-0 mt-0.5' : 'text-blue-500 shrink-0 mt-0.5'} size={24} />
-              <div className="flex-1">
-                <h4 className="font-bold flex items-center gap-2 text-base">
-                  {card.summary}
-                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    card.indicator === 'critical' 
-                      ? 'bg-rose-100 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300' 
-                      : 'bg-blue-100 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300'
-                  }`}>
-                    {card.indicator}
-                  </span>
-                </h4>
-                <p className="text-sm mt-1.5 opacity-90 leading-relaxed">{card.detail}</p>
-                {card.source && (
-                  <p className="text-xs mt-3 flex items-center gap-1.5 font-medium opacity-75">
-                    Source: 
-                    <a 
-                      href={card.source.url} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      className="underline hover:text-primary transition-colors inline-flex items-center"
-                    >
-                      {card.source.label}
-                    </a>
-                  </p>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ICD-10 Diagnostic Library & Quick Search */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-              <BookOpen size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-                  ICD-10 Diagnostic Library & Search
-                </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 uppercase tracking-wider">
-                  Clinical Coding
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Search standard ICD-10 clinical diagnoses to attach to consultation notes, evidence-based medication orders, and lab panels.
-              </p>
-            </div>
-          </div>
-
-          {/* Added counter badge */}
-          {addedIcdCodes.size > 0 && (
-            <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1.5 self-start md:self-auto">
-              <CheckCircle2 size={14} /> {addedIcdCodes.size} Diagnosis{addedIcdCodes.size > 1 ? 'es' : ''} Added to Assessment
-            </span>
-          )}
-        </div>
-
-        {/* Search input & category filter */}
-        <div className="space-y-3 mb-5">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              type="text"
-              value={icdQuery}
-              onChange={(e) => setIcdQuery(e.target.value)}
-              placeholder="Search by diagnosis name, symptom, or code (e.g., E11, Hypertension, Asthma, Cough, Dengue, Fever)..."
-              className="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 transition-all"
-            />
-            {icdQuery && (
-              <button 
-                type="button" 
-                onClick={() => setIcdQuery('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-
-          {/* Category filter pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-            <span className="text-slate-400 shrink-0 font-medium flex items-center gap-1 mr-1">
-              <Filter size={12} /> Filter:
-            </span>
-            {ICD10_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedIcdCategory(cat)}
-                className={`px-3 py-1 rounded-lg font-medium whitespace-nowrap transition-all ${
-                  selectedIcdCategory === cat
-                    ? 'bg-teal-600 text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Results grid */}
-        <div className="space-y-2.5">
-          {(showAllIcdResults ? icdResults : icdResults.slice(0, 6)).map((item) => {
-            const isAdded = addedIcdCodes.has(item.code);
-            return (
-              <div 
-                key={item.code}
-                className={`p-3.5 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${
-                  isAdded 
-                    ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40' 
-                    : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-700/80 hover:border-teal-300 dark:hover:border-teal-700'
-                }`}
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800">
-                      {item.code}
-                    </span>
-                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
-                      {item.description}
-                    </h4>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-700/60 text-slate-600 dark:text-slate-400 font-medium">
-                      {item.category}
-                    </span>
-                  </div>
-
-                  {/* Common standard meds & labs tags */}
-                  <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap pt-0.5">
-                    {item.commonMeds && item.commonMeds.length > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Pill size={12} className="text-indigo-500" />
-                        <span className="font-medium text-slate-600 dark:text-slate-300">Suggested Rx:</span> {item.commonMeds.slice(0, 2).join(', ')}
-                      </span>
-                    )}
-                    {item.commonLabs && item.commonLabs.length > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Microscope size={12} className="text-teal-500" />
-                        <span className="font-medium text-slate-600 dark:text-slate-300">Workup:</span> {item.commonLabs.slice(0, 2).join(', ')}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Action button */}
-                <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
-                  {isAdded ? (
-                    <span className="px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/40 rounded-lg flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800">
-                      <CheckCircle2 size={14} /> Added to Assessment
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleAddICD10Diagnosis(item)}
-                      className="px-3 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
-                    >
-                      <Plus size={14} /> Add to Diagnosis
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {icdResults.length === 0 && (
-            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
-              No ICD-10 diagnostic codes found matching "{icdQuery}". Try searching by organ system or general symptom.
-            </div>
-          )}
-
-          {icdResults.length > 6 && (
-            <div className="pt-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setShowAllIcdResults(prev => !prev)}
-                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline outline-none"
-              >
-                {showAllIcdResults ? `Show Fewer Codes` : `View All ${icdResults.length} Matching Codes`}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="space-y-6">
-        {correlations.length > 0 ? correlations.map((item, idx) => (
-          <div key={idx} className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all hover:shadow-md duration-300">
-            <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between bg-slate-50/50 dark:bg-slate-800/50">
-              <div className="w-full">
-                <div className="flex items-center justify-between mb-5 border-b border-slate-100 dark:border-slate-700 pb-3 flex-wrap gap-3">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">{item.condition}</h3>
-                    {item.hasHistoricalCorrelation && (
-                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/30 flex items-center gap-1 uppercase tracking-wider">
-                        <Activity size={12} />
-                        Historical Correlation
-                      </span>
-                    )}
-                    {item.snomedCode && (
-                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-800/30 flex items-center gap-1 uppercase tracking-wider">
-                        SNOMED: {item.snomedCode}
-                      </span>
-                    )}
-                    {item.icd10Code && (
-                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 border border-teal-100 dark:border-teal-800/30 flex items-center gap-1 uppercase tracking-wider">
-                        ICD-10: {item.icd10Code}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Clinician-in-the-Loop Feedback Controls */}
-                  <div className="flex items-center gap-2">
-                    {feedbackMap[item.condition] === 'accepted' ? (
-                      <span className="px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800 animate-in fade-in duration-300">
-                        <CheckCircle2 size={14} /> Confirmed by Clinician
-                      </span>
-                    ) : feedbackMap[item.condition] === 'rejected' ? (
-                      <span className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold rounded-xl flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 animate-in fade-in duration-300">
-                        <X size={14} /> Dismissed
-                      </span>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <button 
-                          onClick={() => handleFeedback(item, 'accepted')}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition-all hover-lift"
-                          title="Confirm diagnosis and train AI"
-                        >
-                          <Check size={14} /> Accept
-                        </button>
-                        <button 
-                          onClick={() => handleFeedback(item, 'rejected')}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all hover-lift"
-                          title="Dismiss suggestion"
-                        >
-                          <X size={14} /> Dismiss
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                
-                <div className="space-y-4">
-                  {/* Summary of Findings */}
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Summary of Findings</h4>
-                    <p className="text-slate-600 dark:text-slate-300 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3.5 rounded-xl shadow-sm leading-relaxed">
-                      {item.summary || `Findings indicate possible ${item.condition.replace('Predicted: ', '')}.`}
-                    </p>
-                  </div>
-                  
-                  {/* Overall Confidence & Citations */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Overall Confidence</h4>
-                      <span className={`px-3 py-1 rounded-lg text-sm font-bold inline-flex items-center gap-2 shadow-sm ${
-                        item.confidence === 'High' ? 'bg-success/10 text-success border border-success/20' : 'bg-warning/10 text-warning border border-warning/20'
-                      }`}>
-                        {item.confidence} ({item.probability}% Probability)
-                      </span>
-                    </div>
-                    {item.evidenceCitation && (
-                      <div className="text-xs text-slate-500 dark:text-slate-400 max-w-md flex items-start gap-1.5 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/50">
-                        <AlertCircle size={14} className="text-primary shrink-0 mt-0.5" />
-                        <span>
-                          <strong>Guideline Citation:</strong> {item.evidenceCitation}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* NEWS2 & qSOFA Sepsis / Clinical Deterioration Scorecard */}
-                  {item.news2Risk && (
-                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
-                      <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
-                          <ShieldAlert size={16} className={item.news2Risk.color === 'red' ? 'text-red-500' : item.news2Risk.color === 'orange' ? 'text-orange-500' : item.news2Risk.color === 'yellow' ? 'text-yellow-500' : 'text-emerald-500'} />
-                          <div>
-                            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
-                              NEWS2 Score: {item.news2Risk.score} • {item.news2Risk.category}
-                            </h4>
-                            <p className="text-[10px] text-slate-400">National Early Warning Score (Royal College of Physicians)</p>
-                          </div>
-                        </div>
-                        {item.qsofaRisk && (
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                            item.qsofaRisk.isSepsisRisk 
-                              ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 animate-pulse border border-red-300 dark:border-red-700' 
-                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                          }`}>
-                            qSOFA: {item.qsofaRisk.score}/3 {item.qsofaRisk.isSepsisRisk ? '🚨 High Sepsis Risk' : '✓ Stable'}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div className="text-xs text-slate-600 dark:text-slate-300 mt-2 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 leading-relaxed">
-                        <strong>Clinical Protocol:</strong> {item.news2Risk.protocol}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ASCVD Cardiovascular Risk Calculator */}
-                  {item.ascvdRisk && item.ascvdRisk.score > 0 && (
-                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
-                      <div className="flex justify-between items-center mb-2">
-                        <div>
-                          <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">10-Year ASCVD Risk Score</h4>
-                          <p className="text-[10px] text-slate-400">ACC/AHA Cardiovascular Risk Prediction</p>
-                        </div>
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                          item.ascvdRisk.category === 'High Risk' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' :
-                          item.ascvdRisk.category === 'Intermediate Risk' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' :
-                          item.ascvdRisk.category === 'Borderline Risk' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' :
-                          'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                        }`}>
-                          {item.ascvdRisk.category}
-                        </span>
-                      </div>
-                      
-                      <div className="flex items-center gap-4">
-                        <div className="flex-1 bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden shadow-inner border border-slate-100 dark:border-slate-800">
-                          <div 
-                            className={`h-3 rounded-full transition-all duration-500 ${
-                              item.ascvdRisk.category === 'High Risk' ? 'bg-red-500' :
-                              item.ascvdRisk.category === 'Intermediate Risk' ? 'bg-orange-500' :
-                              item.ascvdRisk.category === 'Borderline Risk' ? 'bg-yellow-500' :
-                              'bg-green-500'
-                            }`}
-                            style={{ width: `${Math.min(100, item.ascvdRisk.score * 3)}%` }}
-                          ></div>
-                        </div>
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
-                          {item.ascvdRisk.score}%
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Explainable AI (XAI) Attribution Breakdown */}
-                  {item.xaiBreakdown && (
-                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/80 dark:border-slate-700">
-                      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
-                          <BrainCircuit size={16} className="text-primary" />
-                          <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
-                            Explainable AI: Clinical Reasoning Attribution
-                          </h4>
-                        </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                          Multi-Modal Fusion
-                        </span>
-                      </div>
-
-                      {/* Weight Contribution Progress Bar */}
-                      {item.xaiBreakdown.percentages && (
-                        <div className="mb-4">
-                          <div className="flex justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5 flex-wrap gap-2">
-                            <span>Symptom NLP ({item.xaiBreakdown.percentages.symptoms}%)</span>
-                            <span>Lab Biomarkers ({item.xaiBreakdown.percentages.labs}%)</span>
-                            <span>History ({item.xaiBreakdown.percentages.history}%)</span>
-                            <span>Random Forest ML ({item.xaiBreakdown.percentages.mlModel}%)</span>
-                          </div>
-                          <div className="h-2.5 w-full bg-slate-200 dark:bg-slate-700 rounded-full flex overflow-hidden">
-                            <div style={{ width: `${item.xaiBreakdown.percentages.symptoms}%` }} className="bg-primary" title="Symptoms"></div>
-                            <div style={{ width: `${item.xaiBreakdown.percentages.labs}%` }} className="bg-emerald-500" title="Labs"></div>
-                            <div style={{ width: `${item.xaiBreakdown.percentages.history}%` }} className="bg-purple-500" title="History"></div>
-                            <div style={{ width: `${item.xaiBreakdown.percentages.mlModel}%` }} className="bg-amber-500" title="ML Model"></div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Evidence Pill Tags */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                        <div className="bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-700">
-                          <span className="block text-[10px] font-bold text-primary uppercase mb-1">Key Symptoms</span>
-                          <span className="text-slate-700 dark:text-slate-300 font-medium">
-                            {item.xaiBreakdown.symptomsEvidence?.length > 0 ? item.xaiBreakdown.symptomsEvidence.join(', ') : 'None documented'}
-                          </span>
-                        </div>
-                        <div className="bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-700">
-                          <span className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase mb-1">Lab Biomarkers</span>
-                          <span className="text-slate-700 dark:text-slate-300 font-medium">
-                            {item.xaiBreakdown.labEvidence?.length > 0 ? item.xaiBreakdown.labEvidence.join(', ') : 'No abnormal labs'}
-                          </span>
-                        </div>
-                        <div className="bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-700">
-                          <span className="block text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase mb-1">History Link</span>
-                          <span className="text-slate-700 dark:text-slate-300 font-medium">
-                            {item.xaiBreakdown.historyEvidence?.length > 0 ? item.xaiBreakdown.historyEvidence.join(', ') : 'First presentation'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* AI Feature Attribution Chart */}
-                  {item.featureWeights && item.featureWeights.length > 0 && (
-                    <div className="mt-4 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
-                      <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">AI Feature Attribution (Symptom Weights)</h4>
-                      <div className="space-y-2 max-w-lg">
-                        {item.featureWeights.map((fw, fwIdx) => {
-                          const name = fw.split(' (')[0];
-                          const weightStr = fw.includes('+') ? fw.split('+')[1].split('%')[0] : '15';
-                          const pct = parseInt(weightStr, 10);
-                          return (
-                            <div key={fwIdx} className="flex items-center gap-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                              <span className="w-40 truncate">{name}</span>
-                              <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
-                                <div className="bg-primary h-2 rounded-full" style={{ width: `${pct * 2.5}%` }}></div>
-                              </div>
-                              <span className="w-16 text-right font-bold text-primary">+{pct}% weight</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Diagnostic Connections */}
-                  <div className="pt-2">
-                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Active Diagnostic Connections</h4>
-                    {item.matches.length > 0 ? (
-                      <div className="flex gap-2 flex-wrap">
-                        {item.matches.map((match, mIdx) => (
-                          <span key={mIdx} className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:border-primary/30 transition-colors">
-                            <CheckCircle2 size={14} className="text-primary" />
-                            {match}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400 italic">No specific clinical markers identified in current session.</p>
-                    )}
-                  </div>
-
-                  {/* Historical Connections */}
-                  {item.hasHistoricalCorrelation && item.historicalMatches && item.historicalMatches.length > 0 && (
-                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
-                      <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-                        Past Medical History Matches
-                      </h4>
-                      <div className="flex gap-2 flex-wrap">
-                        {item.historicalMatches.map((match, mIdx) => (
-                          <span key={mIdx} className="inline-flex items-center gap-1.5 bg-blue-50/50 dark:bg-blue-950/10 border border-blue-100 dark:border-blue-900/20 text-blue-700 dark:text-blue-400 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
-                            <Activity size={14} className="text-blue-500" />
-                            {match}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-700 bg-slate-50/20 dark:bg-slate-800/20">
-              <div className="p-6">
-                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 mb-4 text-xs uppercase tracking-wider">
-                  <Pill size={16} className="text-secondary" />
-                  Suggested Medications
-                </h4>
-                {item.recommendedMeds.length > 0 ? (
-                  <ul className="space-y-2">
-                    {item.recommendedMeds.map((med, mIdx) => (
-                      <li key={mIdx} className="flex justify-between items-center group">
-                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{med}</span>
-                        <button 
-                          onClick={() => handleAddMed(med)}
-                          className="text-xs px-2.5 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary font-bold rounded-md transition-colors flex items-center"
-                        >
-                          Add to Orders <ChevronRight size={14} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-slate-400 italic">No specific medications recommended.</p>
-                )}
-              </div>
-              
-              <div className="p-6">
-                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 mb-4 text-xs uppercase tracking-wider">
-                  <Microscope size={16} className="text-secondary" />
-                  Suggested Labs
-                </h4>
-                {item.recommendedLabs.length > 0 ? (
-                  <ul className="space-y-2">
-                    {item.recommendedLabs.map((lab, lIdx) => (
-                      <li key={lIdx} className="flex justify-between items-center group">
-                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{lab}</span>
-                        <button 
-                          onClick={() => handleAddLab(lab)}
-                          className="text-xs px-2.5 py-1.5 bg-secondary/10 hover:bg-secondary/20 text-secondary font-bold rounded-md transition-colors flex items-center"
-                        >
-                          Order Test <ChevronRight size={14} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-slate-400 italic">No further testing required.</p>
-                )}
-              </div>
-            </div>
-          </div>
-        )) : (
-          <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
-            <AlertCircle size={48} className="text-slate-300 dark:text-slate-600 dark:text-slate-300 mb-4" />
-            <p className="text-xl font-bold text-slate-700 dark:text-slate-200">No strong correlations found.</p>
-            <p className="mt-2 text-slate-500 dark:text-slate-400">The AI engine did not detect any significant patterns or clinical alerts based on the provided history and findings.</p>
-          </div>
-        )}
-      </div>
-      
-      {/* Proceed to Assessment & Plan */}
-      <div className="mt-8 flex justify-end gap-3">
-        {correlations.length > 0 && (
-          <button 
-            onClick={handleUseAIResults}
-            className="px-6 py-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-bold text-sm flex items-center gap-2"
-          >
-            Copy AI Results to Assessment
-          </button>
-        )}
-        <button 
-          onClick={() => navigate(`/workspace/${currentPatientId}/assessment`)}
-          className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all font-bold flex items-center gap-2 shadow-lg shadow-primary/20"
-        >
-          Proceed to Assessment & Plan <ChevronRight size={18} />
-        </button>
-      </div>
-    </div>
-  );
+    <section aria-labelledby="diagnostic-library-heading" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+      <h2 id="diagnostic-library-heading" className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white"><BookOpen size={18} className="text-teal-600"/>Diagnosis coding</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Search the local ICD-10 reference list and add your selected diagnosis to Assessment. Coding search does not generate an AI diagnosis.</p>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row"><div className="relative min-w-0 flex-1"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input aria-label="Search ICD-10 codes" value={icdQuery} onChange={event=>setIcdQuery(event.target.value)} placeholder="Search diagnosis or code..." className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-white"/></div><select aria-label="Diagnosis category" value={category} onChange={event=>setCategory(event.target.value)} className="min-h-10 max-w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600 sm:max-w-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">{ICD10_CATEGORIES.map(value=><option key={value}>{value}</option>)}</select></div>
+      {icdQuery.trim() || category !== 'All' || browseCodes ? <><p className="my-3 text-xs text-slate-500 dark:text-slate-400">{icdResults.length} matching code{icdResults.length === 1 ? '' : 's'}{chosenCodes.size ? ` / ${chosenCodes.size} selected in this encounter` : ''}</p><div className="max-h-80 space-y-2 overflow-y-auto pr-1">{icdResults.map(item=><div key={item.code} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30"><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100"><span className="mr-2 rounded bg-teal-50 px-2 py-1 font-mono text-xs text-teal-700 dark:bg-teal-950 dark:text-teal-300">{item.code}</span>{item.description}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.category}</p></div><button type="button" disabled={chosenCodes.has(item.code)} aria-label={`Add ${item.code} to diagnosis`} onClick={()=>addDiagnosis(item)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:bg-slate-100 disabled:text-slate-500 dark:disabled:bg-slate-700 dark:disabled:text-slate-300">{chosenCodes.has(item.code) ? <><Check size={14}/>Added</> : <><Plus size={14}/>Add diagnosis</>}</button></div>)}{icdResults.length === 0 && <p className="py-4 text-sm text-slate-500">No matching codes in the local reference list. Try another diagnosis name or code.</p>}</div></> : <button type="button" onClick={()=>setBrowseCodes(true)} className={`${buttonClass} mt-4`}>Browse {ICD10_DATABASE.length} reference codes</button>}
+    </section>
+  </div>;
 }

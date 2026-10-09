@@ -55,38 +55,49 @@ def validate_vitals(vitals):
     :param vitals: Dict containing clinical vitals, e.g. {'heart_rate': 80, 'temp': 37.0}
     :return: (is_valid: bool, error_message: str)
     """
-    if not vitals or not isinstance(vitals, dict):
-        return True, "" # Skip if empty/invalid type (unspecified vitals are allowed)
-        
+    if not isinstance(vitals, dict):
+        return False, "Vitals must be an object"
+    from clinical_core.risk_scores import measured, first, systolic
     try:
-        # 1. Validate Heart Rate
-        hr = vitals.get('heart_rate') if vitals.get('heart_rate') is not None else vitals.get('hr')
-        if hr is not None:
-            hr_val = float(str(hr).lower().replace('bpm', '').strip())
-            if hr_val <= 0 or hr_val > 300:
-                return False, "Telemetry Anomaly: Heart rate falls outside physiological parameters (>300 or <=0 bpm)"
-                
-        # 2. Validate Body Temperature (Support Celsius and Fahrenheit)
-        temp = vitals.get('temp')
-        if temp is not None:
-            temp_val = float(str(temp).lower().replace('c', '').replace('f', '').strip())
-            # Detect scale
-            if temp_val > 80: # Must be Fahrenheit
-                temp_val = (temp_val - 32) * 5 / 9
-            if temp_val < 30.0 or temp_val > 45.0:
-                return False, "Telemetry Anomaly: Body temperature falls outside physiological limits (>45°C or <30°C)"
-                
-        # 3. Validate Blood Sugar
-        sugar = vitals.get('blood_sugar') if vitals.get('blood_sugar') is not None else vitals.get('sugar')
+        for keys, units, low, high in ((('hr','heart_rate'),('bpm','/min','beats/min'),1,300),
+                                     (('rr','respiration_rate'),('bpm','/min','breaths/min'),1,100),
+                                     (('spo2','oxygen_saturation'),('%',),1,100)):
+            value=first(vitals,*keys)
+            if value is not None:
+                try:
+                    measured(value,units,low,high)
+                except ValueError as exc:
+                    label = 'Heart rate' if keys[0] == 'hr' else keys[0]
+                    raise ValueError(label + ': ' + str(exc)) from exc
+        if first(vitals,'bp','systolic','blood_pressure') is not None:
+            systolic(vitals)
+        temperature=first(vitals,'temp','temperature')
+        if temperature is not None:
+            unit=vitals.get('temperatureUnit','C')
+            if isinstance(temperature,dict):
+                unit=temperature.get('unit')
+            elif isinstance(temperature,str) and temperature.strip()[-1:].upper() in ('C','F'):
+                unit=temperature.strip()[-1].upper()
+            value=measured(temperature,('C','F','c','f','\u00b0C','\u00b0F'),1,150)
+            unit=str(unit).upper()
+            if unit in ('F','\u00b0F'):
+                value=(value-32)*5/9
+            elif unit not in ('C','\u00b0C'):
+                raise ValueError('Unsupported temperature unit')
+            measured(value,(),25,45)
+        sugar=first(vitals,'blood_sugar','sugar')
         if sugar is not None:
-            sugar_val = float(str(sugar).lower().replace('mg/dl', '').replace('mmol/l', '').strip())
-            # Convert mmol/L to mg/dL if value is very low (e.g. < 25)
-            if sugar_val < 25.0 and 'mmol/l' in str(sugar).lower():
-                sugar_val = sugar_val * 18.018
-            if sugar_val <= 0 or sugar_val > 800:
-                return False, "Telemetry Anomaly: Blood glucose falls outside standard thresholds (>800 or <=0 mg/dL)"
-                
-    except (ValueError, TypeError) as e:
-        return False, f"Invalid vitals format: {str(e)}"
-        
-    return True, ""
+            unit=sugar.get('unit','mg/dL') if isinstance(sugar,dict) else 'mmol/L' if 'mmol/l' in str(sugar).lower() else 'mg/dL'
+            value=measured(sugar,('mg/dL','mmol/L','mg/dl','mmol/l'),.1,800)
+            if unit=='mmol/L':value*=18.018
+            measured(value,(),.1,800)
+        for key in ('supplementalOxygen','scale2Authorized','hypercapnicRespiratoryFailure'):
+            if vitals.get(key) is not None and type(vitals[key]) is not bool:
+                raise ValueError(key+' must be boolean or null')
+        if vitals.get('spo2Scale') is not None and (type(vitals['spo2Scale']) is not int or vitals['spo2Scale'] not in (1,2)):
+            raise ValueError('Unsupported SpO2 scale')
+        if vitals.get('consciousness') not in (None,'','A','C','V','P','U','alert','new confusion','voice','pain','unresponsive'):
+            raise ValueError('Record ACVPU explicitly')
+    except (ValueError,TypeError) as exc:
+        return False, 'Invalid measured vital or unit: '+str(exc)
+    return True, ''

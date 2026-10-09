@@ -30,6 +30,7 @@ import com.example.ehrnexus.data.model.RecentPatientSummary
 import com.example.ehrnexus.data.model.UpNextQueueItem
 import com.example.ehrnexus.ui.components.DoctorDrawerContent
 import com.example.ehrnexus.ui.theme.*
+import com.example.ehrnexus.ui.components.EhrNexusLogo
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,7 +79,7 @@ fun DoctorDashboardScreen(
                     errorMessage = "Could not load live dashboard data."
                 }
             } catch (e: Exception) {
-                errorMessage = "Offline / Connection Error: Showing cached data."
+                errorMessage = "Connection unavailable. Dashboard records could not be loaded. Retry."
             } finally {
                 isLoading = false
             }
@@ -133,29 +134,7 @@ fun DoctorDashboardScreen(
                         }
                     },
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(PrimaryBlue),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Favorite,
-                                    contentDescription = null,
-                                    tint = SurfaceWhite,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "EHR Nexus",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextDark
-                            )
-                        }
+                        EhrNexusLogo(modifier = Modifier.width(140.dp))
                     },
                     actions = {
                         IconButton(onClick = { loadDashboard() }) {
@@ -192,6 +171,11 @@ fun DoctorDashboardScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = PrimaryBlue)
+                }
+            } else if (errorMessage != null) {
+                Column(modifier = Modifier.fillMaxSize().padding(paddingValues).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(errorMessage ?: "Records unavailable", color = TextDark)
+                    Button(onClick = { loadDashboard() }) { Text("Retry") }
                 }
             } else {
                 LazyColumn(
@@ -257,6 +241,9 @@ fun DoctorDashboardScreen(
                         }
                     }
 
+                    item {
+                        Text("${stats.clinicDate ?: "Date unavailable"} | ${stats.timezone ?: "Asia/Manila"} | ${stats.scope ?: "Scope unavailable"}", fontSize = 12.sp, color = TextMuted)
+                    }
                     // Recent Patients Horizontal Pills
                     if (stats.recentPatients.isNotEmpty()) {
                         item {
@@ -283,13 +270,13 @@ fun DoctorDashboardScreen(
                     // Stat Cards Grid matching Web themeClasses
                     item {
                         val appointmentsVal = stats.stats?.appointments?.value ?: "0"
-                        val appointmentsTrend = stats.stats?.appointments?.trendValue ?: "+10%"
+                        val appointmentsTrend = stats.stats?.appointments?.trendValue ?: ""
                         val consultationsVal = stats.stats?.consultations?.value ?: "0"
-                        val consultationsTrend = stats.stats?.consultations?.trendValue ?: "-2"
+                        val consultationsTrend = stats.stats?.consultations?.trendValue ?: ""
                         val labResultsVal = stats.stats?.labResults?.value ?: "0"
-                        val labResultsTrend = stats.stats?.labResults?.trendValue ?: "+3"
+                        val labResultsTrend = stats.stats?.labResults?.trendValue ?: ""
                         val activePatientsVal = stats.stats?.activePatients?.value ?: "0"
-                        val activePatientsTrend = stats.stats?.activePatients?.trendValue ?: "+5%"
+                        val activePatientsTrend = stats.stats?.activePatients?.trendValue ?: ""
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -309,7 +296,7 @@ fun DoctorDashboardScreen(
                                     onClick = onNavigateToScheduling
                                 )
                                 WebStatCard(
-                                    title = "Pending Consultations",
+                                    title = "Draft Consultations",
                                     value = consultationsVal,
                                     icon = Icons.Default.AccessTime,
                                     startColor = StatPurpleStart,
@@ -327,7 +314,7 @@ fun DoctorDashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 WebStatCard(
-                                    title = "New Lab Results",
+                                    title = "Results Awaiting Review",
                                     value = labResultsVal,
                                     icon = Icons.Default.Science,
                                     startColor = StatEmeraldStart,
@@ -535,7 +522,7 @@ fun WebStatCard(
                         color = SuccessBg
                     ) {
                         Text(
-                            text = "↑ $trendValue",
+                            text = trendValue,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = SuccessGreen,

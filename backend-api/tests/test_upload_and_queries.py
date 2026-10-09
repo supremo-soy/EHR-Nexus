@@ -8,12 +8,11 @@ import io
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 import firebase_admin
 from firebase_admin import firestore
-firestore.client = MagicMock()
-
-from routes.upload import validate_file_content, allowed_file
+with patch.object(firestore, 'client', MagicMock()):
+    from routes.upload import validate_file_content, allowed_file
 
 class TestUploadAndQueries(unittest.TestCase):
 

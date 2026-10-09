@@ -1,39 +1,30 @@
-describe('EHR Nexus Authentication Flows', () => {
+describe('Isolated authentication UI', () => {
   beforeEach(() => {
+    cy.intercept('POST', '**/accounts:signInWithPassword*', {statusCode: 400, body: {error: {code: 400, message: 'INVALID_LOGIN_CREDENTIALS'}}}).as('deniedLogin');
+    cy.intercept('POST', '**/accounts:sendOobCode*', {statusCode: 200, body: {}}).as('resetRequest');
     cy.visit('/');
   });
 
-  it('should display the login interface with validation placeholders', () => {
-    cy.get('input[type="email"]').should('be.visible');
-    cy.get('input[type="password"]').should('be.visible');
-    cy.get('button[type="submit"]').should('be.visible').and('contain', 'Sign In');
+  it('labels sign-in fields and defaults to a shared-device session', () => {
+    cy.get('label[for="login-email"]').should('be.visible');
+    cy.get('#login-email').should('have.attr', 'type', 'email');
+    cy.get('label[for="login-password"]').should('be.visible');
+    cy.get('#remember-me').should('not.be.checked');
   });
 
-  it('should block logins with incorrect credentials', () => {
-    cy.get('input[type="email"]').type('fake@nonexistent.com');
-    cy.get('input[type="password"]').type('wrongpassword');
-    cy.get('button[type="submit"]').click();
-    
-    // Toast error indicator should trigger
-    cy.contains('Failed to log in').should('be.visible');
+  it('shows rejected credentials without entering an authorized portal', () => {
+    cy.get('#login-email').type('synthetic@example.test');
+    cy.get('#login-password').type('synthetic-password');
+    cy.get('form button[type="submit"]').click();
+    cy.wait('@deniedLogin');
+    cy.contains('Invalid email or password.').should('be.visible');
+    cy.location('pathname').should('eq', '/');
   });
 
-  it('should successfully log in as Doctor and show Doctor Dashboard', () => {
-    cy.get('input[type="email"]').type('doctor@ehrnexus.com');
-    cy.get('input[type="password"]').type('password123'); // seed credentials
-    cy.get('button[type="submit"]').click();
-
-    cy.url().should('include', '/dashboard');
-    cy.contains('Clinical Activity').should('be.visible');
-  });
-
-  it('should allow user logging out from dashboard layout', () => {
-    cy.get('input[type="email"]').type('doctor@ehrnexus.com');
-    cy.get('input[type="password"]').type('password123');
-    cy.get('button[type="submit"]').click();
-    
-    // Click logout
-    cy.contains('Logout').click();
-    cy.url().should('eq', Cypress.config().baseUrl + '/');
+  it('requests recovery through a mocked provider without sending email', () => {
+    cy.get('#login-email').type('synthetic@example.test');
+    cy.contains('button', 'Forgot password?').click();
+    cy.wait('@resetRequest');
+    cy.contains('If this email has an account').should('be.visible');
   });
 });

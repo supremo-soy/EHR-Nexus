@@ -1,7 +1,11 @@
-import React from 'react';
+
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
-export default function BiomarkerSparkline({ points = [], label = '', unit = '', isHighAlert = false }) {
+export default function BiomarkerSparkline({
+  points = [],
+  unit = '',
+  isHighAlert = false
+}) {
   if (!points || points.length < 2) {
     return (
       <span className="text-[11px] text-slate-400 font-mono italic">

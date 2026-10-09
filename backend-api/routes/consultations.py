@@ -1,6 +1,8 @@
+from services.operations import bounded_rows
+import logging
 from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
-from utils.auth import requires_auth, requires_role
+from utils.auth import requires_auth, requires_role, patient_access_error, patient_ids_for, CLINICAL_ROLES
 from utils.audit import log_action
 from utils.validators import validate_schema
 
@@ -16,38 +18,23 @@ def get_consultations(patient_id):
         uid = user.get('uid', user.get('user_id', 'unknown'))
         role = user.get('role', 'Patient')
 
-        if role == 'Patient' and patient_id != uid:
-            return jsonify({"status": "error", "message": "Unauthorized: Cannot access other patients' data"}), 403
-
-        # Resolve all possible patient IDs for this user:
-        # Orders and consultations may be stored with the Firestore patients doc ID,
-        # which may differ from the Firebase auth UID.
-        patient_ids = set([patient_id, uid])
-
-        email = user.get('email', '')
-        if email:
-            by_email = db.collection('patients').where('email', '==', email).stream()
-            for pdoc in by_email:
-                patient_ids.add(pdoc.id)
-
-        by_uid_field = db.collection('patients').where('uid', '==', uid).stream()
-        for pdoc in by_uid_field:
-            patient_ids.add(pdoc.id)
-
-        direct_doc = db.collection('patients').document(uid).get()
-        if direct_doc.exists:
-            patient_ids.add(direct_doc.id)
+        denied = patient_access_error(patient_id)
+        if denied:
+            return denied
+        from services.patient_identity import record_ids
+        patient_ids = patient_ids_for(user) if role == 'Patient' else record_ids(db, patient_id)
 
         # Fetch consultations matching any of the resolved patient IDs
         consultations = []
         seen_ids = set()
         for pid in patient_ids:
-            pid_docs = db.collection('consultations').where('patientId', '==', pid).stream()
+            pid_docs = bounded_rows(db.collection('consultations').where('patientId', '==', pid))
             for doc in pid_docs:
                 if doc.id not in seen_ids:
                     seen_ids.add(doc.id)
                     cons_data = doc.to_dict()
                     cons_data['id'] = doc.id
+                    cons_data['addenda'] = [dict(a.to_dict(), id=a.id) for a in bounded_rows(db.collection('consultations').document(doc.id).collection('addenda'), 100)]
                     consultations.append(cons_data)
 
         # Sort descending by date
@@ -61,12 +48,12 @@ def get_consultations(patient_id):
         return jsonify(consultations), 200
     except Exception as e:
         import traceback
-        traceback.print_exc()
+        logging.getLogger('operations').error('operation_failed')
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @consultations_bp.route('/history', methods=['GET'])
 @requires_auth
-@requires_role(['Doctor'])
+@requires_role(CLINICAL_ROLES)
 def get_doctor_consultations():
     """Retrieve all completed consultations for the logged-in doctor."""
     try:
@@ -79,8 +66,8 @@ def get_doctor_consultations():
         end_date = request.args.get('endDate')
 
         # Include doctor's consultations plus unassigned/clinic consultations
-        docs_assigned = list(db.collection('consultations').where('doctorId', '==', uid).stream())
-        docs_all = list(db.collection('consultations').stream())
+        docs_assigned = list(bounded_rows(db.collection('consultations').where('doctorId', '==', uid)))
+        docs_all = list(bounded_rows(db.collection('consultations')))
         docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
         
         seen_ids = set()
@@ -94,6 +81,7 @@ def get_doctor_consultations():
         for doc in docs:
             cons_data = doc.to_dict()
             cons_data['id'] = doc.id
+            cons_data['addenda'] = [dict(a.to_dict(), id=a.id) for a in bounded_rows(db.collection('consultations').document(doc.id).collection('addenda'), 100)]
             
             # Fetch patient details to enrich the response
             patient_id = cons_data.get('patientId')
@@ -101,11 +89,7 @@ def get_doctor_consultations():
                 patient_doc = db.collection('patients').document(patient_id).get()
                 if patient_doc.exists:
                     p_data = patient_doc.to_dict()
-                    cons_data['patient'] = {
-                        'name': p_data.get('name', 'Unknown Patient'),
-                        'gender': p_data.get('gender', 'Unknown'),
-                        'age': p_data.get('age', 'Unknown')
-                    }
+                    cons_data['patient'] = patient_view(p_data, patient_id)
             
             # Filter by date if provided (assuming string date in ISO format or timestamp)
             # A more robust date filtering could be added here
@@ -120,218 +104,125 @@ def get_doctor_consultations():
         return jsonify(consultations), 200
     except Exception as e:
         import traceback
-        traceback.print_exc()
+        logging.getLogger('operations').error('operation_failed')
         return jsonify({"status": "error", "message": str(e)}), 500
+
+from services.clinical_contract import (ClinicalError, clinical_errors, atomic, read,
+    canonical_patient_id, object_payload, soap_input, text, patient_view)
+from services.encounters import complete_encounter, digest
+
+DRAFT_FIELDS = {'patientId', 'soap', 'status', 'finalDiagnosis', 'aiData', 'appointmentId', 'expectedRevision', 'doctorId', 'date'}
 
 @consultations_bp.route('/', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor'])
+@clinical_errors
 def create_consultation():
-    """Create a new consultation SOAP note."""
-    try:
-        data = request.json
-        
-        is_valid, error_msg = validate_schema(
-            data=data,
-            required_fields=['patientId', 'soap'],
-            type_map={
-                'patientId': str,
-                'soap': {
-                    'subjective': str,
-                    'objective': str,
-                    'assessment': str,
-                    'plan': str
-                }
-            }
-        )
-        if not is_valid:
-            return jsonify({"status": "error", "message": error_msg}), 400
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-            
-        new_consultation = {
-            "patientId": data['patientId'],
-            "doctorId": data.get('doctorId', uid),
-            "date": data.get('date', firestore.SERVER_TIMESTAMP),
-            "status": data.get('status', 'Draft'),
-            "finalDiagnosis": data.get('finalDiagnosis', ''),
-            "aiData": data.get('aiData', {}),
-            "soap": data.get('soap', {
-                "subjective": "",
-                "objective": "",
-                "assessment": "",
-                "plan": ""
-            }),
-            "created_at": firestore.SERVER_TIMESTAMP
-        }
-        
-        update_time, doc_ref = db.collection('consultations').add(new_consultation)
-        new_consultation['id'] = doc_ref.id
-        
-        response_data = new_consultation.copy()
-        response_data.pop('created_at', None)
-        if 'date' in response_data and type(response_data['date']).__name__ == 'Sentinel':
-            response_data.pop('date', None)
-            
-        log_action(uid, user.get('email'), user.get('role'), 'CREATE_CONSULTATION', f"consultations/{doc_ref.id}")
-            
-        # Targeted appointment completion: complete only the specific encounter appointment or today's appointment with this physician
-        try:
-            target_app_id = data.get('appointmentId')
-            if target_app_id:
-                app_doc = db.collection('appointments').document(target_app_id).get()
-                if app_doc.exists and app_doc.to_dict().get('status') in ['pending', 'confirmed']:
-                    app_doc.reference.update({"status": "completed"})
-            else:
-                from datetime import datetime
-                today_str = datetime.now().strftime("%Y-%m-%d")
-                appointments_ref = db.collection('appointments')\
-                    .where('patientId', '==', data['patientId'])\
-                    .where('doctorId', '==', uid)\
-                    .where('date', '==', today_str).stream()
-                for app_doc in appointments_ref:
-                    app_data = app_doc.to_dict()
-                    if app_data.get('status') in ['pending', 'confirmed']:
-                        app_doc.reference.update({"status": "completed"})
-        except Exception as e:
-            print(f"Failed to targeted-complete appointment: {e}")
-            
-        # Automatically update the patient's last visit
-        try:
-            from datetime import datetime
-            db.collection('patients').document(data['patientId']).update({
-                "lastVisit": datetime.now().strftime("%Y-%m-%d")
-            })
-        except Exception as e:
-            print(f"Failed to update patient lastVisit: {e}")
-
-        return jsonify({
-            "status": "success",
-            "consultation": response_data
-        }), 201
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({"status": "error", "message": str(e)}), 500
+    data = object_payload(request.get_json(silent=True), DRAFT_FIELDS)
+    if data.get('status', 'Draft') != 'Draft':
+        raise ClinicalError('Use the dedicated completion endpoint to finalize')
+    if data.get('doctorId', request.user['uid']) != request.user['uid']:
+        raise ClinicalError('Encounter doctor is the authenticated doctor', 403)
+    pid, _ = canonical_patient_id(db, data.get('patientId'))
+    ref = db.collection('consultations').document()
+    row = {'patientId': pid, 'doctorId': request.user['uid'], 'status': 'Draft', 'schemaVersion': 2,
+           'soap': soap_input(data.get('soap', {})), 'finalDiagnosis': text(data.get('finalDiagnosis', ''), 'finalDiagnosis'),
+           'aiData': data.get('aiData', {}), 'appointmentId': data.get('appointmentId'), 'revision': 1,
+           'date': firestore.SERVER_TIMESTAMP, 'created_at': firestore.SERVER_TIMESTAMP}
+    if row['appointmentId']:
+        appt = db.collection('appointments').document(row['appointmentId']).get()
+        a = appt.to_dict() if appt.exists else {}
+        if a.get('patientId') != pid or a.get('doctorId') != request.user['uid']:
+            raise ClinicalError('Appointment must belong to this patient and doctor', 409)
+    atomic(db, lambda tx: tx.create(ref, row))
+    return jsonify(status='success', consultation={**{k: v for k, v in row.items() if k not in ('date', 'created_at')}, 'id': ref.id}), 201
 
 @consultations_bp.route('/<consultation_id>', methods=['PUT'])
 @requires_auth
 @requires_role(['Doctor'])
+@clinical_errors
 def update_consultation(consultation_id):
-    """Update an existing consultation SOAP note."""
-    try:
-        data = request.json
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
-
-        doc_ref = db.collection('consultations').document(consultation_id)
-        doc = doc_ref.get()
-
-        if not doc.exists:
-            return jsonify({"status": "error", "message": "Consultation not found"}), 404
-
-        cons_data = doc.to_dict()
-        if cons_data.get('doctorId') != uid:
-            return jsonify({"status": "error", "message": "Unauthorized to edit this consultation"}), 403
-
-        # HIPAA Immutability: If consultation is already finalized, prevent overwriting SOAP notes
-        if cons_data.get('status') == 'Finalized':
-            if 'addendum' in data and data['addendum'].strip():
-                new_addendum = {
-                    "text": data['addendum'].strip(),
-                    "authorId": uid,
-                    "authorName": user.get('name', 'Doctor'),
-                    "timestamp": datetime.datetime.utcnow().isoformat()
-                }
-                existing_addenda = cons_data.get('addenda', [])
-                existing_addenda.append(new_addendum)
-                doc_ref.update({
-                    "addenda": existing_addenda,
-                    "updated_at": firestore.SERVER_TIMESTAMP
-                })
-                log_action(uid, user.get('email'), user.get('role'), 'ADDENDUM_CONSULTATION', f"consultations/{consultation_id}")
-                return jsonify({
-                    "status": "success",
-                    "message": "Clinical addendum recorded successfully"
-                }), 200
-            
-            return jsonify({
-                "status": "error",
-                "message": "Finalized legal medical records cannot be overwritten. Please append a signed addendum."
-            }), 400
-
-        update_data = {
-            "updated_at": firestore.SERVER_TIMESTAMP
-        }
-        
+    data = object_payload(request.get_json(silent=True), DRAFT_FIELDS)
+    if data.get('status', 'Draft') != 'Draft':
+        raise ClinicalError('Use the dedicated completion endpoint to finalize')
+    ref = db.collection('consultations').document(consultation_id)
+    def update(tx):
+        snap = read(ref, tx)
+        if not snap.exists:
+            raise ClinicalError('Consultation not found', 404)
+        old = snap.to_dict()
+        if old.get('doctorId') != request.user['uid']:
+            raise ClinicalError('Only the encounter doctor may edit', 403)
+        if old.get('status') == 'Finalized':
+            raise ClinicalError('Signed content is immutable; append an addendum', 409)
+        if data.get('expectedRevision') != old.get('revision', 0):
+            raise ClinicalError('Consultation changed; reload before editing', 409)
+        if data.get('patientId', old['patientId']) != old['patientId'] or data.get('doctorId', old['doctorId']) != old['doctorId']:
+            raise ClinicalError('Encounter relationships cannot be changed')
+        if 'appointmentId' in data and data['appointmentId'] != old.get('appointmentId'):
+            raise ClinicalError('Encounter appointment cannot be changed')
+        changes = {'revision': old.get('revision', 0) + 1, 'updated_at': firestore.SERVER_TIMESTAMP}
         if 'soap' in data:
-            update_data['soap'] = data['soap']
-        if 'status' in data:
-            update_data['status'] = data['status']
+            changes['soap'] = soap_input(data['soap'])
         if 'finalDiagnosis' in data:
-            update_data['finalDiagnosis'] = data['finalDiagnosis']
+            changes['finalDiagnosis'] = text(data['finalDiagnosis'], 'finalDiagnosis')
         if 'aiData' in data:
-            update_data['aiData'] = data['aiData']
-            
-        doc_ref.update(update_data)
-        
-        log_action(uid, user.get('email'), user.get('role'), 'UPDATE_CONSULTATION', f"consultations/{consultation_id}")
+            changes['aiData'] = data['aiData']
+        tx.update(ref, changes)
+        return {**old, **changes}
+    row = atomic(db, update)
+    return jsonify(status='success', consultation={**{k: v for k, v in row.items() if k not in ('date', 'created_at', 'updated_at')}, 'id': ref.id}), 200
 
-        return jsonify({
-            "status": "success",
-            "message": "Consultation updated successfully"
-        }), 200
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({"status": "error", "message": str(e)}), 500
+@consultations_bp.route('/complete', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def complete():
+    outcome = complete_encounter(db, request.user, request.get_json(silent=True))
+    return jsonify(status='success', completion=outcome), 200
 
 @consultations_bp.route('/<consultation_id>/finalize', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor'])
+@clinical_errors
 def finalize_consultation(consultation_id):
-    """Finalize a consultation."""
-    try:
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
+    payload = request.get_json(silent=True) or {}
+    if not payload:
+        snap = db.collection('consultations').document(consultation_id).get()
+        if not snap.exists:
+            raise ClinicalError('Consultation not found', 404)
+        row = snap.to_dict()
+        if row.get('doctorId') != request.user['uid']:
+            raise ClinicalError('Only the encounter doctor may sign', 403)
+        if row.get('status') == 'Finalized' and row.get('completion'):
+            return jsonify(status='success', completion=row['completion']), 200
+        payload = {'idempotencyKey': f'finalize:{consultation_id}', 'expectedRevision': row.get('revision', 0)}
+    outcome = complete_encounter(db, request.user, payload, consultation_id)
+    return jsonify(status='success', completion=outcome), 200
 
-        doc_ref = db.collection('consultations').document(consultation_id)
-        doc = doc_ref.get()
-
-        if not doc.exists:
-            return jsonify({"status": "error", "message": "Consultation not found"}), 404
-
-        cons_data = doc.to_dict()
-        if cons_data.get('doctorId') != uid:
-            return jsonify({"status": "error", "message": "Unauthorized to finalize this consultation"}), 403
-            
-        if cons_data.get('status') == 'Finalized':
-            return jsonify({"status": "error", "message": "Consultation is already finalized"}), 400
-
-        # Validate required fields
-        soap = cons_data.get('soap', {})
-        if not soap.get('subjective') or not soap.get('objective') or not soap.get('assessment') or not soap.get('plan'):
-            return jsonify({"status": "error", "message": "All SOAP fields must be completed before finalizing"}), 400
-            
-        if not cons_data.get('finalDiagnosis'):
-            return jsonify({"status": "error", "message": "Final Diagnosis is required before finalizing"}), 400
-
-        update_data = {
-            "status": "Finalized",
-            "finalizedBy": uid,
-            "finalizedAt": firestore.SERVER_TIMESTAMP,
-            "updated_at": firestore.SERVER_TIMESTAMP
-        }
-        
-        doc_ref.update(update_data)
-        
-        log_action(uid, user.get('email'), user.get('role'), 'FINALIZE_CONSULTATION', f"consultations/{consultation_id}")
-
-        return jsonify({
-            "status": "success",
-            "message": "Consultation finalized successfully"
-        }), 200
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({"status": "error", "message": str(e)}), 500
+@consultations_bp.route('/<consultation_id>/addenda', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def append_addendum(consultation_id):
+    payload = object_payload(request.get_json(silent=True), {'text', 'idempotencyKey'})
+    body = text(payload.get('text'), 'Addendum text', True)
+    key = text(payload.get('idempotencyKey'), 'idempotencyKey', True)
+    ref = db.collection('consultations').document(consultation_id)
+    add_ref = ref.collection('addenda').document(digest([request.user['uid'], key]))
+    def append(tx):
+        snap = read(ref, tx)
+        previous = read(add_ref, tx)
+        if not snap.exists:
+            raise ClinicalError('Consultation not found', 404)
+        if snap.to_dict().get('doctorId') != request.user['uid']:
+            raise ClinicalError('Only the encounter doctor may append', 403)
+        if snap.to_dict().get('status') != 'Finalized':
+            raise ClinicalError('Addenda require a signed encounter', 409)
+        if previous.exists:
+            if previous.to_dict()['text'] != body:
+                raise ClinicalError('Addendum key already used', 409)
+            return
+        tx.create(add_ref, {'text': body, 'authorId': request.user['uid'], 'signedAt': firestore.SERVER_TIMESTAMP})
+    atomic(db, append)
+    return jsonify(status='success', id=add_ref.id), 201

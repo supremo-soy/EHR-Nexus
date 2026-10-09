@@ -1,22 +1,14 @@
-# Production Dockerfile for EHR NEXUS AI Microservice
-FROM python:3.11-slim
-
+FROM python:3.12-slim
+ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_ENV=production CLINICAL_MODEL_DIR=/app/models
 WORKDIR /app
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Python requirements
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application files and models
-COPY . .
-
-# Expose FastAPI service port
+COPY Ai-System/requirements.lock.txt /app/requirements.lock.txt
+RUN pip install --no-cache-dir -r requirements.lock.txt
+COPY Ai-System/main.py Ai-System/schemas.py /app/
+COPY Ai-System/services /app/services/
+COPY Ai-System/models /app/models/
+COPY clinical_core /clinical_core/
+RUN useradd --uid 10001 --create-home ehr
+USER 10001
 EXPOSE 5001
-
-# Run Uvicorn ASGI server
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health',timeout=3)"
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5001", "--no-access-log"]

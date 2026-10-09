@@ -1,8 +1,12 @@
+import logging
 import os
 from flask import Blueprint, request, jsonify, send_from_directory, current_app
 from werkzeug.utils import secure_filename
-from utils.auth import requires_auth, requires_role
-import time
+from utils.auth import requires_auth, requires_role, STAFF_ROLES, patient_ids_for
+from firebase_admin import firestore
+import uuid
+from datetime import datetime, timezone, timedelta
+from services.clinical_contract import clinical_errors, object_payload
 
 upload_bp = Blueprint('upload', __name__)
 
@@ -45,7 +49,7 @@ def upload_file():
         ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
         if file and allowed_file(file.filename) and validate_file_content(file, ext):
             filename = secure_filename(file.filename)
-            unique_filename = f"{int(time.time())}_{filename}"
+            unique_filename = f"{uuid.uuid4().hex}_{filename}"
             
             upload_folder = current_app.config['UPLOAD_FOLDER']
             if not os.path.exists(upload_folder):
@@ -53,6 +57,19 @@ def upload_file():
                 
             file_path = os.path.join(upload_folder, unique_filename)
             file.save(file_path)
+            try:
+                from services.clinical_contract import atomic
+                upload_db = firestore.client()
+                atomic(upload_db, lambda tx: tx.create(upload_db.collection('uploaded_files').document(unique_filename), {
+                    'ownerId': request.user['uid'], 'ownerRole': request.user['role'],
+                    'state': 'unattached', 'originalFilename': filename,
+                    'contentType': file.mimetype, 'sizeBytes': os.path.getsize(file_path),
+                    'expiresAt': datetime.now(timezone.utc) + timedelta(days=7),
+                    'created_at': firestore.SERVER_TIMESTAMP
+                }))
+            except Exception:
+                os.remove(file_path)
+                raise
             
             return jsonify({
                 "status": "success",
@@ -64,6 +81,34 @@ def upload_file():
         return jsonify({"status": "error", "message": "File type not allowed or invalid file format"}), 400
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@upload_bp.route('/<filename>', methods=['DELETE'])
+@requires_auth
+@clinical_errors
+def discard_upload(filename):
+    from services.uploads import remove_unattached
+    remove_unattached(firestore.client(), current_app.config['UPLOAD_FOLDER'], filename, request.user)
+    return jsonify(status='success'), 200
+
+@upload_bp.route('/cleanup-unattached', methods=['POST'])
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def cleanup_uploads():
+    from services.uploads import expired_unattached, remove_unattached
+    data = object_payload(request.get_json(silent=True) or {}, {'dryRun'})
+    candidates = expired_unattached(firestore.client())
+    deleted = []
+    skipped = []
+    if data.get('dryRun', True) is False:
+        from services.clinical_contract import ClinicalError
+        for filename in candidates:
+            try:
+                remove_unattached(firestore.client(), current_app.config['UPLOAD_FOLDER'], filename, request.user)
+                deleted.append(filename)
+            except ClinicalError:
+                skipped.append(filename)
+    return jsonify(status='success', candidates=candidates, deleted=deleted, skipped=skipped), 200
 
 @upload_bp.route('/<filename>', methods=['GET'])
 @requires_auth
@@ -82,29 +127,27 @@ def get_file(filename):
             return jsonify({"status": "error", "message": "File not found"}), 404
 
         # Staff can view medical documents
-        if role in ['Doctor', 'Secretary', 'Administrator', 'Healthcare Worker']:
+        if role in STAFF_ROLES:
             return send_from_directory(upload_folder, safe_filename)
 
         # For Patients, verify that the document belongs to them
-        from firebase_admin import firestore
         db = firestore.client()
         has_access = False
         target_url = f"/api/v1/upload/{safe_filename}"
 
-        # 1. Check orders / prescriptions
-        order_match = list(db.collection('orders').where('pdfUrl', '==', target_url).where('patientId', '==', uid).limit(1).stream())
-        if order_match:
+        owner_doc = db.collection('uploaded_files').document(safe_filename).get()
+        if owner_doc.exists and owner_doc.to_dict().get('ownerId') == uid and owner_doc.to_dict().get('ownerRole') == 'Patient':
             has_access = True
-
-        # 2. Check laboratory results
-        if not has_access:
-            lab_match = list(db.collection('laboratory').where('fileUrl', '==', target_url).where('patientId', '==', uid).limit(1).stream())
-            if lab_match:
-                has_access = True
-
-        # 3. Check document filename convention containing user id
-        if not has_access and safe_filename.startswith(uid):
-            has_access = True
+        # Historical generated files require a real record relationship.
+        for patient_id in patient_ids_for(user):
+            if has_access:
+                break
+            for collection, field in [('orders', 'pdfUrl'), ('orders', 'resultUrl'),
+                                      ('laboratory', 'fileUrl'), ('laboratories', 'fileUrl'), ('requests', 'fileUrl')]:
+                matches = db.collection(collection).where(field, '==', target_url).where('patientId', '==', patient_id).limit(1).stream()
+                if any(matches):
+                    has_access = True
+                    break
 
         if not has_access:
             return jsonify({"status": "error", "message": "Unauthorized access to this document"}), 403
@@ -112,7 +155,7 @@ def get_file(filename):
         return send_from_directory(upload_folder, safe_filename)
     except Exception as e:
         import traceback
-        traceback.print_exc()
+        logging.getLogger('operations').error('operation_failed')
         return jsonify({"status": "error", "message": "Failed to retrieve file", "error": str(e)}), 500
 
 @upload_bp.route('/extract-labs', methods=['POST'])
@@ -146,5 +189,5 @@ def extract_labs():
             "extracted": extraction_result
         }), 200
     except Exception as e:
-        print(f"Lab extraction error: {e}")
+        logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
         return jsonify({"status": "error", "message": str(e)}), 500

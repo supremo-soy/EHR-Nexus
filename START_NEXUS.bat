@@ -1,37 +1,83 @@
 @echo off
+setlocal
+cd /d "%~dp0"
+set "NEXUS_PYTHON=%~dp0backend-api\venv\Scripts\python.exe"
+if not exist "%NEXUS_PYTHON%" set "NEXUS_PYTHON=python"
+set "NEXUS_AI_PYTHON=%~dp0Ai-System\venv\Scripts\python.exe"
+if not exist "%NEXUS_AI_PYTHON%" set "NEXUS_AI_PYTHON=%NEXUS_PYTHON%"
+if /i "%~1"=="--web" goto web_service
+if /i "%~1"=="--api" goto api_service
+if /i "%~1"=="--ai" goto ai_service
+if /i "%~1"=="--worker" goto worker_service
+if /i "%~1"=="--ai-check" goto ai_check
+
 title EHR Nexus Master Launcher
 echo ===================================================
 echo             Starting EHR Nexus System
 echo ===================================================
-
-:: Ensure working directory is the script root
-cd /d "%~dp0"
-
-:: Check Node.js
 where node >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [ERROR] Node.js was not found! Please install Node.js to run the frontend.
-    pause
-    exit /b 1
-)
+if errorlevel 1 goto missing_node
+if not exist "frontend-web\node_modules" goto missing_web
+"%NEXUS_PYTHON%" --version
+if errorlevel 1 goto missing_python
+"%NEXUS_AI_PYTHON%" "%~dp0Ai-System\start_ai_service.py" --check
+if errorlevel 1 goto missing_ai
 
-:: 1. Start the React Frontend
-echo [1/3] Launching Frontend Web (http://localhost:5173)...
-start "EHR Nexus Frontend" cmd /k "cd /d ""%~dp0frontend-web"" && npm run dev"
-
-:: 2. Start the Flask Backend API
-echo [2/3] Launching Backend API (http://localhost:5000)...
-start "EHR Nexus Backend" cmd /k "cd /d ""%~dp0backend-api"" && if exist .\venv\Scripts\python.exe (.\venv\Scripts\python.exe app.py) else (python app.py)"
-
-:: 3. Start the Dedicated AI Microservice
-echo [3/3] Launching AI Microservice (http://localhost:5001)...
-start "EHR Nexus AI Service" cmd /k "cd /d ""%~dp0Ai-System"" && if exist ""%~dp0backend-api\venv\Scripts\python.exe"" (""%~dp0backend-api\venv\Scripts\python.exe"" start_ai_service.py) else (python start_ai_service.py)"
+echo [1/4] Launching Frontend Web...
+start "EHR Nexus Frontend" cmd /d /k call "%~f0" --web
+echo [2/4] Launching Backend API...
+start "EHR Nexus Backend" cmd /d /k call "%~f0" --api
+echo [3/4] Launching AI Service...
+start "EHR Nexus AI Service" cmd /d /k call "%~f0" --ai
+echo [4/4] Launching Durable Calculation Worker...
+start "EHR Nexus Worker" cmd /d /k call "%~f0" --worker
 
 echo.
-echo ===================================================
-echo   All 3 Services Initiated!
-echo   - Frontend:      http://localhost:5173
-echo   - Backend API:   http://localhost:5000
-echo   - AI Service:    http://localhost:5001 (Docs: /docs)
-echo ===================================================
+echo Services launched. Verify readiness before use:
+echo   Frontend: http://localhost:5173
+echo   API:      http://127.0.0.1:5000/api/v1/ready
+echo   AI:       http://127.0.0.1:5001/health
 timeout /t 5 >nul
+exit /b 0
+
+:web_service
+cd /d "%~dp0frontend-web"
+call npm.cmd run dev
+exit /b %errorlevel%
+
+:api_service
+cd /d "%~dp0backend-api"
+"%NEXUS_PYTHON%" app.py
+exit /b %errorlevel%
+
+:ai_service
+cd /d "%~dp0Ai-System"
+"%NEXUS_AI_PYTHON%" start_ai_service.py
+exit /b %errorlevel%
+
+:worker_service
+cd /d "%~dp0backend-api"
+"%NEXUS_PYTHON%" worker.py
+exit /b %errorlevel%
+
+:ai_check
+cd /d "%~dp0Ai-System"
+"%NEXUS_AI_PYTHON%" start_ai_service.py --check
+exit /b %errorlevel%
+
+:missing_node
+echo [ERROR] Node.js was not found. Install Node 24.15.
+pause
+exit /b 1
+:missing_python
+echo [ERROR] Python was not found. Set up the backend Python 3.12 environment.
+pause
+exit /b 1
+:missing_web
+echo [ERROR] Frontend dependencies are missing. Run npm ci in frontend-web.
+pause
+exit /b 1
+:missing_ai
+echo [ERROR] AI startup check failed. Configure its secret and install Ai-System/requirements.lock.txt in the selected Python environment.
+pause
+exit /b 1

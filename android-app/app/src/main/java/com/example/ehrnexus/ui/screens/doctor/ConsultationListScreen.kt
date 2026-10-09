@@ -39,7 +39,7 @@ import java.util.*
 @Composable
 fun ConsultationListScreen(
     onBack: () -> Unit,
-    onStartConsultation: (patientId: String, patientName: String) -> Unit
+    onStartConsultation: (patientId: String, patientName: String, appointmentId: String?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -279,7 +279,7 @@ fun ConsultationListScreen(
                     onFilterChange = { queueFilterMode = it },
                     onStartSession = { app ->
                         val pId = app.patientId ?: app.id ?: ""
-                        onStartConsultation(pId, app.displayPatientName)
+                        onStartConsultation(pId, app.displayPatientName, app.id)
                     },
                     onRefresh = { loadQueue() }
                 )
@@ -955,6 +955,9 @@ private fun EditSoapNotesDialog(
     val scope = rememberCoroutineScope()
     val api = remember { RetrofitClient.getInstance(context).getApiService() }
 
+    val signed = consultation.status == "Finalized"
+    var addendum by remember { mutableStateOf("") }
+    val addendumKey = remember { java.util.UUID.randomUUID().toString() }
     var subjective by remember { mutableStateOf(consultation.soap?.cleanSubjective() ?: "") }
     var objective by remember { mutableStateOf(consultation.soap?.cleanObjective() ?: "") }
     var assessment by remember { mutableStateOf(consultation.soap?.cleanAssessment() ?: "") }
@@ -981,7 +984,7 @@ private fun EditSoapNotesDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Edit Progress Notes",
+                        text = if (signed) "Append Signed Addendum" else "Edit Progress Notes",
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         color = TextDark
@@ -993,6 +996,10 @@ private fun EditSoapNotesDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                if (signed) {
+                    Text("Signed SOAP content is retained. Record a correction below.")
+                    OutlinedTextField(value = addendum, onValueChange = { addendum = it }, label = { Text("Addendum") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                } else {
                 OutlinedTextField(
                     value = subjective,
                     onValueChange = { subjective = it },
@@ -1037,6 +1044,7 @@ private fun EditSoapNotesDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -1069,10 +1077,11 @@ private fun EditSoapNotesDialog(
                                         "plan" to plan
                                     )
                                     val body = mapOf(
+                                        "expectedRevision" to consultation.revision,
                                         "soap" to soapPayload,
                                         "finalDiagnosis" to assessment
                                     )
-                                    val res = api.updateConsultation(id, body)
+                                    val res = if (signed) api.appendConsultationAddendum(id, mapOf("text" to addendum, "idempotencyKey" to addendumKey)) else api.updateConsultation(id, body)
                                     if (res.isSuccessful) {
                                         Toast.makeText(context, "Consultation updated successfully", Toast.LENGTH_SHORT).show()
                                         onSaveSuccess()
@@ -1093,7 +1102,7 @@ private fun EditSoapNotesDialog(
                         if (isSaving) {
                             CircularProgressIndicator(color = SurfaceWhite, modifier = Modifier.size(16.dp))
                         } else {
-                            Text("Save Notes")
+                            Text(if (signed) "Append Addendum" else "Save Notes")
                         }
                     }
                 }

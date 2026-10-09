@@ -171,9 +171,9 @@ fun EhrNexusApp() {
             composable("consultations") {
                 ConsultationListScreen(
                     onBack = { navController.popBackStack() },
-                    onStartConsultation = { patientId, patientName ->
+                    onStartConsultation = { patientId, patientName, appointmentId ->
                         val encodedName = URLEncoder.encode(patientName, StandardCharsets.UTF_8.toString())
-                        navController.navigate("consultation/$patientId/$encodedName")
+                        navController.navigate("consultation/$patientId/$encodedName?appointmentId=${appointmentId.orEmpty()}")
                     }
                 )
             }
@@ -216,10 +216,11 @@ fun EhrNexusApp() {
 
             // 7. Consultation Workspace Session
             composable(
-                route = "consultation/{patientId}/{patientName}",
+                route = "consultation/{patientId}/{patientName}?appointmentId={appointmentId}",
                 arguments = listOf(
                     navArgument("patientId") { type = NavType.StringType },
-                    navArgument("patientName") { type = NavType.StringType }
+                    navArgument("patientName") { type = NavType.StringType },
+                    navArgument("appointmentId") { type = NavType.StringType; nullable = true; defaultValue = null }
                 )
             ) { backStackEntry ->
                 val patientId = backStackEntry.arguments?.getString("patientId") ?: ""
@@ -227,6 +228,7 @@ fun EhrNexusApp() {
                 val patientName = URLDecoder.decode(rawName, StandardCharsets.UTF_8.toString())
 
                 ConsultationScreen(
+                    appointmentId = backStackEntry.arguments?.getString("appointmentId")?.takeIf { it.isNotBlank() },
                     patientId = patientId,
                     patientName = patientName,
                     onBack = { navController.popBackStack() },
