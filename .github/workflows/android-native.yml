@@ -106,7 +106,7 @@ jobs:
               counts['passed'] = bool(files) and counts['tests'] >= minimum and all(counts[key] == 0 for key in ('failures', 'errors', 'skipped'))
               return counts
           jvm = results('android-app/app/build/test-results/testDebugUnitTest', 142)
-          emulator = results('android-app/app/build/outputs/androidTest-results/connected', 42)
+          emulator = results('android-app/app/build/outputs/androidTest-results/connected', 43)
           apks = list(Path('android-app/app/build/outputs/apk').rglob('*.apk'))
           report = {
               'scope': 'Cloud debug build and synthetic JVM/API36 emulator tests; not signed-release, physical-device or clinical acceptance',

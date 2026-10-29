@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.ehrnexus.ui.components.*
 import com.example.ehrnexus.ui.theme.EhrNexusTheme
+import com.example.ehrnexus.ui.screens.login.LoginScreen
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +86,15 @@ class NativeChromeTest {
         rule.onNodeWithText("confirmed").performClick()
         assertEquals(listOf("confirmed"),changes)
         rule.onNodeWithText("confirmed").assertDoesNotExist()
+    }
+
+    @Test fun serverSheetShowsInvalidAddressBesideTheFieldWithoutSigningIn() {
+        rule.setContent {EhrNexusTheme {LoginScreen {error("Server configuration must not sign in")}}}
+        rule.onNodeWithText("Server Settings (Host IP)").performScrollTo().performClick()
+        rule.onNodeWithText("API address").performTextReplacement("http://external.example.test/api/v1/")
+        rule.onNodeWithText("Save Server URL").performClick()
+        rule.onNodeWithText("Use an HTTPS API URL ending in /api/v1/.").assertIsDisplayed()
+        rule.onNodeWithText("Connect to your clinic").assertIsDisplayed()
     }
 
 }

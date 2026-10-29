@@ -57,6 +57,7 @@ fun LoginScreen(
     // Server Configuration state
     var showServerConfig by remember { mutableStateOf(false) }
     var serverUrl by remember { mutableStateOf(sessionManager.getBaseUrl()) }
+    var serverError by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = Modifier
@@ -259,7 +260,7 @@ fun LoginScreen(
 
             // Server Settings Toggle (Useful for Emulator vs Real Phone testing)
             TextButton(
-                onClick = { showServerConfig = !showServerConfig },enabled = !isLoading
+                onClick = { serverError=null;showServerConfig = !showServerConfig },enabled = !isLoading
             ) {
                 Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -273,7 +274,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(16.dp))
                         Text("Backend API URL", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (BuildConfig.DEBUG) "Debug emulator: http://10.0.2.2:5000/api/v1/" else "Enter your clinic's HTTPS API URL.",
+                            "Use your clinic's HTTPS API address ending in /api/v1/.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -281,7 +282,10 @@ fun LoginScreen(
                         OutlinedTextField(
                             value = serverUrl,
                             enabled = !isLoading,
-                            onValueChange = { serverUrl = it },
+                            onValueChange = { serverUrl = it;serverError=null },
+                            label={Text("API address")},
+                            isError=serverError!=null,
+                            supportingText={serverError?.let {Text(it)}},
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,autoCorrect=false,capitalization=KeyboardCapitalization.None),
                             singleLine = true,
@@ -293,9 +297,10 @@ fun LoginScreen(
                             onClick = {
                                 try {
                                     sessionManager.setBaseUrl(serverUrl)
+                                    errorMessage=null;serverError=null;focusManager.clearFocus()
                                     showServerConfig = false
                                 } catch (e: IllegalArgumentException) {
-                                    errorMessage = "Enter a valid HTTPS server address, or the supported local development address."
+                                    serverError = "Use an HTTPS API URL ending in /api/v1/."
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
