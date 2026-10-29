@@ -1,6 +1,8 @@
 package com.example.ehrnexus
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
@@ -122,7 +124,7 @@ class NativeChromeTest {
 
     @Test fun patientCareHomeHeroAndTilesKeepExactNavigation() {
         var route=""
-        rule.setContent {EhrNexusTheme {Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        rule.setContent {EhrNexusTheme {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             CareWelcome("Synthetic Patient")
             CareVisitHero {route="patient_appointments"}
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -132,7 +134,7 @@ class NativeChromeTest {
         }}}
         rule.syntheticScreenshot("patient-care-home")
         rule.onNodeWithText("Appointments and payments").performClick();assertEquals("patient_appointments",route)
-        rule.onNodeWithText("Documents").performClick();assertEquals("patient_documents",route)
+        rule.onNodeWithText("Documents").performScrollTo().performClick();assertEquals("patient_documents",route)
     }
     @Test fun appointmentCardKeepsServerStatusAndExactOpenAction() {
         var opened=false
