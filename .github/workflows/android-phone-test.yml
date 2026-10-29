@@ -1,0 +1,72 @@
+name: Android phone-test APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-app/app/google-services.json'
+      - '.github/workflows/android-phone-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
+        with:
+          cache-read-only: false
+      - name: Validate real public Firebase client settings
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path('android-app/app/google-services.json').read_text())
+          assert config['project_info']['project_id'] == 'ehr-nexus-14c3b'
+          assert any(c['client_info']['android_client_info']['package_name'] == 'com.example.ehrnexus' for c in config['client'])
+          assert not any(key in config for key in ('private_key', 'client_email', 'refresh_token'))
+          print('Public Android client matches the web/backend Firebase project.')
+          PY
+          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Build installable phone debug APK and run JVM tests
+        working-directory: android-app
+        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+      - name: Verify APK and prepare download
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose android-app/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p phone-test
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk phone-test/EHR-Nexus-Phone-Test.apk
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in Path('android-app/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          tests = sum(int(s.get('tests', '0')) for s in suites)
+          assert tests >= 137 and all(int(s.get(k, '0')) == 0 for s in suites for k in ('failures', 'errors', 'skipped'))
+          apk = Path('phone-test/EHR-Nexus-Phone-Test.apk')
+          receipt = {'commit': os.environ['GITHUB_SHA'], 'firebaseProject': 'ehr-nexus-14c3b', 'package': 'com.example.ehrnexus', 'variant': 'debug-phone-test', 'jvmTestsPassed': tests, 'apkSha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'productionRelease': False}
+          Path('phone-test/build-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: EHR-Nexus-Phone-Test-${{ github.run_id }}
+          path: phone-test/
+          retention-days: 7
+          if-no-files-found: error

@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "1051774825412",
-    "project_id": "ehr-nexus",
-    "storage_bucket": "ehr-nexus.firebasestorage.app"
+    "project_number": "860697345271",
+    "project_id": "ehr-nexus-14c3b",
+    "storage_bucket": "ehr-nexus-14c3b.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1051774825412:android:7fa92b3dc4e8156a",
+        "mobilesdk_app_id": "1:860697345271:android:6fe1b27b9428a2e8c7e7f2",
         "android_client_info": {
           "package_name": "com.example.ehrnexus"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBNYSutOF5N7-Zg3lKI6jjkbbYkT1EKg8o"
+          "current_key": "AIzaSyCv7CmqdZ1wzsg4ZPi49129itySOuqcsG0"
         }
       ],
       "services": {
