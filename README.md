@@ -566,3 +566,6 @@ Latest Android patient UI: **1.2.1-care-preview** (code 5), with a blue/teal car
 
 
 Latest Android APK: **1.3.0-clinic-preview** (code 6), with matching Doctor and Patient native designs. File: `.cache/clinic-preview/EHR-Nexus-Clinic-Preview.apk`. Verified **142 JVM / 54 emulator tests passed**. [Current scope and evidence](MD%20FILES/ANDROID_NATIVE_UI.md); [phone setup](MD%20FILES/ANDROID_PHONE_TESTING.md).
+
+
+Current Android APK: **1.3.1-clean-labels** (code 7), `.cache/clean-labels/EHR-Nexus-Clean-Labels.apk`, with internal IDs hidden from visible Doctor/Patient records and name/MRN patient selection. Verified **146 JVM / 56 emulator tests passed**. See [phone setup](MD%20FILES/ANDROID_PHONE_TESTING.md).
