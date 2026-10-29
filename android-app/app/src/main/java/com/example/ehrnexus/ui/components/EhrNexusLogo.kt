@@ -18,11 +18,10 @@ import com.example.ehrnexus.R
 
 @Composable
 fun EhrNexusLogo(modifier: Modifier = Modifier.width(200.dp)) {
-    val logoSurface = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color.Transparent
     Image(
         painter = painterResource(R.drawable.ehr_nexus_logo),
         contentDescription = "EHR Nexus",
-        modifier = modifier.aspectRatio(2170f / 725f).clip(RoundedCornerShape(10.dp)).background(logoSurface),
+        modifier = modifier.aspectRatio(2170f / 725f),
         contentScale = ContentScale.Fit
     )
 }

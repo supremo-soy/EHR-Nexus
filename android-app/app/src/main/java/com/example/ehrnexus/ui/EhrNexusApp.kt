@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import com.example.ehrnexus.ui.components.NativeReadFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -182,9 +184,10 @@ fun EhrNexusApp() {
         }
     }
 
-    EhrNexusTheme(preferences=preferences) {
+    EhrNexusTheme(preferences=if(currentRoute==null || currentRoute=="login")preferences.copy(theme="light")else preferences) {
         val readFailed by ApiReadStatus.failed.collectAsState()
         val sessionAttention by ApplicationSessionAttention.required.collectAsState()
+        Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if(sessionAttention) {
             Text("Your application session needs a new sign-in. Keep this screen open to retain unsaved inputs. The failed action has not been repeated.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
@@ -198,7 +201,7 @@ fun EhrNexusApp() {
             if(route==currentRoute)return
             navController.navigate(route) {popUpTo(home){inclusive=false};launchSingleTop=true}
         }
-        if(readFailed) Text("Some records could not load. This screen may contain previous information. Refresh before acting.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
+
         CompositionLocalProvider(LocalNativeTab provides (browsing && NativeNavigation.tabs(role).any {it.route==currentRoute})) {
         NavHost(
             modifier=Modifier.weight(1f).then(if(browsing)Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))else Modifier),
@@ -377,6 +380,9 @@ fun EhrNexusApp() {
         }
         }
         if(browsing)NativeBottomBar(role,currentRoute,unread,onNavigate={primaryNavigate(it)})
+        }
+        NativeReadFeedback(readFailed,currentRoute!=null && currentRoute!="login" && sessionManager.isLoggedIn(),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(12.dp))
         }
         if(reauthenticate)ReauthenticationDialog(onDismiss={reauthenticate=false},onLogout={reauthenticate=false;handleLogout()})
     }

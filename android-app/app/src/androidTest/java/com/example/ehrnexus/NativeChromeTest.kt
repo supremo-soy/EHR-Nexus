@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,6 +97,26 @@ class NativeChromeTest {
         rule.onNodeWithText("Save Server URL").performScrollTo().performClick()
         rule.onNodeWithText("Use an HTTPS API URL ending in /api/v1/.").assertIsDisplayed()
         rule.onNodeWithText("Connect to your clinic").assertIsDisplayed()
+    }
+
+    @Test fun loginStaysLightInsideADarkParentAndHasNoWhiteLogoBacking() {
+        rule.setContent {EhrNexusTheme(darkTheme=true){LoginScreen {error("No sign-in expected")}}}
+        rule.onNodeWithText("Welcome back").assertIsDisplayed()
+        val pixels=rule.onRoot().captureToImage().toPixelMap()
+        assertTrue(pixels[8,8].luminance()>0.8f)
+        rule.syntheticScreenshot("login-light-on-dark-device")
+    }
+    @Test fun failedReadHasBriefDismissibleBottomFeedbackWithoutPersistentRedBanner() {
+        rule.setContent {EhrNexusTheme {NativeReadFeedback(true,true)}}
+        rule.waitUntil(5000){rule.onAllNodesWithText("Dismiss").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithText("Some records could not refresh. Check this screen and retry.").assertIsDisplayed()
+        rule.onNodeWithText("Dismiss").performClick()
+        rule.onNodeWithText("Some records could not refresh. Check this screen and retry.").assertDoesNotExist()
+    }
+    @Test fun loginDoesNotInheritPreviousReadFailureFeedback() {
+        rule.setContent {EhrNexusTheme {Column {LoginScreen {};NativeReadFeedback(true,false)}}}
+        rule.onNodeWithText("Some records could not refresh. Check this screen and retry.").assertDoesNotExist()
+        rule.onNodeWithText("Welcome back").assertIsDisplayed()
     }
 
 }

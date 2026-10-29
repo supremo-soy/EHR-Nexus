@@ -41,6 +41,14 @@ import com.example.ehrnexus.data.model.AccountInput
 fun LoginScreen(
     onLoginSuccess: (role: String) -> Unit
 ) {
+    // Sign-in is deliberately light, independent of device or the last account's theme.
+    // Account appearance is applied again after sign-in by the app shell.
+    EhrNexusTheme(darkTheme=false) { LoginContent(onLoginSuccess) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LoginContent(onLoginSuccess:(String)->Unit) {
     val context = LocalContext.current
     val focusManager=LocalFocusManager.current
     val sessionManager = remember { SessionManager(context) }
@@ -100,8 +108,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 4.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shadowElevation = 0.dp
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
