@@ -31,7 +31,7 @@ fun nativeIcon(key:String):ImageVector=when(key) {
 
 @Composable fun NativeBottomBar(role:String,currentRoute:String?,unread:Int?,onNavigate:(String)->Unit) {
     val selected=NativeNavigation.selected(role,currentRoute)?:return
-    NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=3.dp) {
+    NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp) {
         NativeNavigation.tabs(role).forEach {tab->NavigationBarItem(
             selected=selected==tab.route,onClick={if(currentRoute!=tab.route)onNavigate(tab.route)},
             icon={if(tab.route=="more" && unread!=null && unread>0)BadgedBox(badge={Badge()}){Icon(nativeIcon(tab.icon),null)} else Icon(nativeIcon(tab.icon),null)},
@@ -43,7 +43,7 @@ fun nativeIcon(key:String):ImageVector=when(key) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun NativeAppBar(title:String,onBack:(()->Unit)?=null,onRefresh:(()->Unit)?=null,
     actions:@Composable RowScope.()->Unit={}) {
-    TopAppBar(title={Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics {heading()})},
+    TopAppBar(title={Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,modifier=Modifier.semantics {heading()})},
         navigationIcon={if(onBack!=null && !LocalNativeTab.current)IconButton(onClick=onBack,modifier=Modifier.size(48.dp)){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}},
         actions={if(onRefresh!=null)IconButton(onClick=onRefresh,modifier=Modifier.size(48.dp)){Icon(Icons.Default.Refresh,"Refresh")};actions()},
         colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))

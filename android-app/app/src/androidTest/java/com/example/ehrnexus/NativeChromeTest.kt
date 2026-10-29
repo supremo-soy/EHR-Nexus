@@ -2,6 +2,7 @@ package com.example.ehrnexus
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import com.example.ehrnexus.ui.screens.doctor.WorkflowField
 import com.example.ehrnexus.ui.screens.doctor.DoctorChoices
@@ -117,6 +118,45 @@ class NativeChromeTest {
         rule.setContent {EhrNexusTheme {Column {LoginScreen {};NativeReadFeedback(true,false)}}}
         rule.onNodeWithText("Some records could not refresh. Check this screen and retry.").assertDoesNotExist()
         rule.onNodeWithText("Welcome back").assertIsDisplayed()
+    }
+
+    @Test fun patientCareHomeHeroAndTilesKeepExactNavigation() {
+        var route=""
+        rule.setContent {EhrNexusTheme {Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            CareWelcome("Synthetic Patient")
+            CareVisitHero {route="patient_appointments"}
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                CareRecordTile("Orders","6 records",androidx.compose.material.icons.Icons.Default.Assignment,0,{route="patient_orders"},Modifier.weight(1f))
+                CareRecordTile("Documents","1 record",androidx.compose.material.icons.Icons.Default.Description,1,{route="patient_documents"},Modifier.weight(1f))
+            }
+        }}}
+        rule.syntheticScreenshot("patient-care-home")
+        rule.onNodeWithText("Appointments and payments").performClick();assertEquals("patient_appointments",route)
+        rule.onNodeWithText("Documents").performClick();assertEquals("patient_documents",route)
+    }
+    @Test fun appointmentCardKeepsServerStatusAndExactOpenAction() {
+        var opened=false
+        rule.setContent {EhrNexusTheme {Column(Modifier.fillMaxSize().padding(20.dp)) {
+            CarePageIntro("Your next chapter","Care starts with a visit","Plan ahead. Stay close to your care team.",androidx.compose.material.icons.Icons.Default.CalendarToday)
+            CareAppointmentCard("Synthetic Doctor","2030-01-07","10:30 AM","cancelled","Not required / legacy",null){opened=true}
+        }}}
+        rule.onNodeWithText("Booking: cancelled").assertIsDisplayed()
+        rule.onNodeWithText("Payment: Not required / legacy").assertIsDisplayed()
+        rule.syntheticScreenshot("patient-care-appointment")
+        rule.onNodeWithText("Review appointment / payment").assertHeightIsAtLeast(48.dp).performClick();assertTrue(opened)
+    }
+    @Test fun careEmptyStateSupportsDarkLargeTextWithoutInventedRecords() {
+        rule.setContent {EhrNexusTheme(darkTheme=true) {val d=LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density,1.3f)) {
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    CarePageIntro("Your care library","Your medicines","Saved instructions, all in one place.",androidx.compose.material.icons.Icons.Default.Medication)
+                    CareEmptyState("No medicines to show yet","No matching records on the loaded pages.",androidx.compose.material.icons.Icons.Default.Medication)
+                }
+            }
+        }}
+        rule.onNodeWithText("No medicines to show yet").assertIsDisplayed()
+        rule.onNodeWithText("No matching records on the loaded pages.").assertIsDisplayed()
+        rule.syntheticScreenshot("patient-care-dark-empty")
     }
 
 }

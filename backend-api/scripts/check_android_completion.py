@@ -140,7 +140,7 @@ def main():
             text = (output/'instrumentation.log').read_text(encoding='utf-8', errors='replace')
             count = re.search(r'OK \((\d+) tests?\)', text)
             record['stages']['instrumentation'] = {'tests': int(count.group(1)) if count else 0,
-                'passed': code == 0 and count is not None and int(count.group(1)) >= 46,
+                'passed': code == 0 and count is not None and int(count.group(1)) >= 50,
                 'device': 'owned-headless-API36-demo-emulator', 'physicalDevice': False}
             record['artifactSha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (apk, tests)}
     except Exception as error:

@@ -1,6 +1,8 @@
 package com.example.ehrnexus.ui.screens.patient
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import com.example.ehrnexus.ui.components.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,11 +59,22 @@ import com.google.gson.*
     val page by model.pager.pages.collectAsState();var request by remember {mutableStateOf(false)};var selected by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(model){model.start()};PatientResume(model,{model.refresh()},{model.pause()})
     Scaffold(topBar={NativeAppBar("Appointments",onBack=onBack)}){padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Text("Request a consultation, review clinic approval, and pay through hosted sandbox checkout. No real charges are enabled.");Button(onClick={request=true}){Text("Request a visit / recover request")};TextButton(onClick={model.refresh()},enabled=!page.busy){Text("Refresh")};WorkflowStatus(page.busy,page.error);Text("${page.loadedCount} appointments loaded${if(page.hasMore)"; more available" else ""}");if(page.started && page.items.isEmpty() && !page.hasMore)Text("No appointments returned for your account.")}
-            items(page.items,key={requireNotNull(it.id)}) {row->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(row.doctorName?:"Clinic doctor",style=MaterialTheme.typography.titleMedium);Text("${row.displayDate} ${row.time.orEmpty()} · Asia/Manila");Text("Booking: ${row.status?:"Unavailable"} · Payment: ${row.paymentStatus?:"Not required / legacy"}");row.paymentDueAt?.let {Text("Pay by: $it")};Button(onClick={selected=row.id}){Text("Review appointment / payment")}
-            }}}
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Your next chapter", "Care starts with a visit", "Plan ahead. Stay close to your care team.", Icons.Default.CalendarToday)}
+            item {Button(onClick={request=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text("Request a visit / recover request")}}
+            item {CareNote("Request a consultation, review clinic approval, and pay through hosted sandbox checkout. No real charges are enabled.")}
+            item {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Your appointments",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+                    TextButton(onClick={model.refresh()},enabled=!page.busy){Text("Refresh")}
+                }
+                WorkflowStatus(page.busy,page.error)
+                Text("${page.loadedCount} appointments loaded${if(page.hasMore)"; more available" else ""}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if(page.started && page.error==null && page.items.isEmpty() && !page.hasMore)item {CareEmptyState("Let's plan your first visit", "No appointments returned for your account.",Icons.Default.EventAvailable)}
+            items(page.items,key={requireNotNull(it.id)}) {row->
+                CareAppointmentCard(row.doctorName?:"Clinic doctor",row.displayDate,row.time.orEmpty(),row.status?:"Unavailable",row.paymentStatus?:"Not required / legacy",row.paymentDueAt){selected=row.id}
+            }
             if(page.hasMore || page.error!=null)item {OutlinedButton(onClick={model.more()},enabled=!page.busy){Text(if(page.error!=null)"Retry page" else "Load more")}}
         }
     }

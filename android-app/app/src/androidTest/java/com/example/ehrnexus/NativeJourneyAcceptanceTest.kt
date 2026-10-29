@@ -85,6 +85,20 @@ class NativeJourneyAcceptanceTest {
         val body=JsonParser.parseString(posts.single().body).asJsonObject;assertFalse(body.has("password"));assertEquals("General Clinic",body.text("clinic"));assertTrue(body.text("idempotencyKey")!!.length>=16)
     }
 
+    @Test fun patientDocumentPreviewKeepsReviewAndVerificationDistinctAndExpandable() {
+        session("Patient")
+        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/laboratory")200 to """{"items":[{"id":"synthetic-document","test":"Synthetic lab report","status":"verified","documentReviewState":"reviewed","observationVerificationState":"unverified","processingState":"complete"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){com.example.ehrnexus.ui.theme.EhrNexusTheme {PatientCareScreen("Documents",{})}}}
+        awaitText("Synthetic lab report")
+        rule.onNodeWithText("Clinic review: reviewed").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Observation verification: unverified").performScrollTo().assertIsDisplayed()
+        rule.syntheticScreenshot("patient-care-documents")
+        rule.onNodeWithText("Read record details").performScrollTo().performClick()
+        rule.onNodeWithText("Processing State").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Hide details").performScrollTo().performClick()
+        assertEquals(0,server.requests.count {it.method!="GET"})
+    }
+
     @Test fun patientUnknownRecordRequestIsRetainedAndStatusCheckNeverReposts() {
         session("Patient")
         server.respond={method,path,_->when {method=="GET" && path=="/api/v1/requests/"->200 to """{"items":[],"hasMore":false,"nextCursor":null}""";method=="GET"->404 to "{}";else->503 to "{}"}}
