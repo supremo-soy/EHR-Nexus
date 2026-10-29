@@ -563,3 +563,6 @@ Latest Android phone preview: **1.1.1-ui-fix** (code 3), with a light login, tra
 
 
 Latest Android patient UI: **1.2.1-care-preview** (code 5), with a blue/teal care home, record tiles, appointment cards, grouped search and compact document previews. Real-Firebase APK: `.cache/care-preview/EHR-Nexus-Care-Preview.apk`. Verified **142 JVM / 50 emulator tests passed**. [Scope and evidence](MD%20FILES/ANDROID_NATIVE_UI.md); [phone setup](MD%20FILES/ANDROID_PHONE_TESTING.md).
+
+
+Latest Android APK: **1.3.0-clinic-preview** (code 6), with matching Doctor and Patient native designs. File: `.cache/clinic-preview/EHR-Nexus-Clinic-Preview.apk`. Verified **142 JVM / 54 emulator tests passed**. [Current scope and evidence](MD%20FILES/ANDROID_NATIVE_UI.md); [phone setup](MD%20FILES/ANDROID_PHONE_TESTING.md).
