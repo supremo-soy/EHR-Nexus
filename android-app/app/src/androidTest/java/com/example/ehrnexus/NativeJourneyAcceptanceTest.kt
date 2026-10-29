@@ -54,6 +54,12 @@ class NativeJourneyAcceptanceTest {
         catch(failure:Throwable){println(rule.onRoot().printToString());runCatching {rule.syntheticScreenshot("journey-timeout")};throw failure}
     }
     private fun awaitEnabled(text:String){rule.waitUntil(10000){runCatching {rule.onNodeWithText(text).assertIsEnabled();true}.getOrDefault(false)}}
+    private fun revealListText(text:String) {
+        rule.waitUntil(20000){runCatching {
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text,substring=true))
+            rule.onNodeWithText(text,substring=true).assertIsDisplayed();true
+        }.getOrDefault(false)}
+    }
     private fun field(label:String,value:String){
         val node=rule.onNodeWithText(label)
         if(runCatching {node.assertIsDisplayed()}.isFailure)node.performScrollTo()
@@ -64,7 +70,7 @@ class NativeJourneyAcceptanceTest {
         session("Doctor")
         server.respond={_,path,_->when(path){"/api/v1/doctors/secretaries"->200 to """{"status":"success","data":[]}""";"/api/v1/doctors/secretary-invitations"->200 to """{"status":"success","data":[],"clinics":["General Clinic"],"emailConfigured":false}""";else->503 to "{}"}}
         staff();awaitText("Email is not configured on the server")
-        rule.onNodeWithText("Review invitation").performScrollTo().assertIsNotEnabled()
+        revealListText("Review invitation");rule.onNodeWithText("Review invitation").assertIsNotEnabled()
         assertTrue(server.requests.none {it.method=="POST"})
     }
 
@@ -77,10 +83,10 @@ class NativeJourneyAcceptanceTest {
                 201 to """{"status":"success","data":{"id":"$id","state":"pending","revision":2,"deliveryState":"unconfirmed","name":"Sample Secretary","email":"staff@example.test","clinic":"General Clinic","expiresAt":"2099-01-01T00:00:00Z","canResend":true,"canRevoke":true}}"""}
             else->503 to "{}"
         }}
-        staff();rule.waitUntil(10000){rule.onAllNodesWithText("First name").fetchSemanticsNodes().isNotEmpty()};awaitEnabled("First name")
+        staff();revealListText("First name");awaitEnabled("First name")
         field("First name","Sample");field("Last name","Secretary");field("Invitation email","staff@example.test")
         rule.onNodeWithText("Review invitation").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
-        awaitText("Server invitation state: pending; email: unconfirmed")
+        revealListText("Server invitation state: pending; email: unconfirmed")
         val posts=server.requests.filter {it.method=="POST"};assertEquals(1,posts.size)
         val body=JsonParser.parseString(posts.single().body).asJsonObject;assertFalse(body.has("password"));assertEquals("General Clinic",body.text("clinic"));assertTrue(body.text("idempotencyKey")!!.length>=16)
     }
@@ -137,7 +143,7 @@ class NativeJourneyAcceptanceTest {
             else->503 to "{}"
         }}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {DocumentApprovalsScreen({})}}}
-        awaitText("Review prepared document");rule.onNodeWithText("Review prepared document").performClick();awaitText("Reason for returning or declining")
+        revealListText("Review prepared document");rule.onNodeWithText("Review prepared document").performClick();awaitText("Reason for returning or declining")
         field("Reason for returning or declining","Synthetic correction needed");rule.onNodeWithText("Return for corrections").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
         awaitText("Retained action: return")
         val original=SessionManager(context).readDoctorOperation("document-approval/synthetic-review")!!
