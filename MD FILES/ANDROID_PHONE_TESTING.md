@@ -37,3 +37,12 @@ The backend and web configuration project identifiers were also checked to match
 ## Native-preview delivery
 
 The latest phone build is [40822722955](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40822722955), based on `deba3ccf76d281d646beef82380922211048d213`, with all 142 JVM tests passed and signature verification completed. The matching isolated native suite [40822722949](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40822722949) passed all 43 instrumentation cases. The physical phone still needs a running backend/ngrok and Server Settings with the reachable HTTPS `/api/v1/` URL. No physical phone sign-in or clinical synchronization was claimed by these synthetic tests.
+
+
+## Android login and read-feedback fix - 29 October 2026
+
+Latest phone APK: `.cache/native-preview/EHR-Nexus-Native-Preview.apk`, version **1.1.1-ui-fix** (code 3), Android 8.0+, real Firebase project `ehr-nexus-14c3b`. Sign-in is consistently light regardless of device/previous account theme; signed-in appearance preferences still apply. Removed the logo white backing and explicit login-card outline/shadow. Removed the persistent global red read-failure banner; authenticated screens instead receive brief dismissible bottom feedback, while screen-specific errors/retry and session authorization remain intact. Login does not inherit record-read feedback.
+
+Candidate `b50e29e75dc3bfe57acaadd555036f96c307e736`: **142 JVM / 46 API 36 emulator tests passed**, zero failures/errors/skips. [Native validation](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40827677913), native artifact `12877322844`; [real-Firebase APK build](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40827677894), phone artifact `12877945051`. XML totals, APK hashes, source binding, phone signature/version/minimum SDK independently checked. The exported `login-light-on-dark-device.png` was visually inspected: light background, transparent logo, no outlined card or red top banner. This supersedes the previous version-2 delivery above; physical-device and production-release acceptance remain separate.
+
+APK SHA-256: `4acb626261bbd8bd47cc006df825d4bea6403333c2a8c9799524fcd9e5124492`. Backend/ngrok must remain running; configure the reachable HTTPS `/api/v1/` address in Server Settings. Save unsaved work before uninstalling an older preview if Android reports a signing conflict; re-enter the API address after a fresh installation. No web UI, backend permissions, real records, emails or payments changed.
