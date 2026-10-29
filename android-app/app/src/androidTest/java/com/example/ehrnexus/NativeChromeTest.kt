@@ -42,6 +42,7 @@ class NativeChromeTest {
         }}
         rule.onNodeWithText("Visits").assertIsDisplayed().performClick();assertEquals("patient_appointments",route)
         rule.onNodeWithText("Records").assertIsDisplayed()
+        rule.onNodeWithText("Meds").assertIsDisplayed()
         rule.onNodeWithText("Patients").assertDoesNotExist()
         rule.syntheticScreenshot("patient-tabs-dark-large")
     }

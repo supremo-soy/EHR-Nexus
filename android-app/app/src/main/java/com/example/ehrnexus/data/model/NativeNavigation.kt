@@ -8,7 +8,7 @@ object NativeNavigation {
         "Doctor"->listOf(NativeDestination("doctor_dashboard","Home","home"),NativeDestination("patient_list","Patients","people"),
             NativeDestination("scheduling","Schedule","calendar"),NativeDestination("orders","Orders","orders"),NativeDestination("more","More","more"))
         "Patient"->listOf(NativeDestination("patient_dashboard","Home","home"),NativeDestination("patient_appointments","Visits","calendar"),
-            NativeDestination("patient_medications","Medicines","medicines"),NativeDestination("patient_documents","Records","records"),NativeDestination("more","More","more"))
+            NativeDestination("patient_medications","Meds","medicines"),NativeDestination("patient_documents","Records","records"),NativeDestination("more","More","more"))
         else->emptyList()
     }
     fun home(role:String)=tabs(role).firstOrNull()?.route
