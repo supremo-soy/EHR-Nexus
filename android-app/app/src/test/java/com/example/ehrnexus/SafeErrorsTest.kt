@@ -17,8 +17,9 @@ class SafeErrorsTest {
         assertTrue(error.message!!.contains("a".repeat(32)))
         assertTrue(SafeApiException(503).message!!.contains("may already have completed"))
     }
-    @Test fun recentSignInRequiresSeparateSecureWebConfirmation() {
-        assertTrue(SafeApiException(428).message!!.contains("web portal"))
+    @Test fun recentSignInRequiresNativeConfirmationAndRoleScopedPortalLinks() {
+        assertTrue(SafeApiException(428).message!!.contains("sign-in in this app"))
+        assertFalse(SafeApiException(428).message!!.contains("web portal"))
         assertEquals("https://clinic.test/dashboard/staff",PortalLinks.url("https://clinic.test",WebFeature.STAFF_ADMIN,"Doctor",false))
         assertNull(PortalLinks.url("https://clinic.test",WebFeature.STAFF_ADMIN,"Patient",false))
         assertNull(PortalLinks.url("http://clinic.test",WebFeature.STAFF_ADMIN,"Doctor",false))

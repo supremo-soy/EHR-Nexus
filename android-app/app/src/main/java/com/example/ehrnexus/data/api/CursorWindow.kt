@@ -36,7 +36,10 @@ class CursorWindowPager<T>(scope:NativeReadScope,private val id:(T)->String?,pri
             cursor=target
             mutable.value=CursorWindow(page.items,false,true,page.hasMore,page.nextCursor,back.isNotEmpty(),when(move){1->before.number+1;-1->before.number-1;2->before.number;else->1})
         }catch(_:TimeoutCancellationException){if(token==epoch)mutable.value=before.copy(busy=false,error="This page timed out. Retry this page or refresh; no order was submitted.")}
-        catch(e:CancellationException){if(token==epoch)mutable.value=before.copy(busy=false);throw e}
+        catch(e:CancellationException){
+            if(token==epoch){mutable.value=before.copy(busy=false);throw e}
+            // Reset/clear already invalidated this read; do not cancel its caller or the new scope.
+        }
         catch(e:Exception){if(token==epoch)mutable.value=before.copy(busy=false,error=safeFailureMessage(e,"This page is unavailable. Previously shown records may be stale. Retry this page or refresh."))}
         finally {if(token==epoch)request=null}
     }
