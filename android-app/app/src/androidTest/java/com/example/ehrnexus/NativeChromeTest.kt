@@ -124,7 +124,7 @@ class NativeChromeTest {
 
     @Test fun patientCareHomeHeroAndTilesKeepExactNavigation() {
         var route=""
-        rule.setContent {EhrNexusTheme {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        rule.setContent {CarePreview {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             CareWelcome("Synthetic Patient")
             CareVisitHero {route="patient_appointments"}
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -138,7 +138,7 @@ class NativeChromeTest {
     }
     @Test fun appointmentCardKeepsServerStatusAndExactOpenAction() {
         var opened=false
-        rule.setContent {EhrNexusTheme {Column(Modifier.fillMaxSize().padding(20.dp)) {
+        rule.setContent {CarePreview {Column(Modifier.fillMaxSize().padding(20.dp)) {
             CarePageIntro("Your next chapter","Care starts with a visit","Plan ahead. Stay close to your care team.",androidx.compose.material.icons.Icons.Default.CalendarToday)
             CareAppointmentCard("Synthetic Doctor","2030-01-07","10:30 AM","cancelled","Not required / legacy",null){opened=true}
         }}}
@@ -148,7 +148,7 @@ class NativeChromeTest {
         rule.onNodeWithText("Review appointment / payment").assertHeightIsAtLeast(48.dp).performClick();assertTrue(opened)
     }
     @Test fun careEmptyStateSupportsDarkLargeTextWithoutInventedRecords() {
-        rule.setContent {EhrNexusTheme(darkTheme=true) {val d=LocalDensity.current
+        rule.setContent {CarePreview(dark=true) {val d=LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density,1.3f)) {
                 Column(Modifier.fillMaxSize().padding(20.dp)) {
                     CarePageIntro("Your care library","Your medicines","Saved instructions, all in one place.",androidx.compose.material.icons.Icons.Default.Medication)
@@ -161,4 +161,11 @@ class NativeChromeTest {
         rule.syntheticScreenshot("patient-care-dark-empty")
     }
 
+}
+
+
+@Composable private fun CarePreview(dark:Boolean=false,content:@Composable ()->Unit) {
+    EhrNexusTheme(darkTheme=dark) {
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {content()}
+    }
 }

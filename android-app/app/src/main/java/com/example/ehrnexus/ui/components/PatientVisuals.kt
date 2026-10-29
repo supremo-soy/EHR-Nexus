@@ -117,7 +117,7 @@ private val Lagoon=Color(0xFF087F87)
                 CareIcon(Icons.Default.CalendarToday)
                 Column(Modifier.weight(1f)) {Text(doctor,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Consultation",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
-            Text("$date ? $time",style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
+            Text("$date at $time",style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
             Text("Asia/Manila",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             CareStatus("Booking: $status")
             Text("Payment: $payment",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
