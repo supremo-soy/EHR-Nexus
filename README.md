@@ -552,3 +552,8 @@ For PCs with limited memory, use the dedicated GitHub workflow described in [And
 
 
 For an installable debug APK using the **real shared Firebase project**, see [Android phone testing](MD%20FILES/ANDROID_PHONE_TESTING.md). The separate **Android phone-test APK** cloud workflow retains the real public client settings. The automated emulator workflow continues to replace them with synthetic settings; use the phone artifact for real-account integration testing. The backend/ngrok must be running and the app's Server Settings must point to its HTTPS `/api/v1/` URL.
+
+
+### Native Android preview
+
+The latest phone UI is `1.1.0-native-preview`: native bottom tabs, mobile home screens, app bars, calendar/selection sheets and keyboard-safe forms. [Scope and test evidence](MD%20FILES/ANDROID_NATIVE_UI.md); [phone setup](MD%20FILES/ANDROID_PHONE_TESTING.md). Its cloud build passed all **142 JVM / 43 API 36 emulator tests**, with no failures or skips. The real-Firebase test APK is `.cache/native-preview/EHR-Nexus-Native-Preview.apk`. Backend/ngrok and the app's HTTPS `/api/v1/` server setting are still required. These are debug/synthetic checks, not signed-production or clinician acceptance.
