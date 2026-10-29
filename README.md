@@ -544,3 +544,8 @@ Verification: 53 focused synthetic backend tests passed, including all 10,501 ow
 Android builds, native/JVM execution and emulator/device acceptance remain pending by the owner's instruction. Earlier Phase 10 source/artifact bindings are historical after this repair and need fresh evidence before release; this fix does not produce a signed APK or establish deployment readiness. The current feature matrix and release handover replace the earlier unresolved-scale note with the repaired source behavior and its pending native acceptance.
 
 Doctor Orders repair final verification: **857 backend tests, 43 focused web tests and static source/API checks passed**. Evidence: `.cache/doctor-orders-window-source/report.json`, `.cache/doctor-orders-window-full-backend/backend-results.json`, `.cache/doctor-orders-window-web-final.json`. Native build/JVM execution and all 36 instrumentation cases remain unexecuted; 137 JVM annotations are also inventories, not passes. No live index migration or signed artifact was produced.
+
+
+### Android cloud build and emulator tests
+
+For PCs with limited memory, use the dedicated GitHub workflow described in [Android cloud testing](MD%20FILES/ANDROID_CLOUD_TESTING.md). [Run 40802530505](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40802530505) built both debug APKs and passed all **137 JVM / 36 API 36 emulator tests**, with no failures or skips. These synthetic debug checks supersede earlier native-test deferrals; physical-device, provider/clinician and signed-release acceptance remain separate. Test APKs use synthetic Firebase configuration and are not deployment builds.
