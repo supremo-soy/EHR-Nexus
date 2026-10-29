@@ -88,7 +88,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -camera-back none
           disable-animations: true
-          script: cd android-app && bash -c 'bash ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process; result=$?; mkdir -p ../.cache/native-ui; adb -s emulator-${EMULATOR_PORT:-5554} pull /sdcard/Download/ehr-native-ui/. ../.cache/native-ui/ || true; exit "$result"'
+          script: cd android-app && bash -c 'bash ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process; result=$?; mkdir -p ../native-ui; adb -s emulator-${EMULATOR_PORT:-5554} pull /sdcard/Download/ehr-native-ui/. ../native-ui/ || true; exit "$result"'
       - name: Verify test results and record actual counts
         if: always()
         env:
@@ -129,7 +129,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
           path: |
-            .cache/native-ui/
+            native-ui/
             android-native-results.json
             android-app/app/build/outputs/apk/debug/*.apk
             android-app/app/build/outputs/apk/androidTest/debug/*.apk

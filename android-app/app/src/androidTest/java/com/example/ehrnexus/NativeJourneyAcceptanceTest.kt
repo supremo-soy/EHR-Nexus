@@ -49,7 +49,10 @@ class NativeJourneyAcceptanceTest {
         SessionManager(context).apply {setBaseUrl("http://127.0.0.1:${server.port}/api/v1/");saveAuthSession("synthetic-native-token","synthetic-refresh-token");saveUser("synthetic-owner","owner@example.test",role,"Synthetic Owner");activateServerSession(snapshot().generation)}
     }
     private fun staff() {rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {StaffManagementScreen(onNavigate={},onLogout={})}}}}
-    private fun awaitText(text:String){rule.waitUntil(10000){rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isNotEmpty()}}
+    private fun awaitText(text:String){
+        try {rule.waitUntil(20000){rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isNotEmpty()}}
+        catch(failure:Throwable){println(rule.onRoot().printToString());runCatching {rule.syntheticScreenshot("journey-timeout")};throw failure}
+    }
     private fun awaitEnabled(text:String){rule.waitUntil(10000){runCatching {rule.onNodeWithText(text).assertIsEnabled();true}.getOrDefault(false)}}
     private fun field(label:String,value:String){
         val node=rule.onNodeWithText(label)
@@ -86,8 +89,12 @@ class NativeJourneyAcceptanceTest {
         session("Patient")
         server.respond={method,path,_->when {method=="GET" && path=="/api/v1/requests/"->200 to """{"items":[],"hasMore":false,"nextCursor":null}""";method=="GET"->404 to "{}";else->503 to "{}"}}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {PatientCareScreen("Requests",{})}}}
+        // The initial asynchronous list read changes header height; wait for the
+        // known empty result before tapping rather than hitting a moving layout.
+        awaitText("No matching records on the loaded pages.")
+        awaitEnabled("Request a clinic document")
         rule.onNodeWithText("Request a clinic document").performScrollTo().performClick();awaitText("Reason for request")
-        field("Reason for request","Synthetic native request")
+        awaitEnabled("Reason for request");field("Reason for request","Synthetic native request")
         rule.onNodeWithText("Send document request").performScrollTo().performClick();awaitText("An exact request is retained and locked.")
         val original=SessionManager(context).readPatientOperation("record-request")!!
         awaitEnabled("Check saved request");rule.onNodeWithText("Check saved request").performScrollTo().performClick();awaitText("No saved request is confirmed")
