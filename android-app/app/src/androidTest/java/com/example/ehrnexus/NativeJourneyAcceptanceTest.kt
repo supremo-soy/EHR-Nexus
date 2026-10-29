@@ -55,10 +55,14 @@ class NativeJourneyAcceptanceTest {
     }
     private fun awaitEnabled(text:String){rule.waitUntil(10000){runCatching {rule.onNodeWithText(text).assertIsEnabled();true}.getOrDefault(false)}}
     private fun revealListText(text:String) {
-        rule.waitUntil(20000){runCatching {
-            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text,substring=true))
-            rule.onNodeWithText(text,substring=true).assertIsDisplayed();true
-        }.getOrDefault(false)}
+        try {rule.waitUntil(20000){runCatching {
+            // A tall card can already be composed while its child is offscreen.
+            // Bring that exact child into view, rather than aligning the whole card.
+            if(rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isEmpty())
+                rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text,substring=true))
+            rule.onNodeWithText(text,substring=true).performScrollTo().assertIsDisplayed();true
+        }.getOrDefault(false)}}
+        catch(failure:Throwable){println(rule.onRoot().printToString());runCatching {rule.syntheticScreenshot("clinic-scroll-timeout")};throw failure}
     }
     private fun field(label:String,value:String){
         val node=rule.onNodeWithText(label)
@@ -93,7 +97,7 @@ class NativeJourneyAcceptanceTest {
 
     @Test fun styledDoctorDirectoryOpensExactPatientWithoutWritingRecords() {
         session("Doctor");var opened=""
-        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/patients/")200 to """{"items":[{"id":"synthetic-ui-patient","name":"Synthetic Directory Patient","status":"Active","age":null,"ageProvenance":"Age unverified","mrn":"SYN-001"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
+        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/patients/")200 to """{"patients":[{"id":"synthetic-ui-patient","name":"Synthetic Directory Patient","status":"Active","age":null,"ageProvenance":"Age unverified","mrn":"SYN-001"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){com.example.ehrnexus.ui.theme.EhrNexusTheme {com.example.ehrnexus.ui.screens.doctor.PatientListScreen({}, {opened=it})}}}
         awaitText("1 matching records loaded")
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Synthetic Directory Patient"))
