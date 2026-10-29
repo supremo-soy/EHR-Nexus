@@ -92,7 +92,7 @@ class NativeChromeTest {
         rule.setContent {EhrNexusTheme {LoginScreen {error("Server configuration must not sign in")}}}
         rule.onNodeWithText("Server Settings (Host IP)").performScrollTo().performClick()
         rule.onNodeWithText("API address").performTextReplacement("http://external.example.test/api/v1/")
-        rule.onNodeWithText("Save Server URL").performClick()
+        rule.onNodeWithText("Save Server URL").performScrollTo().performClick()
         rule.onNodeWithText("Use an HTTPS API URL ending in /api/v1/.").assertIsDisplayed()
         rule.onNodeWithText("Connect to your clinic").assertIsDisplayed()
     }
