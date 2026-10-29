@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
@@ -50,7 +51,11 @@ class NativeJourneyAcceptanceTest {
     private fun staff() {rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {StaffManagementScreen(onNavigate={},onLogout={})}}}}
     private fun awaitText(text:String){rule.waitUntil(10000){rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isNotEmpty()}}
     private fun awaitEnabled(text:String){rule.waitUntil(10000){runCatching {rule.onNodeWithText(text).assertIsEnabled();true}.getOrDefault(false)}}
-    private fun field(label:String,value:String){rule.onNodeWithText(label).performScrollTo().performTextInput(value)}
+    private fun field(label:String,value:String){
+        val node=rule.onNodeWithText(label)
+        if(runCatching {node.assertIsDisplayed()}.isFailure)node.performScrollTo()
+        node.assertIsDisplayed().performTextInput(value)
+    }
 
     @Test fun unconfiguredMailBlocksActualNativeInvitationFormWithoutPosting() {
         session("Doctor")
