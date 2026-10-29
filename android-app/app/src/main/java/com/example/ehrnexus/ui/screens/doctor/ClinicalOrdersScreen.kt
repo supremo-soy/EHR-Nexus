@@ -661,10 +661,10 @@ fun OrderCard(
                     // Priority Badge
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isUrgent) DangerRed.copy(alpha = 0.1f) else MaterialTheme.colorScheme.background,
+                        color = if (isUrgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.background,
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isUrgent) DangerRed.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
+                            if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
                         )
                     ) {
                         Row(
@@ -672,14 +672,14 @@ fun OrderCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (isUrgent) {
-                                Icon(Icons.Default.Warning, contentDescription = null, tint = DangerRed, modifier = Modifier.size(11.dp))
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(11.dp))
                                 Spacer(modifier = Modifier.width(3.dp))
                             }
                             Text(
                                 text = order.priority ?: "Routine",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isUrgent) DangerRed else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isUrgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -687,7 +687,7 @@ fun OrderCard(
                     // Status Badge
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isPending) Color(0xFFFEF3C7) else Color(0xFFD1FAE5)
+                        color = if (isPending) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -697,14 +697,14 @@ fun OrderCard(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(if (isPending) Color(0xFFD97706) else SuccessGreen)
+                                    .background(if (isPending) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = order.status?.replaceFirstChar { it.uppercase() } ?: "Unknown",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isPending) Color(0xFFB45309) else Color(0xFF065F46)
+                                color = if (isPending) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
                     }
@@ -782,7 +782,7 @@ fun OrderCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(end = 4.dp)
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(if (order.isPrescription) "PDF: ${order.documentStatus ?: "unavailable"}" else order.status ?: "Unknown", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
