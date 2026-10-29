@@ -6,16 +6,25 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-ehr-nexus --config ../firebase.security-tests.json \"node --test firestore.test.mjs\"",
     "test:privacy": "node --test draftPrivacy.test.mjs",
     "test:drafts": "vitest run",
-    "test:workflows": "firebase emulators:exec --only firestore --project demo-ehr-nexus --config ../firebase.security-tests.json \"node run-phase2.mjs\""
+    "test:workflows": "firebase emulators:exec --only firestore --project demo-ehr-nexus --config ../firebase.security-tests.json \"node run-phase2.mjs\"",
+    "test:quality": "node --test quality/guards.test.mjs && firebase emulators:exec --only auth,firestore --project demo-ehr-nexus --config ../firebase.quality-tests.json \"node quality/run.mjs\"",
+    "quality:inventory": "node quality/inventory.mjs",
+    "test:quality:ui": "node --test quality/guards.test.mjs && firebase emulators:exec --only auth,firestore --project demo-ehr-nexus --config ../firebase.quality-tests.json \"node quality/run.mjs --ui\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
-    "firebase": "^12.0.0",
-    "firebase-tools": "^15.0.0",
+    "axe-core": "4.14.0",
+    "firebase": "^12.14.0",
+    "firebase-tools": "15.34.0",
     "jsdom": "^30.1.2",
     "vitest": "^5.0.3"
   },
   "engines": {
     "node": "^24.15.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.6",
+    "basic-ftp": "6.2.3",
+    "chokidar": "4.0.3"
   }
 }

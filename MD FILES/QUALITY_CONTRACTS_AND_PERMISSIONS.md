@@ -1,0 +1,95 @@
+# Current feature contracts and permissions
+
+Baseline date: 16 October 2026. This is the current acceptance map for quality roadmap Phases 1-3. Earlier phase documents describe historical implementation runs. The generated `QUALITY_FEATURE_INVENTORY.json` lists source routes, handler locations, API methods, collection names, index definitions, worker entry points, configuration variable names, Android endpoints, and source hashes. Source inventory is not a deployed configuration audit or proof of every visible control. Phase 3 delivery/rollout boundaries are in [PHASE_3_BACKEND_QUALITY.md](PHASE_3_BACKEND_QUALITY.md).
+
+## Supported roles and ownership
+
+Doctor owns clinical interpretation, draft notes, verified observations, prescribing, signing, and clinical document approval. Secretary owns patient registration and administrative scheduling, intake, document-copy processing, and authorized payment exceptions. Patient owns appointment requests and access/uploads for their linked patient identity. Administrator owns account/access operations, audit review, operational checks, and authorized oversight. An administrator does not become a doctor for signing. The retired Healthcare Worker role has no portal/access; historical data is retained.
+
+| Feature and owner | UI entry | API contract and authorization | Persistent outcome and dependencies | Acceptance evidence |
+| --- | --- | --- | --- | --- |
+| Registration: secretary/doctor/admin | Staff patient directory, register patient dialog | `POST /patients/`, staff-only; whitelist canonical patient inputs | `patients`, explicit account links; DOB stored, age derived | patient registration component, patient-contract backend, journey coverage register |
+| Identity linking: admin/authorized staff | Patient record/account administration | Server-managed canonical identity; email is not authorization | `users.patientId`, `patients.uid`, and reviewed `mergedInto` mapping; preserve references | identity/merge backend and emulator cases |
+| Request visit: patient | `/patient/appointments` | Server fee preview/quote then `POST /appointments/`; derives authorized patient; policy acceptance required | immutable accepted fee quote, pending booking, reservation | connected browser journey plus payment emulator races |
+| Review schedule: secretary/doctor | `/secretary/appointments`, `/dashboard/appointments` | `PUT /appointments/{id}`, expected revision; patient cannot approve | pending -> awaiting_payment for quoted visits; unpaid is not confirmed | connected browser and scheduling tests |
+| Pay/resume: patient | Appointment payment dialog | `POST /payments/checkout`; owner, quote, approval/deadline; one durable attempt | attempt/session references; external sandbox provider | browser creates real attempt with simulated provider; provider acceptance remains separate |
+| Confirm payment: provider boundary | Return/status panel | Signed `/payments/webhook` plus authenticated provider retrieval; return URL cannot confirm | one payment ledger record, correct quote/amount/mode, booking transition | real-route synthetic signed callback and duplicate-event tests |
+| Financial changes: secretary/admin | `/secretary/payments` | refund/reschedule preview and revision/idempotency commands | verified credit/refund ledger; provider reconciliation | payment operations/emulator tests; real posting acceptance pending |
+| Consultation draft: doctor | `/workspace/:patientId/consultation` | actor-bound `/patients/{patientId}/draft` GET/PUT/DELETE; revision conflicts | private server draft per actor/patient; encounter context retained | draft conflicts/privacy/component and real emulator tests |
+| AI support: doctor | `/workspace/:patientId/diagnostic-engine` | authorized patient context -> durable task -> owned poll; no client clinical context authority | versioned rankings/provenance, missingness, feedback; private AI/worker | synthetic clinical regression and task parity; clinical model approval pending |
+| Assessment/orders: doctor | assessment, orders workspace steps | draft inputs; complete command issues orders atomically | no direct prescription bypass; medication-review fingerprint when prescribing | signing/prescribing backend/emulator and component tests |
+| Full-input summary: doctor | `/workspace/:patientId/summary` | edits the shared source draft, not an invented narrative | notes, measurements, diagnosis, and orders survive save/reload | browser summary journey plus summary contracts |
+| Follow-up/sign: doctor | `/workspace/:patientId/follow-up` | `POST /consultations/complete`, stable idempotency key, revisions, complete inputs | immutable signed consultation + orders + appointment completion + optional follow-up; PDF may remain pending | connected browser, completion races, retry/failure tests |
+| Patient clinical records: patient | history/diagnosis/medications/orders/records | authenticated record ownership; drafts and other patients excluded | signed source records, authorized attachments | patient components, browser signed-history, denied resource tests |
+| Upload report: patient | orders attach-result or records upload | upload file then `/laboratory/submissions` or order result submission; owned patient/order | file metadata + report + order link + queued reading; uploaded is unverified | browser document journey, lab/upload backend and emulator tests |
+| Intake: secretary/admin | document queue | `/laboratory/{id}/intake`; administrative completeness only | intake status; cannot verify observations | lab intake permission/transition tests |
+| Extract/review: worker then doctor | `/dashboard/laboratories` and report review | durable reading; doctor `/laboratory/{id}/review` with revision | original file/provenance/corrections; only verified results enter clinical context | document worker + review tests; OCR clinical benchmark is a later gate |
+| Request/release records: patient, secretary, doctor | patient records, secretary requests, doctor/admin approvals | `/requests/`, actions, draft/finalize routes; type-specific signing and protected download | request revisions, owned source files, released visibility | connected request journey, request workflow/backend tests |
+| Accounts: admin | `/admin/users` | admin GET/POST/PATCH; validated role, expected access revision; no self-lockout | Auth plus minimal Firestore user/patient profile; compensate failures; revoke sessions | connected admin browser, admin backend tests |
+| Interrupted accounts: admin | `/admin/users`, Account recovery | GET `/admin/account-recovery`; POST `/{operationId}/reconcile` with revision and reason | `account_operations`, per-UID lock, fenced recovery; Auth follows committed Firestore; immutable audit, no stored credentials | Phase 3 failure-boundary, component and real transaction cases |
+| Feedback: doctor review; admin read-only oversight | feedback review page | owned predictions; outcome/reason/revision review; no automatic training | prediction/version evidence, review actor/time/audit | feedback browser/API/component cases; clinical evaluation remains separate |
+| Audit/readiness: admin | `/admin/audit-logs`, `/admin` | administrator-only, sanitized fields, bounded counts and independent telemetry failures | immutable mutation events; service readiness is not uptime/AI accuracy | admin browser/tests and real operational query probes |
+| Payment exceptions: secretary/admin | `/secretary/payments`, `/admin/payments` | staff GET `/payments/reconciliation`; administrator recent-auth POST `/payments/reconciliation/check` retrieves a saved session; existing POST `/payments/reconcile` binds a verified matching cs_ reference | durable scan checkpoint and assigned exceptions; merchant-retrieved payments settle through the existing ledger transaction, no replacement checkout | Phase 6 endpoint, real Firestore and browser recovery cases; actual provider/bank acceptance separate |
+| Account settings/session: each supported role | portal Settings | own `/account`, `/account/sessions`; revision and revoked-session checks | preferences, private browser-session metadata; no unsupported security switches | settings/session/auth tests and browser reload/access cases |
+
+## Canonical data and command rules
+
+- IDs: authenticated UID is distinct from canonical patient ID. Store explicit `patientId`, `doctorId`, `appointmentId`, `consultationId`, `orderId`, `resultId`; display names never establish identity. Legacy aliases require authorized adapters/reviewed migration.
+- Patient: preserve supported names, DOB, contacts, address, history, structured allergies, and measurement units. Unknown sex/pregnancy/allergies remain unknown. No guessed defaults for clinical calculators.
+- Staff patient edits: GET/list exposes opaque `version`; PUT requires `expectedVersion`. Missing/stale versions return 409. The hash covers authoritative patient fields and identity/archive state; derived age/display normalization does not create an untracked overwrite path. Patient settings retain their separate field-scoped version contract.
+- Directory: indexed `nextCursor` is opaque and tied to name-prefix/status/gender filters. It freezes the name/document-ID anchor but is not a historical snapshot; new or renamed records can change a live listing and refresh starts a new traversal. Legacy ID cursors remain transitional. Non-directory compatibility reads fail above their explicit budget rather than silently truncate or fabricate totals.
+- Scheduling: dates `YYYY-MM-DD`, normalized time `HH:mm`, Asia/Manila display/clinic rules; stored instants retain timezone. Booking status is separate from payment/refund status. Exact supported state enums come from versioned server contracts.
+- Money: integer centavos and PHP currency; accepted quote/policy snapshots do not change when current prices change. Only verified provider evidence establishes payment/refund success. Current release is sandbox-only.
+- Drafts: optimistic revision, actor ownership, explicit saving/saved/failed/conflict states; no cross-user clinical localStorage. A server acknowledgement must match the current edit before showing saved.
+- Signing: doctor-only immutable signing receipt and snapshot. Retry an ambiguous command with the same idempotency key and unchanged payload. No success toast on a rejected or uncertain commit; finalized notes change through addenda.
+- Documents: retain original source and file ownership; submission, extraction, administrative intake, doctor document review, and verified observations are distinct states. OCR text confidence is not clinical accuracy.
+- Measurements: structured value/unit/source where supported; no silent conversion or guessed units. Only doctor-verified results are eligible for clinical context.
+- Errors: preserve HTTP status and actionable message; 401 authentication, 403 denied, 404 unavailable resource, 409 conflict/reconciliation, 422 clinical input/review validation, 503 dependency unavailable as applicable. Empty lists are valid only after a successful read. Existing route inconsistencies belong in the defect register.
+- External operations: Firestore retries must not duplicate provider writes or file generation. Persist recovery boundaries and provider IDs. Lost responses remain uncertain until reconciled.
+- Audit: required mutations append an event in the same transaction or an explicit governed external-system compensation path. Logs/telemetry exclude credentials and clinical payloads.
+
+## Android and deployment boundaries
+
+Sensitive administrative/finance actions require Firebase `auth_time` within five minutes. `428 RECENT_AUTH_REQUIRED` means the handler performed no action: reauthenticate, force-refresh the token, verify the same account and resubmit once. Other failures, timeouts and uncertain payment results must not trigger automatic replay. Web retains form inputs through password confirmation. Android callers must implement the same explicit precondition contract for any supported sensitive action; password confirmation is not MFA.
+
+Audit export is administrator-only `POST /admin/audit-exports` with 1-100 selected audit IDs. The server rereads records, returns formula-safe metadata CSV and appends an export event before delivery. Do not send client-rendered row contents. Production supports a single clinic boundary; doctor affiliation is not tenant isolation. `TENANCY_MODE` must remain `single-clinic` until a separate tenant migration and cross-clinic authorization acceptance exist.
+
+Android supports doctor/patient workflows, not secretary/admin portals. Its detailed PCE/allergy inputs intentionally hand off to web. Current browser automation does not establish Android device behavior; device instrumentation remains Phase 9 acceptance. Every current Retrofit endpoint appears in the generated inventory and must be checked when contracts change.
+
+Local development, emulator acceptance, hosted CI, staging, provider sandbox, live collection, and clinical approval are separate evidence categories. Vercel frontend hosting does not by itself provision Flask, long-lived workers, AI, Redis, or persistent uploads. Historical ngrok examples are development webhook instructions, not production infrastructure.
+
+## How to maintain this baseline
+
+Regenerate the source inventory with `backend-api/venv/Scripts/python.exe security-tests/quality/inventory.py`. Run local suites with `security-tests/quality/baseline.py`; outputs under `.cache/quality/baseline` include revision/dirty-state metadata and logs, never environment secrets. Use `npm run test:quality` from `security-tests` for the real-browser emulator stack. The stack explicitly uses a demo project, loopback-only dedicated ports, real Firebase token verification, and a simulated provider. Its reset/state/callback helpers exist only in the separate test server and are never registered by the production app.
+
+
+## Phase 7 local operations contract
+
+Administrator-only `GET /admin/operations/alerts` reports collector freshness, backup verification time and active incidents. `POST /admin/operations/alerts/<code>/acknowledge` requires the current revision, preserves active status and appends an audit event. Resolution requires a later known healthy observation; unknown telemetry does not resolve a failure. `operational_alerts` and `operational_events` remain inaccessible to direct browser clients. No secretary/doctor/patient acknowledgement or external message delivery is provided.
+
+Local backup and restore are explicit operator CLIs, never browser commands. Restore requires an empty isolated destination and refuses a non-demo source project as its own target. Restore readback compares typed records, signed history and attachments; Auth UID matching and configuration matching are separate completion checks. Exit 2 means integrity checks alone did not establish complete local recovery. Hosting and actual Auth account recovery remain separate work. See [PHASE_7_LOCAL_OPERATIONS.md](PHASE_7_LOCAL_OPERATIONS.md).
+
+
+## Phase 8 evidence contract
+
+Engine 3.3.0 keeps API contract 3 and additive provenance fields `softwareIdentityHash`/`mlInputStatus`. Known pediatric/pregnancy exclusions withhold diagnostic rankings; unknown demographics do not establish clinical eligibility. ML defaults off with `CLINICAL_ML_ENABLED=false`; true still requires schema-3 independently reviewed evidence, exact source/runtime/artifact identity, enforced reviewed population and qualified named release/reference-case reviews. Existing unvalidated keyword research tools remain explicitly limited. Neither Secretary nor Administrator is a clinical approver. Medication responses add `unsupportedAllergyEntries` and `allergyHistoryProvided`; `is_safe` stays null. PCE remains a historical reference with current guideline limitations; no PREVENT implementation is claimed.
+
+Clinical review/evaluation/release commands are offline operator tools, not new browser authorization routes. Feedback cannot automatically retrain or promote a model. Source/dataset/review hash bindings are integrity checks, not proof of lawful provenance or professional credentials. See [PHASE_8_CLINICAL_VALIDATION.md](PHASE_8_CLINICAL_VALIDATION.md).
+
+
+## Phase 9 document and mobile contract
+
+`POST /laboratory/<id>/review` permits clinical verification only for Doctor, requires explicit `sourceCompared:true` for source documents and rejects detected multi-patient or changed/missing checksummed sources. Server-owned `sourceIdentityReview` survives client corrections. This additive attestation intentionally requires older native clients to use the web review flow. Administrative document intake/review does not confer clinical verification rights.
+
+Android registers/lists/revokes its account session through the existing account-session endpoints. Requests and token refresh are tied to the account/server generation; late results cannot replace another session. Unsupported native payments/uploads/verification use allowlisted web handoffs with separate sign-in. No token-bearing URL handoff is provided. See [PHASE_9_DOCUMENT_MOBILE_QUALITY.md](PHASE_9_DOCUMENT_MOBILE_QUALITY.md).
+
+
+## Phase 10 acceptance contract
+
+Release and pilot evidence are offline operator files; no new web API, Firebase permission or privileged browser action is added. `release_acceptance.py freeze` records exact source/configuration/docs, Git state and local tool versions without reading .env, service keys or patient uploads. `assess` returns exit 1 until all required independent scenario reports, resolved/retested critical findings, representative pilot evidence, separate reviewed scores and the clinic-owner decision bind the same candidate. Malformed/missing files fail closed; outputs never overwrite an existing file.
+
+The only supported decision scope is local supervised operation with hosting deferred, sandbox payments and clinical ML disabled. Approval in a JSON packet cannot activate a feature or authorize production collection. Deidentified pilot records and restricted report hashes are integrity/attestation records; professional credentials, source authenticity and privacy controls still require human verification. See [PHASE_10_RELEASE_ACCEPTANCE.md](PHASE_10_RELEASE_ACCEPTANCE.md).
+
+## Security hardening Phase 10 contract update
+
+Clinical mutations and feedback outcome review are Doctor-only; Administrator retains explicitly authorized read-only oversight, account, audit and recovery operations. Doctor secretary invitations remain supported, with password setup performed by the recipient. Required registered application sessions apply to JSON and multipart requests alike. Uploads preserve the account binding and session header. Expensive upload, extraction and scan-retry operations use shared Firestore budgets before storage/processing. A budget failure cannot silently permit work. See [integrated security verification](SECURITY_PHASE_10_INTEGRATED_VERIFICATION.md) for adversarial tests and unresolved release gates.

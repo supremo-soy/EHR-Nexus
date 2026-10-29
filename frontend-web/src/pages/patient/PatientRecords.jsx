@@ -1,30 +1,38 @@
+import {reportClientFailure} from '../../services/clientDiagnostics';
+import RequestHistory from '../../components/records/RequestHistory';
+import { statusLabel } from '../../utils/recordRequests';
+import RecordRequestModal from '../../components/records/RecordRequestModal';
+import { requestDate } from '../../utils/recordRequests';
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
 import { FileText, FileBadge, Download, Clock, Eye } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import PatientDocuments from '../../components/labs/PatientDocuments';
 
 export default function PatientRecords() {
   const { addToast } = useToast();
 
   const { currentUser } = useAuth();
   const [requests, setRequests] = useState([]);
-  const [, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const fetchRequests = useCallback(async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
     try {
       const data = await FrontendAPI.getRequests();
+      if (!Array.isArray(data)) throw new Error('Request history returned an unreadable response. Please retry.');
       const myRequests = data;
       setRequests(myRequests);
     } catch (err) {
-      console.error(err);
-      addToast('Failed to load requests', 'error');
+      reportClientFailure('PatientRecords',err);
+      setLoadError(err.message || 'Request history could not load. Please retry.');
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, []);
   useEffect(() => {
     if (currentUser) {
       fetchRequests();
@@ -34,7 +42,7 @@ export default function PatientRecords() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedType, setSelectedType] = useState('');
-  const [reason, setReason] = useState('');
+
 
   // Details Modal State
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
@@ -42,35 +50,12 @@ export default function PatientRecords() {
 
   const openRequestModal = (type) => {
     setSelectedType(type);
-    setReason('');
     setIsModalOpen(true);
   };
 
   const openDetailsModal = (req) => {
     setViewingRequest(req);
     setIsDetailsModalOpen(true);
-  };
-
-  const handleRequestSubmit = async (e) => {
-    e.preventDefault();
-    
-    const newRequest = {
-      patient: currentUser.displayName || currentUser.email,
-      patientId: currentUser.uid,
-      type: selectedType,
-      reason: reason || '',
-      date: new Date().toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
-      status: 'Pending Review'
-    };
-
-    try {
-      await FrontendAPI.createRequest(newRequest);
-      setIsModalOpen(false);
-      addToast(`Successfully requested ${selectedType}`, 'success');
-      fetchRequests();
-    } catch {
-      addToast('Failed to request document.', 'error');
-    }
   };
 
   const handleDownload = (req) => {
@@ -85,25 +70,27 @@ export default function PatientRecords() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
         <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Records & Certificates</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">Request official documents and track their status.</p>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">Share reports with your doctor, or request official clinic documents.</p>
       </div>
 
+      <PatientDocuments />
+      <div><h2 className="text-lg font-semibold">Request clinic documents</h2><p className="mt-1 text-sm text-slate-500">Request a copy or certificate issued by the clinic.</p></div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Medical Certificate')}>
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Medical Certificate')}>
           <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
             <FileBadge size={24} />
           </div>
           <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-1">Medical Certificate</h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">Request formal medical excuses or fit-to-work certs.</p>
         </div>
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Lab Report')}>
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Lab Report')}>
           <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
             <FileText size={24} />
           </div>
           <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-1">Laboratory Reports</h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">Request complete copies of recent clinical panels.</p>
         </div>
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Referral Letter')}>
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Referral Letter')}>
           <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
             <FileText size={24} />
           </div>
@@ -112,15 +99,17 @@ export default function PatientRecords() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 overflow-hidden">
         <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Document Request History</h2>
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-700">
-          {requests.length === 0 && (
+          {loading && <p className="p-8 text-center text-sm text-slate-500">Loading document requests…</p>}
+          {loadError && <div role="alert" className="p-6 text-sm text-amber-800"><p>{loadError}</p><button type="button" onClick={fetchRequests} className="mt-3 font-semibold underline">Retry request history</button></div>}
+          {!loading && !loadError && requests.length === 0 && (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400">No requests submitted.</div>
           )}
-          {requests.map((req) => (
+          {!loading && !loadError && requests.map((req) => (
             <div key={req.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-4 flex-1 min-w-0">
                 <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mt-0.5">
@@ -128,7 +117,8 @@ export default function PatientRecords() {
                 </div>
                 <div className="space-y-0.5 flex-1 min-w-0">
                   <h3 className="font-bold text-slate-800 dark:text-slate-100">{req.type}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Submitted: {req.date}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Submitted: {requestDate(req.date)}</p>
+                  {req.dueDate && <p className="text-xs text-slate-500">Target: {requestDate(req.dueDate)}{req.tracking?.overdue ? ' ? Overdue' : ''}</p>}
                 </div>
               </div>
 
@@ -141,7 +131,7 @@ export default function PatientRecords() {
                     : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
                 }`}>
                   {req.status === 'Released' || req.status === 'Approved' ? <FileBadge size={14} /> : <Clock size={14} />}
-                  {req.status}
+                  {statusLabel(req.status)}
                 </span>
 
                 <button 
@@ -153,10 +143,10 @@ export default function PatientRecords() {
                   <Eye size={13} /> View Details
                 </button>
 
-                {(req.status === 'Released' || req.status === 'Approved') && req.fileUrl && (
+                {req.status === 'Released' && req.fileUrl && (
                   <button 
                     onClick={() => handleDownload(req)} 
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-sm"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
                   >
                     <Download size={13} /> Download
                   </button>
@@ -167,29 +157,7 @@ export default function PatientRecords() {
         </div>
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={`Request ${selectedType}`} width="max-w-md">
-        <form onSubmit={handleRequestSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Reason for Request</label>
-            <textarea 
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows="4"
-              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
-              placeholder="Please explain why you need this document (e.g. school excuse, employer request, personal records)..."
-              required
-            ></textarea>
-          </div>
-          <div className="pt-4 flex justify-end gap-3">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
-              Cancel
-            </button>
-            <button type="submit" className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
-              Submit Request
-            </button>
-          </div>
-        </form>
-      </Modal>
+      {isModalOpen && <RecordRequestModal initialType={selectedType} onClose={() => setIsModalOpen(false)} onCreated={() => { setIsModalOpen(false); addToast('Document request submitted.', 'success'); fetchRequests(); }} />}
 
       {/* Request Details Modal */}
       <Modal isOpen={isDetailsModalOpen} onClose={() => setIsDetailsModalOpen(false)} title={`Request Details: ${viewingRequest?.type}`} width="max-w-md">
@@ -202,13 +170,13 @@ export default function PatientRecords() {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-xs font-semibold text-slate-400 uppercase">Submitted Date</span>
-                <span className="text-sm text-slate-600 dark:text-slate-300">{viewingRequest.date}</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">{requestDate(viewingRequest.date)}</span>
               </div>
-              {(viewingRequest.status === 'Released' || viewingRequest.status === 'Approved') && (
+              {viewingRequest.status === 'Released' && (
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-semibold text-slate-400 uppercase">Released Date</span>
                   <span className="text-sm font-medium text-teal-600 dark:text-teal-400">
-                    {viewingRequest.releasedAt || viewingRequest.date}
+                    {requestDate(viewingRequest.releasedAt)}
                   </span>
                 </div>
               )}
@@ -219,7 +187,7 @@ export default function PatientRecords() {
                     ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400'
                     : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
                 }`}>
-                  {viewingRequest.status}
+                  {statusLabel(viewingRequest.status)}
                 </span>
               </div>
             </div>
@@ -235,7 +203,7 @@ export default function PatientRecords() {
             </div>
 
             {/* Released Document Section */}
-            {(viewingRequest.status === 'Released' || viewingRequest.status === 'Approved') && (
+            {viewingRequest.status === 'Released' && (
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Released Document
@@ -262,6 +230,7 @@ export default function PatientRecords() {
               </div>
             )}
 
+            <RequestHistory row={viewingRequest} />
             <div className="pt-3 flex justify-end">
               <button
                 type="button"

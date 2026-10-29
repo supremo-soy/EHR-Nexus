@@ -1,0 +1,159 @@
+package com.example.ehrnexus
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.data.local.SessionManager
+import com.example.ehrnexus.data.model.*
+import com.example.ehrnexus.ui.screens.doctor.DocumentApprovalsScreen
+import com.example.ehrnexus.ui.screens.doctor.StaffManagementScreen
+import com.example.ehrnexus.ui.screens.doctor.ClinicalOrdersScreen
+import com.example.ehrnexus.ui.screens.patient.PatientCareScreen
+import com.google.gson.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+
+/** Real Compose screens + loopback HTTP only. Not a real-provider/backend authorization certification. */
+@RunWith(AndroidJUnit4::class)
+class NativeJourneyAcceptanceTest {
+    @get:Rule val rule=createAndroidComposeRule<ComponentActivity>()
+    private val app=ApplicationProvider.getApplicationContext<Context>()
+    private val directory=File(app.cacheDir,"phase10-native-journeys")
+    private val context=object:ContextWrapper(app) {
+        override fun getApplicationContext():Context=this
+        override fun getCacheDir():File=directory.apply {mkdirs()}
+        override fun getSharedPreferences(name:String,mode:Int):SharedPreferences=super.getSharedPreferences("phase10_journey_$name",mode)
+    }
+    private lateinit var server:LoopbackClinic
+    private val instanceField=RetrofitClient::class.java.getDeclaredField("instance").apply {isAccessible=true}
+    private var previousClient:Any?=null
+    @Before fun before(){previousClient=instanceField.get(null);instanceField.set(null,null);server=LoopbackClinic()}
+    @After fun after(){server.close();SessionManager(context).clearSession();app.deleteSharedPreferences("phase10_journey_ehr_nexus_prefs");directory.walkBottomUp().forEach {it.delete()};instanceField.set(null,previousClient)}
+    private fun session(role:String) {
+        SessionManager(context).apply {setBaseUrl("http://127.0.0.1:${server.port}/api/v1/");saveAuthSession("synthetic-native-token","synthetic-refresh-token");saveUser("synthetic-owner","owner@example.test",role,"Synthetic Owner");activateServerSession(snapshot().generation)}
+    }
+    private fun staff() {rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {StaffManagementScreen(onNavigate={},onLogout={})}}}}
+    private fun awaitText(text:String){rule.waitUntil(10000){rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isNotEmpty()}}
+    private fun awaitEnabled(text:String){rule.waitUntil(10000){runCatching {rule.onNodeWithText(text).assertIsEnabled();true}.getOrDefault(false)}}
+    private fun field(label:String,value:String){rule.onNodeWithText(label).performScrollTo().performTextInput(value)}
+
+    @Test fun unconfiguredMailBlocksActualNativeInvitationFormWithoutPosting() {
+        session("Doctor")
+        server.respond={_,path,_->when(path){"/api/v1/doctors/secretaries"->200 to """{"status":"success","data":[]}""";"/api/v1/doctors/secretary-invitations"->200 to """{"status":"success","data":[],"clinics":["General Clinic"],"emailConfigured":false}""";else->503 to "{}"}}
+        staff();awaitText("Email is not configured on the server")
+        rule.onNodeWithText("Review invitation").performScrollTo().assertIsNotEnabled()
+        assertTrue(server.requests.none {it.method=="POST"})
+    }
+
+    @Test fun actualNativeInvitePreservesPrivatePasswordAndUnconfirmedMailState() {
+        session("Doctor")
+        server.respond={method,path,raw->when {
+            path=="/api/v1/doctors/secretaries"->200 to """{"status":"success","data":[]}"""
+            path=="/api/v1/doctors/secretary-invitations"->200 to """{"status":"success","data":[],"clinics":["General Clinic"],"emailConfigured":true}"""
+            method=="POST" && path=="/api/v1/doctors/create-secretary"->{val body=JsonParser.parseString(raw).asJsonObject;val id=ClinicManagement.invitationId("synthetic-owner",body.text("idempotencyKey")!!)
+                201 to """{"status":"success","data":{"id":"$id","state":"pending","revision":2,"deliveryState":"unconfirmed","name":"Sample Secretary","email":"staff@example.test","clinic":"General Clinic","expiresAt":"2099-01-01T00:00:00Z","canResend":true,"canRevoke":true}}"""}
+            else->503 to "{}"
+        }}
+        staff();rule.waitUntil(10000){rule.onAllNodesWithText("First name").fetchSemanticsNodes().isNotEmpty()};awaitEnabled("First name")
+        field("First name","Sample");field("Last name","Secretary");field("Invitation email","staff@example.test")
+        rule.onNodeWithText("Review invitation").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
+        awaitText("Server invitation state: pending; email: unconfirmed")
+        val posts=server.requests.filter {it.method=="POST"};assertEquals(1,posts.size)
+        val body=JsonParser.parseString(posts.single().body).asJsonObject;assertFalse(body.has("password"));assertEquals("General Clinic",body.text("clinic"));assertTrue(body.text("idempotencyKey")!!.length>=16)
+    }
+
+    @Test fun patientUnknownRecordRequestIsRetainedAndStatusCheckNeverReposts() {
+        session("Patient")
+        server.respond={method,path,_->when {method=="GET" && path=="/api/v1/requests/"->200 to """{"items":[],"hasMore":false,"nextCursor":null}""";method=="GET"->404 to "{}";else->503 to "{}"}}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {PatientCareScreen("Requests",{})}}}
+        rule.onNodeWithText("Request a clinic document").performScrollTo().performClick();awaitText("Reason for request")
+        field("Reason for request","Synthetic native request")
+        rule.onNodeWithText("Send document request").performScrollTo().performClick();awaitText("An exact request is retained and locked.")
+        val original=SessionManager(context).readPatientOperation("record-request")!!
+        awaitEnabled("Check saved request");rule.onNodeWithText("Check saved request").performScrollTo().performClick();awaitText("No saved request is confirmed")
+        assertEquals(1,server.requests.count {it.method=="POST"});assertEquals(original,SessionManager(context).readPatientOperation("record-request"));assertFalse(original.has("patientId"))
+    }
+
+    @Test fun doctorUnknownReturnKeepsExactRevisionAndDigestWithoutInventedSuccess() {
+        session("Doctor");val digest="a".repeat(64)
+        val row="""{"id":"synthetic-review","patient":"Synthetic Patient","type":"Medical Certificate","status":"Awaiting Doctor Approval","revision":2,"draftDigest":"$digest"}"""
+        server.respond={method,path,_->when {
+            method=="GET" && path=="/api/v1/requests/"->200 to """{"items":[$row],"hasMore":false,"nextCursor":null}"""
+            method=="GET" && path.endsWith("/doctor-review")->200 to """{"status":"success","request":$row,"signer":{"name":"Synthetic Doctor","license":"SYNTHETIC","signatureAvailable":true},"profileFingerprint":"${"b".repeat(64)}","source":null,"sourceCurrent":false,"canGenerateFinal":false}"""
+            else->503 to "{}"
+        }}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {DocumentApprovalsScreen({})}}}
+        awaitText("Review prepared document");rule.onNodeWithText("Review prepared document").performClick();awaitText("Reason for returning or declining")
+        field("Reason for returning or declining","Synthetic correction needed");rule.onNodeWithText("Return for corrections").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
+        awaitText("Retained action: return")
+        val original=SessionManager(context).readDoctorOperation("document-approval/synthetic-review")!!
+        awaitEnabled("Check current server state");rule.onNodeWithText("Check current server state").performScrollTo().performClick();awaitText("Current assigned request loaded")
+        val body=JsonParser.parseString(server.requests.single {it.method=="POST"}.body).asJsonObject
+        assertEquals(2,body["expectedRevision"].asInt);assertEquals(digest,body.text("expectedDraftDigest"));assertEquals(original,SessionManager(context).readDoctorOperation("document-approval/synthetic-review"))
+    }
+
+    @Test fun doctorOrdersNextPageReplacesRowsAndDoesNotReadLegacyPatientList() {
+        session("Doctor")
+        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/orders") {
+            if(server.requests.last().target.contains("cursor=next"))200 to """{"items":[{"id":"second-order","patient":"Second page patient","type":"Imaging","details":"Second page instructions","status":"pending"}],"hasMore":false,"nextCursor":null}"""
+            else 200 to """{"items":[{"id":"first-order","patient":"First page patient","type":"Imaging","details":"First page instructions","status":"pending"}],"hasMore":true,"nextCursor":"next"}"""
+        }else 503 to "{}"}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
+        awaitText("First page patient");awaitEnabled("Next page");rule.onNodeWithText("Next page").performClick();awaitText("Second page patient")
+        rule.onAllNodesWithText("First page patient").assertCountEquals(0)
+        assertTrue(server.requests.none {it.path.startsWith("/api/v1/patients")})
+        assertTrue(server.requests.filter {it.path=="/api/v1/orders"}.all {it.target.contains("pageSize=50") && it.target.contains("paging=cursor")})
+    }
+
+    @Test fun orderPatientSelectorUsesIndexedPrefixSearchWithoutPostingAnOrder() {
+        session("Doctor")
+        server.respond={method,path,_->when {
+            path=="/api/v1/orders"->200 to """{"items":[],"hasMore":false,"nextCursor":null}"""
+            path=="/api/v1/patients/"->200 to """{"patients":[{"id":"selected-record","name":"Synthetic Selected Patient","mrn":"SYN-1001","status":"Active"}],"hasMore":false,"nextCursor":null,"pageSize":50,"searchMode":"name-prefix"}"""
+            path=="/api/v1/patients/selected-record"->200 to """{"id":"selected-record","name":"Synthetic Selected Patient","status":"Active"}"""
+            else->503 to "{}"
+        }}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
+        awaitText("New Order");rule.onNodeWithText("New Order").performClick();rule.onNodeWithText("Search / choose patient").performScrollTo().performClick()
+        awaitText("Patient name prefix");awaitEnabled("Search active patients");field("Patient name prefix","Synthetic")
+        rule.onNodeWithText("Search active patients").performClick()
+        rule.waitUntil(10000){server.requests.any {it.path=="/api/v1/patients/" && it.target.contains("search=Synthetic")}}
+        awaitEnabled("Synthetic Selected Patient");rule.onNodeWithText("Synthetic Selected Patient").performClick();awaitText("Reload selected patient")
+        assertTrue(server.requests.filter {it.path=="/api/v1/patients/"}.all {it.target.contains("directoryMode=indexed") && it.target.contains("paginate=true") && it.target.contains("pageSize=50")})
+        assertTrue(server.requests.none {it.method=="POST"})
+    }
+}
+
+private class LoopbackClinic:AutoCloseable {
+    data class Request(val method:String,val path:String,val body:String,val target:String=path)
+    val requests=CopyOnWriteArrayList<Request>()
+    @Volatile var respond: (String,String,String)->Pair<Int,String> = {_,_,_->503 to "{}"}
+    private val socket=ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))
+    val port get()=socket.localPort
+    private val workers=Executors.newFixedThreadPool(3)
+    init {workers.submit {while(!socket.isClosed)try {val client=socket.accept();workers.submit {client.use {connection->
+        connection.soTimeout=5000;val input=connection.getInputStream().bufferedReader(Charsets.UTF_8)
+        val first=input.readLine()?.split(' ')?:return@use;var length=0
+        var headers=0
+        while(true){val header=input.readLine()?:throw java.io.IOException();if(header.isEmpty())break;require(++headers<=100);if(header.startsWith("Content-Length:",true))length=header.substringAfter(':').trim().toInt()}
+        require(length in 0..262144);val data=CharArray(length);var offset=0;while(offset<length){val n=input.read(data,offset,length-offset);if(n<0)break;offset+=n}
+        val path=first[1].substringBefore('?');val body=String(data,0,offset);requests.add(Request(first[0],path,body,first[1]));val (status,json)=respond(first[0],path,body);val bytes=json.toByteArray(Charsets.UTF_8)
+        connection.getOutputStream().apply {write("HTTP/1.1 $status Synthetic\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray());write(bytes);flush()}
+    }}}catch(_:Exception){if(socket.isClosed)break}}}
+    override fun close(){socket.close();workers.shutdownNow()}
+}

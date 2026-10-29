@@ -24,7 +24,7 @@ class SuggestRequest(BaseModel):
     soap: Dict[str, Any] = Field(default_factory=dict, description="Current SOAP note context")
 
 class LabDocumentRequest(BaseModel):
-    text_content: str = Field(description="Raw text content extracted from document OCR")
+    text_content: str = Field(max_length=200000, description="Raw text content extracted from document OCR")
 
 class News2Request(BaseModel):
     vitals: Dict[str, Any] = Field(default_factory=dict, description="Patient vital signs")

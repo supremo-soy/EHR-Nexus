@@ -26,12 +26,18 @@ def get_medications(patient_id):
         meds_ref = db.collection('medications')
         from services.patient_identity import record_ids
         patient_ids = patient_ids_for(user) if role == 'Patient' else record_ids(db, patient_id)
+        from services.worklist_pages import paged, worklist
+        if paged(request.args):
+            result = worklist(db, user, 'medications', request.args, patient_id)
+            log_action(uid, user.get('email'), role, 'READ_MEDICATIONS', f"medications/patient/{patient_id}")
+            return jsonify(result), 200
         docs = [doc for pid in patient_ids for doc in bounded_rows(meds_ref.where('patientId', '==', pid))]
             
         meds_list = []
         for doc in docs:
             med_data = doc.to_dict()
             med_data['id'] = doc.id
+            med_data['revision'] = med_data.get('revision') or 0
             meds_list.append(med_data)
         
         # Sort by timestamp descending
@@ -39,36 +45,48 @@ def get_medications(patient_id):
             
         log_action(uid, user.get('email'), role, 'READ_MEDICATIONS', f"medications/patient/{patient_id}")
         return jsonify(meds_list), 200
+    except ClinicalError as exc:
+        from services.public_errors import expected_error
+        return expected_error(exc)
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @medications_bp.route('/', methods=['POST'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
+@requires_role(['Doctor', 'Administrator'])
 def create_medication():
     """Prescribe a new medication."""
     return jsonify(status='error', message='Issue prescriptions through reviewed signed encounter completion'), 409
 
 @medications_bp.route('/<med_id>', methods=['PUT'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
+@requires_role(['Doctor'])
 @clinical_errors
 def update_medication(med_id):
     """Reconcile the active ledger without rewriting a signed prescription."""
-    data = object_payload(request.get_json(silent=True), {'status', 'reason'})
+    data = object_payload(request.get_json(silent=True), {'status', 'reason', 'expectedRevision'})
     if data.get('status') not in ('Completed', 'Discontinued'):
         raise ClinicalError('Only completion or discontinuation is supported; issue changes through a reviewed encounter')
     reason = text(data.get('reason'), 'Reconciliation reason', True)
+    expected = data.get('expectedRevision')
+    if type(expected) is not int or expected < 0:
+        raise ClinicalError('Refresh medications and supply expectedRevision as a non-negative integer')
     ref = db.collection('medications').document(med_id)
     def reconcile(tx):
         snap = read(ref, tx)
         if not snap.exists:
             raise ClinicalError('Medication not found', 404)
-        pid, _ = canonical_patient_id(db, snap.to_dict().get('patientId'), tx)
+        old = snap.to_dict()
+        revision = old.get('revision') or 0
+        if revision != expected:
+            raise ClinicalError('Medication changed. Refresh before reconciling it.', 409)
+        pid, _ = canonical_patient_id(db, old.get('patientId'), tx)
         lock = db.collection('medication_revisions').document(pid)
         lock_snap = read(lock, tx)
-        tx.update(ref, {'status': data['status'], 'reconciliationReason': reason, 'reconciledBy': request.user['uid'], 'updated_at': firestore.SERVER_TIMESTAMP})
+        changes = {'status': data['status'], 'revision': revision + 1, 'reconciliationReason': reason, 'reconciledBy': request.user['uid'], 'updated_at': firestore.SERVER_TIMESTAMP}
+        tx.update(ref, changes)
         tx.set(lock, {'revision': (lock_snap.to_dict() or {}).get('revision', 0) + 1, 'updated_at': firestore.SERVER_TIMESTAMP})
-        tx.create(db.collection('auditLogs').document(), {'action': 'RECONCILE_MEDICATION', 'userId': request.user['uid'], 'resource': ref.path, 'reason': reason, 'timestamp': firestore.SERVER_TIMESTAMP})
-    atomic(db, reconcile)
-    return jsonify(status='success'), 200
+        tx.create(db.collection('auditLogs').document(), {'action': 'RECONCILE_MEDICATION', 'userId': request.user['uid'], 'resource': ref.path, 'reason': reason, 'previousRevision': revision, 'revision': revision + 1, 'timestamp': firestore.SERVER_TIMESTAMP})
+        return {key:value for key,value in {**old,**changes,'id':med_id}.items() if key not in ('created_at','updated_at')}
+    saved = atomic(db, reconcile)
+    return jsonify(status='success', medication=saved), 200

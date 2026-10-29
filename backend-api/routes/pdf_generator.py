@@ -2,6 +2,8 @@ import logging
 import os
 import datetime
 import base64
+import uuid
+import re
 from io import BytesIO
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
@@ -14,13 +16,15 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     Generates a PDF for a prescription.
     Returns the file path of the generated PDF.
     """
+    from services.prescription_contract import validate_frozen
+    validate_frozen(prescription_data)
     # Create uploads directory if it doesn't exist
     upload_dir = upload_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'uploads')
     if not os.path.exists(upload_dir):
         os.makedirs(upload_dir)
 
     # Unique filename
-    filename = filename or f"prescription_{prescription_data.get('prescriptionId', 'unknown')}_{int(datetime.datetime.now().timestamp())}.pdf"
+    filename = filename or f"prescription_{uuid.uuid4().hex}.pdf"
     filepath = os.path.join(upload_dir, filename)
 
     doc = SimpleDocTemplate(filepath, pagesize=letter,
@@ -97,7 +101,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         [Paragraph(f"<b>Doctor:</b> {doctor_info.get('name', 'N/A')}", info_style),
          Paragraph(f"<b>Date:</b> {prescription_data.get('date', datetime.datetime.now().strftime('%B %d, %Y'))}", info_style)],
         [Paragraph(f"<b>Specialty:</b> {doctor_info.get('specialty', 'General Practice')}", info_style),
-         Paragraph(f"<b>Prescription ID:</b> {prescription_data.get('prescriptionId', 'N/A')}", info_style)],
+         Paragraph("", info_style)],
         [Paragraph(f"<b>PRC No:</b> {doctor_info.get('prcNumber', 'N/A')}", info_style),
          Paragraph("", info_style)],
         [Paragraph(f"<b>PTR No:</b> {doctor_info.get('ptrNumber', 'N/A')}", info_style),
@@ -116,10 +120,12 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     Story.append(Spacer(1, 15))
 
     # PATIENT INFO
-    patient_id_val = patient_info.get('id') or patient_info.get('patientId') or patient_info.get('patient_id') or 'N/A'
+    patient_mrn = patient_info.get('mrn') or ''
+    if patient_mrn in (patient_info.get('id'), patient_info.get('patientId'), patient_info.get('uid')) or re.search(r'[A-Za-z0-9_-]{20,}', str(patient_mrn)):
+        patient_mrn = ''
     patient_data = [
         [Paragraph(f"<b>Patient Name:</b> {patient_info.get('name', 'N/A')}", info_style),
-         Paragraph(f"<b>Patient ID:</b> {patient_id_val}", info_style)],
+         Paragraph(f"<b>MRN:</b> {patient_mrn}" if patient_mrn else "", info_style)],
         [Paragraph(f"<b>Age:</b> {patient_info.get('age') if patient_info.get('age') is not None else 'Unrecorded'}", info_style),
          Paragraph(f"<b>Sex:</b> {patient_info.get('gender', 'N/A')}", info_style)]
     ]
@@ -196,7 +202,10 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
                 
             if os.path.exists(sig_full_path):
                 try:
-                    signature_img = Image(sig_full_path, width=2*inch, height=0.6*inch)
+                    from firebase_admin import firestore
+                    from services.upload_clearance import require_clean
+                    signature_bytes=require_clean(firestore.client(),os.path.basename(sig_full_path),root=upload_dir)
+                    signature_img = Image(BytesIO(signature_bytes), width=2*inch, height=0.6*inch)
                     signature_img.hAlign = 'CENTER'
                 except Exception as e:
                     logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)

@@ -1,226 +1,41 @@
-import { useState, useEffect, useCallback } from 'react';
-import { FrontendAPI } from '../../services/api';
-import { useToast } from '../../components/ui/ToastProvider';
-import { Search, Plus, Filter, Shield, User } from 'lucide-react';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {Search,Plus,RefreshCw,ShieldCheck,Users,ChevronLeft,ChevronRight,Eye,EyeOff,LoaderCircle} from 'lucide-react';
+import {FrontendAPI} from '../../services/api';
+import {useAuth} from '../../context/AuthContext';
+import {useToast} from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-
-export default function UserManagement() {
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const { addToast } = useToast();
-  
-  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
-  const [isInviting, setIsInviting] = useState(false);
-
-  const fetchUsers = useCallback(() => {
-    setLoading(true);
-    FrontendAPI.adminGetUsers().then(data => {
-      setUsers(data);
-    }).catch(err => {
-      addToast('Failed to fetch users', 'error');
-      console.error(err);
-    }).finally(() => {
-      setLoading(false);
-    });
-  }, [addToast]);
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
-
-
-  const handleToggleStatus = async (uid, currentStatus) => {
-    try {
-      await FrontendAPI.adminUpdateUser(uid, { isActive: !currentStatus });
-      addToast(`User ${!currentStatus ? 'activated' : 'deactivated'} successfully`, 'success');
-      fetchUsers(); // Refresh list
-    } catch {
-      addToast('Failed to update user status', 'error');
-    }
-  };
-
-  const handleInviteUser = async (e) => {
-    e.preventDefault();
-    setIsInviting(true);
-    const formData = new FormData(e.target);
-    const userData = {
-      f_name: formData.get('f_name'),
-      m_name: formData.get('m_name'),
-      l_name: formData.get('l_name'),
-      email: formData.get('email'),
-      role: formData.get('role'),
-      password: formData.get('password') // In a real app, this would be an invitation flow
-    };
-
-    try {
-      await FrontendAPI.adminCreateUser(userData);
-      addToast('User created successfully', 'success');
-      setIsInviteModalOpen(false);
-      fetchUsers();
-    } catch (err) {
-      addToast(err.message || 'Failed to create user', 'error');
-    } finally {
-      setIsInviting(false);
-    }
-  };
-
-  const filteredUsers = users.filter(user => 
-    (user.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (user.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (user.role || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">User Management</h1>
-          <p className="text-slate-500 dark:text-slate-400">Manage hospital staff accounts, roles, and system access.</p>
-        </div>
-        <button 
-          onClick={() => setIsInviteModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-md shadow-blue-500/20 hover:bg-blue-700 transition-colors"
-        >
-          <Plus size={18} /> Invite Staff
-        </button>
-      </div>
-
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 flex flex-col sm:flex-row gap-4 justify-between bg-slate-50 dark:bg-slate-800/50">
-          <div className="relative w-full max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              type="text" 
-              placeholder="Search by name, email, or role..." 
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-sm"
-            />
-          </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800/50 text-sm font-bold">
-            <Filter size={16} /> Filters
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                <th className="p-4 font-bold">User</th>
-                <th className="p-4 font-bold">Role</th>
-                <th className="p-4 font-bold">Status</th>
-                <th className="p-4 font-bold">Joined</th>
-                <th className="p-4 font-bold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr><td colSpan="5" className="p-8 text-center text-slate-500 dark:text-slate-400">Loading users...</td></tr>
-              ) : filteredUsers.length === 0 ? (
-                <tr><td colSpan="5" className="p-8 text-center text-slate-500 dark:text-slate-400">No users found.</td></tr>
-              ) : (
-                filteredUsers.map(user => (
-                  <tr key={user.id} className="hover:bg-slate-50 dark:bg-slate-800/50 transition-colors">
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 dark:text-slate-400 font-bold shrink-0">
-                          {user.name ? user.name.charAt(0).toUpperCase() : <User size={18} />}
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-800 dark:text-slate-100">{user.name || 'Unnamed User'}</p>
-                          <p className="text-sm text-slate-500 dark:text-slate-400">{user.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                        user.role === 'Administrator' ? 'bg-purple-100 text-purple-700' :
-                        user.role === 'Doctor' ? 'bg-blue-100 text-blue-700' :
-                        user.role === 'Secretary' ? 'bg-amber-100 text-amber-700' :
-                        user.role === 'Patient' ? 'bg-emerald-100 text-emerald-700' :
-                        'bg-slate-100 text-slate-700 dark:text-slate-200'
-                      }`}>
-                        {user.role === 'Administrator' && <Shield size={12} />}
-                        {user.role || 'Patient'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center gap-1.5 text-sm font-bold ${user.isActive !== false ? 'text-emerald-600' : 'text-slate-400'}`}>
-                        <div className={`w-2 h-2 rounded-full ${user.isActive !== false ? 'bg-emerald-500' : 'bg-slate-300'}`}></div>
-                        {user.isActive !== false ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="p-4 text-sm text-slate-500 dark:text-slate-400">
-                      {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
-                    </td>
-                    <td className="p-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button 
-                          onClick={() => handleToggleStatus(user.id, user.isActive !== false)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                            user.isActive !== false 
-                              ? 'bg-red-50 text-red-600 hover:bg-red-100' 
-                              : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
-                          }`}
-                        >
-                          {user.isActive !== false ? 'Deactivate' : 'Activate'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Create Staff Account" width="max-w-md">
-        <form onSubmit={handleInviteUser} className="p-6 space-y-4">
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">First Name *</label>
-              <input required type="text" name="f_name" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" placeholder="Jane" />
-            </div>
-            <div className="w-1/4">
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">M.I.</label>
-              <input type="text" name="m_name" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" placeholder="A." />
-            </div>
-            <div className="flex-1">
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Last Name *</label>
-              <input required type="text" name="l_name" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" placeholder="Doe" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Email Address</label>
-            <input required type="email" name="email" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" placeholder="jane.doe@ehrnexus.com" />
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Temporary Password</label>
-            <input required type="text" name="password" minLength={6} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500" placeholder="minimum 6 characters" />
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Role</label>
-            <select name="role" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-blue-500 bg-white dark:bg-slate-800">
-              <option value="Patient">Patient</option>
-              <option value="Doctor">Doctor</option>
-              <option value="Secretary">Medical Secretary</option>
-              <option value="Healthcare Worker">Healthcare Worker (Nurse/Tech)</option>
-              <option value="Administrator">System Administrator</option>
-            </select>
-          </div>
-          
-          <div className="pt-4 flex gap-3">
-            <button type="button" onClick={() => setIsInviteModalOpen(false)} className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 transition-colors">
-              Cancel
-            </button>
-            <button type="submit" disabled={isInviting} className="flex-1 px-4 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50">
-              {isInviting ? 'Creating...' : 'Create Account'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-    </div>
-  );
+import AccountRecovery from '../../components/settings/AccountRecovery';
+import SecretaryInvitations from '../../components/settings/SecretaryInvitations';
+import {adminRoles,adminDate,adminPanel,adminInput,adminButton} from '../../utils/adminPresentation';
+const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
+const emptyForm=()=>({f_name:'',m_name:'',l_name:'',email:'',password:'',role:'Secretary'});
+export default function UserManagement(){
+ const {currentUser}=useAuth(),{addToast}=useToast();
+ const uid=currentUser?.uid;
+ const [users,setUsers]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [search,setSearch]=useState(''),[role,setRole]=useState(''),[status,setStatus]=useState(''),[page,setPage]=useState(0);
+ const [creating,setCreating]=useState(false),[form,setForm]=useState(emptyForm),[formError,setFormError]=useState(''),[showPassword,setShowPassword]=useState(false);
+ const [selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[changeError,setChangeError]=useState('');
+ const invitationCommand=useRef(null);
+ const owner=useRef(uid),generation=useRef(0),lock=useRef(false);
+ const load=useCallback(async()=>{const run=++generation.current;setLoading(true);setError('');try{const result=await FrontendAPI.adminGetUsers();if(!Array.isArray(result))throw new Error('User accounts could not be read.');if(owner.current===uid&&run===generation.current)setUsers(result);}catch(cause){if(owner.current===uid&&run===generation.current)setError(cause.message||'User accounts could not be loaded.');}finally{if(owner.current===uid&&run===generation.current)setLoading(false);}},[uid]);
+ useEffect(()=>{const account=owner,read=generation;account.current=uid;setUsers(null);setCreating(false);setForm(emptyForm());setShowPassword(false);setSelected(null);setBusy(false);load();return()=>{account.current=undefined;read.current++;};},[uid,load]);
+ const openCreate=()=>{setForm(emptyForm());setFormError('');setShowPassword(false);setCreating(true);};
+ const create=async event=>{event.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setFormError('');try{const payload={...form,email:form.email.trim(),f_name:form.f_name.trim(),m_name:form.m_name.trim(),l_name:form.l_name.trim()};if(form.role==='Secretary'){delete payload.password;const hash=JSON.stringify(payload);if(invitationCommand.current?.hash!==hash)invitationCommand.current={hash,key:crypto.randomUUID()};payload.idempotencyKey=invitationCommand.current.key;}const result=await FrontendAPI.adminCreateUser(payload);if(owner.current!==uid)return;if(!result?.data?.id)throw new Error('Account creation was not confirmed. Refresh users before retrying.');setCreating(false);setForm(emptyForm());setRole('');setStatus('');setSearch('');setPage(0);addToast(form.role==='Secretary'?(result.data.deliveryState==='sent'?'Secretary invitation sent.':'Invitation reserved; email delivery is unconfirmed. Refresh invitations.'):'Account created. No invitation email was sent.','success');await load();}catch(cause){if(owner.current===uid)setFormError(cause.message||'Account could not be created. Refresh users before retrying.');}finally{lock.current=false;if(owner.current===uid)setBusy(false);}};
+ const changeAccess=async()=>{if(lock.current||!selected||selected.id===uid)return;lock.current=true;setBusy(true);setChangeError('');const target=selected;try{const result=await FrontendAPI.adminUpdateUser(target.id,{isActive:target.isActive===false,expectedRevision:target.accessRevision??0});if(owner.current!==uid)return;if(result?.data?.id!==target.id||result.data.isActive!==(target.isActive===false))throw new Error('The access change was not confirmed. Refresh users before retrying.');setUsers(previous=>previous.map(row=>row.id===target.id?result.data:row));setSelected(null);addToast(result.data.isActive?'Account activated.':'Account deactivated. Existing sessions will lose access.','success');}catch(cause){if(owner.current===uid){setSelected(null);addToast(cause.message||'Account access could not be changed. Refresh users before retrying.','error');await load();}}finally{lock.current=false;if(owner.current===uid)setBusy(false);}};
+ const needle=search.trim().toLowerCase();
+ const filtered=(users||[]).filter(row=>(!needle||[row.name,row.email,row.role].some(value=>String(value||'').toLowerCase().includes(needle)))&&(!role||(role==='retired'?!Object.hasOwn(adminRoles,row.role):row.role===role))&&(!status||(status==='active'?row.isActive!==false&&Object.hasOwn(adminRoles,row.role):row.isActive===false)));
+ const pages=Math.max(1,Math.ceil(filtered.length/20)),index=Math.min(page,pages-1),rows=filtered.slice(index*20,index*20+20);
+ const filter=(setter,value)=>{setter(value);setPage(0);};
+ return <div className="space-y-5"><header className="flex flex-wrap items-start justify-between gap-3"><div><p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Account administration</p><h1 className="text-3xl font-bold tracking-tight">User management</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Create accounts and control portal access. Deactivation preserves historical records.</p></div><div className="flex gap-2"><button className={adminButton} disabled={loading||busy} onClick={load}><RefreshCw size={15} className={loading?'animate-spin':''}/>Refresh users</button><button className={primary} disabled={busy} onClick={openCreate}><Plus size={16}/>Create account</button></div></header>
+ <div className="grid grid-cols-3 gap-3">{[['Accounts',users?.length,Users],['Active',users?.filter(row=>row.isActive!==false&&Object.hasOwn(adminRoles,row.role)).length,ShieldCheck],['Inactive',users?.filter(row=>row.isActive===false).length,Users]].map(([label,count,Icon])=><div key={label} className={adminPanel+' p-4'}><p className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">{label}<Icon size={16} className="text-blue-500"/></p><p className="mt-2 text-2xl font-bold">{count??'-'}</p></div>)}</div>
+ {error&&<div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><p className="flex-1">{error}{users&&' Previously loaded accounts remain below.'}</p><button disabled={loading} onClick={load} className="font-semibold underline">Retry users</button></div>}
+ <AccountRecovery key={uid} onRecovered={load}/>
+ <details className={adminPanel+' p-4'}><summary className="cursor-pointer font-semibold">Secretary invitations and delivery status</summary><div className="mt-4"><SecretaryInvitations listOnly/></div></details>
+ <section className={adminPanel+' overflow-hidden'} aria-label="User accounts"><div className="flex flex-wrap gap-3 border-b border-slate-100 p-4 dark:border-slate-700"><label className="relative min-w-0 flex-1 basis-60"><Search size={16} className="absolute left-3 top-3.5 text-slate-400"/><input aria-label="Search users" type="search" className={adminInput+' w-full pl-10'} placeholder="Name, email or role..." value={search} onChange={e=>filter(setSearch,e.target.value)}/></label><select aria-label="Filter user role" className={adminInput} value={role} onChange={e=>filter(setRole,e.target.value)}><option value="">All roles</option>{Object.entries(adminRoles).map(([value,label])=><option key={value} value={value}>{label}</option>)}<option value="retired">Retired / unsupported</option></select><select aria-label="Filter account status" className={adminInput} value={status} onChange={e=>filter(setStatus,e.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+ <p className="px-4 pt-3 text-[11px] text-slate-500 sm:hidden dark:text-slate-400">Swipe the table to view account actions.</p><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-900/40 dark:text-slate-400"><tr>{['Account','Portal role','Access','Created (Manila)','Action'].map(title=><th key={title} className="px-4 py-3 font-medium">{title}</th>)}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{loading&&!users?<tr><td colSpan={5} className="p-8 text-center text-slate-500">Loading users...</td></tr>:!users?null:!rows.length?<tr><td colSpan={5} className="p-8 text-center text-slate-500">{users.length?'No accounts match these filters.':'No user accounts found.'}</td></tr>:rows.map(row=><tr key={row.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/20"><td className="px-4 py-4"><p className="font-semibold">{row.name||'Name not recorded'}{row.id===uid&&<span className="ml-2 rounded-sm bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700 dark:bg-blue-950 dark:text-blue-200">You</span>}</p><p className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">{row.email||'Email not recorded'}</p></td><td className="px-4 py-4"><span className="rounded-lg bg-slate-100 px-2 py-1 text-xs dark:bg-slate-700">{Object.hasOwn(adminRoles,row.role)?adminRoles[row.role]:'Retired / unsupported'}</span></td><td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${!Object.hasOwn(adminRoles,row.role)?'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200':row.isActive===false?'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300':'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200'}`}>{!Object.hasOwn(adminRoles,row.role)?'Portal unavailable':row.invitationPending?'Setup pending':row.isActive===false?'Inactive':'Active'}</span></td><td className="px-4 py-4 text-xs text-slate-500 dark:text-slate-400">{adminDate(row.createdAt)}</td><td className="px-4 py-4"><button disabled={busy||row.invitationPending||row.id===uid||(!Object.hasOwn(adminRoles,row.role)&&row.isActive===false)} onClick={()=>{setSelected(row);setChangeError('');}} className={`${adminButton} ${row.isActive===false?'text-emerald-700 dark:text-emerald-300':'text-red-600 dark:text-red-300'}`}>{row.invitationPending?'Use invitations':row.id===uid?'Your account':row.isActive===false?'Activate':'Deactivate'}</button></td></tr>)}</tbody></table></div>
+ <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"><p>{users?`Showing ${filtered.length?index*20+1:0}-${Math.min((index+1)*20,filtered.length)} of ${filtered.length} matching accounts`:'Accounts unavailable'}</p><div className="flex gap-2"><button className={adminButton} aria-label="Previous user page" disabled={!index} onClick={()=>setPage(index-1)}><ChevronLeft size={15}/></button><button className={adminButton} aria-label="Next user page" disabled={index>=pages-1} onClick={()=>setPage(index+1)}><ChevronRight size={15}/></button></div></footer></section>
+ <Modal isOpen={creating} onClose={()=>{if(!lock.current){setCreating(false);setForm(emptyForm());}}} title="Create user account" width="max-w-xl"><form onSubmit={create} className="space-y-4 p-5 sm:p-6"><p className="text-sm text-slate-500 dark:text-slate-400">{form.role==='Secretary'?'Sends a private setup invitation. The secretary chooses their password and activates access.':'Creates an account immediately. No invitation email is sent. Share the temporary password privately.'}</p>{formError&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{formError}</p>}<fieldset disabled={busy} className="space-y-4"><div className="grid gap-3 sm:grid-cols-2">{[['f_name','First name'],['l_name','Last name']].map(([key,label])=><label key={key} className="text-xs font-semibold">{label}<input className={adminInput+' mt-1.5 w-full'} required maxLength={150} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}</div><label className="block text-xs font-semibold">Middle name (optional)<input className={adminInput+' mt-1.5 w-full'} maxLength={150} value={form.m_name} onChange={e=>setForm({...form,m_name:e.target.value})}/></label><label className="block text-xs font-semibold">Email address<input type="email" autoComplete="off" required maxLength={254} className={adminInput+' mt-1.5 w-full'} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label className="block text-xs font-semibold">Portal role<select name="role" className={adminInput+' mt-1.5 w-full'} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{Object.entries(adminRoles).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>{form.role!=='Secretary'&&<label className="block text-xs font-semibold">Temporary password<div className="relative mt-1.5"><input type={showPassword?'text':'password'} autoComplete="new-password" required minLength={8} maxLength={128} className={adminInput+' w-full pr-12'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><button type="button" aria-label={showPassword?'Hide temporary password':'Show temporary password'} className="absolute right-2 top-2 rounded-sm p-1.5 text-slate-400" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div><span className="mt-1.5 block text-[11px] font-normal text-slate-500">8 to 128 characters. Never include passwords in audit notes.</span></label>}</fieldset><div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-700"><button type="button" className={adminButton} disabled={busy} onClick={()=>{setCreating(false);setForm(emptyForm());}}>Cancel</button><button className={primary} disabled={busy}>{busy?<><LoaderCircle size={15} className="animate-spin"/>Creating...</>:form.role==='Secretary'?'Send invitation':'Create account'}</button></div></form></Modal>
+ <Modal isOpen={Boolean(selected)} onClose={()=>{if(!lock.current)setSelected(null);}} title={selected?.isActive===false?'Activate account':'Deactivate account'} width="max-w-lg"><div className="space-y-4 p-5"><p className="text-sm">{selected?.isActive===false?'Restore access for':'Remove portal access for'} <strong>{selected?.name||selected?.email||'this account'}</strong>?</p><p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Historical records will be retained. Access changes are recorded in the audit log.{selected?.isActive!==false&&' Existing sessions will be signed out.'}</p>{changeError&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{changeError}</p>}<div className="flex justify-end gap-2"><button className={adminButton} disabled={busy} onClick={()=>setSelected(null)}>Keep current access</button><button className={primary} disabled={busy} onClick={changeAccess}>{busy?'Updating...':selected?.isActive===false?'Confirm activation':'Confirm deactivation'}</button></div></div></Modal>
+ </div>;
 }

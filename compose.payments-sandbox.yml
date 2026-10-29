@@ -1,0 +1,20 @@
+# Optional overlay: docker compose -f compose.production.yml -f compose.payments-sandbox.yml ...
+# This enables hosted SANDBOX only; live keys/mode still fail startup validation.
+services:
+  backend-api:
+    environment: &sandbox-payments
+      PAYMENTS_MODE: sandbox
+      PAYMENTS_SANDBOX_ENABLED: 'true'
+      PAYMONGO_SECRET_KEY_FILE: /run/secrets/paymongo_sandbox
+      PAYMONGO_WEBHOOK_SECRET_FILE: /run/secrets/paymongo_sandbox_webhook
+      PAYMENTS_RETURN_ORIGIN: ${PAYMENTS_RETURN_ORIGIN:?Set the exact HTTPS frontend origin}
+      PAYMENTS_WEBHOOK_ORIGIN: ${PAYMENTS_WEBHOOK_ORIGIN:?Set the exact HTTPS API origin}
+    secrets: [firebase, internal_ai, paymongo_sandbox, paymongo_sandbox_webhook]
+  worker:
+    environment: *sandbox-payments
+    secrets: [firebase, internal_ai, paymongo_sandbox, paymongo_sandbox_webhook]
+secrets:
+  paymongo_sandbox:
+    file: ${PAYMONGO_SANDBOX_SECRET_FILE:?Use a sandbox key file outside the checkout}
+  paymongo_sandbox_webhook:
+    file: ${PAYMONGO_SANDBOX_WEBHOOK_FILE:?Use a sandbox webhook secret file outside the checkout}

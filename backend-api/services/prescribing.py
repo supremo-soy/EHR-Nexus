@@ -6,8 +6,8 @@ from services.ai.safety import medication_review, RULE_VERSION
 from services.encounters import digest
 
 def build_review(db, patient_id, medications, patient_update=None, transaction=None):
-    if not isinstance(medications, list) or len(medications) > 100 or any(not isinstance(m, (str, dict)) for m in medications):
-        raise ClinicalError('Proposed medications must be a list of at most 100 structured entries')
+    from services.prescription_contract import proposed
+    medications = proposed(medications)
     pid, patient = canonical_patient_id(db, patient_id, transaction)
     patient = patient_view(patient, pid)
     changes = patient_input(patient_update or {}, patient)
@@ -24,6 +24,7 @@ def build_review(db, patient_id, medications, patient_update=None, transaction=N
     active.sort(key=lambda m: m['id'])
     allergies = (effective.get('allergies') or []) + (effective.get('allergyDetails') or [])
     report = medication_review(medications, active, allergies)
+    report['allergyHistoryProvided']=bool(allergies) or effective.get('allergyStatus')=='none-known'
     report.update(patientId=pid, activeMedications=active, allergyStatus=effective.get('allergyStatus', 'unknown'),
                   fingerprint=digest([RULE_VERSION, pid, medications, active, allergies, effective.get('allergyStatus'), revision]))
     return report, lock, revision

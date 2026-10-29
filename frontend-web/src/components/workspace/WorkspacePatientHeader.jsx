@@ -1,11 +1,9 @@
 import { Calendar, ShieldAlert, UserRound } from 'lucide-react';
 import { formatClinicalAge, formatDateOfBirth } from '../../utils/clinicalFormatters';
+import { workspacePatientContext } from '../../utils/workspaceFlow';
 
 export default function WorkspacePatientHeader({patient, formData = {}, onReturn}) {
-  const details = formData.allergyDetails ?? patient.allergyDetails ?? [];
-  const allergies = typeof formData.allergies === 'string' ? formData.allergies.split(',').map(value=>value.trim()).filter(Boolean) : patient.allergies || [];
-  const allergyStatus = formData.allergyStatus || patient.allergyStatus;
-  const allergyText = details.map(item=>`${item.substance} (${item.reaction || 'reaction not recorded'})`).join(', ') || allergies.join(', ') || (allergyStatus === 'none-known' ? 'No known allergies (reviewed)' : 'History not reviewed');
+  const { allergyText } = workspacePatientContext(patient, formData);
   const age = !patient.dob && ['unknown','legacy-unverified','invalid-dob'].includes(patient.ageProvenance) ? 'Age unverified' : formatClinicalAge(patient);
   return <div className="flex flex-wrap items-center justify-between gap-3">
     <div className="flex min-w-0 basis-full items-center gap-3 sm:basis-0 sm:flex-1">

@@ -52,6 +52,35 @@ test('recovery must be restored or discarded before any save', async () => {
   expect(form.subjective).toBe('synthetic recovered note');
   expect(draft.recoverableDraft).toBeNull();
 });
+
+test('reconnecting a preserved workspace does not offer its already-restored draft again', async () => {
+  api.getClinicalDraft.mockResolvedValue({ revision: 4, draft: { formData: { subjective: 'Restored encounter' }, savedAt: '2026-10-16' } });
+  const show = mode => act(async () => root.render(React.createElement(React.Activity, { mode }, React.createElement(Harness))));
+  await show('visible');
+  await act(async () => draft.restoreDraft());
+  await act(async () => setForm(previous => ({ ...previous, objective: 'New current edit' })));
+  await show('hidden');
+  await show('visible');
+  expect(api.getClinicalDraft).toHaveBeenCalledTimes(1);
+  expect(draft.recoverableDraft).toBeNull();
+  expect(form.objective).toBe('New current edit');
+  await act(async () => draft.saveDraft());
+  expect(api.saveClinicalDraft).toHaveBeenCalledWith('patient-a', expect.objectContaining({ objective: 'New current edit' }), 'doctor-a', 4);
+});
+
+test('a slower previous reload cannot replace the latest restored draft', async () => {
+  await mount();
+  let finishOld;
+  api.getClinicalDraft.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+    .mockResolvedValueOnce({revision:7,draft:{formData:{subjective:'Current recovery'}}});
+  let oldRead;
+  await act(async () => {oldRead=draft.reloadDraft();});
+  await act(async () => draft.reloadDraft());
+  await act(async () => draft.restoreDraft());
+  await act(async () => {finishOld({revision:2,draft:{formData:{subjective:'Stale recovery'}}});await oldRead;});
+  expect(form.subjective).toBe('Current recovery');
+  expect(draft.recoverableDraft).toBeNull();
+});
 test('failed saves stay visibly failed and manual retry succeeds', async () => {
   api.saveClinicalDraft.mockRejectedValueOnce(new Error('synthetic network failure'));
   await mount();

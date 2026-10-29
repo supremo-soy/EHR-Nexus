@@ -1,11 +1,15 @@
+import {reportClientFailure} from '../../services/clientDiagnostics';
 import { completionPatientUpdate, diagnosticScoreLabel } from '../../utils/clinicalCommands';
 import { useState, useEffect } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
-import { Pill, Microscope, FileSignature, Plus, Trash2, ShieldAlert, BrainCircuit } from 'lucide-react';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
+import { Pill, Microscope, ClipboardCheck, Plus, Trash2, ShieldAlert, BrainCircuit, FileText } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
+import { formatClinicalAge, formatDoctorName } from '../../utils/clinicalFormatters';
+import { medicalRecordNumber } from '../../utils/recordPresentation';
 
 const AiInsights = ({ patient, formData }) => {
   const [correlations, setCorrelations] = useState([]);
@@ -38,7 +42,7 @@ const AiInsights = ({ patient, formData }) => {
           setLoading(false);
         }
       } catch (err) {
-        console.error(err);
+        reportClientFailure('WorkspaceOrders',err);
         if (isMounted) setLoading(false);
       }
     };
@@ -48,7 +52,7 @@ const AiInsights = ({ patient, formData }) => {
 
   if (loading) {
     return (
-      <div className="mt-8 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[150px] gap-3">
+      <div className="mt-8 bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[150px] gap-3">
         <BrainCircuit className="animate-pulse text-primary" size={32} />
         <span className="text-slate-500 font-bold">Generating AI Insights...</span>
       </div>
@@ -57,21 +61,21 @@ const AiInsights = ({ patient, formData }) => {
 
   if (correlations.length === 0) {
     return (
-      <div className="mt-8 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[150px]">
+      <div className="mt-8 bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[150px]">
         <span className="text-slate-500 text-sm">Diagnostic ranking unavailable for the current consultation.</span>
       </div>
     );
   }
 
   return (
-    <div className="mt-8 bg-gradient-to-r from-primary/5 to-indigo-500/5 rounded-2xl border border-primary/20 p-6">
+    <div className="mt-8 bg-linear-to-r from-primary/5 to-indigo-500/5 rounded-2xl border border-primary/20 p-6">
       <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-4">
         <BrainCircuit className="text-primary" size={24} />
         AI Diagnosis / Correlation History
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {correlations.map((corr, idx) => (
-          <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700/60 shadow-sm text-sm transition-all hover:shadow-md">
+          <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700/60 shadow-xs text-sm transition-all hover:shadow-md">
             <div className="flex justify-between items-center mb-2">
               <span className="font-bold text-slate-800 dark:text-slate-100 text-base">{corr.condition}</span>
               <span className={`text-xs px-2 py-1 rounded-full font-bold ${corr.confidence === 'High' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{diagnosticScoreLabel(corr)}</span>
@@ -100,13 +104,15 @@ export default function WorkspaceOrders() {
   const [showAI, setShowAI] = useState(false);
   const { patient, formData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs } = useOutletContext();
   const navigate = useNavigate();
+  const location = useLocation();
   const { addToast } = useToast();
-  const { userRole } = useAuth();
+  const { userRole, userProfile } = useAuth();
   const isDoctor = userRole === 'Doctor';
 
   // Modal Open/Close States
   const [isMedModalOpen, setIsMedModalOpen] = useState(false);
   const [isLabModalOpen, setIsLabModalOpen] = useState(false);
+  const [isRxPreviewOpen, setIsRxPreviewOpen] = useState(false);
   const contextKey = JSON.stringify(completionPatientUpdate(patient, formData));
   const [safetyError, setSafetyError] = useState(null);
   const [allergyConflicts, setAllergyConflicts] = useState([]);
@@ -139,14 +145,14 @@ export default function WorkspaceOrders() {
 
   const handleSaveMedication = (e) => {
     e.preventDefault();
-    if (!medName.trim()) {
-      addToast('Medication name is required.', 'error');
+    if (!medName.trim() || !medDosage.trim()) {
+      addToast('Medication name and dosage / strength are required.', 'error');
       return;
     }
-    setOrdersMeds([...ordersMeds, {
-      id: Date.now(),
-      name: medName,
-      dosage: medDosage,
+    setOrdersMeds(previous => [...previous, {
+      id: crypto.randomUUID(),
+      name: medName.trim(),
+      dosage: medDosage.trim(),
       frequency: medFrequency,
       duration: medDuration
     }]);
@@ -166,9 +172,9 @@ export default function WorkspaceOrders() {
       addToast('Lab request name is required.', 'error');
       return;
     }
-    setOrdersLabs([...ordersLabs, {
-      id: Date.now(),
-      name: labName,
+    setOrdersLabs(previous => [...previous, {
+      id: crypto.randomUUID(),
+      name: labName.trim(),
       priority: labPriority
     }]);
     setIsLabModalOpen(false);
@@ -176,38 +182,37 @@ export default function WorkspaceOrders() {
   };
 
   const handleComplete = () => {
-    addToast('Proposed orders prepared. Review and sign the encounter on the next screen.', 'success');
-    navigate(`/workspace/${patient.id}/follow-up${window.location.search}`);
+    navigate(`/workspace/${patient.id}/summary${location.search}`);
   };
 
-  const removeMed = (id) => setOrdersMeds(ordersMeds.filter(m => m.id !== id));
-  const removeLab = (id) => setOrdersLabs(ordersLabs.filter(l => l.id !== id));
+  const removeMed = (id) => setOrdersMeds(previous => previous.filter(m => m.id !== id));
+  const removeLab = (id) => setOrdersLabs(previous => previous.filter(l => l.id !== id));
 
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-wrap gap-3 justify-between items-end mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Clinical Orders</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Review and finalize prescriptions and laboratory requests.</p>
+          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Rx prescriptions & labs</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">Prepare prescriptions and laboratory requests, then review all consultation inputs.</p>
         </div>
         <button
           onClick={handleComplete}
           disabled={!isDoctor}
           title={!isDoctor ? 'A doctor must sign and complete the consultation' : undefined}
-          className="flex items-center gap-2 px-6 py-3 bg-success text-white rounded-xl hover:bg-success/90 transition-all shadow-md shadow-success/20 font-bold"
+          className="flex min-h-11 items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all font-semibold disabled:opacity-50"
         >
-          <FileSignature size={20} />
-          {isDoctor ? 'Sign & Proceed' : 'Doctor signature required'}
+          <ClipboardCheck size={20} />
+          {isDoctor ? 'Review Summary' : 'Doctor signature required'}
         </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Medications */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-700 flex flex-col">
           <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 flex justify-between items-center">
             <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Pill className="text-primary" size={24} />
-              Prescriptions
+              Rx prescriptions
             </h2>
             <button
               onClick={handleOpenMedModal}
@@ -262,6 +267,9 @@ export default function WorkspaceOrders() {
           )}
 
           <div className="p-6 flex-1">
+            <button type="button" onClick={() => setIsRxPreviewOpen(true)} className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+              <FileText size={18} aria-hidden="true" /> Preview Rx prescription
+            </button>
             {ordersMeds.length === 0 ? (
               <div className="text-center text-slate-400 py-8 italic">No medications ordered.</div>
             ) : (
@@ -273,8 +281,10 @@ export default function WorkspaceOrders() {
                       <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Sig: {med.frequency} for {med.duration}</p>
                     </div>
                     <button
+                      type="button"
+                      aria-label={`Remove prescription ${med.name}`}
                       onClick={() => removeMed(med.id)}
-                      className="text-slate-400 hover:text-danger p-2 transition-colors rounded-lg hover:bg-danger/10 opacity-0 group-hover:opacity-100"
+                      className="text-slate-400 hover:text-danger p-2 transition-colors rounded-lg hover:bg-danger/10"
                     >
                       <Trash2 size={18} />
                     </button>
@@ -286,7 +296,7 @@ export default function WorkspaceOrders() {
         </div>
 
         {/* Labs */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-700 flex flex-col">
           <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 flex justify-between items-center">
             <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Microscope className="text-purple-600" size={24} />
@@ -310,7 +320,7 @@ export default function WorkspaceOrders() {
                     <div>
                       <h4 className="font-bold text-slate-800 dark:text-slate-100">{lab.name}</h4>
                       <div className="flex gap-2 mt-2">
-                        <span className={`px-2 py-0.5 rounded text-xs font-bold ${
+                        <span className={`px-2 py-0.5 rounded-sm text-xs font-bold ${
                           lab.priority === 'Stat' ? 'bg-danger/10 text-danger' : 'bg-slate-200 text-slate-600 dark:text-slate-300'
                         }`}>
                           {lab.priority}
@@ -318,6 +328,8 @@ export default function WorkspaceOrders() {
                       </div>
                     </div>
                     <button
+                      type="button"
+                      aria-label={`Remove lab request ${lab.name}`}
                       onClick={() => removeLab(lab.id)}
                       className="text-slate-400 hover:text-danger p-2 transition-colors rounded-lg hover:bg-danger/10 opacity-0 group-hover:opacity-100"
                     >
@@ -336,6 +348,31 @@ export default function WorkspaceOrders() {
       {isDoctor && showAI && <AiInsights patient={patient} formData={formData} />}
 
       {/* Medication Order Modal */}
+      <Modal isOpen={isRxPreviewOpen} onClose={() => setIsRxPreviewOpen(false)} title="Rx prescription preview" width="max-w-4xl">
+        <div className="bg-slate-100 p-3 sm:p-6 dark:bg-slate-900">
+          <PrescriptionNotePad
+            isDraft
+            clinicName="EHR Nexus"
+            clinicAddress=""
+            clinicContact=""
+            doctorName={formatDoctorName(userProfile?.name) || 'Doctor name not recorded'}
+            specialty={userProfile?.specialty || 'Not recorded'}
+            prcNo={userProfile?.prcNumber || 'Not recorded'}
+            ptrNo={userProfile?.ptrNumber || 'Not recorded'}
+            licNo={userProfile?.license || 'Not recorded'}
+            date={new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' })}
+            patientName={patient.name}
+            patientMrn={medicalRecordNumber(patient)}
+            patientAge={formatClinicalAge(patient)}
+            patientGender={patient.gender || 'Not recorded'}
+            medications={ordersMeds}
+            isEditable={isDoctor}
+            onAddMedication={() => { setIsRxPreviewOpen(false); handleOpenMedModal(); }}
+            onRemoveMedication={removeMed}
+            showDownloadButton={false}
+          />
+        </div>
+      </Modal>
       <Modal isOpen={isMedModalOpen} onClose={() => setIsMedModalOpen(false)} title="Add Prescription Order" width="max-w-md">
         <form onSubmit={handleSaveMedication} className="p-6 space-y-4">
           <div>
@@ -345,7 +382,8 @@ export default function WorkspaceOrders() {
               value={medName} id="WorkspaceOrders-medName"
               onChange={(e) => setMedName(e.target.value)}
               placeholder="e.g. Amoxicillin, Lisinopril"
-              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              minLength="2" maxLength="120"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               required
             />
           </div>
@@ -354,9 +392,11 @@ export default function WorkspaceOrders() {
             <input
               type="text"
               value={medDosage} id="WorkspaceOrders-medDosage"
+              required
               onChange={(e) => setMedDosage(e.target.value)}
               placeholder="e.g. 500mg, 10ml"
-              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              minLength="1" maxLength="80"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -365,7 +405,7 @@ export default function WorkspaceOrders() {
               <select
                 value={medFrequency} id="WorkspaceOrders-medFrequency"
                 onChange={(e) => setMedFrequency(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               >
                 <option value="Once daily">Once daily</option>
                 <option value="Twice daily">Twice daily</option>
@@ -382,7 +422,7 @@ export default function WorkspaceOrders() {
               <select
                 value={medDuration} id="WorkspaceOrders-medDuration"
                 onChange={(e) => setMedDuration(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               >
                 <option value="5 days">5 days</option>
                 <option value="7 days">7 days</option>
@@ -423,7 +463,8 @@ export default function WorkspaceOrders() {
               value={labName} id="WorkspaceOrders-labName"
               onChange={(e) => setLabName(e.target.value)}
               placeholder="e.g. CBC, Lipid Panel, HbA1c"
-              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              minLength="2" maxLength="160"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               required
             />
           </div>
@@ -432,7 +473,7 @@ export default function WorkspaceOrders() {
             <select
               value={labPriority} id="WorkspaceOrders-labPriority"
               onChange={(e) => setLabPriority(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
             >
               <option value="Routine">Routine</option>
               <option value="Stat">Stat (Urgent)</option>

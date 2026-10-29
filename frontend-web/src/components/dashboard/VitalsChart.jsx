@@ -8,17 +8,17 @@ export default function VitalsChart({ vitalsHistory = [] }) {
   const chartData = hasData ? vitalsHistory : [];
 
   return (
-    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 transition-colors duration-300">
+    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 transition-colors duration-300">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Recorded vital signs</h2>
           <p className="text-xs text-slate-500 mt-0.5">Signed structured measurements; clinic dates in Asia/Manila. BP: mmHg, heart rate: beats/min, temperature: C (converted from recorded F when applicable).</p>
         </div>
-        <div className="flex bg-slate-100 dark:bg-slate-700 rounded-xl p-1 shadow-inner border border-slate-200/50">
+        <div className="flex bg-slate-100 dark:bg-slate-700 rounded-xl p-1 inset-shadow-sm border border-slate-200/50">
           <button
             aria-pressed={activeTab === 'bp'} onClick={() => setActiveTab('bp')}
             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-              activeTab === 'bp' ? 'bg-white dark:bg-slate-800 text-primary shadow-sm' : 'text-slate-500'
+              activeTab === 'bp' ? 'bg-white dark:bg-slate-800 text-primary shadow-xs' : 'text-slate-500'
             }`}
           >
             Blood Pressure
@@ -26,7 +26,7 @@ export default function VitalsChart({ vitalsHistory = [] }) {
           <button
             aria-pressed={activeTab === 'hr'} onClick={() => setActiveTab('hr')}
             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-              activeTab === 'hr' ? 'bg-white dark:bg-slate-800 text-primary shadow-sm' : 'text-slate-500'
+              activeTab === 'hr' ? 'bg-white dark:bg-slate-800 text-primary shadow-xs' : 'text-slate-500'
             }`}
           >
             Heart Rate
@@ -34,7 +34,7 @@ export default function VitalsChart({ vitalsHistory = [] }) {
           <button
             aria-pressed={activeTab === 'temp'} onClick={() => setActiveTab('temp')}
             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-              activeTab === 'temp' ? 'bg-white dark:bg-slate-800 text-primary shadow-sm' : 'text-slate-500'
+              activeTab === 'temp' ? 'bg-white dark:bg-slate-800 text-primary shadow-xs' : 'text-slate-500'
             }`}
           >
             Temp

@@ -5,12 +5,15 @@ from werkzeug.utils import secure_filename
 from utils.auth import requires_auth, requires_role, STAFF_ROLES, patient_ids_for
 from firebase_admin import firestore
 import uuid
+import hashlib
+import re
 from datetime import datetime, timezone, timedelta
-from services.clinical_contract import clinical_errors, object_payload
+from services.clinical_contract import clinical_errors, object_payload, ClinicalError
+from services.cost_limits import budget
 
 upload_bp = Blueprint('upload', __name__)
 
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf', 'doc', 'docx'}
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'jfif', 'pdf', 'docx', 'webp', 'bmp'}
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
@@ -24,8 +27,12 @@ def validate_file_content(file_storage, ext):
             return header.startswith(b'%PDF')
         elif ext == 'png':
             return header.startswith(b'\x89PNG\r\n\x1a\n')
-        elif ext in ('jpg', 'jpeg'):
+        elif ext in ('jpg', 'jpeg', 'jfif'):
             return header.startswith(b'\xff\xd8\xff')
+        elif ext == 'webp':
+            return header.startswith(b'RIFF') and header[8:12] == b'WEBP'
+        elif ext == 'bmp':
+            return header.startswith(b'BM')
         elif ext == 'docx':
             return header.startswith(b'PK\x03\x04')
         elif ext == 'doc':
@@ -36,6 +43,7 @@ def validate_file_content(file_storage, ext):
 
 @upload_bp.route('/', methods=['POST'])
 @requires_auth
+@budget('upload')
 def upload_file():
     """Handles file uploads securely."""
     try:
@@ -48,39 +56,77 @@ def upload_file():
             
         ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
         if file and allowed_file(file.filename) and validate_file_content(file, ext):
+            from services.upload_safety import safe_document
+            raw = file.read(16 * 1024 * 1024 + 1)
+            file.seek(0)
+            if len(raw)>16*1024*1024 or not safe_document(raw,ext):
+                return jsonify(status='error',message='Use a readable PDF, single image, or DOCX without active content. Encrypted, oversized, embedded or legacy DOC files are not accepted.'),400
             filename = secure_filename(file.filename)
-            unique_filename = f"{uuid.uuid4().hex}_{filename}"
+            key=request.headers.get('X-Upload-Request-ID')
+            if key is not None and not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',key): raise ClinicalError('Invalid upload request key')
+            identity=hashlib.sha256((request.user['uid']+':'+key).encode()).hexdigest() if key else None
+            unique_filename = f"native_{identity}.{ext}" if identity else f"{uuid.uuid4().hex}.{ext}"
             
             upload_folder = current_app.config['UPLOAD_FOLDER']
             if not os.path.exists(upload_folder):
                 os.makedirs(upload_folder)
                 
-            file_path = os.path.join(upload_folder, unique_filename)
-            file.save(file_path)
-            try:
-                from services.clinical_contract import atomic
-                upload_db = firestore.client()
-                atomic(upload_db, lambda tx: tx.create(upload_db.collection('uploaded_files').document(unique_filename), {
-                    'ownerId': request.user['uid'], 'ownerRole': request.user['role'],
-                    'state': 'unattached', 'originalFilename': filename,
-                    'contentType': file.mimetype, 'sizeBytes': os.path.getsize(file_path),
-                    'expiresAt': datetime.now(timezone.utc) + timedelta(days=7),
-                    'created_at': firestore.SERVER_TIMESTAMP
-                }))
-            except Exception:
-                os.remove(file_path)
-                raise
-            
-            return jsonify({
-                "status": "success",
-                "message": "File uploaded successfully",
-                "filename": unique_filename,
-                "url": f"/api/v1/upload/{unique_filename}"
-            }), 201
+            from services.upload_clearance import store, public_status
+            upload_db = firestore.client()
+            if identity:
+                from services.clinical_contract import atomic,read
+                command_ref=upload_db.collection('upload_request_commands').document(identity)
+                command={'ownerId':request.user['uid'],'filename':unique_filename,'sha256':hashlib.sha256(raw).hexdigest()}
+                def reserve(tx):
+                    prior=read(command_ref,tx)
+                    if prior.exists:
+                        if prior.to_dict()!=command:raise ClinicalError('Upload request content changed. Retain the original request.',409)
+                    else:tx.create(command_ref,command)
+                atomic(upload_db,reserve)
+            previous=upload_db.collection('uploaded_files').document(unique_filename).get()
+            if identity and previous.exists:
+                row=previous.to_dict()
+                if row.get('ownerId')!=request.user['uid'] or row.get('uploadRequestHash')!=identity or row.get('sourceSha256')!=hashlib.sha256(raw).hexdigest(): raise ClinicalError('Upload request content changed. Review the retained upload.',409)
+                return jsonify(status='success',filename=unique_filename,url=f'/api/v1/upload/{unique_filename}',resultId=row.get('resultId'),**public_status(row)),200
+            store(upload_db, upload_folder, unique_filename, raw, {
+                'ownerId': request.user['uid'], 'ownerRole': request.user['role'],
+                'state': 'unattached', 'originalFilename': filename,
+                'contentValidation': 'structural-v1',
+                **({'uploadRequestHash':identity} if identity else {}),
+                'contentType': file.mimetype, 'sizeBytes': len(raw),
+                'expiresAt': datetime.now(timezone.utc) + timedelta(days=7),
+                'created_at': firestore.SERVER_TIMESTAMP
+            })
+            row=upload_db.collection('uploaded_files').document(unique_filename).get().to_dict() or {}
+            return jsonify(status='success',
+                filename=unique_filename,url=f'/api/v1/upload/{unique_filename}',
+                **public_status(row)), 201 if row.get('scanState')=='clean' else 202
+
             
         return jsonify({"status": "error", "message": "File type not allowed or invalid file format"}), 400
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+    except ClinicalError as error:
+        from services.public_errors import expected_error
+        return expected_error(error)
+    except Exception as error:
+        logging.getLogger('operations').warning('upload_not_confirmed exception_type=%s',type(error).__name__)
+        return jsonify(status='error', message='Upload could not be confirmed. Refresh your documents before retrying.'), 503
+
+@upload_bp.route('/request-status',methods=['POST'])
+@requires_auth
+@clinical_errors
+def upload_request_status():
+    data=object_payload(request.get_json(silent=True),{'requestId','extension','sha256'})
+    key,ext,digest=data.get('requestId'),data.get('extension'),data.get('sha256')
+    if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',key) or not isinstance(ext,str) or ext not in ALLOWED_EXTENSIONS or not isinstance(digest,str) or not re.fullmatch('[a-f0-9]{64}',digest): raise ClinicalError('Invalid retained upload reference')
+    identity=hashlib.sha256((request.user['uid']+':'+key).encode()).hexdigest();name=f'native_{identity}.{ext}'
+    db=firestore.client();command=db.collection('upload_request_commands').document(identity).get()
+    if command.exists and command.to_dict()!={'ownerId':request.user['uid'],'filename':name,'sha256':digest}:raise ClinicalError('Retained upload request changed',409)
+    snap=db.collection('uploaded_files').document(name).get()
+    if not snap.exists:return jsonify(status='success',state='unconfirmed',upload=None),200
+    row=snap.to_dict()
+    if row.get('ownerId')!=request.user['uid'] or row.get('uploadRequestHash')!=identity or row.get('sourceSha256')!=digest:raise ClinicalError('Retained upload changed; clinic review is required',409)
+    from services.upload_clearance import public_status
+    return jsonify(status='success',state='confirmed',upload={'filename':name,'url':'/api/v1/upload/'+name,'resultId':row.get('resultId'),**public_status(row)}),200
 
 @upload_bp.route('/<filename>', methods=['DELETE'])
 @requires_auth
@@ -95,9 +141,10 @@ def discard_upload(filename):
 @requires_role(['Administrator'])
 @clinical_errors
 def cleanup_uploads():
-    from services.uploads import expired_unattached, remove_unattached
-    data = object_payload(request.get_json(silent=True) or {}, {'dryRun'})
-    candidates = expired_unattached(firestore.client())
+    from services.uploads import expired_unattached_page, remove_unattached
+    data = object_payload(request.get_json(silent=True) or {}, {'dryRun', 'cursor'})
+    review = expired_unattached_page(firestore.client(), data.get('cursor'))
+    candidates = review['items']
     deleted = []
     skipped = []
     if data.get('dryRun', True) is False:
@@ -108,78 +155,98 @@ def cleanup_uploads():
                 deleted.append(filename)
             except ClinicalError:
                 skipped.append(filename)
-    return jsonify(status='success', candidates=candidates, deleted=deleted, skipped=skipped), 200
+    return jsonify(status='success', candidates=candidates, deleted=deleted, skipped=skipped, hasMore=review['hasMore'], nextCursor=review['nextCursor'], scanned=review['scanned']), 200
+
+def accessible_upload(db,user,filename):
+    from services.upload_clearance import safe_path, folder
+    from services.clinical_contract import ClinicalError
+    try:safe_path(folder(),filename)
+    except ClinicalError:raise ClinicalError('Upload unavailable',404) from None
+    snap=db.collection('uploaded_files').document(filename).get()
+    row=snap.to_dict() if snap.exists else {}
+    if user['role'] in STAFF_ROLES or row.get('ownerId')==user['uid']:
+        return row
+    url='/api/v1/upload/'+filename
+    for pid in patient_ids_for(user):
+        for collection,field in [('orders','pdfUrl'),('orders','resultUrl'),('laboratory','fileUrl'),('laboratories','fileUrl'),('requests','fileUrl')]:
+            matches=db.collection(collection).where(field,'==',url).where('patientId','==',pid).limit(1).stream()
+            if any(d.to_dict().get('status')=='Released' if collection=='requests' else True for d in matches):
+                return row
+    from services.clinical_contract import ClinicalError
+    raise ClinicalError('Upload unavailable',403)
+
+@upload_bp.route('/security', methods=['GET'])
+@requires_auth
+@clinical_errors
+def security_queue():
+    from services.upload_clearance import public_status
+    db=firestore.client();query=db.collection('uploaded_files')
+    if request.user['role']!='Administrator':query=query.where('ownerId','==',request.user['uid'])
+    rows=[]
+    for snap in query.limit(100).stream():
+        row=snap.to_dict();status=public_status(row)
+        rows.append({'filename':snap.id,'originalFilename':row.get('originalFilename') or 'Document',
+                     'url':'/api/v1/upload/'+snap.id,'state':row.get('state'),**status,
+                     'canRetry':status['retryable'] and (request.user['role']=='Administrator' or row.get('ownerId')==request.user['uid']),
+                     'canAttach':row.get('ownerId')==request.user['uid'] and row.get('state')=='unattached' and status['scanState']=='clean'})
+    return jsonify(status='success',data=rows,limit=100,mayHaveMore=len(rows)==100)
 
 @upload_bp.route('/<filename>', methods=['GET'])
 @requires_auth
+@clinical_errors
 def get_file(filename):
-    """Serve uploaded files securely with authentication and role-based access control."""
-    try:
-        user = request.user
-        role = user.get('role', 'Patient')
-        uid = user.get('uid', user.get('user_id', 'unknown'))
+    from io import BytesIO
+    from flask import send_file
+    from services.upload_clearance import require_clean
+    db=firestore.client(); row=accessible_upload(db,request.user,filename)
+    raw=require_clean(db,filename,metadata=row)
+    response=send_file(BytesIO(raw),download_name=filename,as_attachment=True)
+    response.headers['Content-Security-Policy']="sandbox; default-src 'none'; frame-ancestors 'none'"
+    response.headers['Cache-Control']='no-store'
+    return response
 
-        upload_folder = current_app.config['UPLOAD_FOLDER']
-        safe_filename = secure_filename(filename)
-        file_path = os.path.join(upload_folder, safe_filename)
-        
-        if not os.path.exists(file_path):
-            return jsonify({"status": "error", "message": "File not found"}), 404
+@upload_bp.route('/<filename>/scan', methods=['GET'])
+@requires_auth
+@clinical_errors
+def scan_status(filename):
+    from services.upload_clearance import public_status,require_clean
+    from services.clinical_contract import ClinicalError
+    db=firestore.client();row=accessible_upload(db,request.user,filename)
+    result=public_status(row)
+    if result['scanState']=='clean':
+        try: require_clean(db,filename,metadata=row)
+        except ClinicalError:
+            result={'scanState':'scan-failed','retryable':False,'message':'Cleared file changed or is unavailable. Preserve it for review and upload a new document.'}
+    return jsonify(status='success',**result)
 
-        # Staff can view medical documents
-        if role in STAFF_ROLES:
-            return send_from_directory(upload_folder, safe_filename)
-
-        # For Patients, verify that the document belongs to them
-        db = firestore.client()
-        has_access = False
-        target_url = f"/api/v1/upload/{safe_filename}"
-
-        owner_doc = db.collection('uploaded_files').document(safe_filename).get()
-        if owner_doc.exists and owner_doc.to_dict().get('ownerId') == uid and owner_doc.to_dict().get('ownerRole') == 'Patient':
-            has_access = True
-        # Historical generated files require a real record relationship.
-        for patient_id in patient_ids_for(user):
-            if has_access:
-                break
-            for collection, field in [('orders', 'pdfUrl'), ('orders', 'resultUrl'),
-                                      ('laboratory', 'fileUrl'), ('laboratories', 'fileUrl'), ('requests', 'fileUrl')]:
-                matches = db.collection(collection).where(field, '==', target_url).where('patientId', '==', patient_id).limit(1).stream()
-                if any(matches):
-                    has_access = True
-                    break
-
-        if not has_access:
-            return jsonify({"status": "error", "message": "Unauthorized access to this document"}), 403
-
-        return send_from_directory(upload_folder, safe_filename)
-    except Exception as e:
-        import traceback
-        logging.getLogger('operations').error('operation_failed')
-        return jsonify({"status": "error", "message": "Failed to retrieve file", "error": str(e)}), 500
+@upload_bp.route('/<filename>/scan', methods=['POST'])
+@requires_auth
+@clinical_errors
+@budget('scan-retry')
+def retry_scan(filename):
+    from services.upload_clearance import retry,public_status
+    object_payload(request.get_json(silent=True) or {},set())
+    db=firestore.client(); retry(db,filename,request.user)
+    return jsonify(status='success',**public_status(db.collection('uploaded_files').document(filename).get().to_dict())),202
 
 @upload_bp.route('/extract-labs', methods=['POST'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
+@requires_role(['Doctor', 'Administrator'])
+@budget('extract')
 def extract_labs():
     """
     Automated Clinical OCR & Text Extraction Endpoint.
     Extracts laboratory biomarkers, reference ranges, and abnormal flags from document text.
     """
     try:
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict):
+            return jsonify({'status': 'error', 'message': 'Provide a text object for extraction.'}), 400
         raw_text = data.get('text', '')
-        
-        # If uploaded as a file
-        if not raw_text and 'file' in request.files:
-            file = request.files['file']
-            try:
-                raw_text = file.read().decode('utf-8', errors='ignore')
-            except:
-                pass
-                
-        if not raw_text:
+        if not isinstance(raw_text, str) or not raw_text.strip():
             return jsonify({"status": "error", "message": "No document text provided for extraction"}), 400
+        if len(raw_text) > 200_000:
+            return jsonify({'status': 'error', 'message': 'Document text exceeds 200,000 characters. Split the report.'}), 400
 
         from ai_engine import AIEngine
         extraction_result = AIEngine.parse_and_extract_lab_document(raw_text)
@@ -190,4 +257,4 @@ def extract_labs():
         }), 200
     except Exception as e:
         logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500

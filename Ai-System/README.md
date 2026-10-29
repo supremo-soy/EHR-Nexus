@@ -65,3 +65,16 @@ The Flask backend on port 5000 communicates with this microservice via:
 * Gateway client: `backend-api/services/ai/ai_client.py`
 * Default URL: `http://127.0.0.1:5001` (configurable via `AI_SERVICE_URL` environment variable)
 * Automatic fallback: If this microservice is stopped, the backend automatically runs the AI logic in-process so the EHR never crashes.
+
+
+## Bounded authentication verification
+
+Run from the repository root with AI dependencies installed:
+
+```powershell
+.\backend-api\venv\Scripts\python.exe security-tests/quality/ai_auth_runner.py
+```
+
+Use `Ai-System/venv/Scripts/python.exe` instead when using a dedicated AI virtual environment. The runner uses synthetic credentials, disables clinical ML, refuses external connections and fails on a 90-second deadline. It tests the actual application through TestClient and an owned ephemeral loopback HTTP server, without using the running clinic service. Safe JSON evidence is saved under `.cache/quality`.
+
+See [Phase 9 verification and CI status](../MD%20FILES/SECURITY_PHASE_9_AI_AUTH_RELIABILITY.md). A passing local suite does not establish hosted CI, clinical or deployment approval.

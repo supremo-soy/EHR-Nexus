@@ -1,177 +1,24 @@
-import { useState, useEffect, useCallback } from 'react';
-import { FrontendAPI } from '../../services/api';
-import { ShieldAlert, Search, Filter, Download } from 'lucide-react';
-import { useToast } from '../../components/ui/ToastProvider';
-
-export default function AuditLogs() {
-  const { addToast } = useToast();
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filterAction, setFilterAction] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const actions = [
-    'All', 'READ_ALL_PATIENTS', 'READ_PATIENT', 'POST:patients.create_patient', 'PUT:patients.update_patient',
-    'POST:appointments.create_appointment', 'PUT:appointments.update_appointment', 'FINALIZE_CONSULTATION',
-    'RECONCILE_MEDICATION', 'AI_FEEDBACK_REVIEWED', 'REVIEWED_MIGRATION', 'DIRECTORY_ACTIVATED'
-  ];
-
-
-  const fetchLogs = useCallback(async () => {
-    setLoading(true);
-    try {
-      const filters = {
-        limit: 100
-      };
-      if (filterAction !== 'All') filters.action = filterAction;
-      const res = await FrontendAPI.adminGetAuditLogs(filters);
-      setLogs(res);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to load audit logs.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [filterAction, addToast]);
-  useEffect(() => {
-    fetchLogs();
-  }, [filterAction, fetchLogs]);
-
-  const filteredLogs = logs.filter(log => {
-    const userMatch = (log.userId || log.actorId || '').toLowerCase().includes(searchQuery.toLowerCase());
-    const actionMatch = (log.action || '').toLowerCase().includes(searchQuery.toLowerCase());
-    const detailsRaw = typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '');
-    const detailsMatch = detailsRaw.toLowerCase().includes(searchQuery.toLowerCase());
-    return userMatch || actionMatch || detailsMatch;
-  });
-
-  const exportCSV = () => {
-    if (filteredLogs.length === 0) {
-      addToast('No logs to export.', 'info');
-      return;
-    }
-    const headers = ['Timestamp', 'Actor ID', 'Role', 'Action', 'Resource', 'Details'];
-    const rows = filteredLogs.map(l => [
-      l.timestamp || '',
-      l.userId || l.actorId || '',
-      l.role || '',
-      l.action || '',
-      l.resource || '',
-      typeof l.details === 'string' ? l.details : JSON.stringify(l.details || '')
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map(e => e.map(val => `"${String(val).replace(/^([\s]*[=+\-@])/, "'$1").replace(/"/g, '""')}"`).join(","))].join("\n");
-
-    const encodedUri = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `ehr_nexus_audit_logs_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(encodedUri), 1000);
-    addToast('Audit logs exported successfully.', 'success');
-  };
-
-  return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <ShieldAlert className="text-primary" size={32} />
-            Audit Logs
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Monitor system transactions and access activity logs.</p>
-        </div>
-        <button
-          onClick={exportCSV}
-          className="flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/95 transition-all shadow-md shadow-primary/10 font-bold text-sm"
-        >
-          <Download size={18} />
-          Export CSV
-        </button>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 flex flex-col md:flex-row gap-4 items-center">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-4 top-3 text-slate-400" size={18} />
-          <input
-            type="text"
-            placeholder="Search logs by email, action, details..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-11 pr-4 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
-          />
-        </div>
-        <div className="flex gap-3 w-full md:w-auto">
-          <div className="relative flex-1 md:flex-none">
-            <Filter className="absolute left-3 top-3 text-slate-400" size={16} />
-            <select
-              value={filterAction}
-              onChange={(e) => setFilterAction(e.target.value)}
-              className="w-full md:w-56 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/20 appearance-none cursor-pointer"
-            >
-              {actions.map(act => <option key={act} value={act}>{act} Action</option>)}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Logs Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="p-4">Timestamp</th>
-                <th className="p-4">User</th>
-                <th className="p-4">Role</th>
-                <th className="p-4">Action</th>
-                <th className="p-4">Resource</th>
-                <th className="p-4">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-700 text-sm text-slate-700 dark:text-slate-300">
-              {loading ? (
-                <tr>
-                  <td colSpan="6" className="p-8 text-center text-slate-400">Loading audit logs...</td>
-                </tr>
-              ) : filteredLogs.length > 0 ? (
-                filteredLogs.map(log => (
-                  <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/20 transition-colors">
-                    <td className="p-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 font-mono">
-                      {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'N/A'}
-                    </td>
-                    <td className="p-4 font-medium text-slate-800 dark:text-slate-100">{log.userId || log.actorId || 'Unresolved legacy actor'}</td>
-                    <td className="p-4">
-                      <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold">
-                        {log.role || 'System'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span className={`px-2 py-1 text-xs rounded-md font-bold ${
-                        log.action.includes('CREATE') ? 'bg-green-50 text-green-700 dark:bg-green-950/20 dark:text-green-400' :
-                        log.action.includes('UPDATE') ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400' :
-                        log.action.includes('DELETE') ? 'bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-400' :
-                        'bg-blue-50 text-blue-700 dark:bg-blue-950/20 dark:text-blue-400'
-                      }`}>
-                        {log.action}
-                      </span>
-                    </td>
-                    <td className="p-4 text-xs font-mono max-w-xs truncate">{log.resource}</td>
-                    <td className="p-4 text-xs text-slate-500 dark:text-slate-400 max-w-sm truncate" title={typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '')}>{typeof log.details === 'string' ? log.details : JSON.stringify(log.details || '')}</td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="6" className="p-8 text-center text-slate-400">No audit logs found matching criteria.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {Download,Search,RefreshCw,ShieldCheck,ChevronLeft,ChevronRight} from 'lucide-react';
+import {FrontendAPI} from '../../services/api';
+import {useAuth} from '../../context/AuthContext';
+import {useToast} from '../../components/ui/ToastProvider';
+import {auditPresentation} from '../../utils/recordPresentation';
+import {adminPanel,adminInput,adminButton,adminDate,auditAction} from '../../utils/adminPresentation';
+export default function AuditLogs(){
+ const {currentUser}=useAuth(),{addToast}=useToast();const uid=currentUser?.uid;
+ const [logs,setLogs]=useState(null),[users,setUsers]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[namesError,setNamesError]=useState(false);
+ const [action,setAction]=useState(''),[choices,setChoices]=useState([]),[search,setSearch]=useState(''),[page,setPage]=useState(0);
+ const active=useRef(false),generation=useRef(0);
+ const load=useCallback(async()=>{const run=++generation.current;setLoading(true);setError('');const result=await Promise.allSettled([FrontendAPI.adminGetAuditLogs({limit:100,...(action?{action}:{})}),FrontendAPI.adminGetUsers()]);if(!active.current||run!==generation.current)return;const [events,accounts]=result;if(events.status==='fulfilled'&&Array.isArray(events.value)){setLogs(events.value);setChoices(previous=>[...new Set([...previous,...events.value.map(row=>row.action).filter(value=>typeof value==='string'&&value)])].sort());}else{setLogs(null);setError('Audit logs could not be loaded. Retry before relying on this view.');}if(accounts.status==='fulfilled'&&Array.isArray(accounts.value)){setUsers(accounts.value);setNamesError(false);}else{setUsers([]);setNamesError(true);}setLoading(false);},[action]);
+ useEffect(()=>{const current=active,read=generation;current.current=true;setLogs(null);load();return()=>{current.current=false;read.current++;};},[load,uid]);
+ const needle=search.trim().toLowerCase();const rows=(logs||[]).map(log=>({...log,presentation:auditPresentation(log,users)})).filter(row=>[row.presentation.actor,row.action,row.role,row.presentation.resource,row.presentation.details].some(value=>String(value||'').toLowerCase().includes(needle)));
+ const pageCount=Math.max(1,Math.ceil(rows.length/20)),index=Math.min(page,pageCount-1),visible=rows.slice(index*20,index*20+20);
+ const exportRows=async()=>{if(!rows.length||loading||error)return;const run=generation.current;try{const result=await FrontendAPI.adminExportAuditLogs(rows.map(row=>row.id));if(!active.current||run!==generation.current)return;const url=URL.createObjectURL(new Blob(['\uFEFF',result.csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='ehr-nexus-audit.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);addToast(`Exported ${result.count} loaded audit entries.`,'success');}catch(cause){if(active.current&&run===generation.current)addToast(cause.message||'Audit export could not be confirmed. Retry after reviewing the loaded entries.','error');}};
+ return <div className="space-y-5"><header className="flex flex-wrap items-start justify-between gap-3"><div><p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Access and activity</p><h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight"><ShieldCheck size={25} className="text-blue-600"/>Audit logs</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Latest 100 entries matching the selected action. Search applies to loaded entries. Export includes verified audit metadata and requires a recent sign-in.</p></div><div className="flex gap-2"><button className={adminButton} disabled={loading} onClick={load}><RefreshCw size={15} className={loading?'animate-spin':''}/>Refresh logs</button><button className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={loading||Boolean(error)||!rows.length} onClick={exportRows}><Download size={15}/>Export CSV</button></div></header>
+ {error&&<div role="alert" className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><p className="flex-1">{error}</p><button disabled={loading} onClick={load} className="font-semibold underline">Retry logs</button></div>}
+ {namesError&&<p role="status" className="text-xs text-amber-700 dark:text-amber-300">Account names could not be loaded. Audit activity is still available.</p>}
+ <section className={adminPanel+' overflow-hidden'} aria-label="Audit activity"><div className="flex flex-wrap gap-3 border-b border-slate-100 p-4 dark:border-slate-700"><label className="relative min-w-0 flex-1 basis-64"><Search size={16} className="absolute left-3 top-3.5 text-slate-400"/><input type="search" aria-label="Search loaded audit logs" className={adminInput+' w-full pl-10'} placeholder="Account, action or resource..." value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><select aria-label="Filter audit action" className={adminInput+' max-w-full sm:max-w-80'} value={action} onChange={e=>{setAction(e.target.value);setPage(0);}}><option value="">All actions</option>{choices.map(value=><option key={value} value={value}>{auditAction(value)}</option>)}</select></div>
+ <p className="px-4 pt-3 text-[11px] text-slate-500 sm:hidden dark:text-slate-400">Swipe the table to view all activity details.</p><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-900/40 dark:text-slate-400"><tr>{['Time (Manila)','Account / role','Action','Resource / details'].map(label=><th className="px-4 py-3 font-medium" key={label}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{loading?<tr><td colSpan={4} className="p-8 text-center text-slate-500">Loading audit logs...</td></tr>:error?null:visible.length?visible.map(log=><tr key={log.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/20"><td className="px-4 py-4 text-xs text-slate-500 dark:text-slate-400">{adminDate(log.timestamp)}</td><td className="px-4 py-4"><p className="text-xs font-semibold">{log.presentation.actor}</p><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{log.role||'System'}</p></td><td className="max-w-72 px-4 py-4"><span className="inline-block break-words rounded-lg bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-200">{auditAction(log.action)}</span></td><td className="px-4 py-4"><p className="text-xs font-medium">{log.presentation.resource}</p><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{log.presentation.details}</p></td></tr>):<tr><td colSpan={4} className="p-8 text-center text-slate-500">{search?'No loaded entries match your search.':'No audit activity was returned for this selection.'}</td></tr>}</tbody></table></div>
+ <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"><p>{logs?`${rows.length} matching entries / ${logs.length} loaded`:'Activity unavailable'}</p><div className="flex gap-2"><button className={adminButton} aria-label="Previous audit page" disabled={!index||loading} onClick={()=>setPage(index-1)}><ChevronLeft size={15}/></button><button className={adminButton} aria-label="Next audit page" disabled={index>=pageCount-1||loading} onClick={()=>setPage(index+1)}><ChevronRight size={15}/></button></div></footer></section></div>;
 }

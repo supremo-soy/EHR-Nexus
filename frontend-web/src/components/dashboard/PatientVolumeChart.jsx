@@ -1,47 +1,28 @@
 import { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Activity, CalendarDays } from 'lucide-react';
+import { displayAppointmentDate } from '../../utils/appointmentPresentation';
+import { recordDay } from '../../utils/patientDiagnoses';
 
+const muted = 'text-slate-500 dark:text-slate-400';
+function ChartTooltip({ active, payload }) {
+  const row = payload?.[0]?.payload;
+  return active && row ? <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg dark:border-slate-600 dark:bg-slate-800"><p className={'mb-1 ' + muted}>{displayAppointmentDate(recordDay(row.date))}</p><p className="font-semibold text-slate-900 dark:text-slate-100">{row.patients} {row.patients === 1 ? 'patient' : 'patients'} with signed visits</p></div> : null;
+}
 export default function PatientVolumeChart({ data = [], previousData = [] }) {
   const [period, setPeriod] = useState('current');
-  const chart = period === 'current' ? data : previousData;
-
-  return (
-    <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 transition-colors duration-300">
-      <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
-        <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Patients with signed visits</h2>
-        <select
-          aria-label="Chart date range" value={period} onChange={event => setPeriod(event.target.value)}
-          className="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm rounded-lg min-h-10 py-1 px-2 text-slate-600 dark:text-slate-300 outline-none focus:ring-2 focus:ring-primary/50 transition-colors"
-        >
-          <option value="current">Last 7 clinic days</option>
-          <option value="previous">Previous 7 clinic days</option>
-        </select>
-      </div>
-      <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">{chart.length ? `${chart[0].date} to ${chart.at(-1).date} (Asia/Manila)` : 'No chart data available for this period.'}</p>
-      {chart.length > 0 && chart.every(row => row.patients === 0) && <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900/40 dark:text-slate-300">No signed visits recorded in this period.</p>}
-      <div className="h-52 sm:h-60 w-full">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-          <LineChart data={chart} accessibilityLayer margin={{ top: 10, right: 12, left: -24, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" className="dark:stroke-slate-700" />
-            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 11}} dy={10} />
-            <YAxis allowDecimals={false} domain={[0, 'auto']} axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 11}} dx={-10} />
-            <Tooltip
-              contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', backgroundColor: '#fff', color: '#334155' }}
-              itemStyle={{ color: '#2563EB' }}
-            />
-            <Line
-              isAnimationActive={false}
-              type="monotone"
-              dataKey="patients"
-              stroke="#2563EB"
-              strokeWidth={3}
-              dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
-              activeDot={{ r: 6, strokeWidth: 0, fill: '#2563EB' }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <details className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"><summary className="cursor-pointer rounded py-1 font-medium">View chart data</summary><table className="mt-3 w-full text-left leading-7"><caption>Unique patients with signed consultations</caption><thead><tr><th scope="col">Clinic date</th><th scope="col">Patients</th></tr></thead><tbody>{chart.map(row => <tr key={row.date}><th scope="row">{row.date}</th><td>{row.patients}</td></tr>)}</tbody></table></details>
+  const chart = (period === 'current' ? data : previousData).map(row => ({...row, patients:Number.isInteger(row.patients) && row.patients >= 0 ? row.patients : null}));
+  const complete = chart.length > 0 && chart.every(row => row.patients !== null);
+  const empty = complete && chart.every(row => row.patients === 0);
+  const average = complete ? (chart.reduce((sum,row) => sum+row.patients,0)/chart.length).toFixed(1) : '—';
+  const peak = complete ? Math.max(...chart.map(row=>row.patients)) : null;
+  const maximum = peak === null ? 'auto' : Math.max(1,peak);
+  return <section aria-label="Signed visit activity" className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700"><div><h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"><Activity size={18} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Signed visit activity</h2><p className={'mt-1 text-xs ' + muted}>Distinct patients per clinic day</p></div><label><span className="sr-only">Chart date range</span><select aria-label="Chart date range" value={period} onChange={event=>setPeriod(event.target.value)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"><option value="current">Last 7 clinic days</option><option value="previous">Previous 7 clinic days</option></select></label></header>
+    <div className="p-4 sm:p-5"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className={'inline-flex items-center gap-1.5 text-xs ' + muted}><CalendarDays size={13} aria-hidden="true" />{chart.length ? displayAppointmentDate(recordDay(chart[0].date)) + ' – ' + displayAppointmentDate(recordDay(chart.at(-1).date)) : 'No chart data available'} <span className="hidden sm:inline">· Asia/Manila</span></p>{complete && !empty && <div aria-label="Activity summary" className="flex gap-4 text-xs"><span className={muted}>Daily average <strong className="ml-1 text-slate-900 dark:text-slate-100">{average}</strong></span><span className={muted}>Peak day <strong className="ml-1 text-slate-900 dark:text-slate-100">{peak}</strong></span></div>}</div>
+      {!chart.length || empty ? <div className="flex min-h-36 items-center gap-4 rounded-xl border border-dashed border-slate-200 p-5 dark:border-slate-600"><span className="rounded-xl bg-slate-50 p-3 text-slate-400 dark:bg-slate-900/40"><Activity size={24} aria-hidden="true" /></span><div><h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{empty ? 'No signed visits in this period' : 'No activity data available'}</h3><p className={'mt-1 max-w-sm text-xs leading-relaxed ' + muted}>{empty ? 'Choose the previous period to review earlier activity. Recorded zero counts remain available below.' : 'Activity appears when dashboard chart records are available.'}</p></div></div>
+        : <div className="h-52 w-full sm:h-56"><ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}><BarChart data={chart} accessibilityLayer margin={{top:8,right:8,left:-18,bottom:0}} barCategoryGap="34%"><CartesianGrid vertical={false} strokeDasharray="3 5" stroke="#94a3b8" opacity={0.2} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill:'#94a3b8',fontSize:11}} minTickGap={18} dy={6} /><YAxis allowDecimals={false} domain={[0,maximum]} axisLine={false} tickLine={false} tick={{fill:'#94a3b8',fontSize:11}} width={44} /><Tooltip content={<ChartTooltip />} cursor={{fill:'#94a3b8',opacity:0.1}} /><Bar dataKey="patients" name="Patients with signed visits" fill="#64748b" radius={[5,5,0,0]} maxBarSize={36} isAnimationActive={false} /></BarChart></ResponsiveContainer></div>}
+      <details className={'mt-4 border-t border-slate-100 pt-3 text-xs dark:border-slate-700 ' + muted}><summary className="cursor-pointer font-medium">View daily counts</summary><p className="mt-3 leading-relaxed">Each day counts distinct patients. The same patient may appear on different days.</p><table className="mt-3 w-full text-left"><caption className="sr-only">Patients with signed consultations by clinic date</caption><thead><tr className="border-b border-slate-100 dark:border-slate-700"><th scope="col" className="py-2 font-medium">Clinic date</th><th scope="col" className="py-2 text-right font-medium">Patients</th></tr></thead><tbody>{chart.map((row,index)=><tr key={row.date || index} className="border-b border-slate-100 last:border-0 dark:border-slate-700"><th scope="row" className="py-2 font-normal">{displayAppointmentDate(recordDay(row.date))}</th><td className="py-2 text-right tabular-nums">{row.patients ?? 'Not available'}</td></tr>)}</tbody></table></details>
     </div>
-  );
+  </section>;
 }

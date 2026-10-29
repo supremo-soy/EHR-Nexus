@@ -38,17 +38,22 @@ def remove_unattached(db, folder, filename, user):
     if target.is_symlink() or target.resolve().parent != root:
         raise ClinicalError('Unsafe upload path')
     target.unlink(missing_ok=True)
+    from services.upload_clearance import quarantine, safe_path
+    safe_path(quarantine(root),filename).unlink(missing_ok=True)
     ref.delete()
 
-def expired_unattached(db):
+def expired_unattached_page(db, cursor=None):
+    from services.worklist_pages import page
     now = datetime.now(timezone.utc)
-    candidates = []
-    for snap in db.collection('uploaded_files').stream():
-        row = snap.to_dict()
-        created = row.get('created_at')
-        expires = row.get('expiresAt') or (created + timedelta(days=7) if isinstance(created, datetime) else None)
-        if not row.get('resultId') and not row.get('orderId') and row.get('state') != 'linked' and isinstance(expires, datetime) and expires < now:
-            candidates.append(snap.id)
-        if len(candidates) >= 100:
-            break
-    return candidates
+    def eligible(row):
+        expires = row.get('expiresAt')
+        return (not row.get('resultId') and not row.get('orderId') and row.get('state') != 'linked'
+                and isinstance(expires, datetime) and expires.replace(tzinfo=expires.tzinfo or timezone.utc) < now)
+    return page(db, [('uploaded_files', db.collection('uploaded_files'), lambda row: True)],
+                {'pageSize': 100, 'cursor': cursor}, ['upload-cleanup-v1'],
+                lambda row, key, collection: key, eligible)
+
+
+def expired_unattached(db):
+    """Compatibility helper. Call the page API to continue a large review."""
+    return expired_unattached_page(db)['items']

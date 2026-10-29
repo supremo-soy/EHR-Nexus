@@ -1,9 +1,14 @@
 {
   "cardVersion": 1,
-  "engineVersion": "3.0.0",
+  "engineVersion": "3.3.0",
+  "evaluationReportSchemaVersion": 3,
   "status": "not-approved",
   "intendedUse": "Clinician-reviewed research ranking of documented findings",
-  "prohibitedClaims": ["Calibrated patient diagnosis probability", "Validated prescribing safety", "Automated treatment selection"],
+  "prohibitedClaims": [
+    "Calibrated patient diagnosis probability",
+    "Validated prescribing safety",
+    "Automated treatment selection"
+  ],
   "datasetProvenance": "Unverified; local CSV and derived keyword rules do not establish independent clinical evidence",
   "independentEvaluation": null,
   "calibration": "Not established",
@@ -18,5 +23,15 @@
     "Independent calibration evaluation before any probability claim",
     "Clinical approval of intended use, monitoring and rollback",
     "Exact scikit-learn runtime, model/schema compatibility and SHA256-pinned artifacts"
-  ]
+  ],
+  "clinicalReleaseStatus": "blocked-missing-independent-evidence",
+  "probabilityClaimsAllowed": false,
+  "calculatorReview": null,
+  "medicationReview": null,
+  "referenceReview": {
+    "checkedAt": "2026-10-16",
+    "news2": "RCP NEWS2 2017; qualified clinician direction for scale 2",
+    "pce": "Historical 2013 reference only; 2026 ACC/AHA dyslipidemia guidance recommends PREVENT-ASCVD; PREVENT not implemented",
+    "localClinicalApproval": null
+  }
 }

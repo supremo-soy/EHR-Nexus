@@ -1,162 +1,54 @@
-import { consultationVitalHistory } from '../../utils/clinicalHistory';
-import { useState, useEffect } from 'react';
-import StatCard from '../../components/ui/StatCard';
-import { Calendar, Activity, ClipboardList } from 'lucide-react';
-import VitalsChart from '../../components/dashboard/VitalsChart';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileCheck2, History, LoaderCircle, Pill, RefreshCw, Stethoscope, UserRound, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import Skeleton from '../../components/ui/Skeleton';
-import EmptyState from '../../components/ui/EmptyState';
-import { clinicDateKey, formatDoctorName } from '../../utils/clinicalFormatters';
+import { clinicToday, displayAppointmentDate, presentAppointment, sortAppointments } from '../../utils/appointmentPresentation';
+import { patientName, patientVisit } from '../../utils/patientDirectory';
 
-export default function PatientDashboard() {
-  const navigate = useNavigate();
-
-  const { currentUser } = useAuth();
-  const [stats, setStats] = useState({ appointments: 0, diagnoses: 0, orders: 0, visits: 0 });
-  const [nextAppointment, setNextAppointment] = useState(null);
-  const [activeOrders, setActiveOrders] = useState([]);
-  const [consultations, setConsultations] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const parseVitalsFromConsultations = consultationVitalHistory;
-
-  useEffect(() => {
-    async function loadDashboard() {
-      if (!currentUser) return;
-      setLoading(true);
-      try {
-        const [appts, ordersRes, consultations] = await Promise.all([
-          FrontendAPI.getAppointments(),
-          FrontendAPI.getOrders(),
-          FrontendAPI.getConsultations(currentUser.uid)
-        ]);
-
-        const myAppts = appts; // API already resolves authoritative linked patient IDs.
-        const myOrders = ordersRes;
-
-        setStats({
-          appointments: myAppts.filter(a => a.status !== 'cancelled').length,
-          diagnoses: consultations.filter(row => row.status === 'Finalized' && row.finalDiagnosis).length,
-          orders: myOrders.length,
-          visits: consultations.length
-        });
-
-        setConsultations(consultations);
-
-        const upcoming = myAppts.filter(a => ['confirmed', 'pending'].includes(a.status) && a.date >= clinicDateKey()).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-        if (upcoming.length > 0) {
-          setNextAppointment(upcoming[0]);
-        }
-
-        setActiveOrders(myOrders.filter(row => !['completed', 'cancelled'].includes(row.status)).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 3));
-      } catch (err) {
-        console.error("Dashboard fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadDashboard();
-  }, [currentUser]);
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <Skeleton.StatCard count={4} />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <Skeleton.Card />
-          <Skeleton.Card />
-        </div>
-        <Skeleton.Chart />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex justify-between items-end">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Patient Overview</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Good morning, {currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Patient'}. Here is your health summary.</p>
-        </div>
-        <button
-          onClick={() => navigate('/patient/appointments')}
-          className="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-sm font-medium"
-        >
-          Request Appointment
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Upcoming Appointments" value={stats.appointments} icon={Calendar} />
-        <StatCard title="Recent Diagnoses" value={stats.diagnoses} icon={Activity} />
-        <StatCard title="Active Orders" value={stats.orders} icon={ClipboardList} />
-        <StatCard title="Total Visits" value={stats.visits} icon={Activity} />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-2">
-            <Calendar className="text-blue-500" size={20} />
-            Next Appointment
-          </h2>
-          <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800/80">
-            {nextAppointment ? (
-              <>
-                <div className="flex justify-between items-start mb-2">
-                  <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{nextAppointment.specialty || nextAppointment.type}</span>
-                  <span className={`text-xs font-bold px-2 py-1 rounded ${
-                    nextAppointment.status === 'confirmed'
-                      ? 'text-blue-600 bg-blue-100 dark:text-blue-400 dark:bg-blue-950/40'
-                      : 'text-slate-600 dark:text-slate-300 bg-slate-200 dark:text-slate-400 dark:bg-slate-700'
-                  }`}>
-                    {nextAppointment.status}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-600 dark:text-slate-300">{nextAppointment.doctor ? formatDoctorName(nextAppointment.doctor) : 'Any Available Doctor'}</p>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{nextAppointment.date} at {nextAppointment.time}</p>
-              </>
-            ) : (
-              <EmptyState
-                type="appointments"
-                title="No Appointments Scheduled"
-                description="You have no upcoming consults or follow-ups scheduled."
-                className="py-4"
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-2">
-            <ClipboardList className="text-blue-500" size={20} />
-            Active Doctor's Orders
-          </h2>
-          <div className="space-y-3">
-            {activeOrders.length === 0 ? (
-              <EmptyState
-                type="orders"
-                title="No Active Orders"
-                description="Your doctor has not prescribed any active orders or laboratory tests."
-                className="py-4"
-              />
-            ) : (
-              activeOrders.map((order, i) => (
-                <div key={order.id || i} className="flex gap-3 items-start p-3 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700/30 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:border-slate-700/60 dark:hover:border-slate-700/50">
-                  <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 flex-shrink-0"></div>
-                  <div>
-                    <p className="text-sm text-slate-700 dark:text-slate-200 font-medium">{order.text || `${order.type} - ${order.details || order.name || order.test}`}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{order.date || 'Recently added'}</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      <VitalsChart vitalsHistory={parseVitalsFromConsultations(consultations)} />
-    </div>
-  );
+const box='overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
+const link='inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-300';
+function Dataset({source,empty,description,onRetry,children}) {
+ if(source.state==='loading')return <p role="status" className="flex min-h-44 items-center justify-center gap-2 p-5 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true"/>Loading your records...</p>;
+ if(source.state==='error')return <div role="alert" className="m-4 rounded-xl bg-amber-50 p-4 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"><p className="flex items-start gap-2"><AlertCircle size={16} className="shrink-0" aria-hidden="true"/>{source.error}</p><button type="button" onClick={onRetry} className="mt-3 font-semibold underline">Retry loading</button></div>;
+ if(empty)return <div className="flex min-h-48 flex-col items-center justify-center px-5 py-7 text-center"><span className="mb-3 rounded-2xl bg-blue-50 p-3 text-blue-500 dark:bg-blue-900/20 dark:text-blue-300"><CheckCircle2 size={24} aria-hidden="true"/></span><h3 className="text-sm font-semibold">{empty}</h3><p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p></div>;
+ return children;
 }
+function Dashboard(){
+ const navigate=useNavigate();const {currentUser,userProfile}=useAuth();const uid=currentUser?.uid;const today=clinicToday();
+ const [sources,setSources]=useState(()=>Object.fromEntries(['appointments','orders','visits'].map(key=>[key,{state:'loading',rows:[],error:''}]))),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(true);
+ const owner=useRef(uid);
+ useEffect(()=>{
+  const actor=owner;actor.current=uid;let live=true;setBusy(true);setSources(previous=>Object.fromEntries(Object.keys(previous).map(key=>[key,{state:'loading',rows:[],error:''}])));
+  if(!uid){setBusy(false);return()=>{live=false;actor.current=undefined;};}
+  const read=async(key,operation)=>{try{const rows=await operation();if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'))throw new Error('These records could not be read. Please retry.');if(live&&actor.current===uid)setSources(previous=>({...previous,[key]:{state:'ready',rows,error:''}}));}catch(cause){if(live&&actor.current===uid)setSources(previous=>({...previous,[key]:{state:'error',rows:[],error:cause.message||'Your records are unavailable. Please retry.'}}));}};
+  Promise.allSettled([read('appointments',()=>FrontendAPI.getAppointments()),read('orders',()=>FrontendAPI.getOrders()),read('visits',()=>FrontendAPI.getConsultations(uid))]).then(()=>{if(live&&actor.current===uid)setBusy(false);});
+  return()=>{live=false;actor.current=undefined;};
+ },[uid,attempt]);
+ const retry=()=>setAttempt(value=>value+1);
+ const appts=sortAppointments(sources.appointments.rows.map(row=>presentAppointment({...row,status:String(row.status||'').toLowerCase()==='approved'?'confirmed':row.status})));
+ const confirmed=appts.filter(row=>row.statusKey==='confirmed'&&row.dateKey>=today),pending=appts.filter(row=>row.statusKey==='pending'&&row.dateKey>=today);
+ const next=confirmed[0]||pending[0];
+ const orders=sources.orders.rows.filter(row=>!['completed','cancelled','canceled','declined'].includes(String(row.status||'').toLowerCase().trim())).sort((a,b)=>String(b.created_at||b.date||'').localeCompare(String(a.created_at||a.date||'')));
+ const name=patientName({name:userProfile?.name||currentUser?.displayName,id:uid,uid});
+ const stats=[{label:'Upcoming appointments',value:confirmed.length,note:'Confirmed visits',icon:CalendarDays,tone:'blue',source:sources.appointments,path:'/patient/appointments'},
+ {label:'Pending requests',value:pending.length,note:'Awaiting clinic approval',icon:Clock3,tone:'amber',source:sources.appointments,path:'/patient/appointments'},
+ {label:'Active orders',value:orders.length,note:"From your care team",icon:ClipboardList,tone:'teal',source:sources.orders,path:'/patient/orders'},
+ {label:'Visit records',value:sources.visits.rows.length,note:'Your consultation history',icon:History,tone:'violet',source:sources.visits,path:'/patient/history'}];
+ const tones={blue:'bg-blue-50 text-blue-600 dark:bg-blue-900/25 dark:text-blue-300',amber:'bg-amber-50 text-amber-600 dark:bg-amber-900/25 dark:text-amber-300',teal:'bg-teal-50 text-teal-600 dark:bg-teal-900/25 dark:text-teal-300',violet:'bg-violet-50 text-violet-600 dark:bg-violet-900/25 dark:text-violet-300'};
+ return <div className="space-y-6">
+  <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><UserRound size={15} aria-hidden="true"/>Your patient portal</p><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Your health overview</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{name==='Patient name unavailable'?'Welcome to your patient portal.':`Welcome back, ${name}.`} Your visits and care records, in one place.</p><p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{displayAppointmentDate(today,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} &middot; Asia/Manila</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={retry} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-white disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"><RefreshCw size={15} className={busy?'motion-safe:animate-spin':''} aria-hidden="true"/>Refresh</button><button type="button" onClick={()=>navigate('/patient/appointments')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-blue-700"><CalendarDays size={16} aria-hidden="true"/>Request appointment<ArrowRight size={15} aria-hidden="true"/></button></div></header>
+  <div aria-label="Your care summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">{stats.map(({label,value,note,icon:Icon,tone,source,path})=><button key={label} type="button" aria-label={`${label}: ${source.state==='ready'?value:source.state==='error'?'unavailable':'loading'}`} onClick={()=>navigate(path)} className={`${box} group p-4 text-left transition-colors hover:border-blue-300 sm:p-5 dark:hover:border-blue-600`}><div className="flex items-start justify-between gap-2"><p className="min-h-8 text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p><span className={`hidden shrink-0 rounded-xl p-2.5 sm:inline-flex ${tones[tone]}`}><Icon size={18} aria-hidden="true"/></span></div><p className={`mt-3 font-bold text-slate-900 dark:text-slate-100 ${source.state==='error'?'text-base':'text-3xl'}`}>{source.state==='ready'?value:source.state==='error'?'Unavailable':<span aria-hidden="true">&ndash;</span>}</p><div className="mt-2 flex justify-between gap-2"><p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{source.state==='ready'?note:source.state==='error'?'Refresh to check your records':'Loading records...'}</p><ArrowRight size={14} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true"/></div></button>)}</div>
+  <div className="grid items-start gap-5 xl:grid-cols-[1.1fr_1fr]">
+   <section className={box} aria-label="Next appointment"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-700"><h2 className="flex items-center gap-2 text-sm font-semibold"><CalendarDays size={17} className="text-blue-500 dark:text-blue-300" aria-hidden="true"/>Next appointment</h2><button type="button" className={link} onClick={()=>navigate('/patient/appointments')}>All appointments<ArrowRight size={14}/></button></div>
+    <Dataset source={sources.appointments} empty={!next&&'No upcoming appointments'} description="You can request a visit or check past bookings in Appointments." onRetry={retry}>{next&&<div className="space-y-4 p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-base font-semibold">{next.typeLabel}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{next.doctorLabel}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${next.statusKey==='confirmed'?'bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300':'bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-300'}`}>{next.statusKey==='confirmed'?'Confirmed':'Awaiting approval'}</span></div><div className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 sm:grid-cols-2 dark:border-blue-800 dark:bg-blue-900/15"><div><p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"><CalendarDays size={13}/>Date</p><p className="mt-2 text-sm font-semibold">{displayAppointmentDate(next.dateKey)}</p></div><div><p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"><Clock3 size={13}/>Time &middot; Asia/Manila</p><p className="mt-2 text-sm font-semibold">{next.clock.label}</p></div></div>{next.statusKey==='pending'&&<p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">This is your requested time. The clinic still needs to confirm your appointment.</p>}{pending.length>0&&next.statusKey==='confirmed'&&<p className="text-xs text-slate-500 dark:text-slate-400">You also have {pending.length} appointment {pending.length===1?'request':'requests'} awaiting approval.</p>}</div>}</Dataset>
+   </section>
+   <section className={box} aria-label="Active care orders"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-700"><h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList size={17} className="text-teal-500 dark:text-teal-300" aria-hidden="true"/>Your care orders</h2><button type="button" className={link} onClick={()=>navigate('/patient/orders')}>View all orders<ArrowRight size={14}/></button></div>
+    <Dataset source={sources.orders} empty={!orders.length&&'No active orders to show'} description="You can review previous orders and instructions on the Orders page." onRetry={retry}><ul className="divide-y divide-slate-100 dark:divide-slate-700">{orders.slice(0,3).map((order,index)=>{const detail=[order.text,order.details,order.name,order.test].find(value=>typeof value==='string'&&value.trim());return <li key={order.id||index} className="flex items-start gap-3 p-4 sm:px-5"><span className="mt-0.5 rounded-xl bg-teal-50 p-2 text-teal-600 dark:bg-teal-900/20 dark:text-teal-300"><ClipboardList size={17} aria-hidden="true"/></span><div className="min-w-0"><p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{typeof order.type==='string'?order.type:'Clinical order'}</p><p className="mt-1 break-words text-sm font-medium">{detail||'Details available on the Orders page'}</p><p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{patientVisit(order.date||order.created_at)==='No visit recorded'?'Date not recorded':patientVisit(order.date||order.created_at)}</p></div></li>;})}</ul></Dataset>{sources.orders.state==='ready'&&orders.length>3&&<p className="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-500 dark:border-slate-700 dark:text-slate-400">Showing 3 of {orders.length} active orders</p>}
+   </section>
+  </div>
+  <section aria-label="Explore your records"><h2 className="mb-3 text-sm font-semibold">Explore your records</h2><div className="grid gap-3 sm:grid-cols-3">{[[Stethoscope,'Clinical diagnoses','Review assessments from your doctor.','/patient/diagnosis','violet'],[Pill,'Medications','Review your prescription records.','/patient/medications','teal'],[FileCheck2,'Records & certificates','Request and download your documents.','/patient/records','blue']].map(([Icon,title,description,path,tone])=><button type="button" key={path} onClick={()=>navigate(path)} className={`${box} flex items-start gap-3 p-4 text-left hover:border-blue-300 dark:hover:border-blue-600`}><span className={`rounded-xl p-2 ${tones[tone]}`}><Icon size={18} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{title}</span><span className="mt-1 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{description}</span></span><ArrowRight size={14} className="mt-1 text-slate-400" aria-hidden="true"/></button>)}</div></section>
+  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800"><div className="flex items-center gap-2"><span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><History size={16} aria-hidden="true"/></span><div><p className="text-xs font-semibold">Looking for a previous visit?</p><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Your visit history contains recorded notes and measurements.</p></div></div><button type="button" className={link} onClick={()=>navigate('/patient/history')}>Visit history<ArrowRight size={14}/></button></div>
+ </div>;
+}
+export default function PatientDashboard(){const {currentUser}=useAuth();return <Dashboard key={currentUser?.uid}/>;}

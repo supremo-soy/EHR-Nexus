@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.example.ehrnexus.data.model.AccountPreferences
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryBlue,
@@ -35,7 +39,8 @@ private val DarkColorScheme = darkColorScheme(
 
 @Composable
 fun EhrNexusTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    preferences: AccountPreferences = AccountPreferences(),
+    darkTheme: Boolean = when(preferences.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() },
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
@@ -48,8 +53,12 @@ fun EhrNexusTheme(
         }
     }
 
+    val density=LocalDensity.current
+    val factor=when(preferences.textSize){"large"->1.15f;"larger"->1.3f;else->1f}
+    CompositionLocalProvider(LocalDensity provides Density(density.density,density.fontScale*factor)) {
     MaterialTheme(
         colorScheme = colorScheme,
         content = content
     )
+    }
 }

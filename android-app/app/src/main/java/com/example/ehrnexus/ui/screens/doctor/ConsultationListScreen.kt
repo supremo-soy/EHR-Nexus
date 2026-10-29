@@ -1,5 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.data.api.loadAppointments
+import com.example.ehrnexus.data.api.loadOrders
+import com.example.ehrnexus.data.api.loadDoctorConsultationsHistory
+
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -37,7 +41,7 @@ import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConsultationListScreen(
+private fun LegacyConsultationListScreen(
     onBack: () -> Unit,
     onStartConsultation: (patientId: String, patientName: String, appointmentId: String?) -> Unit
 ) {
@@ -69,11 +73,11 @@ fun ConsultationListScreen(
         queueLoading = true
         scope.launch {
             try {
-                val res = api.getAppointments()
+                val res = api.loadAppointments()
                 if (res.isSuccessful) {
                     allAppointments = res.body() ?: emptyList()
                 } else {
-                    Toast.makeText(context, "Failed to load queue: ${res.message()}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "The queue could not be loaded. Please refresh.", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(context, "Network error loading queue", Toast.LENGTH_SHORT).show()
@@ -89,8 +93,8 @@ fun ConsultationListScreen(
         scope.launch {
             try {
                 coroutineScope {
-                    val consDeferred = async { api.getDoctorConsultationsHistory() }
-                    val ordersDeferred = async { api.getOrders() }
+                    val consDeferred = async { api.loadDoctorConsultationsHistory() }
+                    val ordersDeferred = async { api.loadOrders() }
 
                     val consRes = consDeferred.await()
                     val ordersRes = ordersDeferred.await()
@@ -291,7 +295,18 @@ fun ConsultationListScreen(
                     ordersList = ordersList,
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
-                    onEditSoap = { item -> editingConsultation = item },
+                    onEditSoap = { item ->
+                        scope.launch {
+                            try {
+                                val response = api.getConsultationRecord(item.id ?: throw java.io.IOException("Missing note ID"))
+                                val detail = response.body()?.consultation
+                                if (!response.isSuccessful || detail == null || detail.id != item.id) throw java.io.IOException("Note unavailable")
+                                editingConsultation = detail
+                            } catch (error: Exception) {
+                                Toast.makeText(context, "Full notes could not be loaded. Refresh before editing.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
                     onRefresh = { loadHistory() }
                 )
             }
@@ -764,7 +779,7 @@ private fun ConsultationHistoryCard(
                     ) {
                         Icon(
                             Icons.Default.Edit,
-                            contentDescription = "Edit SOAP Notes",
+                            contentDescription = "Open full SOAP notes",
                             tint = PrimaryBlue,
                             modifier = Modifier.size(16.dp)
                         )
@@ -773,6 +788,7 @@ private fun ConsultationHistoryCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                if (consultation.soap == null) Text("Open full notes to read this consultation.", color = TextMuted, fontSize = 12.sp)
                 val soap = consultation.soap
                 SoapFieldItem(title = "Subjective", content = soap?.cleanSubjective())
                 SoapFieldItem(title = "Objective", content = soap?.cleanObjective())
@@ -998,6 +1014,10 @@ private fun EditSoapNotesDialog(
 
                 if (signed) {
                     Text("Signed SOAP content is retained. Record a correction below.")
+                    if (consultation.amendmentSummary.isNotBlank()) {
+                        Text(consultation.amendmentSummary, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(12.dp))
+                    }
                     OutlinedTextField(value = addendum, onValueChange = { addendum = it }, label = { Text("Addendum") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                 } else {
                 OutlinedTextField(
@@ -1063,7 +1083,7 @@ private fun EditSoapNotesDialog(
                         onClick = {
                             val id = consultation.id
                             if (id.isNullOrBlank()) {
-                                Toast.makeText(context, "Cannot update: missing consultation ID", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Cannot update: consultation not linked", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
 
@@ -1086,7 +1106,7 @@ private fun EditSoapNotesDialog(
                                         Toast.makeText(context, "Consultation updated successfully", Toast.LENGTH_SHORT).show()
                                         onSaveSuccess()
                                     } else {
-                                        Toast.makeText(context, "Failed to update: ${res.message()}", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "The update was not confirmed. Refresh before retrying.", Toast.LENGTH_SHORT).show()
                                     }
                                 } catch (e: Exception) {
                                     Toast.makeText(context, "Network error updating notes", Toast.LENGTH_SHORT).show()

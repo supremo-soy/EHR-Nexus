@@ -112,16 +112,17 @@ class ClinicalReferenceTests(unittest.TestCase):
 
     def test_ranking_and_findings_trace_no_probability_or_assessment_leak(self):
         loader=ModelLoader(); loader.load_models()
-        with patch.object(loader,'disease_symptoms',{'Synthetic':['cough']}),patch.object(loader,'load_models',return_value=False):
+        with patch.object(loader,'disease_symptoms',{'Synthetic':['cough','fever']}),patch.object(loader,'load_models',return_value=False):
             patient={'id':'p','age':55,'sexAtBirth':'male'}
-            current={'subjective':'cough','clinicalContext':{'status':'assembled','patientIds':['p'],'laboratories':[
+            current={'subjective':'cough and fever','clinicalContext':{'status':'assembled','patientIds':['p'],'laboratories':[
                 {'id':'verified','state':'verified','patientId':'p','biomarkers':[{'name':'Test','value':4,'unit':'mg/dL','status':'high'}]},
                 {'id':'unreviewed','state':'submitted','patientId':'p','biomarkers':[]}]}}
             row=correlate_diagnostics(patient,[],current)[0]
             self.assertIsNone(row['probability'])
-            self.assertEqual(row['rankingScore'],1)
+            self.assertEqual(row['rankingScore'],2)
             self.assertEqual(row['featureWeights'],[])
-            self.assertIn('report verified',row['xaiBreakdown']['labEvidence'][0])
+            self.assertEqual(row['xaiBreakdown']['labEvidence'],[])
+            self.assertIn('report verified',row['reviewedLabContext'][0])
             self.assertEqual(row['provenance']['verifiedLabCount'],1)
             self.assertIsNone(correlate_diagnostics(patient,[],{'assessment':'cough'})[0]['rankingScore'])
             self.assertIsNone(correlate_diagnostics(patient,[],{'subjective':'no cough'})[0]['rankingScore'])
@@ -142,9 +143,11 @@ class ClinicalReferenceTests(unittest.TestCase):
             self.assertEqual(ai_client.calculate_news2_score(NORMAL)['score'],0)
 
     def test_independent_evaluation_partitions_metrics_and_abstention(self):
-        data={'dataset':{'source':'Synthetic tests only','independent':True,'trainingEndDate':'2025-12-31','trainingPatientIds':['train'],'trainingSiteIds':['train-site']},
-              'cases':[{'patientKey':'test','siteKey':'test-site','indexDate':'2026-01-01','outcomeReviewed':True,'confirmedDiagnosis':'Test','patient':{'age':None}}]}
-        report=evaluate_dataset(data,predict=lambda *_:[{'condition':'No ranking','rankingScore':None}])
+        data={'dataset':{'source':'Synthetic tests only','independent':True,'trainingEndDate':'2025-12-31','trainingPatientIds':['train'],'trainingSiteIds':['train-site'],'tuningPatientIds':[],'tuningSiteIds':[],'tuningEndDate':'2025-12-31'},
+              'cases':[{'patientKey':'test','siteKey':'test-site','indexDate':'2026-01-01','outcomeReviewed':True,'confirmedDiagnosis':'Test','caseType':'missing-input','expectedAbstain':True,'patient':{'age':None}}]}
+        from clinical_core.governance import software_identity
+        from clinical_core.validation import digest
+        report=evaluate_dataset(data,predict=lambda *_:[{'condition':'No ranking','rankingScore':None,'provenance':{'softwareIdentityHash':digest(software_identity())}}])
         self.assertEqual(report['coverage'],0)
         self.assertEqual(report['counts']['abstentions'],1)
         self.assertIn('age:unknown',report['subgroups'])
@@ -198,7 +201,7 @@ class Phase3EndpointTests(unittest.TestCase):
         for payload in ({'patientId':'record-a','type':'prescription','details':'Test'}, {'patientId':'record-a','type':'Other','details':'Test','medications':self.command['medications']}):
             self.assertEqual(self.call('doctor-a','post','/orders',json=payload).status_code,400)
         self.assertEqual(self.call('doctor-a','put','/medications/old',json={'dosage':'2 mg'}).status_code,400)
-        self.assertEqual(self.call('doctor-a','put','/medications/old',json={'status':'Discontinued','reason':'Synthetic reconciliation'}).status_code,200)
+        self.assertEqual(self.call('doctor-a','put','/medications/old',json={'status':'Discontinued','reason':'Synthetic reconciliation','expectedRevision':0}).status_code,200)
         self.assertEqual(self.call('doctor-a','post','/consultations/complete',json=self.command).status_code,409)
 
     def test_authorized_context_ignores_client_demographics_labs_and_unsigned_history(self):

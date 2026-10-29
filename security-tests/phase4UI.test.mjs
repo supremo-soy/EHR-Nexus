@@ -128,3 +128,26 @@ test('allergy summary stays visible and clearing history sets unknown without ch
   expect(recorded).toMatchObject({rr:'18',allergyStatus:'unknown',allergyDetails:[],allergies:''});
   expect(section.querySelector('summary').textContent).toContain('Allergy history not reviewed');
 });
+
+test('removing a reaction also reconciles the legacy allergy and leaves other allergies intact', async () => {
+  let recorded;
+  function Fixture() {
+    const [values,setValues] = useState({allergyStatus:'known',allergyDetails:[{substance:'Penicillin',severity:'mild'},{substance:'Latex',severity:'mild'}]});
+    recorded=values;
+    return React.createElement(ClinicalInputs,{patient:{allergies:['penicillin','Latex']},formData:values,setFormData:setValues});
+  }
+  await render(React.createElement(Fixture));
+  await act(async()=>host.querySelector('[aria-label="Remove allergy to Penicillin"]').click());
+  expect(recorded.allergies).toBe('Latex');expect(recorded.allergyDetails).toHaveLength(1);expect(recorded.allergyStatus).toBe('known');
+  await act(async()=>host.querySelector('[aria-label="Remove allergy to Latex"]').click());
+  expect(recorded.allergies).toBe('');expect(recorded.allergyDetails).toEqual([]);expect(recorded.allergyStatus).toBe('unknown');
+});
+
+test('clinical body measurements reject negatives and Fahrenheit controls match workflow validation', async () => {
+  const {diagnosticInputIssues,measurementConstraints}=await import('../frontend-web/src/utils/diagnosticInputs.js');
+  expect(diagnosticInputIssues({weight:'-2',height:'-1'}).map(row=>row.field)).toEqual(['weight','height']);
+  const input=document.createElement('input');input.type='number';
+  Object.assign(input,measurementConstraints('temp','F'));input.value='98.6';
+  expect(input.checkValidity()).toBe(true);expect(diagnosticInputIssues({temp:'98.6',temperatureUnit:'F'})).toEqual([]);
+  Object.assign(input,measurementConstraints('temp','C'));input.value='46';expect(input.checkValidity()).toBe(false);
+});

@@ -11,7 +11,7 @@ export default function MobileNavigation({ items, onSettings, onLogout }) {
         {items.map(item => <option key={item.path} value={item.path}>{item.label}</option>)}
       </select>
     </label>
-    {onSettings && <button type="button" onClick={onSettings} className="px-3 py-2 border rounded-lg">Display</button>}
+    {onSettings && <button type="button" onClick={onSettings} className="px-3 py-2 border rounded-lg">Settings</button>}
     <button type="button" onClick={onLogout} className="px-3 py-2 border rounded-lg">Sign out</button>
   </nav>;
 }

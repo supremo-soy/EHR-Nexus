@@ -10,8 +10,10 @@ import math
 import re
 from . import ENGINE_VERSION, CONTRACT_VERSION
 from .model_loader import ModelLoader
-from .nlp import is_negated, extract_symptoms
+from .nlp import extract_findings, finding_map, eligible_finding, mark_conflicts, NLP_VERSION
 from .constants import VOCABULARY_MAPPINGS
+from .evidence_ranking import load_policy, rank_evidence
+from .finding_review import identify_findings, apply_reviews, notes_hash
 from .risk_scores import calculate_news2_score, calculate_qsofa_score, calculate_ascvd_risk, systolic
 
 def plain(value):
@@ -19,19 +21,49 @@ def plain(value):
 
 def correlate_diagnostics(patient_info, history, current):
     patient, current = patient_info or {}, current or {}
+    from .input_validation import vital_issues, ClinicalInputError
+    if current.get('vitals') is not None and not isinstance(current['vitals'], dict):
+        raise ClinicalInputError('Vitals must be an object.')
+    issues = vital_issues({**(current.get('vitals') or {}), **current})
+    if issues:
+        raise ClinicalInputError('; '.join(issue['message'] for issue in issues))
     context = current.get('clinicalContext') or {}
     # No database client exists in this module: remote and local receive identical facts.
     labs = context.get('laboratories') or []
     labs = [lab for lab in labs if lab.get('state') == 'verified' and lab.get('patientId') in context.get('patientIds', [patient.get('id')])]
     loader = ModelLoader()
     loaded = loader.load_models()
-    text = plain(current.get('subjective')) + ' ' + plain(current.get('objective'))
-    past = ' '.join(plain((row.get('soap') or row).get('subjective')) for row in history or [] if isinstance(row, dict))
     rules = loader.disease_symptoms
+    mapping = finding_map(kw for keywords in rules.values() for kw in keywords)
+    findings = mark_conflicts([item for field in ('subjective', 'objective')
+                              for item in extract_findings(current.get(field), mapping, source=field)])
+    amended_notes = [str(row.get("id", index)) for index, row in enumerate(history or [])
+                     if isinstance(row, dict) and row.get("addenda")]
+    # Free-text corrections are not machine-adjudicated replacements. Preserve
+    # the context, but require review before using the original note as evidence.
+    historical_findings = [item for index, row in enumerate(history or []) if isinstance(row, dict) and not row.get('addenda')
+                           for field in ('subjective', 'objective')
+                           for item in extract_findings((row.get('soap') or row).get(field), mapping,
+                               source=f"history:{row.get('id', index)}:{field}", historical=True)]
+    policy = load_policy()
+    findings = apply_reviews(identify_findings(findings, current), context.get('findingReviews', []))
+    ranked, coverage = rank_evidence(rules, mapping, findings, historical_findings, policy)
+    coverage = {**coverage, 'historicalAmendmentReviewRequired': bool(amended_notes),
+                'amendedNoteIds': amended_notes, 'amendedHistoryPolicy': 'exclude-from-ranking-pending-clinician-review'}
+    # The current research workflow is adult, non-pregnancy internal medicine.
+    # Unknown demographics remain explicitly unvalidated; known exclusions abstain.
+    scope_issues=[]
+    recorded_age=patient.get('age')
+    if recorded_age is not None and (isinstance(recorded_age,bool) or not isinstance(recorded_age,(int,float)) or not math.isfinite(recorded_age) or recorded_age<16):
+        scope_issues.append('Age is outside the adult research scope or invalid')
+    if current.get('isPregnant',patient.get('isPregnant')) is True:
+        scope_issues.append('Pregnancy is outside the research ranking scope')
+    if scope_issues:
+        ranked=[];coverage={**coverage,'abstained':True,'scopeIssues':scope_issues}
     # Only explicitly reviewed report flags, with a source unit, supply abnormal findings.
     lab_evidence = [f"{bm.get('name')}: {bm.get('value')} {bm.get('unit')} ({bm.get('status')}) [report {lab.get('id')}]"
                     for lab in labs for bm in lab.get('biomarkers', []) if bm.get('unit') and str(bm.get('status')).lower() in ('high', 'low', 'abnormal')]
-    v = {**(current.get('vitals') or {}), **{k: value for k, value in current.items() if value is not None and value != ''}}
+    v = {**(current.get('vitals') or {}), **current}
     v.update(age=patient.get('age'), isPregnant=current.get('isPregnant', patient.get('isPregnant')))
     news = calculate_news2_score(v)
     qsofa = calculate_qsofa_score(v, current.get('mentalStatus'))
@@ -69,29 +101,40 @@ def correlate_diagnostics(patient_info, history, current):
         lipid_values.get('total'), lipid_values.get('hdl'), factors.get('isSmoker'), factors.get('hasDiabetes'), factors.get('onBpMeds'),
         population=factors.get('pceCohort'), has_ascvd=factors.get('hasASCVD'))
     provenance = {'engineVersion': ENGINE_VERSION, 'contractVersion': CONTRACT_VERSION, 'modelVersion': loader.model_version,
+                  'modelArtifactHashes': getattr(loader, 'artifact_hashes', {}),
                   'executionPath': 'shared-core', 'calibrated': False, 'clinicalValidation': 'pending-independent-review',
                   'mlStatus': 'available' if loaded else 'disabled', 'mlReason': loader.disabled_reason,
-                  'contextStatus': context.get('status', 'not-supplied'), 'verifiedLabCount': len(labs)}
+                  'contextStatus': context.get('status', 'not-supplied'), 'verifiedLabCount': len(labs), 'nlpVersion': NLP_VERSION, 'rankingPolicyVersion': policy['version'], 'rankingPolicyHash': policy['hash'],
+                  'ruleSetHash': hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()}
+    from .governance import software_identity
+    from .validation import digest
+    provenance['softwareIdentityHash']=digest(software_identity())
     context_hash = hashlib.sha256(json.dumps([patient, history, current], sort_keys=True, default=str).encode()).hexdigest()
     candidates = []
-    for disease, keywords in rules.items():
-        matched = sorted({kw for kw in keywords if kw in text and not is_negated(text, [kw])})
-        historical = sorted({kw for kw in keywords if kw in past and not is_negated(past, [kw])})
-        if not matched:
-            continue
-        score = len(matched) + len(historical)
+    for ranked_item in ranked:
+        disease = ranked_item['name']
+        matched, historical = ranked_item['matches'], ranked_item['historicalMatches']
         vocab = VOCABULARY_MAPPINGS.get(disease, {})
-        candidates.append({'condition': f'Consider: {disease}', 'rankingScore': score, 'scoreMeaning': 'Matched finding count; not a probability',
-            'probability': None, 'confidence': 'Unvalidated ranking', 'summary': f"Matched documented findings: {', '.join(matched)}. Clinician assessment is required.",
+        candidates.append({'condition': f'Consider: {disease}', 'rankingScore': ranked_item['rankingScore'],
+            'scoreMeaning': 'Weighted evidence ordering score; not a probability', 'evidence': ranked_item['evidence'],
+            'probability': None, 'confidence': 'Unvalidated evidence ranking',
+            'summary': f"{len(ranked_item['evidence']['independentGroups'])} independent current finding groups support review: {', '.join(matched)}.",
             'matches': matched, 'historicalMatches': historical, 'hasHistoricalCorrelation': bool(historical),
             'recommendedMeds': [], 'recommendedLabs': [], 'featureWeights': [],
-            'xaiBreakdown': {'attributionStatus': 'unavailable', 'symptomsEvidence': matched, 'historyEvidence': historical, 'labEvidence': lab_evidence},
+            'xaiBreakdown': {'attributionStatus': 'unavailable', 'symptomsEvidence': matched, 'historyEvidence': historical, 'labEvidence': []},
             'icd10Code': vocab.get('icd10'), 'snomedCode': vocab.get('snomed')})
-    # Reviewed ML can supply an additional raw ordering score, not a calibrated probability.
-    if loaded and isinstance(age, (int, float)) and patient.get('ageProvenance') not in ('unknown', 'invalid-dob', 'legacy-unverified') and patient.get('sexAtBirth') in ('male', 'female'):
+    # Approved model output is reported separately; it cannot bypass evidence thresholds.
+    approved_scope=getattr(loader,'approved_scope',{})
+    eligible_model_input=(not scope_issues and isinstance(age,(int,float)) and not isinstance(age,bool) and math.isfinite(age)
+        and approved_scope.get('minimumAge',math.inf)<=age<=approved_scope.get('maximumAge',-math.inf)
+        and patient.get('ageProvenance') in ('reported','derived-from-dob')
+        and patient.get('sexAtBirth') in approved_scope.get('allowedSexAtBirth',[])
+        and current.get('isPregnant',patient.get('isPregnant')) is False)
+    provenance['mlInputStatus']='eligible-for-recorded-scope' if loaded and eligible_model_input else 'not-evaluated-outside-or-incomplete-scope' if loaded else 'model-disabled'
+    if loaded and eligible_model_input:
         try:
             import pandas as pd
-            features = extract_symptoms(text)
+            features = {name.title(): int(any(f['concept'] == name and eligible_finding(f) for f in findings)) for name in finding_map()}
             features.update(Age=age, Gender_enc=loader.encoder_gender.transform([patient['sexAtBirth'].capitalize()])[0])
             frame = pd.DataFrame([features])
             columns = list(loader.rf_model.feature_names_in_)
@@ -100,10 +143,9 @@ def correlate_diagnostics(patient_info, history, current):
                 for cls, raw in zip(loader.rf_model.classes_, probabilities):
                     disease = str(loader.encoder_disease.inverse_transform([cls])[0])
                     item = next((c for c in candidates if c['condition'] == f'Consider: {disease}'), None)
-                    if item:
+                    if item and disease in approved_scope.get('includedConditions',[]):
                         item['rawModelScore'] = float(raw)
-                        item['rankingScore'] += float(raw)
-                        item['scoreMeaning'] = 'Matched finding count plus an uncalibrated model ordering score; not a probability'
+                        item['rawModelScoreMeaning'] = 'Separate uncalibrated research model output; does not alter the evidence ranking'
             else:
                 provenance.update(mlStatus='incompatible-features', mlReason='Model input schema does not match the engine')
         except Exception:
@@ -111,11 +153,18 @@ def correlate_diagnostics(patient_info, history, current):
     candidates.sort(key=lambda c: (-c['rankingScore'], c['condition']))
     if not candidates:
         candidates = [{'condition': 'Insufficient evidence for a diagnostic ranking', 'rankingScore': None, 'probability': None,
-                       'confidence': 'Unavailable', 'summary': 'Record measured findings and use clinician assessment.', 'matches': [],
+                       'confidence': 'Unavailable', 'summary': ('Ranking unavailable: '+ '; '.join(scope_issues)+'. Use clinician assessment; this does not exclude disease.' if scope_issues else f"No condition meets the configured evidence threshold of {policy['minimumCurrentGroups']} independent current finding groups. Review missing or conflicting findings; this does not exclude disease."), 'matches': [],
                        'recommendedMeds': [], 'recommendedLabs': [], 'featureWeights': []}]
     for item in candidates[:3]:
-        item.update(provenance=provenance, contextHash=context_hash, predictionId=hashlib.sha256((context_hash + item['condition'] + ENGINE_VERSION).encode()).hexdigest(),
-                    news2Risk=news, qsofaRisk=qsofa, ascvdRisk={'score': risk, 'category': category, 'method': '2013 PCE', 'lipidSource': lipid_source, 'limitation': 'Review the original panel and its date; freshness and local population validity are not established.'})
+        if amended_notes:
+            item['summary'] += ' Signed amendments require clinician review; amended notes were excluded from historical evidence scoring.'
+        item.update(provenance=provenance, findingEvidence=findings, historicalFindingEvidence=historical_findings,
+                    coverage=coverage, notesHash=notes_hash(current), findingReviews=context.get('findingReviews', []),
+                    reviewedLabContext=lab_evidence,
+                    contextHash=context_hash, predictionId=hashlib.sha256((context_hash + item['condition'] + ENGINE_VERSION + policy['hash'] + provenance['ruleSetHash']).encode()).hexdigest(),
+                    news2Risk=news, qsofaRisk=qsofa, ascvdRisk={'score': risk, 'category': category, 'method': '2013 PCE', 'lipidSource': lipid_source,
+                    'guidelineStatus':'historical-reference-only','currentGuidelineReference':'https://www.acc.org/Guidelines/Hubs/Dyslipidemia',
+                    'limitation': 'Historical PCE reference only. The 2026 ACC/AHA dyslipidemia guideline recommends PREVENT-ASCVD for primary-prevention lipid decisions. PREVENT is not implemented here. Local population calibration and panel freshness are not established; clinician review is required.'})
     return candidates[:3]
 
 def correlate_laboratories(previous_results, current_results):

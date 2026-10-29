@@ -13,6 +13,37 @@ from utils.validators import validate_schema, whitelist_fields
 patients_bp = Blueprint('patients', __name__)
 db = firestore.client()
 
+@patients_bp.route('/<patient_id>/portal-invitation', methods=['GET', 'POST', 'PUT'])
+@requires_auth
+@requires_role(STAFF_ROLES)
+@clinical_errors
+def portal_invitation(patient_id):
+    from services import patient_invitations, invitation_mail
+    denied = patient_access_error(patient_id, clinical=False)
+    if denied: return denied
+    if request.method == 'GET':
+        try: invitation_mail.configuration(); configured = True
+        except ClinicalError: configured = False
+        return jsonify(**patient_invitations.get(db, request.user, patient_id), emailConfigured=configured)
+    if request.method == 'POST':
+        from services.clinical_contract import object_payload
+        object_payload(request.get_json(silent=True), set())
+        return jsonify(invitation=patient_invitations.create(db, request.user, patient_id)), 201
+    return jsonify(invitation=patient_invitations.manage(db, request.user, patient_id, request.get_json(silent=True)))
+
+
+@patients_bp.post('/portal-invitations/activate')
+@clinical_errors
+def activate_patient_invitation():
+    from firebase_config import verify_token
+    from services.patient_invitations import activate
+    header = request.headers.get('Authorization', '')
+    token = header[7:].strip() if header.startswith('Bearer ') else ''
+    decoded = verify_token(token) if token else None
+    if not isinstance(decoded, dict): return jsonify(status='error', message='Sign in with your new password.'), 401
+    request.user = {'uid': decoded.get('uid') or decoded.get('user_id'), 'role': 'Patient'}
+    return jsonify(status='success', data=activate(db, decoded, request.get_json(silent=True)))
+
 @patients_bp.route('/', methods=['GET'])
 @requires_auth
 @requires_role(STAFF_ROLES)
@@ -20,6 +51,10 @@ db = firestore.client()
 def get_patients():
     """Retrieve all patients, optionally filtered by search term or status, with cursor-based pagination."""
     try:
+        if set(request.args) - {'search', 'status', 'gender', 'pageSize', 'startAfter', 'paginate', 'includeArchived', 'directoryMode'}:
+            raise ClinicalError('Unsupported directory filter')
+        directory_mode=request.args.get('directoryMode')
+        if directory_mode not in (None,'indexed'):raise ClinicalError('Unsupported directory mode')
         search_query = request.args.get('search', '').lower()
         status_filter = request.args.get('status')
         gender_filter = request.args.get('gender', '').lower()
@@ -28,7 +63,8 @@ def get_patients():
         paginate_flag = request.args.get('paginate')
         
         is_paginated = (paginate_flag == 'true') or bool(start_after_id) or (page_size_arg is not None)
-        if is_paginated and os.getenv('DIRECTORY_INDEXED', 'false').lower() == 'true':
+        if directory_mode=='indexed' and not is_paginated:raise ClinicalError('Indexed directory mode requires pagination')
+        if is_paginated and (directory_mode=='indexed' or os.getenv('DIRECTORY_INDEXED', 'false').lower() == 'true'):
             marker = db.collection('operations').document('directory').get()
             if not marker.exists or marker.to_dict().get('version') != 3:
                 raise ClinicalError('The indexed directory requires a reviewed complete backfill.', 503)
@@ -39,7 +75,7 @@ def get_patients():
         try:
             page_size = int(page_size_arg) if page_size_arg else 50
         except ValueError:
-            page_size = 50
+            raise ClinicalError('pageSize must be an integer')
             
         page_size = min(max(1, page_size), 100)
         
@@ -88,7 +124,7 @@ def get_patients():
     except ClinicalError:
         raise
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @patients_bp.route('/', methods=['POST'])
 @requires_auth
@@ -98,9 +134,9 @@ def create_patient():
     data = request.get_json(silent=True)
     row = patient_input(data, create=True)
     row.update(created_at=firestore.SERVER_TIMESTAMP, updated_at=firestore.SERVER_TIMESTAMP, lastVisit=None)
-    ref = db.collection('patients').document(data.get('id') or None)
-    if '/' in ref.id:
-        raise ClinicalError('Invalid patient ID')
+    from services.clinical_contract import document_id
+    supplied_id = document_id(data['id'], 'patient ID') if 'id' in data else None
+    ref = db.collection('patients').document(supplied_id)
     from google.api_core.exceptions import AlreadyExists
     try:
         from services.clinical_contract import atomic
@@ -148,18 +184,26 @@ def get_patient(patient_id):
     except ClinicalError:
         raise
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @patients_bp.route('/<patient_id>', methods=['PUT'])
 @requires_auth
 @requires_role(STAFF_ROLES)
 @clinical_errors
 def update_patient(patient_id):
-    from services.clinical_contract import atomic, read
-    data = request.get_json(silent=True)
+    from services.clinical_contract import atomic, patient_version, object_payload, PATIENT_FIELDS, ALIASES
+    data = object_payload(request.get_json(silent=True), PATIENT_FIELDS | set(ALIASES) | {'expectedVersion'})
+    expected = data.pop('expectedVersion', None)
+    # Validate the supplied fields before comparing revisions; malformed payloads
+    # remain validation errors instead of being hidden behind a version conflict.
+    patient_input(data)
     def update(tx):
         pid, old = canonical_patient_id(db, patient_id, tx)
+        if not isinstance(expected, str) or expected != patient_version(old):
+            raise ClinicalError('Patient information changed. Reload the patient before saving.', 409)
         changes = patient_input(data, old)
+        from services.clinical_permissions import enforce_patient_changes
+        enforce_patient_changes(request.user['role'], old, changes)
         tx.update(db.collection('patients').document(pid), {**changes, 'updated_at': firestore.SERVER_TIMESTAMP})
         return pid
     pid = atomic(db, update)
@@ -168,6 +212,7 @@ def update_patient(patient_id):
 @patients_bp.route('/<patient_id>', methods=['DELETE'])
 @requires_auth
 @requires_role(['Administrator'])
+@clinical_errors
 def delete_patient(patient_id):
     """Soft delete a patient to preserve clinical records and HIPAA retention rules."""
     try:
@@ -190,10 +235,12 @@ def delete_patient(patient_id):
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
         return jsonify({"status": "success", "message": "Patient archived successfully"}), 200
+    except ClinicalError:
+        raise
     except Exception as e:
-        import traceback
+
         logging.getLogger('operations').error('operation_failed')
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @patients_bp.route('/<patient_id>/identity-link', methods=['POST'])
 @requires_auth

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { medicalRecordNumber } from '../../utils/recordPresentation';
+import { useState } from 'react';
 import { FileText, Edit, CheckCircle2, XCircle, Building, FileSignature, Microscope, Eye, UploadCloud, Clock } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
@@ -6,12 +7,12 @@ import { useAuth } from '../../context/AuthContext';
 import PrescriptionModal from './PrescriptionModal';
 import PrescriptionNotePad from './PrescriptionNotePad';
 import UploadLabModal from '../labs/UploadLabModal';
-import { formatClinicalAge } from '../../utils/clinicalFormatters';
+import { historicalPrescriptionProps } from '../../utils/prescriptionHistory';
 import { sanitizeHtml } from '../../utils/sanitize';
 
-export default function ConsultationCard({ consultation, orders = [] }) {
+export default function ConsultationCard({ consultation, orders = [], ordersAreScoped = false }) {
   const { addToast } = useToast();
-  const { userProfile, userRole } = useAuth();
+  const { userRole } = useAuth();
   const [revision, setRevision] = useState(consultation.revision || 0);
   const [addendum, setAddendum] = useState('');
   const [addendumKey, setAddendumKey] = useState(() => crypto.randomUUID());
@@ -19,20 +20,17 @@ export default function ConsultationCard({ consultation, orders = [] }) {
   const [soapData, setSoapData] = useState(consultation.soap || { subjective: '', objective: '', assessment: '', plan: '' });
   const [isSaving, setIsSaving] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [localOrders, setLocalOrders] = useState(orders);
+  const [orderUpdates, setOrderUpdates] = useState({});
+  const localOrders = orders.map(order => orderUpdates[order.id]?.source === order ? {...order,...orderUpdates[order.id].patch} : order);
   const [selectedLabForUpload, setSelectedLabForUpload] = useState(null);
 
-  useEffect(() => {
-    setLocalOrders(orders);
-  }, [orders]);
-
   const handleLabUploadSuccess = (updatedOrder) => {
-    setLocalOrders(prev => prev.map(o => o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o));
+    setOrderUpdates(previous => ({...previous,[updatedOrder.id]:{source:orders.find(order=>order.id===updatedOrder.id),patch:updatedOrder}}));
   };
 
   const patient = consultation.patient || {};
   const dateStr = consultation.date 
-    ? (typeof consultation.date === 'string' ? consultation.date : new Date(consultation.date._seconds * 1000).toLocaleDateString())
+    ? new Date(typeof consultation.date === 'string' ? consultation.date : consultation.date._seconds * 1000).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' })
     : 'Unknown Date';
 
   const handleSave = async () => {
@@ -54,41 +52,15 @@ export default function ConsultationCard({ consultation, orders = [] }) {
     setIsEditing(false);
   };
 
-  // Find related orders using STRICT consultationId matching.
-  // Only fall back to patient+date matching if the order has no consultationId at all.
-  const matchedOrders = localOrders.filter(o => {
-    if (o.consultationId && consultation.id) {
-      return o.consultationId === consultation.id;
-    }
-    // Legacy fallback for orders with no consultationId: match by patient AND date
-    if (!o.consultationId) {
-      const patientMatch = o.patientId && (o.patientId === consultation.patientId || o.patientId === consultation.patient?.id);
-      const dateMatch = o.date === dateStr || o.date === consultation.date;
-      return patientMatch && dateMatch;
-    }
-    return false;
-  });
+  // The API resolves unique legacy associations. Do not guess in the browser.
+  const matchedOrders = ordersAreScoped ? localOrders : localOrders.filter(order => order.consultationId === consultation.id && Boolean(consultation.id));
 
   const prescriptions = matchedOrders.filter(o => o.type === 'Prescription');
   const labs = matchedOrders.filter(o => o.type === 'Laboratory Request' || o.type === 'Lab' || o.type === 'Lab Test');
 
-  // Collect all medications across prescriptions for this consultation
-  const allConsultationMeds = [];
-  prescriptions.forEach(p => {
-    if (p.medications && p.medications.length > 0) {
-      allConsultationMeds.push(...p.medications);
-    } else if (p.details) {
-      const items = p.details.split(/;|\n/).map(s => s.trim()).filter(Boolean);
-      items.forEach(item => {
-        allConsultationMeds.push({ name: item, dosage: '', frequency: '', duration: '', sig: item });
-      });
-    }
-  });
-
-  const pdfOrder = prescriptions.find(p => p.pdfUrl) || prescriptions[0];
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden mb-6">
+    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-700 overflow-hidden mb-6">
       {/* Header */}
       <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex justify-between items-start">
         <div>
@@ -104,9 +76,9 @@ export default function ConsultationCard({ consultation, orders = [] }) {
       </div>
 
       {consultation.status === 'Finalized' && userRole === 'Doctor' && <div className="p-6 border-b space-y-3">
-        <p>Signed note ? {consultation.finalizedBy || 'Legacy signing metadata unavailable'}. Signed content is retained.</p>
+        <p>Signed note &middot; {consultation.doctorName || 'Signing clinician'}. Signed content is retained.</p>
         {(consultation.addenda || []).map(item => <p key={item.id}>Addendum: {item.text}</p>)}
-        <label className="block">Signed addendum<textarea value={addendum} onChange={event => setAddendum(event.target.value)} className="block w-full border rounded p-2" /></label>
+        <label className="block">Signed addendum<textarea value={addendum} onChange={event => setAddendum(event.target.value)} className="block w-full border rounded-sm p-2" /></label>
         <button disabled={!addendum.trim() || isSaving} onClick={async () => {
           setIsSaving(true);
           try { await FrontendAPI.appendConsultationAddendum(consultation.id, addendum, addendumKey); setAddendum(''); setAddendumKey(crypto.randomUUID()); addToast('Addendum saved. Reload history to view it.', 'success'); }
@@ -174,22 +146,17 @@ export default function ConsultationCard({ consultation, orders = [] }) {
           Issued Medical Documents & Prescriptions
         </h4>
         
-        {allConsultationMeds.length > 0 ? (
-          <PrescriptionNotePad 
-            doctorName={pdfOrder?.doctorName || consultation.doctorName || 'Dr. Healthcare Provider'}
-            specialty="Internal Medicine"
-            date={pdfOrder?.date || dateStr}
-            rxId={pdfOrder?.prescriptionId || 'Unissued'}
-            patientName={patient?.name || pdfOrder?.patient || 'Patient'}
-            patientId={patient?.mrn || 'N/A'}
-            patientAge={formatClinicalAge(patient) || patient?.age || '--'}
-            patientGender={patient?.gender || '--'}
-            medications={allConsultationMeds}
-            pdfUrl={pdfOrder?.pdfUrl}
-            showDownloadButton={true}
-            signatureUrl={pdfOrder?.signatureUrl || userProfile?.signatureUrl || null}
+        {prescriptions.length > 0 ? prescriptions.map(order => (
+          <PrescriptionNotePad
+            key={order.id}
+            {...historicalPrescriptionProps(order, consultation)}
+            date={order.date || dateStr}
+            patientMrn={medicalRecordNumber(order.prescriptionSnapshot?.patient || consultation.clinicalSnapshot || {})}
+            medications={order.medications?.length ? order.medications : order.details || []}
+            pdfUrl={order.pdfUrl}
+            showDownloadButton
           />
-        ) : (
+        )) : (
           <div className="p-6 text-center text-slate-400 italic bg-white dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-sm">
             No medical documents or prescriptions issued for this consultation.
           </div>
@@ -205,10 +172,10 @@ export default function ConsultationCard({ consultation, orders = [] }) {
               {labs.map((lab, lIdx) => {
                 const hasResult = Boolean(lab.resultUrl);
                 return (
-                  <div key={lIdx} className="p-3 bg-white dark:bg-slate-800/90 border border-purple-100 dark:border-purple-900/40 rounded-xl flex items-center justify-between gap-2 shadow-sm">
+                  <div key={lIdx} className="p-3 bg-white dark:bg-slate-800/90 border border-purple-100 dark:border-purple-900/40 rounded-xl flex items-center justify-between gap-2 shadow-xs">
                     <div className="overflow-hidden">
                       <div className="flex items-center gap-1.5">
-                        <Microscope size={14} className="text-purple-600 flex-shrink-0" />
+                        <Microscope size={14} className="text-purple-600 shrink-0" />
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                           {lab.details || lab.name}
                         </span>
@@ -229,7 +196,7 @@ export default function ConsultationCard({ consultation, orders = [] }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {hasResult ? (
                         <button
                           type="button"

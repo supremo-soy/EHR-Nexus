@@ -56,7 +56,7 @@ def calculate_news2_score(vitals):
     missing = [k for k, value in required.items() if value in (None, '')]
     if missing:
         return incomplete(missing, reference=NEWS_REFERENCE)
-    if v.get('age') is not None and (isinstance(v['age'], bool) or not isinstance(v['age'], (int, float)) or v['age'] < 16):
+    if v.get('age') is not None and (isinstance(v['age'], bool) or not isinstance(v['age'], (int, float)) or not math.isfinite(v['age']) or v['age'] < 16):
         return incomplete([], ['age'], 'Ineligible: NEWS2 is for adults aged 16 or more', NEWS_REFERENCE)
     if v.get('isPregnant') is True:
         return incomplete([], ['pregnancy'], 'Ineligible: NEWS2 is not for pregnancy', NEWS_REFERENCE)
@@ -170,4 +170,4 @@ def calculate_ascvd_risk(age, gender, systolic, total_chol, hdl_chol, is_smoker=
         terms = 2.469*a + .302*t - .307*h + (1.916 if on_bp_meds else 1.809)*b + .549*is_smoker + .645*has_diabetes
         baseline, mean = .8954, 19.54
     risk = round(100 * (1 - baseline ** math.exp(terms - mean)), 2)
-    return risk, '2013 PCE reference estimate; cohort-specific, not locally validated or a treatment recommendation'
+    return risk, 'Historical 2013 PCE reference; current 2026 ACC/AHA lipid guidance uses PREVENT-ASCVD. Not locally validated or a treatment recommendation'

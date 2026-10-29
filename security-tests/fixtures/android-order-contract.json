@@ -1,0 +1,40 @@
+{
+  "orders": [
+    {
+      "label": "Laboratory Request",
+      "request": {
+        "patientId": "p",
+        "patient": "Synthetic Patient",
+        "type": "Laboratory Request",
+        "details": "Synthetic native order 1",
+        "priority": "Routine",
+        "status": "pending",
+        "idempotencyKey": "native-order-command-1"
+      }
+    },
+    {
+      "label": "Imaging / Radiology",
+      "request": {
+        "patientId": "p",
+        "patient": "Synthetic Patient",
+        "type": "Imaging",
+        "details": "Synthetic native order 2",
+        "priority": "Routine",
+        "status": "pending",
+        "idempotencyKey": "native-order-command-2"
+      }
+    },
+    {
+      "label": "Specialist Referral",
+      "request": {
+        "patientId": "p",
+        "patient": "Synthetic Patient",
+        "type": "Referral",
+        "details": "Synthetic native order 3",
+        "priority": "Routine",
+        "status": "pending",
+        "idempotencyKey": "native-order-command-3"
+      }
+    }
+  ]
+}

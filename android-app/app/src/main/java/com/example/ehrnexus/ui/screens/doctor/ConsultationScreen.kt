@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.data.api.loadConsultations
+
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -24,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.data.api.WebFeature
+import com.example.ehrnexus.ui.components.WebHandoffCard
 import com.example.ehrnexus.data.model.*
 import com.example.ehrnexus.ui.components.SignatureDialog
 import com.example.ehrnexus.ui.theme.*
@@ -33,7 +37,7 @@ import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConsultationScreen(
+private fun LegacyConsultationScreen(
     patientId: String,
     appointmentId: String? = null,
     patientName: String,
@@ -94,6 +98,7 @@ fun ConsultationScreen(
     var pendingCompletion by remember { mutableStateOf<CompleteEncounterRequest?>(null) }
     var draftRevision by remember { mutableIntStateOf(0) }
     var draftReady by remember { mutableStateOf(false) }
+    var draftConflict by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
 
     var prescribingReport by remember { mutableStateOf<Map<String, Any?>?>(null) }
@@ -124,7 +129,8 @@ fun ConsultationScreen(
             if (!draftResponse.isSuccessful) error("Private draft is unavailable. Reload before signing.")
             draftRevision = draftResponse.body()?.revision ?: 0
             if (draftResponse.body()?.draft != null && draftResponse.body()?.draft?.formData?.completionCommand == null) error("A web clinical draft exists. Restore or discard it in the web portal first.")
-            draftResponse.body()?.draft?.formData?.completionCommand?.let { recovered ->
+            draftResponse.body()?.draft?.formData?.completionCommand?.let { savedCommand ->
+                val recovered = ClinicalPayloads.recover(savedCommand)
                 if (recovered.patientId != patientData?.id && recovered.patientId != patientId) error("Recovered request belongs to another patient.")
                 pendingCompletion = recovered
                 prescriptions.clear()
@@ -140,7 +146,7 @@ fun ConsultationScreen(
                 Toast.makeText(context, "A signing request was recovered. Review it and retry to confirm its outcome.", Toast.LENGTH_LONG).show()
             }
             draftReady = true
-            val cRes = api.getConsultations(patientId)
+            val cRes = api.loadConsultations(patientId)
             if (cRes.isSuccessful) {
                 pastConsultations = cRes.body() ?: emptyList()
             }
@@ -185,13 +191,11 @@ fun ConsultationScreen(
                         "gender" to (patientData?.gender ?: "--")
                     ),
                     "history" to pastConsultations.map { mapOf("soap" to it.soap) },
-                    "current" to (clinicalInputs + mapOf(
-                        "subjective" to subjective,
-                        "objective" to objective,
+                    "current" to (ClinicalPayloads.analysis(mapOf(
                         "bp" to bloodPressure,
                         "hr" to heartRate,
                         "temp" to temperature, "spo2" to oxygenSaturation, "temperatureUnit" to "C"
-                    ))
+                    ), clinicalInputs) + mapOf("subjective" to subjective, "objective" to objective))
                 )
 
                 val corrRes = api.correlateDiagnostics(payload)
@@ -224,7 +228,7 @@ fun ConsultationScreen(
                         news2Risk = values["news2Risk"] as? Map<String, Any?>, qsofaRisk = values["qsofaRisk"] as? Map<String, Any?>, ascvdRisk = values["ascvdRisk"] as? Map<String, Any?>)
                 } ?: emptyList()
             } catch (e: Exception) {
-                aiCorrelations = listOf(AiCorrelationItem(condition = "Diagnostic analysis unavailable", summary = "${e.message}. Use clinician assessment; retry the server analysis."))
+                aiCorrelations = listOf(AiCorrelationItem(condition = "Diagnostic analysis unavailable", summary = com.example.ehrnexus.data.api.safeFailureMessage(e, "Use clinician assessment; the server analysis could not complete.")))
             } finally {
                 isAiAnalyzing = false
             }
@@ -284,6 +288,7 @@ fun ConsultationScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            if(draftConflict) WebHandoffCard(WebFeature.DOCTOR_WORKSPACE,"Draft changed on another device","Your current inputs remain on this screen. Signing is blocked. Reopen the encounter in the web portal to review the saved draft; no automatic merge or overwrite was performed.")
             // 6-Level Horizontal Workflow Stepper
             Box(
                 modifier = Modifier
@@ -479,14 +484,14 @@ fun ConsultationScreen(
                                         scope.launch {
                                             try {
                                                 val meds = prescriptions.map { OrderMedication(it.medication, it.dosage, it.frequency, it.duration) }
-                                                val response = api.reviewPrescribing(mapOf("patientId" to patientId, "new_medications" to meds))
+                                                val response = api.reviewPrescribing(mapOf("patientId" to patientId, "new_medications" to meds, "patientUpdate" to ClinicalPayloads.patientUpdate(mapOf("bp" to bloodPressure, "hr" to heartRate, "temp" to temperature, "weight" to weight, "spo2" to oxygenSaturation), clinicalInputs)))
                                                 if (!response.isSuccessful) error("Prescribing review unavailable; signing blocked")
                                                 prescribingReport = response.body()
                                                 coverageAcknowledged = false
                                                 unknownAllergiesAcknowledged = false
                                                 overrideConflicts = emptySet()
                                                 reviewError = ""
-                                            } catch (e: Exception) { reviewError = e.message ?: "Review failed" }
+                                            } catch (e: Exception) { reviewError = com.example.ehrnexus.data.api.safeFailureMessage(e, "Review could not complete. Refresh before continuing.") }
                                             finally { reviewing = false }
                                         }
                                     }) { Text(if (reviewing) "Loading review..." else "Refresh medication and allergy review") }
@@ -564,24 +569,18 @@ fun ConsultationScreen(
                                         soap = SoapNotes(subjective, finalObjective, assessment, plan),
                                         medications = prescriptions.map { OrderMedication(it.medication, it.dosage, it.frequency, it.duration) },
                                         labs = labRequests.toList(), followUp = followUp, medicationReview = medicationApproval,
-                                        patientUpdate = mapOf("vitals" to listOf("bp" to bloodPressure, "hr" to heartRate, "temp" to temperature, "weight" to weight, "spo2" to oxygenSaturation).filter { it.second.isNotBlank() }.toMap() + clinicalInputs,
-                                            "isPregnant" to clinicalInputs["isPregnant"])
+                                        patientUpdate = ClinicalPayloads.patientUpdate(mapOf("bp" to bloodPressure, "hr" to heartRate, "temp" to temperature, "weight" to weight, "spo2" to oxygenSaturation), clinicalInputs)
                                     )
                                     pendingCompletion = command
                                     val saved = api.saveClinicalDraft(patientId, mapOf("formData" to mapOf("completionCommand" to command), "expectedRevision" to draftRevision))
+                                    if(saved.code()==409) { draftConflict=true;draftReady=false }
                                     if (!saved.isSuccessful) error(if (saved.code() == 409) "Draft changed on another device. Reopen the encounter to review it." else "Unable to preserve the signing request. Retry after draft access is restored.")
                                     draftRevision = saved.body()?.revision ?: (draftRevision + 1)
                                     val response = api.completeEncounter(command)
                                     if (!response.isSuccessful) {
-                                        if (response.code() in listOf(400, 401, 403, 404, 409, 422)) {
-                                            pendingCompletion = null
-                                            prescribingReport = null
-                                            api.deleteClinicalDraft(patientId, draftRevision).also { cleared ->
-                                                if (cleared.isSuccessful) draftRevision = cleared.body()?.revision ?: (draftRevision + 1)
-                                            }
-                                        }
-                                        val message = runCatching { com.google.gson.JsonParser.parseString(response.errorBody()?.string()).asJsonObject.get("message").asString }.getOrNull()
-                                        error(message ?: "Signing was not confirmed. Retry the same request.")
+                                        // Preserve the exact pending command until its outcome is known.
+                                        if(response.code()==409) { draftConflict=true;draftReady=false }
+                                        throw com.example.ehrnexus.data.api.SafeApiException(response.code(), response.headers()["X-Request-ID"])
                                     }
                                     if (response.body()?.completion?.status != "Finalized") error("Signing was not acknowledged. Retry.")
                                     // Cleanup failure cannot undo the authoritative signed result.
@@ -591,7 +590,7 @@ fun ConsultationScreen(
                                     Toast.makeText(context, "Encounter signed and records saved. Prescription PDF can be generated from Orders.", Toast.LENGTH_LONG).show()
                                     onConsultationComplete()
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Error saving consultation: ${e.message}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, com.example.ehrnexus.data.api.safeFailureMessage(e, "Signing was not confirmed. Refresh before retrying the same request."), Toast.LENGTH_LONG).show()
                                 } finally {
                                     isSubmitting = false
                                 }
@@ -735,6 +734,9 @@ private fun Step1Overview(
                             }
                             if (!past.soap?.cleanSubjective().isNullOrBlank()) {
                                 Text(text = "S: ${past.soap?.cleanSubjective()}", fontSize = 12.sp, color = TextMuted, maxLines = 1)
+                            }
+                            if (past.amendmentSummary.isNotBlank()) {
+                                Text(past.amendmentSummary, fontSize = 12.sp, color = TextDark)
                             }
                             HorizontalDivider(modifier = Modifier.padding(top = 6.dp), color = BorderSlate.copy(alpha = 0.5f))
                         }
@@ -1695,7 +1697,7 @@ private fun Phase3ClinicalInputs(spo2: String, onSpo2Change: (String) -> Unit, v
             }
         }
         Phase3Choice("Pregnancy status", values["isPregnant"], listOf("Unrecorded" to null, "No" to false, "Yes" to true)) { onChange(values + ("isPregnant" to it)) }
-        Text("PCE requires recorded sex, supported cohort, risk factors and a verified lipid panel. Complete those records in the web consultation before use.", fontSize = 12.sp)
+        Text("PCE is a historical reference. Current lipid guidance uses PREVENT-ASCVD, which is not implemented here. Complete advanced clinical inputs in the web consultation.", fontSize = 12.sp)
     }
 }
 

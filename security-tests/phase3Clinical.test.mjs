@@ -61,4 +61,26 @@ test('signing preserves explicitly displayed measurement units and height', () =
   expect(completionPatientUpdate({}, { temp: '98.6', temperatureUnit: 'F', height: '175', weight: '70' }).vitals)
     .toEqual({ temp: '98.6', temperatureUnit: 'F', height: '175', weight: '70' });
   expect(completionPatientUpdate({}, { temp: '37' }).vitals.temperatureUnit).toBe('C');
+  expect(completionPatientUpdate({}, { temperatureUnit: 'F', temp: '' })).toEqual({});
+});
+
+test('explicitly clearing active problems is sent without changing unspecified history', () => {
+  expect(completionPatientUpdate({}, { problems: '' })).toEqual({ activeProblems: [] });
+  expect(completionPatientUpdate({}, {})).toEqual({});
+});
+
+test('malformed prescribing responses show a recoverable error instead of silently approving missing checks', async () => {
+  mocks.review.mockResolvedValue({ fingerprint: 'partial', conflicts: [] });
+  await render();
+  expect(host.querySelector('[role=alert]').textContent).toContain('could not be read');
+  expect(host.querySelector('input')).toBeNull();
+  expect(mocks.changed.mock.calls.every(([value]) => value === undefined)).toBe(true);
+});
+
+
+test('prescribing review and signing keep optional instructions and numeric quantity', () => {
+  const result = proposedMedications([{id:'ui-only', name:'Synthetic', dosage:'1 mg', frequency:'daily', duration:'1 day', sig:'Recorded instruction', quantity:0.5}])[0];
+  expect(result.sig).toBe('Recorded instruction');
+  expect(result.quantity).toBe(0.5);
+  expect(result).not.toHaveProperty('id');
 });

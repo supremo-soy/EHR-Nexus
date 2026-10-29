@@ -1,17 +1,45 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss' source('../');
+@import './styles/theme.css';
+@import './styles/dark-theme.css';
+@custom-variant dark (&:where(.dark, .dark *));
 
+html[data-text-size="large"] { font-size: 18px; }
+html[data-text-size="larger"] { font-size: 20px; }
+html[data-density="compact"] :where(main table td, main table th) { padding-top: .6rem; padding-bottom: .6rem; }
+html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem; padding-bottom: .45rem; }
+
+.skip-link { position: fixed; left: 1rem; top: 1rem; z-index: 100; transform: translateY(-200%); padding: .75rem 1rem; border-radius: .75rem; background: #1d4ed8; color: white; font-weight: 600; }
+.skip-link:focus { transform: translateY(0); }
+:where(main, [role="dialog"]) { min-width: 0; overflow-wrap: anywhere; }
+:where(button, input, select, textarea) { font-family: inherit; }
+:where(button, a, input, select, textarea):disabled { cursor: not-allowed; }
+:root:not(.dark) :is(.text-slate-400,.text-slate-500) { color: #475569; }
+:root:not(.dark) :is(.text-teal-500,.text-teal-600) { color: #0f766e; }
+:root:not(.dark) :is(.text-amber-500,.text-amber-600,.text-orange-500,.text-orange-600) { color: #9a3412; }
+:root:not(.dark) .text-danger { color: #b91c1c; }
+:root.dark .text-danger { color: #fca5a5; }
+:root:not(.dark) :is(.text-primary,.text-blue-600) { color: #1d4ed8; }
+.bg-teal-600 { background-color: #0f766e; }
+.bg-emerald-600 { background-color: #047857; }
+:root.dark .text-purple-600 { color: #c084fc; }
+/* The administration sidebar uses a dark surface in both themes. */
+:root .bg-slate-900 :is(.text-slate-400,.text-slate-500) { color: #adb9c8; }
+@media (pointer: coarse) { :where(button, select, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; } }
+
+/* Tailwind 3 defaults retained deliberately across the compiler migration. */
 @layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); opacity: 1; }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
   body {
-    @apply bg-background text-slate-800 font-sans antialiased transition-colors duration-300 dark:bg-slate-900 dark:text-slate-200;
+    @apply bg-background text-slate-800 font-sans antialiased dark:bg-slate-900 dark:text-slate-200;
   }
 }
 
 @layer utilities {
   /* Glassmorphism utility */
   .glass-panel {
-    @apply bg-white bg-opacity-70 backdrop-blur-md border border-white border-opacity-20 shadow-lg rounded-2xl dark:bg-slate-800 dark:bg-opacity-70 dark:border-slate-700;
+    @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-lg rounded-2xl dark:bg-slate-800/70 dark:border-slate-700;
   }
 
   /* Micro-animations */

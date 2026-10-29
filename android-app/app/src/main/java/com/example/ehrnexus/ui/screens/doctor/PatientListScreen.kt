@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PatientListScreen(
+private fun LegacyPatientListScreen(
     onBack: () -> Unit,
     onStartConsultation: (patientId: String, patientName: String) -> Unit
 ) {
@@ -75,7 +75,6 @@ fun PatientListScreen(
             val query = searchQuery.trim().lowercase()
             val matchesSearch = query.isBlank() ||
                     p.displayName.lowercase().contains(query) ||
-                    p.id.lowercase().contains(query) ||
                     (p.contactNumber?.lowercase()?.contains(query) == true) ||
                     (p.allergies?.any { it.lowercase().contains(query) } == true) ||
                     (p.activeProblems?.any { it.lowercase().contains(query) } == true)
@@ -169,7 +168,7 @@ fun PatientListScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by name, ID, phone, allergy...", fontSize = 13.sp) },
+                    placeholder = { Text("Search by name, phone, allergy...", fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = null, tint = SecondarySlate, modifier = Modifier.size(20.dp))
                     },
@@ -448,7 +447,7 @@ fun EnhancedPatientCard(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = "ID: ${patient.id.take(8)} • Age: ${patient.ageDisplay} • ${patient.gender ?: "N/A"}",
+                        text = "Age: ${patient.ageDisplay} • ${patient.gender ?: "N/A"}",
                         fontSize = 12.sp,
                         color = TextMuted
                     )

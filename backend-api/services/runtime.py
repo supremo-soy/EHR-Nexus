@@ -1,18 +1,27 @@
 """Startup guard and dependency readiness; no secrets or patient payloads."""
 import os
+from urllib.parse import urlsplit
 from datetime import datetime, timezone, timedelta
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 def validate_production():
     if os.getenv('APP_ENV') != 'production': return
     origins = [value.strip() for value in os.getenv('ALLOWED_ORIGINS', '').split(',') if value.strip()]
-    if not origins or any(not value.startswith('https://') or '*' in value for value in origins):
+    def valid_origin(value):
+        try:
+            url=urlsplit(value)
+            return url.scheme=='https' and bool(url.hostname) and not url.username and not url.password and not url.query and not url.fragment and url.path=='' and '*' not in value and url.port != 0
+        except ValueError: return False
+    if not origins or not all(valid_origin(value) for value in origins):
         raise RuntimeError('Production ALLOWED_ORIGINS must contain explicit HTTPS origins')
     if not os.getenv('RATELIMIT_STORAGE_URI', '').startswith(('redis://', 'rediss://')):
         raise RuntimeError('Production rate limits require a shared Redis store')
     if not os.getenv('INTERNAL_AI_SECRET') and not os.getenv('INTERNAL_AI_SECRET_FILE'):
         raise RuntimeError('Production internal AI authentication is required')
-    if os.getenv('FIRESTORE_EMULATOR_HOST'):
-        raise RuntimeError('Production must not use the Firestore emulator')
+    if os.getenv('FIRESTORE_EMULATOR_HOST') or os.getenv('FIREBASE_AUTH_EMULATOR_HOST'):
+        raise RuntimeError('Production must not use Firebase emulators')
+    if os.getenv('TENANCY_MODE','single-clinic') != 'single-clinic':
+        raise RuntimeError('Only a single-clinic security boundary is supported; multi-tenant deployment requires a scoped-data migration')
 
 def readiness(db, now=None):
     now = now or datetime.now(timezone.utc)
@@ -20,9 +29,15 @@ def readiness(db, now=None):
     try:
         db.collection('operations').document('readiness').get(timeout=3)
         checks['database'] = True
-        workers = db.collection('worker_heartbeats').where('at', '>=', now - timedelta(seconds=150)).limit(1).stream(timeout=3)
+        workers = db.collection('worker_heartbeats').where(filter=FieldFilter('at','>=',now-timedelta(seconds=150))).where(filter=FieldFilter('at','<=',now)).limit(1).stream(timeout=3)
         checks['worker'] = any(workers)
     except Exception: pass
+    if os.getenv('PAYMENTS_SANDBOX_ENABLED', 'false').lower() == 'true':
+        checks['payments'] = False
+        try:
+            checks['payments'] = any(db.collection('payment_worker_heartbeats')
+                .where(filter=FieldFilter('at','>=',now-timedelta(seconds=150))).where(filter=FieldFilter('at','<=',now)).limit(1).stream(timeout=3))
+        except Exception: pass
     if os.getenv('DASHBOARD_MATERIALIZED', 'false').lower() == 'true':
         checks['reports'] = False
         try:

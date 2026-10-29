@@ -1,151 +1,119 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertCircle, Check, ChevronDown, HeartHandshake, LoaderCircle, MapPin, Phone, ShieldCheck, UserPlus, UserRound } from 'lucide-react';
 import Modal from '../ui/Modal';
-import { User, Phone, MapPin, Shield, CheckCircle2 } from 'lucide-react';
+import PatientPortalInvitation from './PatientPortalInvitation';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/ToastProvider';
 import { FrontendAPI } from '../../services/api';
+import { clinicToday } from '../../utils/appointmentPresentation';
+import { cleanRegistrationText, confirmedRegistration, emptyRegistration, registrationErrors, registrationName, registrationPayload } from '../../utils/patientRegistration';
 
-export default function NewPatientModal({ isOpen, onClose, onPatientCreated }) {
+const muted = 'text-slate-500 dark:text-slate-400';
+const input = 'mt-2 block min-h-11 w-full min-w-0 rounded-xl border bg-white px-3 py-2.5 text-sm text-slate-900 outline-hidden transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60 dark:bg-slate-900 dark:text-slate-100';
+const quiet = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-700';
+function Section({ icon: Icon, title, description, children }) {
+  return <section className="space-y-4"><div className="flex items-start gap-2.5"><Icon size={18} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-300" aria-hidden="true" /><div><h3 className="text-sm font-semibold">{title}</h3>{description && <p className={`mt-1 text-xs leading-relaxed ${muted}`}>{description}</p>}</div></div>{children}</section>;
+}
+function OptionalSection({ icon: Icon, title, filled, open, children }) {
+  return <details open={open || undefined} className="group rounded-xl border border-slate-200 dark:border-slate-600"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-2.5 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><Icon size={17} className="shrink-0 text-blue-600 dark:text-blue-300" aria-hidden="true" /><span className="flex-1">{title}<span className={`ml-2 text-[11px] font-normal ${muted}`}>Optional</span></span>{filled && <Check size={14} className="text-emerald-600" aria-label="Details entered" />}<ChevronDown size={16} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" /></summary><div className="space-y-4 border-t border-slate-100 p-4 dark:border-slate-700">{children}</div></details>;
+}
+export default function NewPatientModal({ isOpen, ...props }) {
+  const { currentUser, userRole } = useAuth();
+  return isOpen ? <RegistrationForm key={`${currentUser?.uid}:${userRole}`} {...props} /> : null;
+}
+function RegistrationForm({ onClose, onPatientCreated }) {
   const { addToast } = useToast();
-  const [formData, setFormData] = useState({
-    firstName: '', middleName: '', lastName: '', dob: '', gender: '', phone: '', email: '', address: '', provider: '', policy: ''
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleChange = (e) => setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        f_name: formData.firstName,
-        m_name: formData.middleName,
-        l_name: formData.lastName,
-        dob: formData.dob,
-        gender: formData.gender,
-        contactNumber: formData.phone,
-        email: formData.email,
-        address: formData.address,
-        insuranceProvider: formData.provider,
-        policyNumber: formData.policy,
-        status: 'Active'
-      };
-      
-      const result = await FrontendAPI.createPatient(payload);
-      addToast('New patient registered successfully.', 'success');
-      if (onPatientCreated) {
-        onPatientCreated(result?.patient || { ...payload, id: `PAT-${Date.now()}` });
-      } else {
-        window.location.reload();
-      }
-      onClose();
-    } catch (error) {
-      addToast(error.message || 'Failed to register patient.', 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
+  const [form, setForm] = useState(emptyRegistration), [errors, setErrors] = useState({}), [error, setError] = useState('');
+  const [busy, setBusy] = useState(''), [uncertain, setUncertain] = useState(false), [expanded, setExpanded] = useState({});
+  const [offerPortal,setOfferPortal]=useState(false),[registered,setRegistered]=useState(null);
+  const prefix = useId(), formRef = useRef(null), active = useRef(false), locked = useRef(false), requestId = useRef(null), attempt = useRef(null);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const finish = patient => {
+    if (!active.current) return;
+    addToast('Patient registered successfully.', 'success');
+    onPatientCreated?.(patient);
+    if(offerPortal&&patient.email)setRegistered(patient);else onClose();
   };
-
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Register New Patient" width="max-w-3xl">
-      <form onSubmit={handleSubmit} className="p-6 space-y-8">
-        
-        {/* Basic Info */}
-        <div className="space-y-4">
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
-            <User className="text-primary" size={16} /> Personal Information
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">First Name *</label>
-              <input required name="firstName" value={formData.firstName} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="John" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Middle Name</label>
-              <input name="middleName" value={formData.middleName} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="O." />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Last Name *</label>
-              <input required name="lastName" value={formData.lastName} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="Doe" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Date of Birth *</label>
-              <input required name="dob" value={formData.dob} onChange={handleChange} type="date" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Gender *</label>
-              <select required name="gender" value={formData.gender} onChange={handleChange} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none">
-                <option value="">Select gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
+  const close = () => { if (!locked.current) onClose(); };
+  const check = async () => {
+    if (locked.current || !attempt.current) return;
+    locked.current = true; setBusy('checking'); setError('');
+    try { const patient = await FrontendAPI.getPatient(attempt.current.id); finish(confirmedRegistration(patient, attempt.current)); }
+    catch (cause) { if (active.current) setError(cause.status === 404 ? 'Registration is not confirmed yet. You can safely retry the same registration below.' : cause.message || 'Unable to check registration status. Try checking again.'); }
+    finally { locked.current = false; if (active.current) setBusy(''); }
+  };
+  const send = async payload => {
+    if (locked.current) return;
+    locked.current = true; setBusy('saving'); setError('');
+    try {
+      let patient;
+      try {
+        const result = await FrontendAPI.createPatient(payload);
+        if (result?.status !== 'success') throw new Error('Registration could not be confirmed.');
+        patient = confirmedRegistration(result.patient, payload);
+      } catch (cause) {
+        if (cause.status !== 409) throw cause;
+        // A retry uses the same record ID. A prior successful create returns 409.
+        try { patient = confirmedRegistration(await FrontendAPI.getPatient(payload.id), payload); }
+        catch (lookupError) { throw Object.assign(new Error(lookupError.message || 'Check registration status before trying again.'), { status: 0 }); }
+      }
+      finish(patient);
+    } catch (cause) {
+      if (active.current) {
+        const unknown = !cause.status || cause.status === 408 || cause.status >= 500;
+        setUncertain(unknown);
+        setError(unknown ? 'The registration result is not confirmed. Check its status or safely retry the same registration.' : cause.message || 'Patient registration failed. Check the details and try again.');
+      }
+    } finally { locked.current = false; if (active.current) setBusy(''); }
+  };
+  const submit = event => {
+    event.preventDefault(); if (locked.current || uncertain) return;
+    const issues = registrationErrors(form); setErrors(issues); setError('');
+    if (Object.keys(issues).length) {
+      const emergency = ['emergencyName', 'emergencyPhone', 'relationship'].some(key => issues[key]);
+      setExpanded(old => ({ ...old, address: Boolean(issues.address || issues.guardian), emergency, insurance: Boolean(issues.provider || issues.policy) }));
+      setError('Check the highlighted fields before registering.');
+      // Wait for optional sections to open before moving focus to an invalid field.
+      requestAnimationFrame(() => { if (active.current) formRef.current?.querySelector(`[name="${Object.keys(issues)[0]}"]`)?.focus(); });
+      return;
+    }
+    requestId.current ||= `registration-${crypto.randomUUID()}`;
+    attempt.current = registrationPayload(form, requestId.current);
+    send(attempt.current);
+  };
+  const change = (key, value) => { setForm(old => ({ ...old, [key]: value })); setErrors(old => ({ ...old, [key]: undefined })); setError(''); };
+  const field = (key, label, options = {}) => {
+    const id = `${prefix}-${key}`, issue = errors[key], hintId = options.hint ? `${id}-hint` : undefined;
+    const props = { id, name: key, 'aria-label': label, value: form[key], onChange: event => change(key, event.target.value), 'aria-invalid': Boolean(issue), 'aria-describedby': [hintId, issue ? `${id}-error` : null].filter(Boolean).join(' ') || undefined, className: `${input} ${issue ? 'border-rose-400 dark:border-rose-500' : 'border-slate-200 dark:border-slate-600'}` };
+    return <label className={`block min-w-0 text-xs font-semibold ${options.wide ? 'sm:col-span-2' : ''}`} htmlFor={id}>{label}{options.required ? <span className="ml-1 text-blue-600 dark:text-blue-300" aria-hidden="true">*</span> : <span className={options.hideOptional ? 'sr-only' : `ml-1.5 text-[10px] font-normal ${muted}`}>Optional</span>}
+      {options.select ? <select {...props}>{options.select.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select> : options.multiline ? <textarea {...props} maxLength={options.maxLength || 500} rows={2} autoComplete="off" placeholder={options.placeholder} /> : <input {...props} required={options.required} type={options.type || 'text'} max={options.type === 'date' ? clinicToday() : undefined} maxLength={options.maxLength || 100} inputMode={options.type === 'tel' ? 'tel' : undefined} autoComplete="off" autoCapitalize={['firstName', 'middleName', 'lastName'].includes(key) ? 'words' : 'none'} spellCheck={false} placeholder={options.placeholder} />}
+      {options.hint && <span id={hintId} className={`mt-1.5 block text-[11px] font-normal leading-relaxed ${muted}`}>{options.hint}</span>}{issue && <span id={`${id}-error`} className="mt-1.5 block text-xs font-medium text-rose-700 dark:text-rose-300">{issue}</span>}
+    </label>;
+  };
+  const fullName = registrationName(registrationPayload(form, 'preview'));
+  const hasEmergencyContact = [form.emergencyName, form.emergencyPhone, form.relationship].some(value => cleanRegistrationText(value));
+  if(registered)return <Modal isOpen onClose={close} title="Patient registered" width="max-w-2xl"><div className="space-y-4 p-6"><p className="font-semibold">The patient record is saved. Send the portal invitation below.</p><PatientPortalInvitation key={registered.id} patient={registered}/><button type="button" className={quiet} onClick={close}>Done</button></div></Modal>;
+  return <Modal isOpen onClose={close} title="Register new patient" width="max-w-2xl" bodyClassName="flex min-h-0 flex-col overflow-hidden">
+    <form ref={formRef} onSubmit={submit} noValidate className="flex min-h-0 flex-col">
+      <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><UserPlus size={21} /></span><div><p className="text-sm font-semibold">Start with the patient’s details</p><p className={`mt-1 text-xs leading-relaxed ${muted}`}>Create a record for appointments and consultations. Only first and last name are required.</p></div></div>
+        {error && <div role="alert" className={`rounded-xl border p-3 text-sm ${uncertain ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200' : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-900/30 dark:text-rose-200'}`}><p className="flex items-start gap-2"><AlertCircle size={17} className="mt-0.5 shrink-0" /><span>{error}</span></p></div>}
+        {uncertain && <section aria-label="Registration recovery" className="rounded-xl border border-amber-200 p-4 dark:border-amber-700"><p className={`text-xs leading-relaxed ${muted}`}>Your entries are kept. Check whether this patient was saved, or safely retry this submission. If you close this form, check the patient directory before starting another registration.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={quiet} disabled={Boolean(busy)} onClick={check}>{busy === 'checking' && <LoaderCircle size={15} className="motion-safe:animate-spin" />}Check registration status</button><button type="button" className="min-h-11 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => send(attempt.current)}>Retry registration</button></div></section>}
+        <fieldset disabled={Boolean(busy) || uncertain} className="space-y-5">
+          <Section icon={UserRound} title="Patient information"><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_76px]">
+            {field('firstName', 'First name', { required: true, placeholder: 'First name' })}{field('middleName', 'Middle name', { hideOptional: true, placeholder: 'Middle name' })}{field('lastName', 'Last name', { required: true, placeholder: 'Last name' })}{field('suffix', 'Suffix', { hideOptional: true, maxLength: 25, placeholder: 'Jr., III' })}
+          </div><div className="grid gap-4 sm:grid-cols-2">
+            {field('dob', 'Date of birth', { type: 'date', hint: 'Leave blank if unknown. Age is calculated from this date.' })}{field('gender', 'Gender', { select: [['unknown', 'Not recorded'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other']] })}
+          </div></Section>
+          <div className="border-t border-slate-100 pt-5 dark:border-slate-700"><Section icon={Phone} title="Contact details" description="Use a reachable contact number, including a parent or guardian’s number when appropriate."><div className="grid gap-4 sm:grid-cols-2">{field('phone', 'Phone number', { type: 'tel', maxLength: 40, placeholder: 'e.g. 0917 123 4567', hint: 'Local or international format.' })}{field('email', 'Email address', { type: 'email', maxLength: 254, placeholder: 'e.g. patient@example.com' })}</div><label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={offerPortal} disabled={!form.email.trim()} onChange={event=>setOfferPortal(event.target.checked)}/>Set up a patient portal invitation after registration. The patient will choose their own password.</label></Section></div>
+          <div className="space-y-3">
+            <OptionalSection icon={MapPin} title="Address & guardian" filled={Boolean(cleanRegistrationText(form.address) || cleanRegistrationText(form.guardian))} open={expanded.address}>{field('address', 'Home address', { multiline: true, maxLength: 500, placeholder: 'Street, barangay, city / municipality, province' })}{field('guardian', 'Parent / guardian name', { maxLength: 150, placeholder: 'Full name, if applicable' })}</OptionalSection>
+            <OptionalSection icon={HeartHandshake} title="Emergency contact" filled={Boolean(form.emergencyName || form.emergencyPhone)} open={expanded.emergency}><p className={`text-xs ${muted}`}>If adding a contact, include both their name and phone number.</p>{field('emergencyName', 'Emergency contact name', { required: hasEmergencyContact, maxLength: 150, placeholder: 'Full name' })}<div className="grid gap-4 sm:grid-cols-2">{field('emergencyPhone', 'Emergency contact phone', { required: hasEmergencyContact, type: 'tel', maxLength: 40, placeholder: 'Contact number' })}{field('relationship', 'Relationship', { maxLength: 60, placeholder: 'e.g. Parent, spouse, sibling' })}</div></OptionalSection>
+            <OptionalSection icon={ShieldCheck} title="Insurance details" filled={Boolean(form.provider || form.policy)} open={expanded.insurance}><div className="grid gap-4 sm:grid-cols-2">{field('provider', 'Insurance provider', { placeholder: 'Provider / HMO name' })}{field('policy', 'Policy / member number', { placeholder: 'Enter recorded number' })}</div></OptionalSection>
           </div>
-        </div>
-
-        {/* Contact Info */}
-        <div className="space-y-4">
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
-            <Phone className="text-primary" size={16} /> Contact Details
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number *</label>
-              <input required name="phone" value={formData.phone} onChange={handleChange} type="tel" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="(555) 000-0000" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
-              <input name="email" value={formData.email} onChange={handleChange} type="email" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="john.doe@example.com" />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Home Address</label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                <input name="address" value={formData.address} onChange={handleChange} type="text" className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="123 Main St, City, State, ZIP" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Insurance */}
-        <div className="space-y-4">
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
-            <Shield className="text-primary" size={16} /> Insurance Information
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Provider</label>
-              <input name="provider" value={formData.provider} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="e.g. BlueCross" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Policy Number</label>
-              <input name="policy" value={formData.policy} onChange={handleChange} type="text" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 outline-none" placeholder="Policy ID" />
-            </div>
-          </div>
-        </div>
-
-        {/* Footer actions */}
-        <div className="pt-6 border-t border-slate-100 flex justify-end gap-3">
-          <button 
-            type="button" 
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="px-6 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            disabled={isSubmitting}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20 transition-all disabled:opacity-50"
-          >
-            <CheckCircle2 size={18} />
-            {isSubmitting ? 'Registering...' : 'Register Patient'}
-          </button>
-        </div>
-
-      </form>
-    </Modal>
-  );
+        </fieldset>
+      </div>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-6 dark:border-slate-600 dark:bg-slate-800"><div className="min-w-0 flex-1 basis-40"><p className={`text-[11px] ${muted}`}>Name on record</p><p className="mt-1 line-clamp-2 break-words text-sm font-semibold" title={fullName}>{fullName || 'New patient'}</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(busy)} onClick={close} className={quiet}>{uncertain ? 'Close form' : 'Cancel'}</button><button type="submit" disabled={Boolean(busy) || uncertain} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{busy === 'saving' ? <LoaderCircle size={16} className="motion-safe:animate-spin" /> : <UserPlus size={16} />}{busy === 'saving' ? 'Registering…' : 'Register patient'}</button></div></footer>
+    </form>
+  </Modal>;
 }

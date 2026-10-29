@@ -40,12 +40,13 @@ services:
     cap_drop: [ALL]
     environment: *gateway-env
     secrets: [firebase, internal_ai]
+    volumes: [uploads:/data/uploads:ro]
     healthcheck:
       disable: true
     depends_on:
       redis: {condition: service_healthy}
       ai-service: {condition: service_healthy}
-    networks: [private]
+    networks: [private, outbound]
   reports:
     build:
       context: .
@@ -61,7 +62,7 @@ services:
     secrets: [firebase, internal_ai]
     healthcheck:
       disable: true
-    networks: [private]
+    networks: [private, outbound]
   ai-service:
     build:
       context: .
@@ -78,7 +79,7 @@ services:
     secrets: [internal_ai]
     networks: [private]
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
     command: [redis-server, --appendonly, 'yes']
     restart: unless-stopped
     volumes: [redis_data:/data]
@@ -115,5 +116,8 @@ volumes:
 networks:
   edge:
   private:
-    # Gateway/worker need outbound Firebase access; private means no host ports.
+    # AI and Redis have no external egress or host-published ports.
+    internal: true
+  outbound:
+    # Workers need outbound Firebase access; no ports are published here.
     internal: false

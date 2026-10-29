@@ -2,18 +2,29 @@
 from firebase_admin import firestore
 from services.clinical_contract import ClinicalError, atomic, read, canonical_patient_id, patient_input, object_payload, text
 
-def record_ids(db, patient_id, transaction=None):
-    pid, _ = canonical_patient_id(db, patient_id, transaction)
+
+def retained_patient_context(db, patient_id, transaction=None):
+    """Read identity for settlement/notices only; this never authorizes clinical writes."""
+    try:
+        pid, row = canonical_patient_id(db, patient_id, transaction, allow_archived=True)
+    except ClinicalError as error:
+        if error.status not in (404, 409): raise
+        return None, {}, False
+    from services.dashboard_metrics import visible_patient
+    return pid, row, visible_patient(row)
+
+def record_ids(db, patient_id, transaction=None, allow_archived=False):
+    pid, _ = canonical_patient_id(db, patient_id, transaction, allow_archived=allow_archived)
     ids = {pid}
     pending = [pid]
     while pending:
         target = pending.pop()
-        for snap in db.collection('patients').where('mergedInto', '==', target).stream(transaction=transaction):
+        for snap in db.collection('patients').where('mergedInto', '==', target).limit(101).stream(transaction=transaction):
             if snap.id not in ids:
                 ids.add(snap.id)
                 pending.append(snap.id)
-        if len(ids) > 100:
-            raise ClinicalError('Patient merge history needs administrative review', 409)
+                if len(ids) > 100:
+                    raise ClinicalError('Patient merge history needs administrative review', 409)
     return ids
 
 def link_account(db, patient_id, account_id, actor_id):
@@ -39,7 +50,7 @@ def link_account(db, patient_id, account_id, actor_id):
     return atomic(db, link)
 
 def merge_patients(db, source_id, target_id, payload, actor_id):
-    payload = object_payload(payload, {'reason', 'reviewedPatient'})
+    payload = object_payload(payload, {'reason', 'reviewedPatient', 'expectedSourceVersion', 'expectedTargetVersion'})
     reason = text(payload.get('reason'), 'Merge review reason', True)
     if source_id == target_id:
         raise ClinicalError('Select distinct patient records')
@@ -65,7 +76,14 @@ def merge_patients(db, source_id, target_id, payload, actor_id):
                     account_ids.add(profile.id)
         if len(account_ids) > 1:
             raise ClinicalError('Multiple protected account links require separate identity review', 409)
+        from services.clinical_contract import patient_version
+        if (payload.get('expectedSourceVersion') != patient_version(old)
+                or payload.get('expectedTargetVersion') != patient_version(target)):
+            raise ClinicalError('Patient information changed. Reload both records and review the merge again.', 409)
         changes = patient_input(payload.get('reviewedPatient', {}), target)
+        from services.clinical_permissions import enforce_patient_changes, assert_merge_clinical_compatibility
+        enforce_patient_changes('Administrator', target, changes)
+        assert_merge_clinical_compatibility(old, {**target, **changes})
         uid = next(iter(account_ids), None)
         account_ref = db.collection('users').document(uid) if uid else None
         account = read(account_ref, tx) if account_ref else None

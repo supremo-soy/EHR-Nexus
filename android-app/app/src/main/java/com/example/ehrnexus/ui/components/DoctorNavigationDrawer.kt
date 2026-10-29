@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,7 +35,8 @@ val doctorNavItems = listOf(
     DoctorNavItem("orders", "Clinical Orders", Icons.AutoMirrored.Filled.Assignment),
     DoctorNavItem("diagnostics", "Diagnostics", Icons.Default.Science),
     DoctorNavItem("scheduling", "Scheduling", Icons.Default.CalendarToday),
-    DoctorNavItem("staff", "Staff Management", Icons.Default.PersonAdd)
+    DoctorNavItem("staff", "Staff Management", Icons.Default.PersonAdd),
+    DoctorNavItem("document_approvals", "Document Approvals", Icons.Default.FactCheck)
 )
 
 @Composable
@@ -65,7 +68,7 @@ fun DoctorDrawerContent(
                 .padding(horizontal = 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // Branding Header
                 Row(
                     modifier = Modifier

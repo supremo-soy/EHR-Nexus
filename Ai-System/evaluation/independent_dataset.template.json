@@ -1,0 +1,20 @@
+{
+  "dataset": {
+    "kind": "independent-clinical",
+    "source": "",
+    "independent": false,
+    "outcomeReviewer": "",
+    "provenanceReviewedBy": "",
+    "trainingEndDate": "",
+    "trainingPatientIds": [],
+    "trainingSiteIds": [],
+    "acceptanceCriteria": {
+      "approvedBy": "",
+      "approvedAt": "",
+      "intendedUse": "",
+      "targetPopulation": "",
+      "criteria": []
+    }
+  },
+  "cases": []
+}

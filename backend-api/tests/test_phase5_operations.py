@@ -21,6 +21,25 @@ class Phase5OperationsTests(unittest.TestCase):
         self.db = self.fixture.db
         self.now = datetime(2026, 10, 8, tzinfo=timezone.utc)
 
+    def test_diagnostic_request_replay_and_fahrenheit_survive_gateway(self):
+        body = {'patient': {'id':'record-a'}, 'current':{'subjective':'Synthetic cough','temp':98.6,'temperatureUnit':'F'}, 'analysisRequestId':'synthetic-retry-key'}
+        first = self.fixture.call('doctor-a', 'post', '/ai/correlate', json=body)
+        second = self.fixture.call('doctor-a', 'post', '/ai/correlate', json=body)
+        self.assertEqual(first.status_code, 202, first.json)
+        self.assertEqual(first.json['taskId'], second.json['taskId'])
+        self.assertEqual(len(self.db.data['task_payloads']), 1)
+        body['current']['subjective'] = 'Changed finding'
+        self.assertEqual(self.fixture.call('doctor-a', 'post', '/ai/correlate', json=body).status_code, 409)
+
+    def test_request_keys_are_owner_scoped_and_expired_keys_do_not_recreate(self):
+        queue = DurableTaskQueue(self.db)
+        first = queue.submit('correlate', [], 'doctor-a', 'record-a', self.now, request_id='synthetic-key')
+        other = queue.submit('correlate', [], 'doctor-b', 'record-a', self.now, request_id='synthetic-key')
+        self.assertNotEqual(first, other)
+        with self.assertRaises(ClinicalError):
+            queue.submit('correlate', [], 'doctor-a', 'record-a', self.now + timedelta(days=8), request_id='synthetic-key')
+        self.assertEqual(len(self.db.data['task_payloads']), 2)
+
     def test_diagnostic_server_error_preserves_cors_and_safe_response_headers(self):
         with patch.object(fixtures.runner.AsyncTaskRunner, 'submit_task', side_effect=RuntimeError('synthetic-private-detail')):
             response = self.fixture.client.post('/api/v1/ai/correlate',
@@ -123,6 +142,33 @@ class Phase5OperationsTests(unittest.TestCase):
             self.assertEqual(cause, expected)
             self.assertNotIn('Synthetic private', instruction)
 
+    def test_worker_missing_index_guidance_matches_payment_stage_and_redacts_provider_text(self):
+        from worker import failure_details
+        from google.api_core import exceptions
+        error = exceptions.FailedPrecondition('Query requires index: private provider URL and diagnostic text')
+        for stage, expected in [('payment_reservation_expiry', 'appointments status+expiryCheckAt'),
+                                ('payment_refund_processing', 'appointment_refunds state+nextPollAt')]:
+            with self.subTest(stage=stage):
+                cause, instruction = failure_details(error, stage)
+                self.assertEqual(cause, 'missing_index')
+                self.assertIn(expected, instruction)
+                self.assertNotIn('tasks status', instruction)
+                self.assertNotIn('private provider', instruction)
+                self.assertIn('retries automatically', instruction)
+
+    def test_payment_index_deployment_is_additive_and_matches_the_repository_definitions(self):
+        import json
+        root = Path(__file__).resolve().parents[2]
+        config = json.loads((root / 'firebase.payment-indexes.json').read_text())
+        self.assertEqual(set(config['firestore']), {'indexes'})
+        partial = json.loads((root / config['firestore']['indexes']).read_text())
+        full = json.loads((root / 'firestore.indexes.json').read_text())
+        self.assertEqual(partial['fieldOverrides'], [])
+        self.assertEqual({entry['collectionGroup'] for entry in partial['indexes']}, {'appointments', 'appointment_refunds', 'appointment_payment_attempts'})
+        self.assertEqual(len(partial['indexes']), 3)
+        for entry in partial['indexes']:
+            self.assertIn(entry, full['indexes'])
+
     def test_worker_backs_off_repeated_failure_and_heartbeats_only_after_recovery(self):
         from unittest.mock import MagicMock
         from google.api_core import exceptions
@@ -131,7 +177,11 @@ class Phase5OperationsTests(unittest.TestCase):
         queue.candidates.side_effect = [exceptions.FailedPrecondition('requires an index'),
                                        exceptions.FailedPrecondition('requires an index'), []]
         with patch('firebase_config.initialize_firebase'), patch('firebase_admin.firestore.client', return_value=db), \
+             patch('worker.start_payment_worker'), \
+             patch('services.upload_clearance.start_scan_worker'), \
              patch('services.task_queue.DurableTaskQueue', return_value=queue), \
+             patch('services.appointment_payments.expire_due_reservations'), \
+             patch('services.payment_operations.process_pending_refunds'), \
              patch.dict('os.environ', {'MAINTENANCE_MODE': 'false'}), \
              patch('worker.time.monotonic', return_value=1000), \
              patch('worker.time.sleep', side_effect=[None, None, KeyboardInterrupt]) as sleeps, \
@@ -142,6 +192,35 @@ class Phase5OperationsTests(unittest.TestCase):
         self.assertTrue(any('worker_cycle_recovered' in entry for entry in logs.output))
         db.collection.assert_called_once_with('worker_heartbeats')
         db.collection.return_value.document.return_value.set.assert_called_once()
+
+    def test_worker_reports_the_actual_failing_payment_job(self):
+        from unittest.mock import MagicMock
+        from google.api_core import exceptions
+        import worker
+        for expiry_fails, expected_stage, expected_index in [
+            (True, 'payment_reservation_expiry', 'appointments status+expiryCheckAt'),
+            (False, 'payment_refund_processing', 'appointment_refunds state+nextPollAt')]:
+            with self.subTest(stage=expected_stage):
+                db, queue = MagicMock(), MagicMock()
+                queue.candidates.return_value = []
+                failure = exceptions.FailedPrecondition('requires an index; private provider text')
+                stop = MagicMock()
+                stop.is_set.side_effect = [False, True]
+                with \
+                     patch('services.appointment_payments.expire_due_reservations', side_effect=failure if expiry_fails else None), \
+                     patch('services.payment_operations.process_pending_refunds', side_effect=None if expiry_fails else failure), \
+                     patch('services.payment_reconciliation.process_pending_checkouts'), \
+                     patch('services.payment_reconciliation.daily_reconciliation'), \
+                     patch('services.appointment_notification_outbox.process_pending_notifications'), \
+                     patch('services.workflow_notifications.process_pending_notifications'), \
+                     patch.dict('os.environ', {'MAINTENANCE_MODE': 'false'}), \
+                     self.assertLogs(level='INFO') as logs:
+                    worker.payment_loop(db, 'synthetic-worker', stop)
+                message = '\n'.join(logs.output)
+                self.assertIn('stage=' + expected_stage, message)
+                self.assertIn(expected_index, message)
+                self.assertNotIn('private provider text', message)
+                db.collection.assert_not_called()
 
     def test_reports_fail_when_expired_or_from_another_clinic_day(self):
         from services.dashboard_reports import report_key, read_report
@@ -280,9 +359,33 @@ class Phase5OperationsTests(unittest.TestCase):
         self.assertEqual(len(response.headers['X-Request-ID']), 32)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
 
+    def test_operational_counts_fail_independently_without_hiding_readiness(self):
+        from google.api_core.exceptions import FailedPrecondition
+        checks = {'database': True, 'worker': True, 'uploadStorage': True, 'rateLimiter': True}
+        with patch('routes.operations.readiness', return_value=checks), \
+             patch('routes.operations.queue_count', side_effect=[2, FailedPrecondition('Private index URL requires index'), 0, RuntimeError('Private payload')]):
+            response = self.fixture.call('admin', 'get', '/admin/operations')
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertTrue(response.json['readiness']['database'])
+        self.assertEqual(response.json['queue'], {'pending': 2, 'olderThan60Seconds': None, 'expiredLeases': 0, 'failedLast15Minutes': None})
+        self.assertEqual(response.json['queueErrors'], {'olderThan60Seconds': 'missing_index', 'failedLast15Minutes': 'unavailable'})
+        self.assertNotIn('Private', response.get_data(as_text=True))
+
+    def test_operational_storage_failure_preserves_other_checks_and_queue(self):
+        checks = {'database': True, 'worker': True, 'uploadStorage': True, 'rateLimiter': True}
+        with patch('routes.operations.readiness', return_value=checks), \
+             patch('routes.operations.queue_count', return_value=0), \
+             patch('routes.operations.shutil.disk_usage', side_effect=OSError('private path')):
+            response = self.fixture.call('admin', 'get', '/admin/operations')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json['readiness']['uploadStorage'])
+        self.assertTrue(response.json['readiness']['worker'])
+        self.assertIsNone(response.json['uploadStorage']['freePercent'])
+        self.assertEqual(response.json['queue']['pending'], 0)
+
     def test_account_profile_and_patient_commit_together_with_unknown_facts(self):
         from unittest.mock import MagicMock
-        with patch('routes.admin.firebase_auth.create_user', return_value=MagicMock(uid='new-account')), patch('routes.admin.firebase_auth.set_custom_user_claims'):
+        with patch('routes.admin.uuid4', return_value=MagicMock(hex='new-account')), patch('routes.admin.firebase_auth.update_user'), patch('routes.admin.firebase_auth.create_user', return_value=MagicMock(uid='new-account')), patch('routes.admin.firebase_auth.set_custom_user_claims'):
             response = self.fixture.call('admin', 'post', '/admin/users', json={'email': 'synthetic@example.test', 'password': 'synthetic-password', 'role': 'Patient', 'f_name': 'Synthetic', 'l_name': 'Patient'})
         self.assertEqual(response.status_code, 201, response.json)
         self.assertEqual(self.db.data['users']['new-account']['patientId'], 'new-account')
@@ -291,14 +394,15 @@ class Phase5OperationsTests(unittest.TestCase):
 
     def test_failed_account_profile_commit_compensates_created_auth_account(self):
         from unittest.mock import MagicMock
-        with patch('routes.admin.firebase_auth.create_user', return_value=MagicMock(uid='new-account')), patch('routes.admin.firebase_auth.set_custom_user_claims'), patch('routes.admin.firebase_auth.delete_user') as cleanup, patch('routes.admin.atomic', side_effect=RuntimeError('Synthetic audit outage')):
+        with patch('routes.admin.uuid4', return_value=MagicMock(hex='new-account')), patch('routes.admin.firebase_auth.create_user', return_value=MagicMock(uid='new-account')), patch('routes.admin.firebase_auth.set_custom_user_claims'), patch('routes.admin.firebase_auth.delete_user') as cleanup, patch('routes.admin.atomic', side_effect=RuntimeError('Synthetic audit outage')):
             response = self.fixture.call('admin', 'post', '/admin/users', json={'email': 'synthetic@example.test', 'password': 'synthetic-password', 'role': 'Patient', 'f_name': 'Synthetic', 'l_name': 'Patient'})
-        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.status_code, 503)
         cleanup.assert_called_once_with('new-account')
         self.assertNotIn('new-account', self.db.data['users'])
 
     def test_request_release_attaches_file_atomically_and_prevents_reuse(self):
-        self.db.data['requests'] = {'r': {'patientId': 'record-a', 'status': 'Pending Review'}}
+        self.db.data['requests'] = {'r': {'patientId': 'record-a', 'type': 'Medical Records', 'status': 'Pending Review'}}
+        (Path(self.fixture.directory.name) / 'synthetic.pdf').write_bytes(b'%PDF-synthetic')
         self.db.data['uploaded_files'] = {'synthetic.pdf': {'ownerId': 'secretary', 'state': 'unattached'}}
         response = self.fixture.call('secretary', 'put', '/requests/r', json={'status': 'Released', 'fileUrl': '/api/v1/upload/synthetic.pdf'})
         self.assertEqual(response.status_code, 200, response.json)

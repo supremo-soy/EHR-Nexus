@@ -1,7 +1,8 @@
+import {reportClientFailure} from '../../services/clientDiagnostics';
 import RequestState from '../../components/ui/RequestState';
 import ClinicalInputs from '../../components/consultations/ClinicalInputs';
-import { useState, useEffect } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
@@ -21,10 +22,16 @@ import {
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 import { FrontendAPI } from '../../services/api';
+import { diagnosticInputIssues, measurementConstraints } from '../../utils/diagnosticInputs';
+import { labStateLabel } from '../../utils/labPresentation';
+import { clinicalNoteText } from '../../utils/patientDiagnoses';
+
+const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
 export default function WorkspaceConsultation() {
   const { patient, formData, setFormData, draft } = useOutletContext();
   const navigate = useNavigate();
+  const location = useLocation();
   const { addToast } = useToast();
   const { lastSaved } = draft;
   const [labError, setLabError] = useState(null);
@@ -32,6 +39,12 @@ export default function WorkspaceConsultation() {
   const [patientLabs, setPatientLabs] = useState([]);
   const [loadingLabs, setLoadingLabs] = useState(false);
   const [isLabsExpanded, setIsLabsExpanded] = useState(true);
+  const [showInputErrors, setShowInputErrors] = useState(false);
+  const inputIssues = diagnosticInputIssues(formData);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false), mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const ready = draft.ready && !draft.recoverableDraft && !draft.conflict && !formData.completionCommand;
 
   // Fetch patient laboratory findings and OCR biomarkers
   useEffect(() => {
@@ -46,7 +59,7 @@ export default function WorkspaceConsultation() {
           }
         })
         .catch(err => {
-          console.error('Failed to load patient labs', err);
+          reportClientFailure('WorkspaceConsultation',err);
           if (isMounted) { setLabError(err); setLoadingLabs(false); }
         });
     } else {
@@ -56,20 +69,20 @@ export default function WorkspaceConsultation() {
   }, [patient?.id, labRetry]);
 
   const formatLabReportHTML = (lab) => {
-    const dateStr = lab.date ? ` (${lab.date})` : '';
-    let html = `<p><strong>${lab.test || 'Laboratory Findings'}${dateStr}:</strong></p>`;
+    const dateStr = lab.date ? ` (${escapeText(lab.date)})` : '';
+    let html = `<p><strong>${escapeText(lab.test || 'Laboratory Findings')}${dateStr}:</strong> Source status: ${escapeText(labStateLabel(lab.state))}.</p>`;
     if (lab.biomarkers && lab.biomarkers.length > 0) {
       html += `<ul>`;
       lab.biomarkers.forEach(bm => {
         const isAbnormal = bm.status === 'High' || bm.status === 'Low';
-        const statusBadge = isAbnormal ? ` [<strong>${bm.status.toUpperCase()}</strong>]` : '';
-        const ref = (bm.referenceRange || bm.ref) && (bm.referenceRange !== 'N/A' && bm.ref !== 'N/A') ? ` (Ref: ${bm.referenceRange || bm.ref})` : '';
-        const unit = bm.unit ? ` ${bm.unit}` : '';
-        html += `<li>${bm.name}: <strong>${bm.value}${unit}</strong>${statusBadge}${ref}</li>`;
+        const statusBadge = isAbnormal ? ` [<strong>${escapeText(bm.status.toUpperCase())}</strong>]` : '';
+        const ref = (bm.referenceRange || bm.ref) && (bm.referenceRange !== 'N/A' && bm.ref !== 'N/A') ? ` (Ref: ${escapeText(bm.referenceRange || bm.ref)})` : '';
+        const unit = bm.unit ? ` ${escapeText(bm.unit)}` : '';
+        html += `<li>${escapeText(bm.name)}: <strong>${escapeText(bm.value)}${unit}</strong>${statusBadge}${ref}</li>`;
       });
       html += `</ul>`;
     } else if (lab.notes || lab.findings) {
-      html += `<p>${lab.notes || lab.findings}</p>`;
+      html += `<p>${escapeText(clinicalNoteText(lab.notes || lab.findings))}</p>`;
     }
     return html;
   };
@@ -108,7 +121,8 @@ export default function WorkspaceConsultation() {
   };
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData(previous => ({ ...previous, [name]: value }));
   };
 
   const handleRichTextChange = (field, htmlContent) => {
@@ -124,18 +138,19 @@ export default function WorkspaceConsultation() {
     addToast(`Inserted ${macroKey} macro`, 'info');
   };
 
-  const handleSave = async () => {
+  const handleSave = async (step) => {
+    if (savingRef.current || !ready) return;
+    if (step && inputIssues.length) { setShowInputErrors(true); addToast('Review the measured input errors before continuing.', 'error'); return; }
+    savingRef.current = true; setSaving(true);
     try {
-      await draft.saveDraft();
+      const result = await draft.saveDraft();
+      if (!mounted.current) return;
+      if (result?.isCurrent === false) throw new Error('New edits arrived while saving. Save again before continuing.');
       addToast('SOAP note saved to your private server draft.', 'success');
+      if (step) navigate(`/workspace/${patient.id}/${step}${location.search}`);
     } catch (error) {
-      addToast(error.message, 'error');
-    }
-  };
-
-  const handleProceedToDiagnostics = () => {
-    addToast('Analyzing symptoms & vitals...', 'info');
-    navigate(`/workspace/${patient.id}/diagnostic-engine${window.location.search}`);
+      if (mounted.current) addToast(error.message, 'error');
+    } finally { savingRef.current = false; if (mounted.current) setSaving(false); }
   };
 
   return (
@@ -145,32 +160,43 @@ export default function WorkspaceConsultation() {
           <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Clinical Notes (S&O)</h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">Record patient subjective complaints and objective findings.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {lastSaved && (
             <span className="text-xs text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1">
               <Save size={14} className="text-emerald-500" /> Saved to server {new Date(lastSaved).toLocaleTimeString()}
             </span>
           )}
           <button
-            onClick={handleSave}
+            onClick={() => handleSave()}
+            disabled={saving || !ready}
             className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700"
           >
             <Save size={16} />
-            Save Draft
+            {saving ? 'Saving...' : 'Save Draft'}
           </button>
           <button
-            onClick={handleProceedToDiagnostics}
+            onClick={() => handleSave('diagnostic-engine')}
+            disabled={saving || !ready}
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-300"
+          >
+            AI support (optional)
+          </button>
+          <button
+            onClick={() => handleSave('assessment')}
+            disabled={saving || !ready}
             className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md font-bold"
           >
-            Proceed to Diagnostics
+            Continue to Assessment
             <ArrowRight size={18} />
           </button>
         </div>
       </div>
+      <div inert={saving || !ready || undefined}>
 
       {/* Vitals & Context Section */}
+      {showInputErrors && inputIssues.length > 0 && <div role="alert" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><h2 className="font-semibold">Review measured inputs</h2><ul className="mt-2 list-disc space-y-1 pl-5">{inputIssues.map(issue=><li key={issue.field}>{issue.message}</li>)}</ul><p className="mt-2">Optional measurements can remain blank when not recorded. Your notes are preserved.</p></div>}
       {labError && <RequestState error={labError} onRetry={() => setLabRetry(value => value + 1)} />}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
           <Activity className="text-primary" size={20} />
           Vitals & Context Updates
@@ -184,7 +210,7 @@ export default function WorkspaceConsultation() {
               </span>
               Blood Pressure (mmHg)
             </label>
-            <input type="text" id="clinical-bp" name="bp" value={formData?.bp || ''} onChange={handleChange} placeholder="120/80" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+            <input type="text" id="clinical-bp" pattern="^\s*\d{2,3}\s*/\s*\d{2,3}\s*$" maxLength="7" inputMode="numeric" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'bp')} name="bp" value={formData?.bp || ''} onChange={handleChange} placeholder="120/80" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-hr" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -193,7 +219,7 @@ export default function WorkspaceConsultation() {
               </span>
               Heart Rate (beats/min)
             </label>
-            <input type="number" step="any" id="clinical-hr" name="hr" value={formData?.hr || ''} onChange={handleChange} placeholder="72" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+            <input type="number" min="1" max="300" step="1" inputMode="numeric" id="clinical-hr" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'hr')} name="hr" value={formData?.hr || ''} onChange={handleChange} placeholder="72" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-temp" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -202,8 +228,8 @@ export default function WorkspaceConsultation() {
               </span>
               Temperature
             </label>
-            <input type="number" step="any" id="clinical-temp" name="temp" value={formData?.temp || ''} onChange={handleChange} placeholder="Measured temperature" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
-            <label className="block mt-2 text-sm">Temperature unit<select name="temperatureUnit" value={formData.temperatureUnit || 'C'} onChange={handleChange} className="block w-full border rounded p-2 bg-white dark:bg-slate-800"><option value="C">Celsius (C)</option><option value="F">Fahrenheit (F)</option></select></label>
+            <input type="number" {...measurementConstraints('temp', formData.temperatureUnit)} inputMode="decimal" id="clinical-temp" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'temp')} name="temp" value={formData?.temp || ''} onChange={handleChange} placeholder="Measured temperature" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
+            <label className="block mt-2 text-sm">Temperature unit<select name="temperatureUnit" value={formData.temperatureUnit || 'C'} onChange={handleChange} className="block w-full border rounded-sm p-2 bg-white dark:bg-slate-800"><option value="C">Celsius (C)</option><option value="F">Fahrenheit (F)</option></select></label>
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-weight" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -212,7 +238,7 @@ export default function WorkspaceConsultation() {
               </span>
               Weight (kg)
             </label>
-            <input type="number" step="any" id="clinical-weight" name="weight" value={formData?.weight || ''} onChange={handleChange} placeholder="Weight in kg" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+            <input type="number" min="0.1" max="500" step="0.1" inputMode="decimal" id="clinical-weight" name="weight" value={formData?.weight || ''} onChange={handleChange} placeholder="Weight in kg" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-height" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -221,7 +247,7 @@ export default function WorkspaceConsultation() {
               </span>
               Height (cm)
             </label>
-            <input type="number" step="any" id="clinical-height" name="height" value={formData?.height || ''} onChange={handleChange} placeholder="Height in cm" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-colors" />
+            <input type="number" min="20" max="250" step="0.1" inputMode="decimal" id="clinical-height" name="height" value={formData?.height || ''} onChange={handleChange} placeholder="Height in cm" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
           </div>
         </div>
 
@@ -239,7 +265,7 @@ export default function WorkspaceConsultation() {
               <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Allergies</span>
               <div className="flex flex-wrap gap-1">
                 {patient?.allergies && patient.allergies.length > 0 && patient.allergies[0] !== 'None Known' && patient.allergies[0] !== '' ?
-                  patient.allergies.map((a, i) => <span key={i} className="px-2 py-0.5 bg-danger/10 text-danger rounded text-xs font-bold">{a}</span>) :
+                  patient.allergies.map((a, i) => <span key={i} className="px-2 py-0.5 bg-danger/10 text-danger rounded-sm text-xs font-bold">{a}</span>) :
                   <span className="text-sm text-slate-500">{patient?.allergyStatus === "none-known" ? "No known allergies (recorded)" : "Not recorded"}</span>
                 }
               </div>
@@ -248,7 +274,7 @@ export default function WorkspaceConsultation() {
               <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Chronic Diseases</span>
               <div className="flex flex-wrap gap-1">
                 {patient?.chronicConditions && patient.chronicConditions.length > 0 ?
-                  patient.chronicConditions.map((d, i) => <span key={i} className="px-2 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded text-xs font-bold">{d}</span>) :
+                  patient.chronicConditions.map((d, i) => <span key={i} className="px-2 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded-sm text-xs font-bold">{d}</span>) :
                   <span className="text-sm text-slate-500">Not recorded</span>
                 }
               </div>
@@ -261,7 +287,7 @@ export default function WorkspaceConsultation() {
       <ClinicalInputs patient={patient} formData={formData} setFormData={setFormData} />
 
       {/* Patient Laboratory Findings & OCR Biomarkers */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
         <div className="flex justify-between items-center mb-2">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
@@ -288,7 +314,7 @@ export default function WorkspaceConsultation() {
               <button
                 type="button"
                 onClick={handleInsertAllLabsToObjective}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
                 title="Insert all lab findings into Objective note"
               >
                 <Plus size={14} />
@@ -335,19 +361,20 @@ export default function WorkspaceConsultation() {
                             {lab.test || 'Laboratory Panel'}
                           </span>
                           {lab.type === 'ocr_extracted' && (
-                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            <span className="px-2 py-0.5 text-[10px] font-bold rounded-sm bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                               OCR Parsed
                             </span>
                           )}
                           {abnormalCount > 0 ? (
-                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 flex items-center gap-1 border border-rose-200 dark:border-rose-800">
-                              <AlertTriangle size={10} /> {abnormalCount} Abnormal
+                            <span className="px-2 py-0.5 text-[10px] font-bold rounded-sm bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 flex items-center gap-1 border border-rose-200 dark:border-rose-800">
+                              <AlertTriangle size={10} /> {abnormalCount} source flags
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                              <CheckCircle2 size={10} /> Normal
+                            <span className="px-2 py-0.5 text-[10px] font-medium rounded-sm bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                              <CheckCircle2 size={10} /> No source flags recorded
                             </span>
                           )}
+                          <span className="rounded-sm border border-slate-200 px-2 py-0.5 text-[10px] text-slate-500 dark:border-slate-600 dark:text-slate-400">{labStateLabel(lab.state)}</span>
                           {lab.date && (
                             <span className="text-xs text-slate-400">
                               • {lab.date}
@@ -408,10 +435,10 @@ export default function WorkspaceConsultation() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Subjective */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
           <div className="flex justify-between items-center mb-2">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Subjective</h2>
-            <span className="text-xs font-bold text-primary bg-primary/10 dark:bg-primary/20 px-2 py-1 rounded">S</span>
+            <span className="text-xs font-bold text-primary bg-primary/10 dark:bg-primary/20 px-2 py-1 rounded-sm">S</span>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Patient's chief complaints and history of present illness.</p>
 
@@ -423,7 +450,7 @@ export default function WorkspaceConsultation() {
                 key={key}
                 type="button"
                 onClick={() => insertDotPhrase('subjective', key)}
-                className="px-2 py-0.5 text-xs font-medium rounded bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
+                className="px-2 py-0.5 text-xs font-medium rounded-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
                 title={`Insert ${key} template`}
               >
                 {key}
@@ -439,10 +466,10 @@ export default function WorkspaceConsultation() {
         </div>
 
         {/* Objective */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
           <div className="flex justify-between items-center mb-2">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Objective</h2>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/30 px-2 py-1 rounded">O</span>
+            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/30 px-2 py-1 rounded-sm">O</span>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Measurable data, vital signs, physical exam findings.</p>
 
@@ -454,7 +481,7 @@ export default function WorkspaceConsultation() {
                 key={key}
                 type="button"
                 onClick={() => insertDotPhrase('objective', key)}
-                className="px-2 py-0.5 text-xs font-medium rounded bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-emerald-600 hover:border-emerald-500 border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
+                className="px-2 py-0.5 text-xs font-medium rounded-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-emerald-600 hover:border-emerald-500 border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
                 title={`Insert ${key} template`}
               >
                 {key}
@@ -464,7 +491,7 @@ export default function WorkspaceConsultation() {
               <button
                 type="button"
                 onClick={handleInsertAllLabsToObjective}
-                className="flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-all shadow-2xs ml-auto"
+                className="flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-sm bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-all shadow-2xs ml-auto"
                 title="Insert all lab findings & biomarkers into Objective note"
               >
                 <FlaskConical size={12} />
@@ -479,6 +506,7 @@ export default function WorkspaceConsultation() {
             placeholder="Enter objective findings..."
           />
         </div>
+      </div>
       </div>
     </div>
   );

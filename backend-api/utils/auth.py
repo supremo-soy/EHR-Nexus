@@ -2,13 +2,16 @@ from functools import wraps
 from flask import request, jsonify
 from firebase_admin import firestore
 from firebase_config import verify_token
+from services.access_security import deny, recent_sign_in
 
 db = firestore.client()
 
 # Staff access remains clinic-wide in the existing single-clinic deployment.
 # Patient identity links are server-managed; email matching does not grant access.
-CLINICAL_ROLES = ['Doctor', 'Healthcare Worker', 'Administrator']
-STAFF_ROLES = CLINICAL_ROLES + ['Secretary']
+CLINICAL_READ_ROLES = ['Doctor', 'Administrator']
+CLINICAL_ROLES = CLINICAL_READ_ROLES  # Compatibility alias for oversight reads only.
+DOCTOR_ROLES = ['Doctor']
+STAFF_ROLES = CLINICAL_READ_ROLES + ['Secretary']
 KNOWN_ROLES = STAFF_ROLES + ['Patient']
 
 def patient_ids_for(user):
@@ -18,8 +21,11 @@ def patient_ids_for(user):
         linked_id = user.get('patientId')
         if isinstance(linked_id, str) and linked_id:
             ids.add(linked_id)
-        for doc in db.collection('patients').where('uid', '==', uid).stream():
+        for doc in db.collection('patients').where('uid', '==', uid).limit(101).stream():
             ids.add(doc.id)
+            if len(ids) > 100:
+                from services.clinical_contract import ClinicalError
+                raise ClinicalError('Patient identity links require administrative review', 409)
         from services.patient_identity import record_ids
         from services.clinical_contract import ClinicalError
         for pid in tuple(ids):
@@ -74,11 +80,16 @@ def requires_auth(f):
             profile = user_doc.to_dict() if user_doc.exists else {}
         except Exception:
             return jsonify({'status': 'error', 'message': 'Unable to verify account permissions'}), 503
+        if profile.get('pendingInvitationId'):
+            return deny('Complete the private invitation setup before signing in.', 403, 'pending_invitation')
         if profile.get('isActive', True) is not True:
-            return jsonify({'status': 'error', 'message': 'Account is disabled'}), 403
+            return deny('Account is disabled', 403, 'disabled_account')
+        request.account_profile = profile
+        if decoded_token.get('auth_time') in profile.get('revokedWebAuthTimes', []):
+            return deny('This sign-in session was signed out. Sign in again.', 401, 'revoked_session')
         role = profile.get('role', 'Patient')
         if role not in KNOWN_ROLES:
-            return jsonify({'status': 'error', 'message': 'Account role is not authorized'}), 403
+            return deny('Account role is not authorized', 403, 'unsupported_role')
         decoded_token['uid'] = uid
         decoded_token['role'] = role
         decoded_token.pop('patientId', None)
@@ -86,7 +97,32 @@ def requires_auth(f):
             decoded_token['patientId'] = profile['patientId']
         # Attach the decoded token to the request context
         request.user = decoded_token
-        return f(*args, **kwargs)
+        from services.application_sessions import validate,BOOTSTRAP_ENDPOINTS,SessionError
+        if request.endpoint not in BOOTSTRAP_ENDPOINTS:
+            try:validate(db,uid,decoded_token,profile,request.headers.get('X-Web-Session'))
+            except SessionError as error:
+                response=jsonify(status='error',message=str(error),code=error.code)
+                response.status_code=401;response.headers['X-Application-Session']=error.code
+                return response
+            except Exception:
+                return jsonify(status='error',message='Session verification is unavailable. Please retry.'),503
+        challenge = recent_sign_in(decoded_token)
+        if challenge is not None:
+            return challenge
+        result = f(*args, **kwargs)
+        from services.clinical_permissions import OVERSIGHT_READS
+        if role == 'Administrator' and request.method == 'GET' and request.endpoint in OVERSIGHT_READS:
+            from flask import current_app
+            response = current_app.make_response(result)
+            if response.status_code < 300:
+                try:
+                    from services.clinical_contract import atomic
+                    from services.audit_events import event
+                    atomic(db, lambda tx: tx.create(db.collection('auditLogs').document(), event(decoded_token, 'READ_CLINICAL_OVERSIGHT', [request.endpoint])))
+                except Exception:
+                    return jsonify(status='error', message='Oversight audit could not be recorded. Please retry.'), 503
+            return response
+        return result
     return decorated
 
 def requires_role(allowed_roles):
@@ -95,7 +131,7 @@ def requires_role(allowed_roles):
         def decorated_function(*args, **kwargs):
             user_role = getattr(request, 'user', {}).get('role')
             if not user_role or user_role not in allowed_roles:
-                return jsonify({"status": "error", "message": "Access denied. Insufficient permissions."}), 403
+                return deny('Access denied. Insufficient permissions.', 403, 'role_not_allowed', user_role)
             return f(*args, **kwargs)
         return decorated_function
     return decorator

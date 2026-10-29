@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.data.api.loadAppointments
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import com.example.ehrnexus.data.model.Appointment
 import com.example.ehrnexus.ui.components.DoctorDrawerContent
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -42,7 +45,7 @@ enum class SchedulingViewMode {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SchedulingScreen(
+private fun LegacySchedulingScreen(
     @Suppress("UNUSED_PARAMETER") onBack: () -> Unit = {},
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit
@@ -58,6 +61,8 @@ fun SchedulingScreen(
     var appointments by remember { mutableStateOf<List<Appointment>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var loadGeneration by remember { mutableIntStateOf(0) }
 
     var currentCalendar by remember { mutableStateOf(Calendar.getInstance()) }
     var viewMode by remember { mutableStateOf(SchedulingViewMode.DAILY) }
@@ -70,18 +75,39 @@ fun SchedulingScreen(
     val displayDateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
 
     fun loadAppointments() {
+        val generation = ++loadGeneration
+        isRefreshing = true
         scope.launch {
             try {
                 val api = RetrofitClient.getInstance(context).getApiService()
-                val res = api.getAppointments()
-                if (res.isSuccessful && res.body() != null) {
-                    appointments = res.body()!!
+                val res = api.loadAppointments()
+                if (generation != loadGeneration) return@launch
+                val rows = res.body()
+                if (!res.isSuccessful || rows == null) {
+                    loadError = when (res.code()) {
+                        401 -> "Your session needs confirmation. Sign in again to load appointments."
+                        403 -> "Appointments are unavailable for this account."
+                        else -> "Appointments could not be refreshed. Retry to load the current schedule."
+                    }
+                    selectedAppointmentForDetails = null
+                    appointmentToConfirmAction = null
+                } else {
+                    appointments = rows
+                    loadError = null
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                snackbarHostState.showSnackbar("Network error loading appointments.")
+                if (generation == loadGeneration) {
+                    loadError = "Unable to connect. Retry to load the current schedule."
+                    selectedAppointmentForDetails = null
+                    appointmentToConfirmAction = null
+                }
             } finally {
-                isLoading = false
-                isRefreshing = false
+                if (generation == loadGeneration) {
+                    isLoading = false
+                    isRefreshing = false
+                }
             }
         }
     }
@@ -91,23 +117,23 @@ fun SchedulingScreen(
     }
 
     fun handleUpdateStatus(appointmentId: String, newStatus: String) {
+        if (loadError != null || isRefreshing || isUpdatingStatus) return
         scope.launch {
             isUpdatingStatus = true
             try {
                 val api = RetrofitClient.getInstance(context).getApiService()
-                val body = mapOf("status" to newStatus)
+                val original = appointments.find { it.id == appointmentId } ?: return@launch
+                val body = mapOf("status" to newStatus, "expectedRevision" to (original.revision ?: 0))
                 val res = api.updateAppointment(appointmentId, body)
                 if (res.isSuccessful) {
-                    appointments = appointments.map { app ->
-                        if (app.id == appointmentId) app.copy(status = newStatus) else app
-                    }
-                    val msg = if (newStatus == "confirmed") "Appointment approved successfully!" else "Appointment request declined."
-                    snackbarHostState.showSnackbar(msg)
+                    loadAppointments()
+                    snackbarHostState.showSnackbar("Appointment updated. The schedule is being refreshed.")
                 } else {
+                    if (res.code() == 409) loadAppointments()
                     snackbarHostState.showSnackbar("Failed to update appointment (${res.code()})")
                 }
             } catch (e: Exception) {
-                snackbarHostState.showSnackbar("Error updating appointment: ${e.localizedMessage}")
+                snackbarHostState.showSnackbar(com.example.ehrnexus.data.api.safeFailureMessage(e, "Appointment update was not confirmed. Refresh the schedule before retrying."))
             } finally {
                 isUpdatingStatus = false
                 appointmentToConfirmAction = null
@@ -142,7 +168,6 @@ fun SchedulingScreen(
                     onNavigate(route)
                 },
                 onLogout = {
-                    sessionManager.clearSession()
                     onLogout()
                 },
                 onCloseDrawer = {
@@ -176,11 +201,15 @@ fun SchedulingScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = {
+                        IconButton(enabled = !isRefreshing, onClick = {
                             isRefreshing = true
                             loadAppointments()
                         }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PrimaryBlue)
+                            if (isRefreshing) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = PrimaryBlue)
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PrimaryBlue)
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
@@ -338,7 +367,16 @@ fun SchedulingScreen(
                     }
                 }
 
-                if (isLoading) {
+                if (loadError != null) {
+                    Surface(modifier = Modifier.fillMaxWidth().padding(16.dp), color = SurfaceWhite) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(loadError!!, color = TextDark)
+                            Button(onClick = { loadAppointments() }, enabled = !isRefreshing) {
+                                Text(if (isRefreshing) "Loading appointments..." else "Retry appointments")
+                            }
+                        }
+                    }
+                } else if (isLoading) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

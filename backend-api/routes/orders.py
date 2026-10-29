@@ -3,9 +3,12 @@ import logging
 from flask import Blueprint, jsonify, request
 from firebase_admin import firestore
 import datetime
+import hashlib
+import json
 from utils.auth import requires_auth, requires_role, patient_ids_for, STAFF_ROLES
 from utils.audit import log_action
 from utils.validators import validate_schema
+from services.clinical_contract import ClinicalError, clinical_errors
 from routes.pdf_generator import generate_prescription_pdf
 
 orders_bp = Blueprint('orders', __name__)
@@ -13,6 +16,7 @@ orders_bp = Blueprint('orders', __name__)
 @orders_bp.route('', methods=['GET'])
 @requires_auth
 @requires_role(STAFF_ROLES + ['Patient'])
+@clinical_errors
 def get_orders():
     """Fetch all clinical orders."""
     try:
@@ -21,6 +25,17 @@ def get_orders():
         role = user.get('role', 'Patient')
 
         db = firestore.client()
+        patient_filter = request.args.get('patientId')
+        if patient_filter:
+            from utils.auth import patient_access_error
+            denied = patient_access_error(patient_filter)
+            if denied: return denied
+        from services.worklist_pages import paged, worklist
+        if paged(request.args):
+            result = worklist(db, user, 'orders', request.args, patient_filter)
+            log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
+            return jsonify(result), 200
+        if patient_filter: raise ClinicalError('Use cursor paging with a patient order filter')
         orders_ref = db.collection('orders')
 
         if role == 'Patient':
@@ -44,8 +59,10 @@ def get_orders():
         elif role == 'Doctor':
             # Doctors see orders assigned to them PLUS all unassigned/pending clinic orders
             docs_assigned = list(bounded_rows(orders_ref.where('doctorId', '==', uid)))
-            docs_all = list(bounded_rows(orders_ref))
-            docs_unassigned = [d for d in docs_all if not d.to_dict().get('doctorId') or d.to_dict().get('doctorId') in ['unknown', 'None', '']]
+            # Legacy missing fields are normalized by normalize_order_assignments.py.
+            # Each query uses the doctor's assignment index, never clinic history.
+            docs_unassigned = [doc for value in (None, '', 'unknown', 'None')
+                               for doc in bounded_rows(orders_ref.where('doctorId', '==', value))]
             seen_ids = set()
             orders = []
             for doc in docs_assigned + docs_unassigned:
@@ -64,44 +81,96 @@ def get_orders():
 
         log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
 
-        return jsonify(orders), 200
-    except Exception as e:
-        import traceback
-        logging.getLogger('operations').error('operation_failed')
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify([{key: value for key, value in row.items() if key != 'commandFingerprint'} for row in orders]), 200
+    except ClinicalError:
+        raise
+    except Exception:
 
-from services.clinical_contract import (ClinicalError, clinical_errors, canonical_patient_id, object_payload, text, atomic, read)
+        logging.getLogger('operations').error('operation_failed')
+        return jsonify(status='error', message='Orders could not be loaded. Please retry.'), 503
+
+from services.clinical_contract import (ClinicalError, clinical_errors, canonical_patient_id, object_payload, text, atomic, read, CLINIC_TZ)
 from services.lab_results import submit_result
+
+def order_view(row, order_id):
+    return {**{key: value for key, value in row.items() if key not in ('commandFingerprint', 'created_at', 'updated_at')}, 'id': order_id}
+
+@orders_bp.route('/<order_id>', methods=['GET'])
+@requires_auth
+@requires_role(STAFF_ROLES + ['Patient'])
+@clinical_errors
+def get_order(order_id):
+    from services.clinical_contract import document_id
+    document_id(order_id, 'orderId')
+    row = firestore.client().collection('orders').document(order_id).get()
+    if not row.exists: raise ClinicalError('Order not found', 404)
+    data = row.to_dict(); user = request.user
+    if user['role'] == 'Patient' and data.get('patientId') not in patient_ids_for(user): raise ClinicalError('Access denied', 403)
+    if user['role'] == 'Doctor' and data.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']): raise ClinicalError('Access denied', 403)
+    log_action(user['uid'], None, user['role'], 'READ_ORDER', 'orders/'+order_id)
+    return jsonify(status='success', order={**order_view(data, row.id), 'revision':data.get('revision') or 0}), 200
 
 @orders_bp.route('', methods=['POST'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
+@requires_role(['Doctor'])
 @clinical_errors
 def create_order():
-    data = object_payload(request.get_json(silent=True), {'patientId', 'patient', 'consultationId', 'type', 'details', 'priority', 'status', 'medications'})
+    data = object_payload(request.get_json(silent=True), {'patientId', 'patient', 'consultationId', 'type', 'details', 'priority', 'status', 'medications', 'idempotencyKey'})
     if str(data.get('type', '')).strip().lower() in ('prescription', 'medication') or data.get('medications'):
         raise ClinicalError('Prescriptions are issued by the signed encounter completion command')
+    kind = text(data.get('type'), 'Order type', True).lower()
+    kind = {'laboratory request': 'Laboratory Request', 'laboratory': 'Laboratory Request', 'lab': 'Laboratory Request',
+            'lab test': 'Laboratory Request', 'imaging': 'Imaging', 'radiology': 'Imaging', 'imaging request': 'Imaging',
+            'referral': 'Referral', 'specialist referral': 'Referral'}.get(kind)
+    if not kind:
+        raise ClinicalError('Choose a laboratory request, imaging request, or referral')
+    priority = data.get('priority', 'Routine')
+    if priority not in ('Routine', 'Urgent', 'STAT'):
+        raise ClinicalError('Choose Routine, Urgent, or STAT priority')
+    key = data.get('idempotencyKey')
+    if key is not None and (not isinstance(key, str) or not 8 <= len(key) <= 160):
+        raise ClinicalError('Invalid order request key')
+    command = {'patientId': text(data.get('patientId'), 'patientId', True), 'type': kind, 'priority': priority,
+               'details': text(data.get('details', ''), 'Order details', True),
+               'consultationId': text(data.get('consultationId', ''), 'consultationId')}
+    if '/' in command['consultationId']:
+        raise ClinicalError('Invalid consultationId')
+    fingerprint = hashlib.sha256(json.dumps(command, sort_keys=True).encode()).hexdigest()
     db = firestore.client()
-    pid, patient = canonical_patient_id(db, data.get('patientId'))
-    if data.get('consultationId'):
-        snap = db.collection('consultations').document(data['consultationId']).get()
-        if not snap.exists or snap.to_dict().get('patientId') != pid:
-            raise ClinicalError('Order encounter does not belong to this patient')
-    ref = db.collection('orders').document()
-    row = {**data, 'patientId': pid, 'patient': patient.get('name'), 'doctorId': request.user['uid'],
-           'details': text(data.get('details', ''), 'Order details', True), 'status': 'pending', 'schemaVersion': 2,
-           'created_at': firestore.SERVER_TIMESTAMP}
-    atomic(db, lambda tx: tx.create(ref, row))
-    return jsonify(status='success', order={**{k: v for k, v in row.items() if k != 'created_at'}, 'id': ref.id}), 201
+    order_id = hashlib.sha256((request.user['uid'] + ':' + key).encode()).hexdigest() if key else None
+    ref = db.collection('orders').document(order_id) if order_id else db.collection('orders').document()
+    def create(tx):
+        existing = read(ref, tx)
+        if existing.exists:
+            row = existing.to_dict()
+            if row.get('commandFingerprint') != fingerprint:
+                raise ClinicalError('This request key was already used for different order details', 409)
+            return row
+        pid, patient = canonical_patient_id(db, command['patientId'], tx)
+        if command['consultationId']:
+            snap = read(db.collection('consultations').document(command['consultationId']), tx)
+            if not snap.exists or snap.to_dict().get('patientId') != pid:
+                raise ClinicalError('Order encounter does not belong to this patient')
+        name = patient.get('name') or ' '.join(patient.get(part) or '' for part in ('f_name', 'm_name', 'l_name')).strip()
+        row = {**command, 'patientId': pid, 'patient': name, 'doctorId': request.user['uid'],
+               'status': 'pending', 'revision': 1, 'schemaVersion': 2, 'commandFingerprint': fingerprint,
+               'date': datetime.datetime.now(CLINIC_TZ).date().isoformat(), 'created_at': firestore.SERVER_TIMESTAMP}
+        tx.create(ref, row)
+        return row
+    row = atomic(db, create)
+    return jsonify(status='success', order=order_view(row, ref.id)), 201
 
 @orders_bp.route('/<order_id>', methods=['PUT'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator'])
+@requires_role(['Doctor'])
 @clinical_errors
 def update_order(order_id):
-    data = object_payload(request.get_json(silent=True), {'status'})
+    data = object_payload(request.get_json(silent=True), {'status', 'expectedRevision'})
     if data.get('status') not in ('cancelled', 'processing'):
         raise ClinicalError('Submit and verify laboratory results through the result workflow')
+    expected = data.get('expectedRevision')
+    if type(expected) is not int or expected < 0:
+        raise ClinicalError('Refresh this order and send its expectedRevision')
     db = firestore.client()
     ref = db.collection('orders').document(order_id)
     def update(tx):
@@ -109,18 +178,30 @@ def update_order(order_id):
         if not snap.exists:
             raise ClinicalError('Order not found', 404)
         row = snap.to_dict()
-        if row.get('status') in ('completed', 'cancelled'):
-            raise ClinicalError('Order is closed', 409)
-        tx.update(ref, {**data, 'updated_at': firestore.SERVER_TIMESTAMP})
-    atomic(db, update)
-    return jsonify(status='success'), 200
+        if request.user['role'] == 'Doctor' and row.get('doctorId') not in (None, '', 'unknown', 'None', request.user['uid']):
+            raise ClinicalError('This order belongs to another doctor', 403)
+        if str(row.get('type', '')).strip().lower() in ('prescription', 'medication'):
+            raise ClinicalError('Review issued medication changes in the patient chart', 409)
+        revision = row.get('revision') if row.get('revision') is not None else 0
+        if revision != expected:
+            raise ClinicalError('This order changed. Reload orders before updating it.', 409)
+        if str(row.get('status', '')).strip().lower() not in ('pending', 'processing') or row.get('resultId') or row.get('resultUrl'):
+            raise ClinicalError('This request cannot change status here. Reload orders to review its latest state.', 409)
+        changes = {'status': data['status'], 'revision': expected + 1, 'updated_at': firestore.SERVER_TIMESTAMP}
+        tx.update(ref, changes)
+        return {**row, **changes}
+    row = atomic(db, update)
+    return jsonify(status='success', order=order_view(row, ref.id)), 200
 
 @orders_bp.route('/<order_id>/results', methods=['POST'])
 @requires_auth
-@requires_role(['Doctor', 'Healthcare Worker', 'Administrator', 'Patient'])
+@requires_role(['Doctor', 'Administrator', 'Patient'])
 @clinical_errors
 def result(order_id):
     row = submit_result(firestore.client(), request.user, request.get_json(silent=True), order_id)
+    if request.user['role'] == 'Patient':
+        from services.lab_results import patient_lab_view
+        row = patient_lab_view(row, row['id'])
     return jsonify(status='success', lab=row), 201
 
 @orders_bp.route('/<order_id>/document', methods=['POST'])

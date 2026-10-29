@@ -53,7 +53,9 @@ def verify_internal_access(api_key: str = Security(api_key_header)):
     """Fail closed when an internal credential has not been configured."""
     if not INTERNAL_SECRET:
         raise HTTPException(status_code=503, detail='Internal service authentication is not configured')
-    if not api_key or not secrets.compare_digest(api_key, INTERNAL_SECRET):
+    # ASGI decodes header bytes as Latin-1. Comparing non-ASCII str values
+    # raises TypeError; byte comparison keeps malformed credentials a 401.
+    if not api_key or not secrets.compare_digest(api_key.encode('utf-8'), INTERNAL_SECRET.encode('utf-8')):
         raise HTTPException(status_code=401, detail='Unauthorized internal service request')
     return True
 
@@ -79,6 +81,10 @@ app = FastAPI(
 )
 
 # Enable CORS with explicit origins to comply with CORS specs when credentials are true
+from safe_errors import install
+install(app)
+from clinical_core.safe_access_logging import install_access_redaction
+install_access_redaction()
 allowed_origins_raw = os.getenv(
     "ALLOWED_ORIGINS", 
     "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5000,http://127.0.0.1:5000"
@@ -91,6 +97,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=['X-Request-ID'],
 )
 
 @app.get("/")
@@ -122,11 +129,14 @@ def health_check():
         "models_loaded": loader.loaded,
         "rf_model_active": loader.rf_model is not None
         ,"engineVersion": ENGINE_VERSION, "contractVersion": CONTRACT_VERSION,
-        "modelVersion": loader.model_version, "mlDisabledReason": loader.disabled_reason
+        "modelVersion": loader.model_version, "mlDisabledReason": loader.disabled_reason,
+        "clinicalTools": {"diagnosticRankings":"unvalidated-research-only", "medicationScreening":"limited-manual-review-required",
+                          "pce":"historical-reference-only", "probabilityClaimsAllowed":False}
     }
 
 @app.post("/api/v1/ai/correlate", dependencies=[Depends(verify_internal_access)])
 def api_correlate(req: CorrelateRequest):
+    from clinical_core.input_validation import ClinicalInputError
     try:
         correlations = correlate_diagnostics(
             patient_info=req.patient,
@@ -138,8 +148,10 @@ def api_correlate(req: CorrelateRequest):
             "correlations": correlations,
             "count": len(correlations)
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Diagnostic correlation failed: {str(e)}")
+    except ClinicalInputError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(status_code=500, detail="Diagnostic correlation could not complete. Retry or check the service.") from error
 
 @app.post("/api/v1/ai/medication-check", dependencies=[Depends(verify_internal_access)])
 def api_medication_check(req: MedicationCheckRequest):
@@ -147,7 +159,7 @@ def api_medication_check(req: MedicationCheckRequest):
         report = medication_review(req.new_medications, req.current_medications, req.allergies)
         return {**report, "screeningStatus": report['status'], "status": "success", "contractVersion": CONTRACT_VERSION}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Medication check failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")
 
 @app.post("/api/v1/ai/alerts", dependencies=[Depends(verify_internal_access)])
 def api_alerts(req: AlertsRequest):
@@ -158,7 +170,7 @@ def api_alerts(req: AlertsRequest):
             "alerts": alerts
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Alert generation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")
 
 @app.post("/api/v1/ai/suggest", dependencies=[Depends(verify_internal_access)])
 def api_suggest(req: SuggestRequest):
@@ -174,7 +186,7 @@ def api_suggest(req: SuggestRequest):
             "suggestion": suggestion_html
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Suggestion generation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")
 
 @app.post("/api/v1/ai/parse-lab-document", dependencies=[Depends(verify_internal_access)])
 def api_parse_lab(req: LabDocumentRequest):
@@ -185,21 +197,21 @@ def api_parse_lab(req: LabDocumentRequest):
             **result
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Lab document parsing failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")
 
 @app.post("/api/v1/ai/calculate/news2", dependencies=[Depends(verify_internal_access)])
 def api_news2(req: News2Request):
     try:
         return {**calculate_news2_score(req.vitals), 'contractVersion': CONTRACT_VERSION}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"NEWS2 calculation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")
 
 @app.post("/api/v1/ai/calculate/qsofa", dependencies=[Depends(verify_internal_access)])
 def api_qsofa(req: QsofaRequest):
     try:
         return {**calculate_qsofa_score(req.vitals, req.mental_status), 'contractVersion': CONTRACT_VERSION}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"qSOFA calculation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")
 
 @app.post("/api/v1/ai/calculate/ascvd", dependencies=[Depends(verify_internal_access)])
 def api_ascvd(req: AscvdRequest):
@@ -221,4 +233,4 @@ def api_ascvd(req: AscvdRequest):
             "category": category
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"ASCVD calculation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Clinical AI request could not complete. Please retry.")

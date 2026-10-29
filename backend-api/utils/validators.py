@@ -49,55 +49,7 @@ def whitelist_fields(data, allowed_fields):
     return {k: v for k, v in data.items() if k in allowed_set}
 
 def validate_vitals(vitals):
-    """
-    Validates vital signs and checks for physiological anomalies (telemetry errors).
-    
-    :param vitals: Dict containing clinical vitals, e.g. {'heart_rate': 80, 'temp': 37.0}
-    :return: (is_valid: bool, error_message: str)
-    """
-    if not isinstance(vitals, dict):
-        return False, "Vitals must be an object"
-    from clinical_core.risk_scores import measured, first, systolic
-    try:
-        for keys, units, low, high in ((('hr','heart_rate'),('bpm','/min','beats/min'),1,300),
-                                     (('rr','respiration_rate'),('bpm','/min','breaths/min'),1,100),
-                                     (('spo2','oxygen_saturation'),('%',),1,100)):
-            value=first(vitals,*keys)
-            if value is not None:
-                try:
-                    measured(value,units,low,high)
-                except ValueError as exc:
-                    label = 'Heart rate' if keys[0] == 'hr' else keys[0]
-                    raise ValueError(label + ': ' + str(exc)) from exc
-        if first(vitals,'bp','systolic','blood_pressure') is not None:
-            systolic(vitals)
-        temperature=first(vitals,'temp','temperature')
-        if temperature is not None:
-            unit=vitals.get('temperatureUnit','C')
-            if isinstance(temperature,dict):
-                unit=temperature.get('unit')
-            elif isinstance(temperature,str) and temperature.strip()[-1:].upper() in ('C','F'):
-                unit=temperature.strip()[-1].upper()
-            value=measured(temperature,('C','F','c','f','\u00b0C','\u00b0F'),1,150)
-            unit=str(unit).upper()
-            if unit in ('F','\u00b0F'):
-                value=(value-32)*5/9
-            elif unit not in ('C','\u00b0C'):
-                raise ValueError('Unsupported temperature unit')
-            measured(value,(),25,45)
-        sugar=first(vitals,'blood_sugar','sugar')
-        if sugar is not None:
-            unit=sugar.get('unit','mg/dL') if isinstance(sugar,dict) else 'mmol/L' if 'mmol/l' in str(sugar).lower() else 'mg/dL'
-            value=measured(sugar,('mg/dL','mmol/L','mg/dl','mmol/l'),.1,800)
-            if unit=='mmol/L':value*=18.018
-            measured(value,(),.1,800)
-        for key in ('supplementalOxygen','scale2Authorized','hypercapnicRespiratoryFailure'):
-            if vitals.get(key) is not None and type(vitals[key]) is not bool:
-                raise ValueError(key+' must be boolean or null')
-        if vitals.get('spo2Scale') is not None and (type(vitals['spo2Scale']) is not int or vitals['spo2Scale'] not in (1,2)):
-            raise ValueError('Unsupported SpO2 scale')
-        if vitals.get('consciousness') not in (None,'','A','C','V','P','U','alert','new confusion','voice','pain','unresponsive'):
-            raise ValueError('Record ACVPU explicitly')
-    except (ValueError,TypeError) as exc:
-        return False, 'Invalid measured vital or unit: '+str(exc)
-    return True, ''
+    """Return actionable field errors without changing or inventing measurements."""
+    from clinical_core.input_validation import vital_issues
+    issues = vital_issues(vitals)
+    return (False, '; '.join(issue['message'] for issue in issues)) if issues else (True, '')

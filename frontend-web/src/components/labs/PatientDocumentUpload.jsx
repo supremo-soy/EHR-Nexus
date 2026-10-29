@@ -1,0 +1,85 @@
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {Upload, FileText, Loader2} from 'lucide-react';
+import Modal from '../ui/Modal';
+import {FrontendAPI} from '../../services/api';
+import {documentCategories, validatePatientDocument} from '../../utils/patientDocuments';
+
+const input='mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
+export default function PatientDocumentUpload({onClose,onSuccess,order=null,replacement=null,patient=null,resumeUpload=null}) {
+  const [file,setFile]=useState(resumeUpload?{name:resumeUpload.originalFilename}:null),[category,setCategory]=useState(replacement?.documentCategory||'laboratory');
+  const [reportDate,setReportDate]=useState(''),[notes,setNotes]=useState(''),[orderId,setOrderId]=useState(order?.id||replacement?.orderId||'');
+  const [orders,setOrders]=useState([]),[orderError,setOrderError]=useState(''),[orderLoading,setOrderLoading]=useState(false);
+  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState(null);
+  const active=useRef(false),locked=useRef(false),attachment=useRef(resumeUpload),picker=useRef(null),url=useRef(null);
+  useEffect(()=>{active.current=true;return()=>{active.current=false;if(url.current)URL.revokeObjectURL(url.current);};},[]);
+  const loadOrders=useCallback(async()=>{
+    setOrderLoading(true);setOrderError('');
+    try {const data=await FrontendAPI.getOrders();if(!Array.isArray(data))throw new Error('Order choices could not load.');if(active.current)setOrders(data.filter(row=>(!patient||row.patientId===patient.id)&&row.type==='Laboratory Request'&&!row.resultId&&!row.resultUrl&&!['completed','cancelled'].includes(String(row.status).toLowerCase())));}
+    catch(cause){if(active.current)setOrderError(cause.message||'Order choices could not load.');}
+    finally{if(active.current)setOrderLoading(false);}
+  },[patient]);
+  useEffect(()=>{if(!order&&!replacement)loadOrders();},[order,replacement,loadOrders]);
+  const choose=chosen=>{
+    try {validatePatientDocument(chosen);}catch(cause){setError(cause.message);return;}
+    if(url.current)URL.revokeObjectURL(url.current);
+    url.current=null;
+    setPreview(null);setFile(chosen);attachment.current=null;setError('');
+  };
+  const scanPreview=async()=>{
+    if(locked.current||!file)return;
+    locked.current=true;setBusy(true);setError('');
+    try{
+      if(!attachment.current)attachment.current=await FrontendAPI.uploadFile(file);
+      if(!active.current)return;
+      if(!attachment.current?.filename)throw new Error('Upload could not be confirmed.');
+      if(attachment.current.scanState!=='clean'){
+        const status=await FrontendAPI.getUploadScan(attachment.current.filename);
+        Object.assign(attachment.current,status);
+      }
+      if(attachment.current.scanState!=='clean')throw new Error('Security scanning must complete before preview. Retry after checking upload security.');
+      const blob=await FrontendAPI.getUploadPreview(attachment.current.filename);
+      if(!active.current)return;
+      if(url.current)URL.revokeObjectURL(url.current);
+      url.current=URL.createObjectURL(blob);setPreview({src:url.current,type:blob.type});
+    }catch(cause){if(cause.upload)attachment.current=cause.upload;if(active.current)setError(cause.message||'Preview unavailable. Your details are retained.');}
+    finally{locked.current=false;if(active.current)setBusy(false);}
+  };
+  const submit=async event=>{
+    event.preventDefault();if(locked.current||!file)return;
+    locked.current=true;setBusy(true);setError('');
+    try {
+      if(!attachment.current){const uploaded=await FrontendAPI.uploadFile(file);if(!uploaded?.url||!uploaded.filename)throw new Error('Upload could not be confirmed. Please retry.');attachment.current=uploaded;}
+      if(!active.current)return;
+      if(attachment.current.scanState&&attachment.current.scanState!=='clean'){
+        const status=await FrontendAPI.getUploadScan(attachment.current.filename);Object.assign(attachment.current,status);
+        if(status.scanState!=='clean')throw new Error(status.message||'Security scanning must complete before submission.');
+      }
+      const response=await FrontendAPI.submitPatientDocument({fileUrl:attachment.current.url,filename:attachment.current.filename,documentCategory:category,notes,
+        ...(patient?{patientId:patient.id}:{}),
+        ...(reportDate?{reportedAt:reportDate}:{}),...(orderId?{orderId}:{}),
+        ...(replacement?{replacesId:replacement.id,expectedReplacementRevision:replacement.revision??0}:{})});
+      if(!response?.lab?.id)throw new Error('Submission could not be confirmed. Check your documents before retrying.');
+      if(active.current)onSuccess(response);
+    }catch(cause){if(cause.upload)attachment.current=cause.upload;if(active.current)setError(cause.message||'Submission failed. Your file and details are retained.');}
+    finally{locked.current=false;if(active.current)setBusy(false);}
+  };
+  return <Modal isOpen onClose={busy?()=>{}:onClose} title={replacement?'Upload replacement':order?'Upload lab result':'Upload a document'} width="max-w-xl">
+    <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
+      {patient&&<p className="rounded-xl border border-slate-200 p-3 text-sm font-semibold dark:border-slate-700">Report recipient: {patient.name}</p>}
+      <p className="text-sm leading-6 text-slate-500">{patient?'Upload the original for this patient. Laboratory reports are read automatically; the doctor verifies clinical results.':'This document will be linked to your patient record for doctor review. You do not need to enter lab results.'}</p>
+      {replacement&&<div className="rounded-xl border border-amber-200 p-3 text-sm dark:border-amber-800"><p className="font-semibold">Replacement requested</p><p className="mt-1 whitespace-pre-wrap text-slate-500">{replacement.replacementReason||'Please provide a clearer or correct document.'}</p><p className="mt-2 text-xs text-slate-500">Your previous upload will remain in the document history.</p></div>}
+      <div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy&&event.dataTransfer.files[0])choose(event.dataTransfer.files[0]);}} className="rounded-xl border border-dashed border-slate-300 p-4 text-center dark:border-slate-600">
+        {preview?(preview.type==='application/pdf'?<iframe title="Selected PDF preview" src={preview.src} className="mb-3 h-48 w-full rounded-lg"/>:<img src={preview.src} alt="Selected document preview" className="mx-auto mb-3 max-h-48 max-w-full rounded-lg object-contain"/>):<FileText size={30} className="mx-auto mb-3 text-blue-500"/>}
+        <p className="break-words text-sm font-semibold">{file?.name||'Choose or drop your report'}</p><p className="mt-1 text-xs text-slate-500">PDF or image, up to 15 MB. Security scanning must finish before preview, reading or submission.</p>
+        <input ref={picker} aria-label="Choose patient document" type="file" accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" className="sr-only" disabled={busy} onChange={event=>{const chosen=event.target.files?.[0];event.target.value='';if(chosen)choose(chosen);}}/>
+        <button type="button" disabled={busy} onClick={()=>picker.current?.click()} className="mt-3 min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold dark:border-slate-600">{file?'Change file':'Choose file'}</button>
+        {file&&<button type="button" disabled={busy} onClick={scanPreview} className="ml-2 mt-3 min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold dark:border-slate-600">Scan &amp; preview</button>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="text-xs font-semibold">Document category<select aria-label="Document category" value={category} disabled={busy||Boolean(order)||Boolean(replacement)} className={input} onChange={event=>{setCategory(event.target.value);setOrderId('');}}>{Object.entries(documentCategories).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label className="text-xs font-semibold">Report date <span className="font-normal text-slate-500">(optional)</span><input aria-label="Report date" type="date" value={reportDate} disabled={busy} className={input} onChange={event=>setReportDate(event.target.value)}/></label></div>
+      {order?<p className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">Linked order: {order.details||order.name||'Laboratory request'}</p>:!replacement&&category==='laboratory'&&<label className="block text-xs font-semibold">Link to a lab order <span className="font-normal text-slate-500">(optional)</span><select aria-label="Link to lab order" className={input} value={orderId} disabled={busy||orderLoading} onChange={event=>setOrderId(event.target.value)}><option value="">No order / external report</option>{orders.map(row=><option key={row.id} value={row.id}>{row.details||row.name||'Laboratory request'}{row.date?` / ${String(row.date).slice(0,10)}`:''}</option>)}</select>{orderLoading&&<span role="status" className="mt-1 block font-normal text-slate-500">Loading your order choices...</span>}{orderError&&<span role="alert" className="mt-2 block font-normal text-amber-700">{orderError} You can still submit without an order. <button type="button" disabled={busy} onClick={loadOrders} className="underline">Retry order choices</button></span>}</label>}
+      <label className="block text-xs font-semibold">Note to the clinic <span className="font-normal text-slate-500">(optional)</span><textarea aria-label="Document note" maxLength={2000} value={notes} disabled={busy} onChange={event=>setNotes(event.target.value)} className={`${input} min-h-20`} placeholder="Anything the clinic should know about this document."/></label>
+      {error&&<p role="alert" className="rounded-lg border border-red-200 p-3 text-sm text-red-700 dark:border-red-900 dark:text-red-300">{error}</p>}
+      <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"><button type="button" disabled={busy} onClick={onClose} className="min-h-11 px-3 text-sm text-slate-500">Cancel</button><button type="submit" disabled={busy||!file} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?<Loader2 size={16} className="animate-spin"/>:<Upload size={16}/>}Submit for doctor review</button></div>
+    </form>
+  </Modal>;
+}

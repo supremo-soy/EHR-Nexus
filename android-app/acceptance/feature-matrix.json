@@ -1,0 +1,542 @@
+{
+  "schemaVersion": 1,
+  "nativeRoles": [
+    "Doctor",
+    "Patient"
+  ],
+  "features": [
+    {
+      "id": "C01",
+      "area": "Doctor/Patient authentication, password recovery and session management",
+      "roles": [
+        "Doctor",
+        "Patient"
+      ],
+      "routes": [
+        "login",
+        "account"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/login/LoginScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/account/AuthDialogs.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/api/BoundSession.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "C02",
+      "area": "Account profile, add/replace/remove photo, Doctor professional/signature details and Patient details",
+      "roles": [
+        "Doctor",
+        "Patient"
+      ],
+      "routes": [
+        "account"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/account/AccountScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/AccountState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "C03",
+      "area": "Appearance, text size/density and notification preferences",
+      "roles": [
+        "Doctor",
+        "Patient"
+      ],
+      "routes": [
+        "account"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/account/AccountScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/theme/Theme.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "C04",
+      "area": "Notification list, unread state, mark read/all and open related work",
+      "roles": [
+        "Doctor",
+        "Patient"
+      ],
+      "routes": [
+        "notifications"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/account/AccountScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/api/NativeAccount.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D01",
+      "area": "Doctor dashboard worklist, activity and reliable patient/booking navigation",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "doctor_dashboard"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DoctorDashboardScreen.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D02",
+      "area": "Patient directory with server filtering/pagination, full chart and versioned clinical/demographic updates",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "patient_list",
+        "patient_chart/{patientId}"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DoctorChartScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/PatientListScreen.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D03",
+      "area": "Operational consultation queue and owned draft list",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "consultations"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DoctorWorkflowScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/DoctorWorkflowState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D04",
+      "area": "Save/restore/discard normal consultation drafts across web/mobile",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "consultation/{patientId}/{patientName}"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/WorkspaceEditorState.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/WorkspaceDraft.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D05",
+      "area": "Full clinical context inputs and medication metadata",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "consultation/{patientId}/{patientName}"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/WorkspaceEditorScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/WorkspaceDraft.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D06",
+      "area": "AI evidence review, finding corrections and feedback review",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "diagnostics",
+        "consultation/{patientId}/{patientName}"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/DiagnosticAnalysisState.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DiagnosticAnalysisPanel.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D07",
+      "area": "Read full original signed SOAP and amendments, preserving original content",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "patient_chart/{patientId}"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DoctorWorkflowScreens.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D08",
+      "area": "Scheduling availability, creation/reschedule/cancel and payment-aware policy",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "scheduling"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DoctorSchedulingScreen.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D09",
+      "area": "Clinical order creation/status and prescription PDF viewing/recovery",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "orders"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DoctorWorkflowScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/ProtectedDocumentDialog.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D10",
+      "area": "Laboratory original preview, extraction progress, corrections and clinical verification",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "diagnostics"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/DiagnosticSourceState.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DiagnosticSourceScreen.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D11",
+      "area": "Doctor document/certificate request approvals",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "document_approvals"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/DocumentApprovalsScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/DoctorApprovalState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "D12",
+      "area": "Doctor own-clinic staff/invitation management",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "staff"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/StaffManagementScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/ClinicStaffState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P01",
+      "area": "Patient dashboard with meaningful diagnoses/orders/appointments",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_dashboard"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientCareScreens.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P02",
+      "area": "Patient request appointment, availability and approved fee/consent",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_appointments"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientBookingScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/PatientBookingState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P03",
+      "area": "Patient payment status/history, hosted checkout and allowed changes",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_appointments"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientBookingScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/components/HostedCheckout.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P04",
+      "area": "Patient prescriptions/orders, PDF instructions and linked result uploads",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_orders"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientCareScreens.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P05",
+      "area": "Patient Records: request medical records/certificates, track status and download released versions",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_records"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientCareScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/PatientRecordsState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P06",
+      "area": "Patient original medical-document upload, quarantine/read status and replacement",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_documents"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientCareScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/PatientUploadState.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P07",
+      "area": "Separate diagnosis list and fuller visit history",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_diagnoses",
+        "patient_history"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientCareScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/PatientRecords.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "P08",
+      "area": "Medications with complete instructions, grouping/status/search and refresh",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_medications"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/patient/PatientCareScreens.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/PatientRecords.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "C05",
+      "area": "Large datasets, loading/error states and cross-device consistency",
+      "roles": [
+        "Doctor",
+        "Patient"
+      ],
+      "routes": [
+        "Doctor and Patient paginated modules"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/data/api/CursorWindow.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/state/DoctorOrdersState.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/ClinicalOrdersScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/api/ScopedPager.kt"
+      ],
+      "acceptance": "Doctor Orders uses bounded current-page windows without a 10,000-row/200-page ceiling, indexed name-prefix patient selection and exact-ID order recovery. Directory requires the existing reviewed version-3 index; actual native/large-dataset device acceptance remains pending."
+    },
+    {
+      "id": "C06",
+      "area": "Release/device behavior",
+      "roles": [
+        "Doctor",
+        "Patient"
+      ],
+      "routes": [
+        "Release artifact/device acceptance"
+      ],
+      "status": "blocking_release_acceptance",
+      "sources": [
+        "android-app/app/build.gradle.kts",
+        "backend-api/scripts/android_release_acceptance.py",
+        "backend-api/scripts/build_android_release.py"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "A01",
+      "area": "POST /orders fails or returns an unconfirmed body: NewOrderDialog enters the else branch, fabricates ORD-... and invokes onOrderCreated. The user sees an order that may never exist.",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "orders"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/ui/screens/doctor/ClinicalOrdersScreen.kt",
+        "android-app/app/src/main/java/com/example/ehrnexus/data/api/OrderSubmission.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "A02",
+      "area": "Select Imaging / Radiology: native sends that label unchanged; API accepts imaging/radiology/imaging request, not imaging / radiology. A01 then masks the rejection.",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "orders"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/Models.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "A03",
+      "area": "Doctor drawer logout clears session before onLogout. Root handleLogout then tries an authenticated session query/revoke with already-cleared credentials. Local sign-out can happen without confirming intended server revocation.",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "Doctor/Patient logout"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/data/api/SessionLogout.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "A04",
+      "area": "Patient Diagnoses equals number of consultations; Active Orders includes cancelled/other terminal states and the preview uses the unfiltered list.",
+      "roles": [
+        "Patient"
+      ],
+      "routes": [
+        "patient_dashboard"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/PatientRecords.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    },
+    {
+      "id": "A05",
+      "area": "A saved prescription requires review, but native generate-document failure always suggests retry. Server already returns 409 for malformed frozen data requiring clinician correction/reissue.",
+      "roles": [
+        "Doctor"
+      ],
+      "routes": [
+        "orders"
+      ],
+      "status": "source_implemented_unaccepted",
+      "sources": [
+        "android-app/app/src/main/java/com/example/ehrnexus/data/model/CarePresentation.kt"
+      ],
+      "acceptance": "Pending source-bound native and human evidence; earlier source checks are not current device acceptance"
+    }
+  ],
+  "externalSurfaces": [
+    {
+      "area": "Password setup/activation links",
+      "surface": "Firebase/browser email action; return to the app and deliberately sign in",
+      "status": "accepted_design_runtime_pending"
+    },
+    {
+      "area": "Payment authorization",
+      "surface": "Provider-hosted sandbox checkout in a browser; app return refreshes authoritative state",
+      "status": "accepted_design_runtime_pending"
+    },
+    {
+      "area": "Original file selection/export/share/print",
+      "surface": "Android system picker/explicit OS destination",
+      "status": "accepted_design_runtime_pending"
+    }
+  ],
+  "humanChecks": [
+    "physicalDeviceMatrix",
+    "separateNetwork",
+    "accessibility",
+    "clinicianReview",
+    "emailActivation",
+    "sandboxCheckoutReturn",
+    "releaseConfiguration"
+  ],
+  "ownerDeferred": [
+    "Android build/JVM execution",
+    "Android emulator/device execution",
+    "Hosting/publication"
+  ],
+  "privacy": "Evidence uses synthetic patients; no passwords, tokens, API secrets, private signatures or clinical-identifying screenshots in source."
+}

@@ -1,0 +1,204 @@
+"""Source-bound document drafts and clinician-reviewed PDF generation."""
+from datetime import datetime, timedelta
+from pathlib import Path
+from io import BytesIO
+from xml.sax.saxutils import escape
+import base64
+import hashlib
+import json
+import uuid
+import re
+from html.parser import HTMLParser
+from flask import current_app
+from firebase_admin import firestore
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image
+from reportlab.lib.styles import getSampleStyleSheet
+from services.clinical_contract import ClinicalError, CLINIC_TZ, atomic, read, canonical_patient_id, object_payload, text
+from services.patient_identity import record_ids
+from services.operations import bounded_rows
+from services.consultation_history import history_date
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+
+def profile_fingerprint(profile):
+    return fingerprint({key: profile.get(key) for key in ('name', 'prcNumber', 'license', 'signatureUrl')})
+
+def plain_notes(value):
+    raw = str(value)
+    if not re.search(r'</?(?:p|div|br|span|strong|em|ul|ol|li)\b', raw, re.I): return raw
+    class NotesParser(HTMLParser):
+        def __init__(self): super().__init__(convert_charrefs=True); self.parts = []
+        def handle_data(self, data): self.parts.append(data)
+        def handle_starttag(self, tag, attrs):
+            if tag in ('p', 'div', 'br', 'li'): self.parts.append('\n')
+        def handle_endtag(self, tag):
+            if tag in ('p', 'div', 'li'): self.parts.append('\n')
+    parser = NotesParser(); parser.feed(raw)
+    return ''.join(parser.parts).strip()
+
+def load_source(db, row, kind, key, tx=None):
+    collection = {'consultation': 'consultations', 'lab': 'laboratory'}.get(kind)
+    if not collection or not isinstance(key, str) or not key or '/' in key: raise ClinicalError('Choose a valid source record')
+    snap = read(db.collection(collection).document(key), tx)
+    if not snap.exists: raise ClinicalError('Source record not found', 404)
+    source = snap.to_dict()
+    pid, patient = canonical_patient_id(db, source.get('patientId'), tx)
+    request_pid, _ = canonical_patient_id(db, row.get('patientId'), tx)
+    if pid != request_pid: raise ClinicalError('The source belongs to another patient', 403)
+    if row.get('type') == 'Lab Report':
+        if kind != 'lab' or source.get('state') != 'verified' or not source.get('biomarkers') or not source.get('reviewedBy') or not source.get('reviewedAt'):
+            raise ClinicalError('Choose a verified lab report with reviewed observations')
+        observations = source['biomarkers']
+        lines = [f"{item.get('name', 'Observation')}: {item.get('value', '')} {item.get('unit') or ''}; source reference range: {item.get('referenceRange') or 'not recorded'}" for item in observations]
+        content = {'observations': observations, 'reviewedAt': source.get('reviewedAt'), 'revision': source.get('revision'), 'date': source.get('reportedAt') or source.get('date')}
+    else:
+        if kind != 'consultation' or source.get('status') != 'Finalized': raise ClinicalError('Choose a finalized consultation')
+        if row.get('type') in ('Medical Certificate', 'Referral Letter') and (not source.get('finalDiagnosis') or not source.get('finalizedAt') or source.get('finalizedBy') != source.get('doctorId')):
+            raise ClinicalError('The source needs verified signing metadata and a recorded assessment')
+        addenda = list(db.collection('consultations').document(key).collection('addenda').limit(101).stream(transaction=tx))
+        if len(addenda) > 100: raise ClinicalError('Source addenda need administrative review', 503)
+        amendments = sorted([item.to_dict() for item in addenda], key=lambda item: str(item.get('created_at') or ''))
+        soap = source.get('soap') or {}
+        lines = [f"Recorded assessment: {source.get('finalDiagnosis') or soap.get('assessment') or 'not recorded'}", f"Recorded plan: {soap.get('plan') or 'not recorded'}"]
+        if row.get('type') == 'Medical Records':
+            lines = [f"{label}: {soap.get(field) or 'not recorded'}" for field, label in [('subjective', 'Subjective'), ('objective', 'Objective'), ('assessment', 'Assessment'), ('plan', 'Plan')]]
+            lines.append(f"Final assessment: {source.get('finalDiagnosis') or 'not recorded'}")
+        lines += [f"Recorded addendum: {item.get('text') or ''}" for item in amendments]
+        content = {'soap': soap, 'finalDiagnosis': source.get('finalDiagnosis'), 'date': source.get('encounterDate') or source.get('date'), 'finalizedAt': source.get('finalizedAt'), 'finalizedBy': source.get('finalizedBy'), 'doctorId': source.get('doctorId'), 'revision': source.get('revision'), 'addenda': amendments}
+    raw_date = (source.get('reportedAt') or source.get('date')) if kind == 'lab' else (source.get('encounterDate') or source.get('date'))
+    parsed = history_date(raw_date)
+    day = parsed.date().isoformat() if parsed else 'Date not recorded'
+    patient_name = patient.get('name') or ' '.join(str(patient.get(field) or '') for field in ('firstName', 'lastName')).strip() or 'Name not recorded'
+    if patient_name in (pid, patient.get('uid'), row.get('patientId')): patient_name = 'Name not recorded'
+    if patient_name == 'Name not recorded' and row.get('type') in ('Medical Certificate', 'Referral Letter'):
+        raise ClinicalError('Record the patient name before generating a clinical letter')
+    content['patientName'] = patient_name
+    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name}
+
+def sources(db, actor, key):
+    snap = db.collection('requests').document(key).get()
+    if not snap.exists: raise ClinicalError('Request not found', 404)
+    row = snap.to_dict()
+    if row.get('type') not in ('Medical Certificate', 'Referral Letter', 'Medical Records', 'Lab Report'):
+        return []
+    if actor['role'] not in ('Secretary', 'Administrator') and not (actor['role'] == 'Doctor' and row.get('assignedDoctorId') == actor['uid']):
+        raise ClinicalError('You cannot prepare this request', 403)
+    aliases = record_ids(db, row['patientId'])
+    kind = 'lab' if row.get('type') == 'Lab Report' else 'consultation'
+    collection = 'laboratory' if kind == 'lab' else 'consultations'
+    result = []
+    read_count = 0
+    for pid in sorted(aliases):
+        for source in bounded_rows(db.collection(collection).where('patientId', '==', pid), 500):
+            read_count += 1
+            if read_count > 500: raise ClinicalError('Source history is too large for this selector. Use a manually reviewed document.', 503)
+            try:
+                data = load_source(db, row, kind, source.id)
+            except ClinicalError as exc:
+                if exc.status == 400: continue
+                raise
+            result.append({'id': source.id, 'type': kind, 'date': data['date'], 'doctorId': data.get('doctorId'), 'label': (source.to_dict().get('test') or 'Verified lab report') if kind == 'lab' else 'Finalized consultation'})
+    return sorted(result, key=lambda item: (item['date'], item['id']), reverse=True)[:100]
+
+def render_pdf(row, source, statement='', doctor=None):
+    name = f'document_{uuid.uuid4().hex}.pdf'
+    folder = Path(current_app.config['UPLOAD_FOLDER']).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    styles = getSampleStyleSheet()
+    story = []
+    def paragraph(value, style='Normal'):
+        story.append(Paragraph(escape(str(value)).replace('\n', '<br/>'), styles[style])); story.append(Spacer(1, 10))
+    paragraph(current_app.config.get('CLINIC_DOCUMENT_INFO', {}).get('name') or 'EHR Nexus', 'Title')
+    clinical = row.get('type') in ('Medical Certificate', 'Referral Letter')
+    paragraph(row['type'], 'Heading1')
+    paragraph('FINAL — clinician reviewed' if doctor else 'DRAFT — clinician review required' if clinical else 'Copy of verified/finalized records')
+    paragraph(f"Patient: {source['patientName']}")
+    paragraph(f"Source record date: {source['date']}")
+    paragraph(f"Prepared: {datetime.now(CLINIC_TZ).strftime('%Y-%m-%d %H:%M')} (Asia/Manila)")
+    if not (doctor and row['type'] == 'Medical Certificate'):
+        for line in source['lines']: paragraph(plain_notes(line))
+    if clinical:
+        paragraph('Clinician statement', 'Heading2')
+        paragraph(statement if doctor else 'The reviewing doctor must complete the certification or referral wording, dates and instructions. These are not inferred from the recorded diagnosis.')
+    if doctor:
+        signature = doctor.get('signatureUrl') or ''
+        try:
+            if signature.startswith('data:image/'):
+                data = BytesIO(base64.b64decode(signature.split(',', 1)[1], validate=True))
+            else:
+                from services.uploads import filename_from_url
+                path = folder / filename_from_url(signature)
+                if path.is_symlink() or path.resolve().parent != folder: raise ValueError()
+                data = str(path)
+            story.append(Image(data, width=130, height=45, kind='proportional'))
+        except Exception:
+            raise ClinicalError('Your saved signature cannot be rendered. Update it in your profile.', 409)
+        paragraph(doctor['name'])
+        paragraph(f"License: {doctor.get('prcNumber') or doctor.get('license')}")
+    try:
+        SimpleDocTemplate(str(folder / name)).build(story)
+    except Exception:
+        (folder / name).unlink(missing_ok=True)
+        raise ClinicalError('The document could not be rendered. No request state was changed.', 503)
+    return name
+
+def generate(db, actor, key, payload, final=False):
+    data = object_payload(payload, {'expectedRevision', 'sourceType', 'sourceId', 'doctorId', 'statement', 'signedAcknowledged', 'expectedDraftDigest', 'expectedProfileFingerprint'})
+    snap = db.collection('requests').document(key).get()
+    if not snap.exists: raise ClinicalError('Request not found', 404)
+    row = snap.to_dict()
+    if row.get('type') not in ('Medical Certificate', 'Referral Letter', 'Medical Records', 'Lab Report'):
+        raise ClinicalError('Use a manually reviewed document for this legacy request type')
+    if isinstance(data.get('expectedRevision'), bool) or not isinstance(data.get('expectedRevision'), int) or data['expectedRevision'] != (row.get('revision') or 0):
+        raise ClinicalError('Request changed. Reload before generating a document.', 409)
+    source_ref = row.get('draftSource') or {}
+    if final and 'expectedDraftDigest' in data and data['expectedDraftDigest']!=row.get('draftDigest'):
+        raise ClinicalError('Prepared document changed. Reload and review it again.',409)
+    if final:
+        if actor['role'] != 'Doctor' or row.get('assignedDoctorId') != actor['uid'] or row.get('status') != 'Awaiting Doctor Approval':
+            raise ClinicalError('Only the assigned doctor can finalize this draft', 403)
+        kind, source_id = source_ref.get('type'), source_ref.get('id')
+        if not source_id: raise ClinicalError('This request has no generated draft. Upload a signed final PDF instead.')
+        statement = text(data.get('statement'), 'Clinician statement', True)
+        if len(statement) > 6000: raise ClinicalError('Clinician statement must be 6,000 characters or fewer')
+        if data.get('signedAcknowledged') is not True: raise ClinicalError('Confirm your clinical review before signing')
+        profile = db.collection('users').document(actor['uid']).get().to_dict() or {}
+        if 'expectedProfileFingerprint' in data and data['expectedProfileFingerprint']!=profile_fingerprint(profile):
+            raise ClinicalError('Your signing profile changed. Reload before signing.',409)
+        if profile.get('role') != 'Doctor' or not profile.get('name') or not profile.get('signatureUrl') or not (profile.get('prcNumber') or profile.get('license')):
+            raise ClinicalError('Complete your doctor profile and saved signature first', 409)
+        if not profile['signatureUrl'].startswith('data:image/'):
+            from services.uploads import filename_from_url
+            signature = db.collection('uploaded_files').document(filename_from_url(profile['signatureUrl'])).get()
+            if not signature.exists or signature.to_dict().get('ownerId') != actor['uid']:
+                raise ClinicalError('Update your saved signature with an image owned by your account.', 403)
+            from services.upload_clearance import require_clean
+            require_clean(db,filename_from_url(profile['signatureUrl']),metadata=signature.to_dict())
+    else:
+        if actor['role'] not in ('Secretary', 'Administrator') or row.get('status') != 'Processing':
+            raise ClinicalError('Start processing before generating a draft', 403)
+        kind, source_id, statement, profile = data.get('sourceType'), data.get('sourceId'), '', None
+    source = load_source(db, row, kind, source_id)
+    if final and source['fingerprint'] != source_ref.get('fingerprint'):
+        raise ClinicalError('Source record changed. Return the request for a new draft.', 409)
+    if not final and row.get('type') in ('Medical Certificate', 'Referral Letter') and source.get('doctorId') != data.get('doctorId'):
+        raise ClinicalError('Choose the doctor who finalized this consultation')
+    filename = render_pdf(row, source, statement, profile)
+    url = '/api/v1/upload/' + filename
+    from services.record_request_workflow import transition
+    from services.upload_clearance import trusted_generated,bytes_at,folder,safe_path
+    clearance=trusted_generated(bytes_at(safe_path(folder(),filename)),'requests/'+key)
+    try:
+        atomic(db, lambda tx: tx.create(db.collection('uploaded_files').document(filename), {
+            'ownerId': actor['uid'], 'ownerRole': actor['role'], 'state': 'unattached', 'originalFilename': f'{row["type"]}.pdf',
+            'created_at': firestore.SERVER_TIMESTAMP, 'expiresAt': datetime.now(CLINIC_TZ) + timedelta(days=7), 'contentType': 'application/pdf',**clearance}))
+    except Exception:
+        (Path(current_app.config['UPLOAD_FOLDER']).resolve() / filename).unlink(missing_ok=True)
+        raise
+    command = {'action': 'approve' if final else 'prepare', 'expectedRevision': data['expectedRevision'], 'fileUrl': url, 'fileName': f'{row["type"]}.pdf'}
+    if final: command.update(signedAcknowledged=True, profileFingerprint=profile_fingerprint(profile), clinicianStatement=statement)
+    else: command.update(doctorId=data.get('doctorId'), sourceType=kind, sourceId=source_id, sourceFingerprint=source['fingerprint'])
+    if final and 'expectedDraftDigest' in data:command['expectedDraftDigest']=data['expectedDraftDigest']
+    # A failed/stale transition leaves a protected unattached upload for normal expiry cleanup.
+    return transition(db, actor, key, command)

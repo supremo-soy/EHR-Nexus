@@ -1,5 +1,18 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import com.example.ehrnexus.data.api.NativeReadScope
+import com.example.ehrnexus.ui.state.PatientAppointmentsViewModel
+import com.example.ehrnexus.data.api.loadAppointments
+import com.example.ehrnexus.data.api.loadOrders
+import com.example.ehrnexus.data.api.loadMedications
+import com.example.ehrnexus.data.api.loadConsultations
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +31,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.data.api.requiredBody
+import com.example.ehrnexus.data.api.WebFeature
+import com.example.ehrnexus.ui.components.WebHandoffCard
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.*
 import com.example.ehrnexus.ui.components.PatientNavigationDrawer
@@ -29,7 +45,7 @@ private data class PatientSummaryState(val appointments: List<Appointment> = emp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
+private fun LegacyPatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
     val session = remember { SessionManager(context) }
     val scope = rememberCoroutineScope()
@@ -38,70 +54,114 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
     val name = remember { session.getUserName() }
     var state by remember { mutableStateOf(PatientSummaryState()) }
     var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
 
     fun load() {
         scope.launch {
             try {
                 val api = RetrofitClient.getInstance(context).getApiService()
-                val appointments = api.getAppointments()
-                val orders = api.getOrders()
-                val consultations = session.getUserId()?.let { api.getConsultations(it) }
-                state = PatientSummaryState(appointments.body().orEmpty(), orders.body().orEmpty(), consultations?.body().orEmpty())
+                val appointments = api.loadAppointments()
+                val orders = api.loadOrders()
+                val consultations = session.getUserId()?.let { api.loadConsultations(it) }
+                state = PatientSummaryState(appointments.requiredBody(), orders.requiredBody(), consultations?.requiredBody() ?: error("Patient account is unavailable"))
+                loadError=null
             } catch (_: Exception) {
-                snackbar.showSnackbar("Could not load your health summary.")
+                loadError="Health summary is unavailable. Refresh to retry."
+                snackbar.showSnackbar(requireNotNull(loadError))
             } finally { loading = false }
         }
     }
 
     LaunchedEffect(Unit) { load() }
+    val upcomingBookings = upcomingAppointments(state.appointments)
+    val activeOrders = activeCareOrders(state.orders)
+    val diagnosisCount = recordedDiagnosisCount(state.consultations)
     PatientScaffold("patient_dashboard", "Patient Overview", "Your health summary", name, drawerState, scope, onNavigate, onLogout, snackbar, ::load) {
         if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
+        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { Column { Text("Good morning, $name", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextDark); Text("Here is your current care summary.", fontSize = 13.sp, color = TextMuted) } }
-            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Appointments", state.appointments.count { !it.isCompleted && !it.isDeclined }.toString(), Icons.Default.CalendarToday, Modifier.weight(1f)); PatientStatCard("Diagnoses", state.consultations.size.toString(), Icons.Default.Favorite, Modifier.weight(1f)) } }
-            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Active Orders", state.orders.count { it.status?.lowercase() != "completed" }.toString(), Icons.Default.Assignment, Modifier.weight(1f)); PatientStatCard("Visits", state.consultations.size.toString(), Icons.Default.History, Modifier.weight(1f)) } }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Appointments", upcomingBookings.size.toString(), Icons.Default.CalendarToday, Modifier.weight(1f)); PatientStatCard("Diagnoses", diagnosisCount.toString(), Icons.Default.Favorite, Modifier.weight(1f)) } }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Active Orders", activeOrders.size.toString(), Icons.Default.Assignment, Modifier.weight(1f)); PatientStatCard("Visits", state.consultations.size.toString(), Icons.Default.History, Modifier.weight(1f)) } }
+            item { OutlinedButton(onClick={onNavigate("patient_appointments")}){Text("Appointments, requests and sandbox payments")} }
+            item { WebHandoffCard(WebFeature.PATIENT_DOCUMENTS,"Upload medical documents","Upload originals through the web portal. A doctor must verify extracted observations before clinical use.") }
             item { PatientSectionTitle("Next Appointment", Icons.Default.CalendarToday) }
             item {
-                val upcoming = state.appointments.firstOrNull { !it.isCompleted && !it.isDeclined }
-                PatientInfoCard(if (upcoming == null) "No appointments scheduled" else (upcoming.doctorName ?: upcoming.doctorId ?: "Your care team"), if (upcoming == null) "Request a visit from the Appointments section." else "${upcoming.displayDate} at ${upcoming.time ?: "Time pending"}\n${upcoming.status?.replaceFirstChar { it.uppercase() } ?: "Pending"}")
+                val upcoming = upcomingBookings.firstOrNull()
+                PatientInfoCard(if (upcoming == null) "No appointments scheduled" else (upcoming.doctorName ?: "Your care team"), if (upcoming == null) "Request a visit from the Appointments section." else "${upcoming.displayDate} at ${upcoming.time ?: "Time pending"}\n${upcoming.status?.replaceFirstChar { it.uppercase() } ?: "Pending"}")
             }
             item { PatientSectionTitle("Active Doctor's Orders", Icons.Default.Assignment) }
-            if (state.orders.isEmpty()) item { PatientInfoCard("No active orders", "Your prescriptions and laboratory requests will appear here.") }
-            items(state.orders.take(3)) { order -> PatientInfoCard(order.type ?: "Clinical order", "${order.details ?: "Order details unavailable"}\n${order.displayDate}") }
+            if (activeOrders.isEmpty()) item { PatientInfoCard("No active orders", "Your prescriptions and laboratory requests will appear here.") }
+            items(activeOrders.take(3)) { order -> PatientInfoCard(order.type ?: "Clinical order", "${order.details ?: "Order details unavailable"}\n${order.displayDate}") }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PatientAppointmentsScreen(onBack: () -> Unit) {
+private fun LegacyPatientAppointmentsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var appointments by remember { mutableStateOf<List<Appointment>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var message by remember { mutableStateOf<String?>(null) }
-    fun load() { scope.launch { try { appointments = RetrofitClient.getInstance(context).getApiService().getAppointments().body().orEmpty() } catch (_: Exception) { message = "Unable to load appointments." } finally { loading = false } } }
-    LaunchedEffect(Unit) { load() }
-    Scaffold(topBar = { PatientSimpleTopBar("My Appointments", "Manage your upcoming visits", onBack, ::load) }, containerColor = BackgroundSlate, floatingActionButton = { FloatingActionButton(onClick = { message = "Appointment requests will be connected here next." }, containerColor = PrimaryBlue) { Icon(Icons.Default.Add, "Request appointment", tint = SurfaceWhite) } }) { padding ->
-        if (loading) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
+    val session = remember { SessionManager(context) }
+    val owner = session.getUserId()
+    if (owner.isNullOrBlank() || session.getUserRole() != "Patient") {
+        Text("Sign in with your Patient account to read appointments.")
+        return
+    }
+    val (server, generation) = session.serverSnapshot()
+    val scope = NativeReadScope(owner, "Patient", server, generation)
+    val model: PatientAppointmentsViewModel = viewModel(key = "patient-appointments:$scope", factory = object: ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T: ViewModel> create(modelClass: Class<T>): T =
+            PatientAppointmentsViewModel(scope, RetrofitClient.getInstance(context).getApiService()) as T
+    })
+    val state by model.pager.pages.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current
+    DisposableEffect(lifecycle, model) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) model.pause() }
+        lifecycle.lifecycle.addObserver(observer)
+        onDispose { lifecycle.lifecycle.removeObserver(observer);model.pause() }
+    }
+    Scaffold(topBar = { PatientSimpleTopBar("My Appointments", "Your loaded visits", onBack, model::refresh) }, containerColor = BackgroundSlate) { padding ->
+        if (state.busy && !state.started && state.error == null) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
         else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (appointments.isEmpty()) item { PatientInfoCard("No upcoming appointments", "Your confirmed visits will appear here.") }
-            items(appointments) { appointment -> PatientInfoCard(appointment.doctorName ?: appointment.doctorId ?: "Care team", "${appointment.displayDate} at ${appointment.time ?: "Time pending"}\n${appointment.type ?: "General consultation"} • ${appointment.status ?: "pending"}") }
-            message?.let { item { Text(it, color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) } }
+            item { WebHandoffCard(WebFeature.PATIENT_PAYMENTS,"Requests & payments","Use the web portal for appointment requests, payment status and checkout. Native booking and payment completion are planned separately.") }
+            state.error?.let { message -> item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(enabled = !state.busy, onClick = model::more) { Text("Retry appointment page") }
+                }
+            } }
+            if (state.started && state.items.isEmpty() && state.error == null) item {
+                PatientInfoCard(if (state.hasMore) "No matching appointments on this page" else "No appointments found",
+                    if (state.hasMore) "Continue to check the remaining records." else "Your recorded visits will appear here.")
+            }
+            items(state.items, key = { requireNotNull(it.id) }) { appointment ->
+                PatientInfoCard(appointment.doctorName ?: "Care team", "${appointment.displayDate} at ${appointment.time ?: "Time pending"}\n${appointment.type ?: "General consultation"} - ${appointment.status ?: "Status not recorded"}")
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${state.loadedCount} appointments loaded${if (state.hasMore) "; more records remain" else ""}.", fontSize = 12.sp, color = TextMuted)
+                    if (state.hasMore && state.error == null) OutlinedButton(enabled = !state.busy, onClick = model::more) {
+                        Text(if (state.busy) "Loading appointments..." else "Load more appointments")
+                    }
+                }
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PatientMedicationsScreen(onBack: () -> Unit) {
+private fun LegacyPatientMedicationsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val session = remember { SessionManager(context) }
     var medications by remember { mutableStateOf<List<Medication>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { try { session.getUserId()?.let { medications = RetrofitClient.getInstance(context).getApiService().getMedications(it).body().orEmpty() } } catch (_: Exception) { } finally { loading = false } }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { try { session.getUserId()?.let { medications = RetrofitClient.getInstance(context).getApiService().loadMedications(it).requiredBody() } } catch (_: Exception) { loadError="Records are unavailable. Go back and reopen to retry." } finally { loading = false } }
     Scaffold(topBar = { PatientSimpleTopBar("Medications", "Review prescriptions and refill timelines", onBack) }, containerColor = BackgroundSlate) { padding ->
         if (loading) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
+        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
         else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (medications.isEmpty()) item { PatientInfoCard("No prescribed medications", "Your active and previous prescriptions will appear here.") }
             items(medications) { med -> PatientInfoCard(med.name ?: "Medication", "${med.dosage ?: "Dosage not specified"} • ${med.frequency ?: "Frequency not specified"}\nStatus: ${med.status ?: "Unknown"}\nPrescribed by: ${med.prescribedBy ?: "Care team"}") }
@@ -111,17 +171,19 @@ fun PatientMedicationsScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PatientHistoryScreen(onBack: () -> Unit) {
+private fun LegacyPatientHistoryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val session = remember { SessionManager(context) }
     var visits by remember { mutableStateOf<List<ConsultationHistoryItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { try { session.getUserId()?.let { visits = RetrofitClient.getInstance(context).getApiService().getConsultations(it).body().orEmpty() } } catch (_: Exception) { } finally { loading = false } }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { try { session.getUserId()?.let { visits = RetrofitClient.getInstance(context).getApiService().loadConsultations(it).requiredBody() } } catch (_: Exception) { loadError="Records are unavailable. Go back and reopen to retry." } finally { loading = false } }
     Scaffold(topBar = { PatientSimpleTopBar("Visit History", "Your consultations and care instructions", onBack) }, containerColor = BackgroundSlate) { padding ->
         if (loading) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
+        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
         else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (visits.isEmpty()) item { PatientInfoCard("No visits found", "Recorded consultations will appear here after your appointment.") }
-            items(visits) { visit -> PatientInfoCard(visit.displayDate, "${visit.finalDiagnosis ?: "General consultation"}\n${visit.soap?.cleanPlan().orEmpty().ifBlank { "No instructions recorded." }}") }
+            items(visits) { visit -> PatientInfoCard(visit.displayDate, "${visit.finalDiagnosis ?: "General consultation"}\n${visit.soap?.cleanPlan().orEmpty().ifBlank { "No instructions recorded." }}" + visit.amendmentSummary.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()) }
         }
     }
 }

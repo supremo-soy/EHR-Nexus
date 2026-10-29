@@ -33,10 +33,11 @@ def get_profile():
             
         if user['role'] == 'Patient':
             profile['patientIds'] = sorted(patient_ids_for(user))
+        for field in ('activeWebSessions', 'revokedWebAuthTimes','applicationSessionVersion','sessionAuthAfter'): profile.pop(field, None)
         return jsonify(profile), 200
         
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 from services.clinical_contract import clinical_errors, atomic, read, patient_input, canonical_patient_id, ClinicalError
 
@@ -45,46 +46,89 @@ from services.clinical_contract import clinical_errors, atomic, read, patient_in
 @requires_auth
 @clinical_errors
 def update_profile():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
+    """Retired compatibility writes must not bypass versioned settings contracts."""
+    if not isinstance(request.get_json(silent=True), dict):
         raise ClinicalError('Payload must be an object')
-    user = request.user
-    uid = user['uid']
-    db = firestore.client()
+    raise ClinicalError('This profile endpoint is read-only. Use account, patient or professional settings to save changes.', 409)
+
+
+def own_patient_record(db, tx):
+    """Resolve the signed-in patient's canonical record; never accept a client ID."""
+    from google.cloud.firestore_v1.base_query import FieldFilter
+    uid = request.user['uid']
     user_ref = db.collection('users').document(uid)
-    patient_fields = {'name', 'firstName', 'middleName', 'lastName', 'suffixName', 'birthdate', 'dob',
-        'civilStatus', 'gender', 'mobileNumber', 'contactNumber', 'bloodType', 'allergies', 'allergyStatus', 'allergyDetails', 'sexAtBirth',
-        'chronicDiseases', 'chronicConditions', 'occupation', 'guardianName', 'isPregnant', 'email',
-        'address', 'insuranceProvider', 'policyNumber'}
-    doctor_fields = {'name', 'specialty', 'license', 'extension', 'phone', 'availability', 'affiliations', 'prcNumber', 'ptrNumber', 'signatureUrl'}
-    allowed = patient_fields if user['role'] == 'Patient' else doctor_fields
-    # Protected account fields remain ignored for compatibility with profile forms.
-    changes = {k: v for k, v in data.items() if k in allowed}
-    if user['role'] == 'Patient':
-        patient_input(changes)  # Validate before either collection is written.
+    snapshot = read(user_ref, tx)
+    if not snapshot.exists:
+        raise ClinicalError('Account profile unavailable. Contact the clinic.', 404)
+    account = snapshot.to_dict()
+    pid = account.get('patientId')
+    if not pid:
+        links = list(db.collection('patients').where(filter=FieldFilter('uid', '==', uid)).limit(2).stream(transaction=tx))
+        if len(links) > 1:
+            raise ClinicalError('Patient record linkage needs administrative review.', 409)
+        pid = links[0].id if links else uid
+    pid, patient = canonical_patient_id(db, pid, tx)
+    return user_ref, db.collection('patients').document(pid), patient
+
+
+@profile_bp.route('/doctor-details', methods=['GET'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def get_doctor_details():
+    from services.doctor_settings import doctor_view
+    snapshot = firestore.client().collection('users').document(request.user['uid']).get()
+    if not snapshot.exists: raise ClinicalError('Doctor profile unavailable. Contact the clinic.', 404)
+    return jsonify(doctor_view(snapshot.to_dict())), 200
+
+
+@profile_bp.route('/doctor-details', methods=['PUT'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def save_doctor_details():
+    from services.doctor_settings import changes, doctor_view
+    db = firestore.client(); ref = db.collection('users').document(request.user['uid'])
+    data = request.get_json(silent=True)
     def update(tx):
-        profile = read(user_ref, tx)
-        old = profile.to_dict() if profile.exists else {}
-        patient_ref = None
-        clinical = None
-        if user['role'] == 'Patient':
-            pid = old.get('patientId')
-            if not pid:
-                links = list(db.collection('patients').where('uid', '==', uid).stream(transaction=tx))
-                if len(links) > 1:
-                    raise ClinicalError('Multiple clinical records require an administrative identity link', 409)
-                pid = links[0].id if links else uid
-            existing = read(db.collection('patients').document(pid), tx)
-            if existing.exists:
-                pid, patient = canonical_patient_id(db, pid, tx)
-                patient_ref = db.collection('patients').document(pid)
-                clinical = patient_input(changes, patient)
-        row = {**changes, 'email': user.get('email'), 'updated_at': firestore.SERVER_TIMESTAMP}
-        if not profile.exists:
-            row.update(role='Patient', created_at=firestore.SERVER_TIMESTAMP)
-        tx.set(user_ref, {**old, **row})
-        if patient_ref:
-            tx.update(patient_ref, {**clinical, 'updated_at': firestore.SERVER_TIMESTAMP})
-        return {k: v for k, v in {**old, **row, 'id': uid, 'role': user['role']}.items() if k not in ('created_at', 'updated_at')}
-    row = atomic(db, update)
-    return jsonify(status='success', profile=row), 200
+        snapshot = read(ref, tx)
+        if not snapshot.exists: raise ClinicalError('Doctor profile unavailable. Contact the clinic.', 404)
+        row = snapshot.to_dict(); patch = changes(data, row)
+        tx.update(ref, {**patch, 'updated_at': firestore.SERVER_TIMESTAMP})
+        return doctor_view({**row, **patch})
+    return jsonify(details=atomic(db, update)), 200
+
+
+@profile_bp.route('/patient-details', methods=['GET'])
+@requires_auth
+@requires_role(['Patient'])
+@clinical_errors
+def get_patient_details():
+    from services.patient_settings import settings_view
+    db = firestore.client()
+    return jsonify(atomic(db, lambda tx: settings_view(own_patient_record(db, tx)[2]))), 200
+
+
+@profile_bp.route('/patient-details', methods=['PUT'])
+@requires_auth
+@requires_role(['Patient'])
+@clinical_errors
+def save_patient_details():
+    from services.patient_settings import settings_changes, settings_view
+    data = request.get_json(silent=True)
+    db = firestore.client()
+    def update(tx):
+        user_ref, patient_ref, patient = own_patient_record(db, tx)
+        changes = settings_changes(data, patient)
+        updated = {**changes, 'updated_at': firestore.SERVER_TIMESTAMP}
+        tx.update(patient_ref, updated)
+        # Keep account demographic aliases consistent without changing display
+        # name, preferences, contact number, or photo.
+        user_changes = {key: changes[key] for key in ('dob', 'sexAtBirth', 'address', 'emergencyContact') if key in changes}
+        if 'dob' in user_changes:
+            user_changes['birthdate'] = user_changes['dob']
+        tx.update(user_ref, {**user_changes, 'updated_at': firestore.SERVER_TIMESTAMP})
+    atomic(db, update)
+    # Re-read resolved timestamps so the returned version matches the next edit.
+    result = atomic(db, lambda tx: settings_view(own_patient_record(db, tx)[2]))
+    return jsonify(details=result), 200

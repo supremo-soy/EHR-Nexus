@@ -10,7 +10,7 @@
  *   <Skeleton.StatCard count={4} />
  */
 
-const shimmerClass = "animate-pulse bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 bg-[length:200%_100%]";
+const shimmerClass = "animate-pulse bg-linear-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 bg-[length:200%_100%]";
 
 function Line({ width = 'w-full', height = 'h-3', className = '' }) {
   return <div className={`${shimmerClass} rounded-md ${width} ${height} ${className}`} />;
@@ -27,7 +27,7 @@ function Circle({ size = 40, className = '' }) {
 
 function Card({ className = '' }) {
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 p-6 shadow-sm ${className}`}>
+    <div className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 p-6 shadow-xs ${className}`}>
       <div className="flex items-center gap-4 mb-4">
         <Circle size={44} />
         <div className="flex-1 space-y-2">
@@ -48,7 +48,7 @@ function StatCard({ count = 4, className = '' }) {
   return (
     <div className={`grid grid-cols-2 lg:grid-cols-${count} gap-4 ${className}`}>
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 p-5 shadow-sm">
+        <div key={i} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 p-5 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <Circle size={36} />
             <Line width="w-16" height="h-5" />
@@ -62,7 +62,7 @@ function StatCard({ count = 4, className = '' }) {
 
 function Table({ rows = 5, cols = 4, className = '' }) {
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-sm overflow-hidden ${className}`}>
+    <div className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-xs overflow-hidden ${className}`}>
       {/* Header */}
       <div className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700 p-4 flex gap-4">
         {Array.from({ length: cols }).map((_, i) => (
@@ -84,7 +84,7 @@ function Table({ rows = 5, cols = 4, className = '' }) {
 
 function Chart({ className = '' }) {
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 p-6 shadow-sm ${className}`}>
+    <div className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 p-6 shadow-xs ${className}`}>
       <div className="flex justify-between mb-6">
         <Line width="w-1/4" height="h-5" />
         <div className="flex gap-2">

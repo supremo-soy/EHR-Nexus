@@ -1,0 +1,17 @@
+{
+  "owner": "doctor-a",
+  "command": {
+    "patientId": "record-a",
+    "doctorId": "doctor-a",
+    "date": "2030-01-07",
+    "time": "09:00",
+    "clinicName": "General Clinic",
+    "durationMinutes": 30,
+    "reason": "Synthetic appointment review",
+    "idempotencyKey": "11111111-1111-4111-8111-111111111111",
+    "type": "Consultation",
+    "status": "pending",
+    "timezone": "Asia/Manila"
+  },
+  "expectedId": "doctor-booking-0881ffce18be43382010ae5ed510274c6cf203da91d0a7d4b827833540aa1fc6"
+}

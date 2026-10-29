@@ -1,0 +1,1 @@
+export const refundLabels = { queued: 'Queued', creating: 'Submitting', pending: 'Pending', processing: 'Processing', unconfirmed: 'Needs reconciliation', succeeded: 'Refund sent', failed: 'Failed', retried: 'Retry created' };

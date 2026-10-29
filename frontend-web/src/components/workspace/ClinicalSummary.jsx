@@ -28,7 +28,7 @@ export default function ClinicalSummary({ patientId }) {
   }, [patientId, fetchSummary]);
 
   return (
-    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 transition-all duration-300">
+    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 transition-all duration-300">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h3 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">

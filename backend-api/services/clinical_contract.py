@@ -18,7 +18,8 @@ def clinical_errors(func):
         try:
             return func(*args, **kwargs)
         except ClinicalError as exc:
-            return jsonify(status='error', message=str(exc)), exc.status
+            from services.public_errors import expected_error
+            return expected_error(exc)
     return wrapped
 
 def atomic(db, operation):
@@ -49,7 +50,7 @@ def object_payload(data, allowed):
         raise ClinicalError('Payload must be an object')
     unknown = set(data) - set(allowed)
     if unknown:
-        raise ClinicalError('Unsupported fields: ' + ', '.join(sorted(unknown)))
+        raise ClinicalError('Request contains unsupported fields')
     return dict(data)
 
 def text(value, field, required=False):
@@ -58,6 +59,12 @@ def text(value, field, required=False):
     value = value.strip()
     if required and not re.sub(r'<[^>]*>|&nbsp;', '', value).strip():
         raise ClinicalError(f'{field} is required')
+    return value
+
+
+def document_id(value, field='ID'):
+    if not isinstance(value, str) or not value or value != value.strip() or '/' in value or value in ('.', '..') or len(value.encode('utf-8')) > 1500 or value.startswith('__') and value.endswith('__'):
+        raise ClinicalError(f'Invalid {field}')
     return value
 
 def date_value(value, field='date'):
@@ -119,6 +126,12 @@ def patient_input(data, existing=None, create=False):
         if gender not in ('male', 'female', 'other', 'unknown'):
             raise ClinicalError('Unsupported gender')
         data['gender'] = gender
+    if 'status' in data:
+        statuses = {'active': 'Active', 'inactive': 'Inactive', 'archived': 'Archived'}
+        if data['status'] not in (None, '') and str(data['status']).lower() in statuses:
+            data['status'] = statuses[data['status'].lower()]
+        else:
+            raise ClinicalError('Patient status must be Active, Inactive, or Archived')
     if 'sexAtBirth' in data and data['sexAtBirth'] not in ('male', 'female', 'other', 'unknown', None):
         raise ClinicalError('Unsupported recorded sex')
     if 'allergyDetails' in data:
@@ -152,6 +165,12 @@ def patient_input(data, existing=None, create=False):
     if 'vitals' in data:
         if not isinstance(data['vitals'], dict):
             raise ClinicalError('vitals must be an object')
+        allowed_vitals = {'bp', 'blood_pressure', 'systolic', 'diastolic', 'hr', 'heart_rate', 'rr',
+                          'respiration_rate', 'respiration', 'spo2', 'oxygen_saturation', 'weight', 'height',
+                          'temp', 'temperature', 'temperatureUnit', 'blood_sugar', 'sugar', 'supplementalOxygen',
+                          'consciousness', 'mentalStatus', 'spo2Scale', 'scale2Authorized', 'hypercapnicRespiratoryFailure'}
+        if set(data['vitals']) - allowed_vitals:
+            raise ClinicalError('Vitals contain unsupported fields; record clinical context at the patient-update level')
         from utils.validators import validate_vitals
         valid, message = validate_vitals(data['vitals'])
         if not valid:
@@ -176,8 +195,8 @@ def patient_input(data, existing=None, create=False):
         # Version 1 full-name clients remain accepted without guessing name parts.
         if not merged.get('name'):
             raise ClinicalError('First and last name, or a full name, are required')
-    if any(k in data for k in ('f_name', 'm_name', 'l_name')):
-        data['name'] = ' '.join(merged.get(k) or '' for k in ('f_name', 'm_name', 'l_name')).strip()
+    if any(k in data for k in ('f_name', 'm_name', 'l_name')) or ('suffixName' in data and merged.get('f_name') and merged.get('l_name')):
+        data['name'] = ' '.join(filter(None, (merged.get(k) for k in ('f_name', 'm_name', 'l_name', 'suffixName')))).strip()
     if 'name' in data:
         data['name_lowercase'] = data['name'].lower()
     data['schemaVersion'] = 2
@@ -188,8 +207,18 @@ def patient_input(data, existing=None, create=False):
     data.update(directory_fields({**(existing or {}), **data}))
     return data
 
+def patient_version(row):
+    import hashlib, json
+    keys = PATIENT_FIELDS | set(ALIASES) | {'uid', 'mergedInto', 'isDeleted'}
+    return hashlib.sha256(json.dumps({k: row.get(k) for k in sorted(keys)}, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def patient_view(data, patient_id, on_date=None):
     result = dict(data)
+    result['version'] = patient_version(data)
+    # Legacy visibility/directory filters already interpret an absent status as
+    # Active. Declare that read projection rather than making clients invent it.
+    result.setdefault('status', 'Active')
     for alias, canonical in ALIASES.items():
         if canonical not in result and alias in result:
             result[canonical] = result[alias]
@@ -214,10 +243,8 @@ def patient_view(data, patient_id, on_date=None):
         result['allergyStatus'] = 'unknown'
     return result
 
-def canonical_patient_id(db, patient_id, transaction=None):
-    text(patient_id, 'patientId', True)
-    if '/' in patient_id:
-        raise ClinicalError('Invalid patientId')
+def canonical_patient_id(db, patient_id, transaction=None, allow_archived=False):
+    document_id(patient_id, 'patientId')
     seen = set()
     for _ in range(10):
         if patient_id in seen:
@@ -228,10 +255,12 @@ def canonical_patient_id(db, patient_id, transaction=None):
             raise ClinicalError('Patient not found', 404)
         row = snap.to_dict()
         if not row.get('mergedInto'):
-            if row.get('isDeleted'):
+            if row.get('isDeleted') and not allow_archived:
                 raise ClinicalError('Patient is archived', 409)
             return patient_id, row
         patient_id = row['mergedInto']
+        document_id(patient_id, 'patient merge mapping')
+    raise ClinicalError('Patient merge history exceeds the supported depth; review its identity links', 409)
 
 def soap_input(soap, complete=False):
     soap = object_payload(soap, {'subjective', 'objective', 'assessment', 'plan'})

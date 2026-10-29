@@ -82,7 +82,11 @@ def medication_review(new_medications, current_medications, allergies):
     unsupported = sorted({name for med in new_medications + current_medications for name in ingredients(med) if name not in KNOWN})
     unsupported.extend('unresolved ingredient: ' + str(med.get('name') or 'unnamed medication' if isinstance(med, dict) else med)
                        for med in new_medications + current_medications if not ingredients(med))
+    unsupported_allergies=[index+1 for index,allergy in enumerate(allergies or [])
+        if not ingredients(allergy.get('substance') if isinstance(allergy,dict) else allergy) or
+        any(name not in KNOWN and name not in DRUG_CLASSES for name in ingredients(allergy.get('substance') if isinstance(allergy,dict) else allergy))]
     return {'conflicts': list(unique.values()), 'ruleVersion': RULE_VERSION, 'unsupportedIngredients': unsupported,
+            'unsupportedAllergyEntries':unsupported_allergies,'allergyHistoryProvided':bool(allergies),
             'coverage': 'Limited ingredient-pair and allergy screening; dosing, pregnancy, renal/hepatic adjustment and the full interaction formulary are not validated.',
             'is_safe': None, 'status': 'conflicts-detected' if unique else 'no-listed-conflicts', 'requiresClinicalReview': True}
 

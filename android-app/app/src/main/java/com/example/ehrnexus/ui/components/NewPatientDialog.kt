@@ -292,7 +292,7 @@ fun NewPatientDialog(
                                         onPatientCreated(created)
                                         onDismiss()
                                     } else {
-                                        errorMessage = "Failed to register: ${response.message()}"
+                                        errorMessage = com.example.ehrnexus.data.api.SafeApiException(response.code(), response.headers()["X-Request-ID"]).message
                                     }
                                 } catch (e: Exception) {
                                     errorMessage = "Network error: Could not reach backend."

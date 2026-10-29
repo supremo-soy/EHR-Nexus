@@ -24,6 +24,9 @@ class AuditedTransaction:
         return getattr(self.transaction, name)
 
     def _write(self, operation, ref, data=None, **kwargs):
+        if ref.path.startswith('auditLogs/') and operation != 'create':
+            from services.clinical_contract import ClinicalError
+            raise ClinicalError('Audit entries are append-only', 403)
         if not ref.path.startswith('auditLogs/'):
             self.resources.append(ref.path)
         elif isinstance(data, dict):
@@ -51,6 +54,12 @@ class AuditedTransaction:
 
 def audited_operation(db, operation):
     def run(transaction):
+        if has_request_context():
+            from services.access_security import assert_current_sensitive_actor
+            assert_current_sensitive_actor(db,getattr(request,'user',{}),transaction)
+            from services.clinical_permissions import MUTATIONS, assert_current_doctor
+            if request.endpoint in MUTATIONS:
+                assert_current_doctor(db, request.user, transaction)
         wrapper = AuditedTransaction(transaction, db)
         result = operation(wrapper)
         wrapper.finish()

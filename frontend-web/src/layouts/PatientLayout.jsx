@@ -1,14 +1,14 @@
-import RequestState from '../components/ui/RequestState';
+import {reportClientFailure} from '../services/clientDiagnostics';
+import AccountAvatar from '../components/ui/AccountAvatar';
+import PortalSettingsModal from '../components/settings/PortalSettingsModal';
 import MobileNavigation from '../components/ui/MobileNavigation';
 import BrandLogo from '../components/ui/BrandLogo';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
-import { useNotifications } from '../hooks/useNotifications';
-import Modal from '../components/ui/Modal';
-import PatientProfileModal from '../components/patients/PatientProfileModal';
-import { LayoutDashboard, History, ActivitySquare, ClipboardList, Calendar, FileCheck, LogOut, Bell, UserCircle, X, Settings, Pill, Moon, Sun } from 'lucide-react';
+import NotificationCenter from '../components/notifications/NotificationCenter';
+import { LayoutDashboard, History, ActivitySquare, ClipboardList, Calendar, FileCheck, LogOut, UserCircle, Settings, Pill } from 'lucide-react';
 
 const navItems = [
   { path: '/patient', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,55 +25,24 @@ export default function PatientLayout() {
   const { addToast } = useToast();
   const { logout, currentUser, userProfile } = useAuth();
 
-  const { error: notificationError, refresh: refreshNotifications, notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState('appearance');
+  const openSettings = (section = 'appearance') => { setSettingsSection(section); setIsSettingsOpen(true); };
 
-  // Dark mode state
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return document.documentElement.classList.contains('dark') || localStorage.getItem('theme') === 'dark';
-    }
-    return false;
-  });
-
-  const toggleDarkMode = () => {
-    setIsDarkMode(!isDarkMode);
-    if (!isDarkMode) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  };
-
-  React.useEffect(() => {
-    const isDark = localStorage.getItem('theme') === 'dark' ||
-                   (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      setIsDarkMode(true);
-    } else {
-      document.documentElement.classList.remove('dark');
-      setIsDarkMode(false);
-    }
-  }, []);
 
   const handleLogout = () => {
     logout().then(() => {
       navigate('/');
       addToast('Successfully logged out.', 'success');
     }).catch(err => {
-      console.error(err);
+      reportClientFailure('PatientLayout',err);
       navigate('/');
     });
   };
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-      <aside className="hidden lg:flex shrink-0 w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700/60 flex flex-col shadow-sm z-10 text-slate-800 dark:text-slate-200">
+    <div className="portal-frame flex h-screen bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+      <aside className="portal-sidebar hidden lg:flex shrink-0 w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700/60 flex flex-col shadow-xs z-10 text-slate-800 dark:text-slate-200">
         <div className="p-5 border-b border-slate-100 dark:border-slate-700">
           <BrandLogo className="w-full" />
         </div>
@@ -88,7 +57,7 @@ export default function PatientLayout() {
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
                 ${isActive
                   ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 hover:text-slate-800 dark:text-slate-100 dark:hover:text-slate-100'}
+                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:hover:bg-slate-700 hover:text-slate-800 dark:text-slate-100 dark:hover:text-slate-100'}
               `}
             >
               <item.icon size={20} />
@@ -99,8 +68,8 @@ export default function PatientLayout() {
 
         <div className="p-4 border-t border-slate-100 dark:border-slate-700">
           <button
-            onClick={() => setIsSettingsOpen(true)}
-            className="flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700 w-full rounded-xl transition-colors font-medium"
+            onClick={() => openSettings()}
+            className="flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:hover:bg-slate-700 w-full rounded-xl transition-colors font-medium"
           >
             <Settings size={20} />
             Settings
@@ -116,94 +85,31 @@ export default function PatientLayout() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
-        <MobileNavigation items={navItems} onLogout={handleLogout} onSettings={() => setIsSettingsOpen(true)} />
-        <header className="h-20 bg-white dark:bg-slate-800/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-end px-3 sm:px-6 z-10 gap-4">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={toggleDarkMode}
-              className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
-              aria-label="Toggle theme" title="Toggle theme"
+        <MobileNavigation items={navItems} onLogout={handleLogout} onSettings={() => openSettings()} />
+        <header className="portal-header h-20 bg-white dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-end px-3 sm:px-6 z-10 gap-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <NotificationCenter />
+            <button type="button" aria-label="Open my profile" title="Profile and patient settings"
+              className="group flex min-w-0 items-center gap-3 rounded-xl border-l py-1.5 pl-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:pl-6 dark:border-slate-700"
+              onClick={() => openSettings('profile')}
             >
-              {isDarkMode ? <Sun size={24} /> : <Moon size={24} />}
-            </button>
-            <button
-              onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-              className="relative p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-slate-200 transition-colors rounded-full hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700"
-            >
-              <Bell size={24} />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-blue-500 rounded-full ring-2 ring-white dark:ring-slate-800 text-[10px] text-white flex items-center justify-center font-bold">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-            <div
-              className="flex items-center gap-3 border-l dark:border-slate-700 pl-6 cursor-pointer group"
-              onClick={() => setIsProfileOpen(true)}
-            >
-              <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:bg-blue-200 dark:group-hover:bg-slate-600 transition-colors">
-                <UserCircle size={24} />
+              <div className="w-10 h-10 shrink-0 rounded-full bg-blue-100 dark:bg-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:bg-blue-200 dark:group-hover:bg-slate-600 transition-colors">
+                <AccountAvatar><UserCircle size={24} /></AccountAvatar>
               </div>
-              <div>
-                 <p className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 transition-colors">{userProfile?.name || currentUser?.displayName || currentUser?.email || 'Unknown User'}</p>
-                 <p className="text-xs text-slate-500 dark:text-slate-400">Patient ID: {currentUser?.uid ? currentUser.uid.substring(0, 8) : '4920-1A'}</p>
+              <div className="min-w-0">
+                 <p className="max-w-36 truncate text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 transition-colors">{userProfile?.name || currentUser?.displayName || currentUser?.email || 'Patient'}</p>
+                 <p className="text-xs text-slate-500 dark:text-slate-400">Patient portal</p>
               </div>
-            </div>
+            </button>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
           <Outlet />
         </main>
       </div>
 
-      {/* Notifications Dropdown / Drawer */}
-      {isNotificationsOpen && (
-        <div className="absolute top-20 right-2 sm:right-8 w-[min(20rem,calc(100vw-1rem))] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
-          <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 flex justify-between items-center">
-            <h3 className="font-bold text-slate-800 dark:text-slate-100">Notifications</h3>
-            <button aria-label="Close notifications" onClick={() => setIsNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:text-slate-400 dark:hover:text-slate-350"><X size={16}/></button>
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-700/60 max-h-96 overflow-y-auto">
-            {notificationError ? <RequestState error={notificationError} onRetry={refreshNotifications} /> : notifications.length > 0 ? (
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  role="button" tabIndex={0} onKeyDown={event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); markAsRead(n.id); } }} onClick={() => markAsRead(n.id)}
-                  className={`p-4 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-700/40 transition-colors cursor-pointer border-l-4 ${
-                    n.read ? 'border-l-transparent opacity-60' : 'border-l-blue-500 font-semibold'
-                  }`}
-                >
-                  <p className="text-sm text-slate-800 dark:text-slate-200">{n.title}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{n.message}</p>
-                </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-slate-400 dark:text-slate-500 dark:text-slate-400 text-sm">No new notifications</div>
-            )}
-          </div>
-          <div className="p-3 border-t border-slate-100 dark:border-slate-700 text-center">
-            <button onClick={markAllRead} className="text-sm text-blue-600 dark:text-blue-400 font-bold hover:text-blue-800 dark:hover:text-blue-300">Mark all as read</button>
-          </div>
-        </div>
-      )}
-
-      {/* Profile Modal */}
-      <PatientProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        userProfile={userProfile}
-        currentUser={currentUser}
-      />
-
-      <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} aria-label="Display settings" title="Display settings" width="max-w-md">
-        <div className="p-6 space-y-4">
-          <button type="button" onClick={toggleDarkMode} className="px-4 py-2 rounded-lg bg-blue-700 text-white">
-            {isDarkMode ? 'Use light theme' : 'Use dark theme'}
-          </button>
-          <p className="text-sm text-slate-700 dark:text-slate-300">Clinic timezone: Asia/Manila (UTC+08:00). Clinical inputs show their units next to each field.</p>
-        </div>
-      </Modal>
+      <PortalSettingsModal isOpen={isSettingsOpen} initialTab={settingsSection} onClose={() => setIsSettingsOpen(false)} />
 
     </div>
   );

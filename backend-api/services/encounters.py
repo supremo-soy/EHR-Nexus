@@ -13,18 +13,8 @@ def digest(value):
 def order_rows(patient_id, patient, doctor, encounter_id, medications, labs):
     if not isinstance(medications, list) or not isinstance(labs, list) or len(medications) + len(labs) > 100:
         raise ClinicalError('Orders must be lists with at most 100 entries')
-    meds = []
-    for med in medications:
-        med = object_payload(med, {'id', 'name', 'genericName', 'ingredients', 'dosage', 'frequency', 'duration', 'sig', 'quantity'})
-        med = {k: v for k, v in med.items() if k != 'id'}
-        med['name'] = text(med.get('name'), 'Medication name', True)
-        if 'genericName' in med:
-            med['genericName'] = text(med['genericName'], 'Generic name', True)
-        if 'ingredients' in med and (not isinstance(med['ingredients'], list) or not med['ingredients'] or any(not isinstance(v, str) or not v.strip() for v in med['ingredients'])):
-            raise ClinicalError('ingredients must be a non-empty list of ingredient names')
-        for field in ('dosage', 'frequency', 'duration'):
-            med[field] = text(med.get(field, ''), field, True)
-        meds.append(med)
+    from services.prescription_contract import proposed
+    meds = proposed(medications, complete=True)
     base = {'patientId': patient_id, 'patient': patient.get('name'), 'doctorId': doctor['uid'],
             'doctorName': doctor.get('name') or doctor.get('email'), 'consultationId': encounter_id,
             'schemaVersion': 2, 'status': 'pending', 'date': datetime.now(CLINIC_TZ).date().isoformat(),
@@ -52,7 +42,10 @@ def complete_encounter(db, user, payload, consultation_id=None):
     if len(key) > 128:
         raise ClinicalError('idempotencyKey exceeds 128 characters')
     command_id = digest([user['uid'], key])
-    fingerprint = digest(payload)
+    try:
+        fingerprint = digest(payload)
+    except (ValueError, TypeError):
+        raise ClinicalError('Completion contains unsupported or nonfinite values') from None
     consultation_id = consultation_id or payload.get('consultationId') or command_id[:32]
     ref = db.collection('consultations').document(consultation_id)
     receipt_ref = db.collection('encounter_commands').document(command_id)
@@ -93,6 +86,8 @@ def complete_encounter(db, user, payload, consultation_id=None):
                 raise ClinicalError('Appointment must belong to this patient and doctor', 409)
             if row.get('status') not in ('pending', 'confirmed', 'approved'):
                 raise ClinicalError('Appointment is not open for this encounter', 409)
+            if row.get('paymentVersion') == 1 and row.get('paymentStatus') != 'paid':
+                raise ClinicalError('The appointment payment has not been verified', 409)
             # Completion retains the reservation; no scheduling query is needed.
         rows = order_rows(pid, patient, user, ref.id, payload.get('medications', []), payload.get('labs', []))
         reviewed = None
@@ -110,26 +105,48 @@ def complete_encounter(db, user, payload, consultation_id=None):
             follow = normalize({**follow, 'patientId': pid, 'patientName': patient.get('name'),
                                 'doctorId': user['uid'], 'type': 'Follow-up', 'status': 'confirmed'})
             appointment_locks = prepare_booking(db, tx, follow, follow_ref.id)
+        from services.appointment_notifications import notification_plan, write_notifications
+        follow_notifications = notification_plan(db, tx, {**follow, 'revision': 1}, follow_ref.id, user['uid']) if follow_ref else []
         now = firestore.SERVER_TIMESTAMP
+        # Keep current-visit measurements distinct from previously recorded vitals.
+        # The patient profile retains fields that were not measured in this visit.
+        snapshot = {key: {**patient, **update}.get(key) for key in ('allergies', 'allergyDetails', 'allergyStatus', 'activeProblems', 'chronicConditions', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant')}
+        snapshot['vitals'] = dict(update.get('vitals') or {})
+        from flask import current_app
+        clinic_snapshot = dict(current_app.config.get('CLINIC_DOCUMENT_INFO') or {'name': 'Clinic details not recorded', 'address': '', 'contact': ''})
+        prescription_snapshot = {'doctor': {field: doctor_snapshot.get(field, '') for field in
+                                 ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
+                                 'patient': {field: patient_view(snapshot, pid).get(field) for field in ('name', 'age', 'ageProvenance', 'gender', 'mrn')}, 'clinic': clinic_snapshot}
+        for _, order in rows:
+            if order['type'] == 'Prescription':
+                order['prescriptionSnapshot'] = prescription_snapshot
+        if 'temp' not in snapshot['vitals']:
+            snapshot['vitals'].pop('temperatureUnit', None)
+        record_update = dict(update)
+        if 'vitals' in update:
+            record_update['vitals'] = {**(patient.get('vitals') or {}), **snapshot['vitals']}
         outcome = {'consultationId': ref.id, 'status': 'Finalized', 'orderIds': [key for key, _ in rows],
                    'followUpId': follow_ref.id if follow_ref else None,
                    'documentStatus': 'pending' if payload.get('medications') else 'not-required',
                    'revision': old.get('revision', 0) + 1}
         signed = {**old, 'schemaVersion': 2, 'patientId': pid, 'doctorId': user['uid'], 'encounterDate': datetime.now(CLINIC_TZ).date().isoformat(),
                   'soap': soap, 'finalDiagnosis': diagnosis, 'status': 'Finalized', 'date': old.get('date', now),
+                  'doctorName': text(doctor_snapshot.get('name', ''), 'Doctor name'),
                   'aiData': payload.get('aiData', old.get('aiData', {})), 'appointmentId': appointment_id,
                   'encounterAge': patient_view(patient, pid)['age'], 'ageProvenance': patient_view(patient, pid)['ageProvenance'],
                   'finalizedBy': user['uid'], 'finalizedAt': now, 'updated_at': now,
-                  'clinicalSnapshot': {key: {**patient, **update}.get(key) for key in ('vitals', 'allergies', 'allergyDetails', 'allergyStatus', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant')},
+                  'clinicalSnapshot': snapshot,
+                  'vitalSnapshotSource': 'current-encounter-entry',
                   'clinicalSnapshotReviewedBy': user['uid'], 'clinicalSnapshotReviewedAt': now,
                   'prescribingReviewId': ref.id if reviewed else None,
                   'revision': outcome['revision'], 'completion': outcome, 'completionKey': command_id}
         tx.set(ref, signed)
-        tx.update(db.collection('patients').document(pid), {**update, 'lastVisit': datetime.now(CLINIC_TZ).date().isoformat(), 'updated_at': now})
+        tx.update(db.collection('patients').document(pid), {**record_update, 'lastVisit': datetime.now(CLINIC_TZ).date().isoformat(), 'updated_at': now})
         if appointment_ref:
-            tx.update(appointment_ref, {'status': 'completed', 'consultationId': ref.id, 'completed_at': now})
+            tx.update(appointment_ref, {'status': 'completed', 'bookingStatus': 'completed', 'consultationId': ref.id, 'completed_at': now})
         if follow_ref:
             tx.create(follow_ref, {**follow, 'created_at': now, 'createdBy': user['uid'], 'revision': 1})
+        write_notifications(db, tx, follow_notifications)
         write_locks(tx, appointment_locks)
         if reviewed:
             tx.set(medication_lock, {'revision': medication_revision + 1, 'updated_at': now})
@@ -140,11 +157,14 @@ def complete_encounter(db, user, payload, consultation_id=None):
                 for index, med in enumerate(row['medications']):
                     tx.create(db.collection('medications').document(f'{order_id}-{index}'), {
                         **med, 'patientId': pid, 'consultationId': ref.id, 'prescriptionId': row['prescriptionId'],
-                        'status': 'Active', 'created_at': now, 'startDate': row['date']})
+                        'status': 'Active', 'created_at': now, 'startDate': row['date'],
+                        'doctorId': user['uid'], 'prescribedBy': text(doctor_snapshot.get('name', ''), 'Prescriber name'),
+                        'orderId': order_id})
                 tx.create(db.collection('document_jobs').document(order_id), {
                     'orderId': order_id, 'patientId': pid, 'doctorId': user['uid'], 'status': 'pending',
                     'prescription': {k: v for k, v in row.items() if k != 'created_at'},
-                    'doctor': doctor_snapshot, 'patient': patient_view(patient, pid), 'created_at': now})
+                    'doctor': doctor_snapshot, 'patient': prescription_snapshot['patient'],
+                    'clinic': clinic_snapshot, 'created_at': now})
         tx.create(receipt_ref, {'fingerprint': fingerprint, 'consultationId': ref.id, 'outcome': outcome, 'created_at': now})
         tx.create(db.collection('auditLogs').document(), {'action': 'FINALIZE_CONSULTATION', 'userId': user['uid'], 'role': user['role'],
                   'resource': f'consultations/{ref.id}', 'timestamp': now, 'commandId': command_id})

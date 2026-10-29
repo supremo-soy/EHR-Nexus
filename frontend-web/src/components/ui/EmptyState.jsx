@@ -65,7 +65,7 @@ export default function EmptyState({
       {/* Animated Illustration Circle */}
       <div className={`relative mb-8`}>
         <div className={`w-28 h-28 rounded-full ${config.bg} ring-8 ${config.ring} flex items-center justify-center shadow-lg`}>
-          <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${config.gradient} flex items-center justify-center shadow-md transform rotate-3 transition-transform hover:rotate-0 hover:scale-110 duration-300`}>
+          <div className={`w-16 h-16 rounded-2xl bg-linear-to-br ${config.gradient} flex items-center justify-center shadow-md transform rotate-3 transition-transform hover:rotate-0 hover:scale-110 duration-300`}>
             <Icon size={28} className="text-white" />
           </div>
         </div>

@@ -1,5 +1,6 @@
+from services.public_errors import expected_error
 from services.operations import bounded_rows
-from services.clinical_contract import atomic
+from services.clinical_contract import atomic, ClinicalError, clinical_errors
 import logging
 from flask import Blueprint, jsonify, request
 import datetime
@@ -35,9 +36,9 @@ def get_doctors():
             "data": doctors
         }), 200
     except Exception as e:
-        import traceback
+
         logging.getLogger('operations').error('operation_failed')
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @doctors_bp.route('/availability/<doctor_id>', methods=['GET'])
 @requires_auth
@@ -47,6 +48,26 @@ def get_doctor_availability(doctor_id):
         date_str = request.args.get('date') # Format: YYYY-MM-DD
         if not date_str:
             return jsonify({"status": "error", "message": "Missing date query parameter"}), 400
+        from services.clinical_contract import date_value
+        from services.scheduling import OCCUPIED, minutes, working_window
+        from utils.auth import patient_ids_for
+        date_value(date_str)
+        original = None
+        exclude = request.args.get('excludeAppointmentId')
+        if exclude:
+            if '/' in exclude or len(exclude) > 240:
+                raise ClinicalError('Invalid appointment reference')
+            original = db.collection('appointments').document(exclude).get()
+            if not original.exists:
+                raise ClinicalError('Appointment not found', 404)
+            original = original.to_dict()
+            actor = request.user
+            if actor['role'] == 'Patient' and original.get('patientId') not in patient_ids_for(actor):
+                raise ClinicalError('Access denied to this appointment', 403)
+            if actor['role'] == 'Doctor' and original.get('doctorId') not in (None, '', 'unknown', 'None', actor['uid']):
+                raise ClinicalError('Access denied to this appointment', 403)
+            if str(original.get('status', '')).strip().lower() not in OCCUPIED | {'pending approval'} or str(original.get('status', '')).strip().lower() == 'completed':
+                raise ClinicalError('Closed appointments cannot be rescheduled', 409)
 
         # Fetch doctor profile
         doc_ref = db.collection('users').document(doctor_id)
@@ -63,11 +84,19 @@ def get_doctor_availability(doctor_id):
         # Availability settings (with sensible defaults)
         avail = doc_data.get('availability', {})
         working_days = avail.get('workingDays', ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])
-        start_time_str = avail.get('startTime', "09:00")
-        end_time_str = avail.get('endTime', "17:00")
+        clinic = request.args.get('clinicName') or ((original or {}).get('feeQuote') or {}).get('clinicName') or (original or {}).get('clinicName')
+        start_minute, end_minute, _ = working_window(doc_data, clinic)
+        start_time_str = f'{start_minute // 60:02}:{start_minute % 60:02}'
+        end_time_str = f'{end_minute // 60:02}:{end_minute % 60:02}'
         slot_duration = int(avail.get('slotDuration', 30))
         if not 5 <= slot_duration <= 240:
             return jsonify(status='error', message='Doctor availability configuration requires review'), 409
+        try:
+            requested_duration = int(request.args.get('durationMinutes', slot_duration))
+            if not 5 <= requested_duration <= 240:
+                raise ValueError()
+        except (TypeError, ValueError):
+            raise ClinicalError('durationMinutes must be between 5 and 240')
         blocked_dates = avail.get('blockedDates', [])
 
         # Check if date is blocked or is not a working day
@@ -84,7 +113,7 @@ def get_doctor_availability(doctor_id):
         curr_time = datetime.datetime.strptime(start_time_str, "%H:%M")
         end_time = datetime.datetime.strptime(end_time_str, "%H:%M")
 
-        while curr_time + datetime.timedelta(minutes=slot_duration) <= end_time:
+        while curr_time + datetime.timedelta(minutes=requested_duration) <= end_time:
             slot_str = curr_time.strftime("%I:%M %p")
             # Stripe extra leading 0 in hour if needed to match frontend
             if slot_str.startswith('0'):
@@ -92,29 +121,44 @@ def get_doctor_availability(doctor_id):
             slots.append(slot_str)
             curr_time += datetime.timedelta(minutes=slot_duration)
 
+        # Preserve a valid legacy start (for example 09:45 on a 30-minute grid)
+        # when reviewing the same booking. It still passes the overlap check.
+        if original and original.get('date') == date_str:
+            try:
+                original_start = minutes(original.get('time'))
+                if minutes(start_time_str) <= original_start and original_start + requested_duration <= minutes(end_time_str):
+                    candidate = datetime.datetime(2000, 1, 1, original_start // 60, original_start % 60).strftime('%I:%M %p').lstrip('0')
+                    if candidate not in slots:
+                        slots.append(candidate)
+                        slots.sort(key=minutes)
+            except ClinicalError:
+                pass
+
         # Query existing appointments for the doctor on this date
         appts_ref = db.collection('appointments')
-        appts = bounded_rows(appts_ref.where('doctorId', '==', doctor_id).where('date', '==', date_str).where('status', 'in', ['pending', 'confirmed', 'approved', 'completed']))
+        appts = bounded_rows(appts_ref.where('doctorId', '==', doctor_id).where('date', '==', date_str))
         
-        from services.scheduling import minutes
-        from services.clinical_contract import ClinicalError
         intervals = []
         for appt in appts:
             row = appt.to_dict()
+            if appt.id == exclude or str(row.get('status', '')).strip().lower() not in OCCUPIED | {'pending approval'}:
+                continue
             try:
                 start = minutes(row.get('time'))
                 intervals.append((start, start + row.get('durationMinutes', 30)))
             except (ClinicalError, TypeError):
                 return jsonify(status='error', message='Historical bookings require scheduling review'), 409
-        available_slots = [slot for slot in slots if not any(minutes(slot) < end and start < minutes(slot) + slot_duration for start, end in intervals)]
+        available_slots = [slot for slot in slots if not any(minutes(slot) < end and start < minutes(slot) + requested_duration for start, end in intervals)]
 
         return jsonify({
             "status": "success",
             "slots": available_slots
         }), 200
 
+    except ClinicalError as e:
+        return expected_error(e)
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @doctors_bp.route('/secretaries', methods=['GET'])
 @requires_auth
@@ -126,7 +170,7 @@ def get_secretaries():
         doctor_doc = db.collection('users').document(creator_id).get()
         
         doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
-        affiliations = doctor_data.get('affiliations', [])
+        affiliations = doctor_data.get('affiliations') or []
         clinic_names = [aff.get('name') for aff in affiliations if aff.get('name')]
         
         if not clinic_names and doctor_data.get('clinic'):
@@ -144,9 +188,9 @@ def get_secretaries():
         secretaries = []
         for doc in docs:
             user_data = doc.to_dict()
-            if user_data.get('clinic') in clinic_names:
-                user_data['id'] = doc.id
-                secretaries.append(user_data)
+            if request.user['role']=='Administrator' or user_data.get('clinic') in clinic_names:
+                secretaries.append({**{key: user_data.get(key) for key in ('name','f_name','m_name','l_name','email','clinic','isActive')},
+                                    'id': doc.id, 'invitationPending': bool(user_data.get('pendingInvitationId'))})
                 
         return jsonify({
             "status": "success",
@@ -154,84 +198,60 @@ def get_secretaries():
         }), 200
         
     except Exception as e:
-        import traceback
+
         logging.getLogger('operations').error('operation_failed')
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @doctors_bp.route('/create-secretary', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor', 'Administrator'])
+@clinical_errors
 def create_secretary():
-    data = request.json
-    try:
-        email = data.get('email')
-        password = data.get('password')
-        f_name = data.get('f_name')
-        l_name = data.get('l_name')
-        m_name = data.get('m_name', '')
-        
-        # Build backward-compatible name
-        name_parts = [f_name]
-        if m_name:
-            name_parts.append(m_name)
-        name_parts.append(l_name)
-        name = " ".join([p for p in name_parts if p])
-        
-        creator_id = request.user.get('uid', request.user.get('user_id'))
-        doctor_doc = db.collection('users').document(creator_id).get()
-        
-        doctor_data = doctor_doc.to_dict() if doctor_doc.exists else {}
-        
-        # Use provided clinic from frontend, fallback to doctor's first affiliation
-        clinic = data.get('clinic')
-        if not clinic:
-            affiliations = doctor_data.get('affiliations', [])
-            if affiliations and len(affiliations) > 0:
-                clinic = affiliations[0].get('name', 'General Clinic')
-            elif doctor_data.get('clinic'):
-                clinic = doctor_data.get('clinic')
-            else:
-                clinic = 'General Clinic'
+    from services.secretary_invitations import create_invitation
+    return jsonify(status='success', data=create_invitation(db, request.user, request.get_json(silent=True))), 201
 
-        if not all([email, password, f_name, l_name]):
-            return jsonify({"status": "error", "message": "Missing required fields (email, password, f_name, l_name)"}), 400
-            
-        user_record = firebase_auth.create_user(
-            email=email,
-            password=password,
-            display_name=name
-        )
-        
-        firebase_auth.set_custom_user_claims(user_record.uid, {'role': 'Secretary'})
-        
-        user_data = {
-            'uid': user_record.uid,
-            'email': email,
-            'name': name,
-            'f_name': f_name,
-            'l_name': l_name,
-            'm_name': m_name,
-            'role': 'Secretary',
-            'clinic': clinic,
-            'createdAt': firestore.SERVER_TIMESTAMP,
-            'isActive': True
-        }
-        try:
-            atomic(db, lambda tx: tx.create(db.collection('users').document(user_record.uid), user_data))
-        except Exception:
-            firebase_auth.delete_user(user_record.uid)
-            raise
-        
-        user_data['id'] = user_record.uid
-        user_data['createdAt'] = None
-        
-        return jsonify({
-            "status": "success",
-            "message": f"Secretary {email} created successfully",
-            "data": user_data
-        }), 201
-        
-    except Exception as e:
-        import traceback
-        logging.getLogger('operations').error('operation_failed')
-        return jsonify({"status": "error", "message": str(e)}), 500
+@doctors_bp.get('/secretary-invitations')
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+@clinical_errors
+def secretary_invitations():
+    from services.secretary_invitations import list_invitations
+    from services.invitation_mail import configuration
+    try: configuration(); configured = True
+    except ClinicalError: configured = False
+    from services.secretary_invitations import actor_profile,clinics
+    return jsonify(status='success', data=list_invitations(db, request.user), emailConfigured=configured,clinics=clinics(actor_profile(db,request.user)))
+
+@doctors_bp.get('/secretary-invitations/<invitation_id>')
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+@clinical_errors
+def secretary_invitation_detail(invitation_id):
+    from services.secretary_invitations import reference,owned,view
+    snap=db.collection('secretary_invitations').document(reference(invitation_id)).get()
+    if not snap.exists:raise ClinicalError('Invitation not found',404)
+    row=snap.to_dict();owned(db,request.user,row)
+    return jsonify(status='success',data=view(row,snap.id))
+
+@doctors_bp.post('/secretary-invitations/<invitation_id>/actions')
+@requires_auth
+@requires_role(['Doctor', 'Administrator'])
+@clinical_errors
+def manage_secretary_invitation(invitation_id):
+    from services.secretary_invitations import manage
+    return jsonify(status='success', data=manage(db, request.user, invitation_id, request.get_json(silent=True)))
+
+@doctors_bp.post('/secretary-invitations/activate')
+@clinical_errors
+def activate_secretary_invitation():
+    # Restricted bootstrap: ordinary API auth must reject pending profiles.
+    # A verified Firebase password sign-in plus the emailed proof permits ONLY
+    # invitation activation, never access to other inactive-account resources.
+    from firebase_config import verify_token
+    from services.secretary_invitations import activate
+    header = request.headers.get('Authorization', '')
+    token = header[7:].strip() if header.startswith('Bearer ') else ''
+    decoded = verify_token(token) if token else None
+    if not isinstance(decoded, dict): return jsonify(status='error', message='Sign in with your new password.'), 401
+    request.user = {'uid': decoded.get('uid') or decoded.get('user_id'), 'role': 'Secretary'}
+    return jsonify(status='success', data=activate(db, decoded, request.get_json(silent=True)))

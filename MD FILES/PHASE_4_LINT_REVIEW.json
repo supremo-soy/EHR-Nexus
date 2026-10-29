@@ -1,0 +1,279 @@
+{
+  "reviewedAt": "2026-10-16",
+  "originalWarnings": 41,
+  "fixedWarnings": [
+    "ConsultationCard duplicated incoming orders state; local overlays now expire when parent data changes",
+    "StaffManagement default clinic is derived, not copied through an effect",
+    "FrontDeskPatientProfile retry resets happen in the retry event, not a post-render effect"
+  ],
+  "remainingWarnings": [
+    {
+      "source": "frontend-web/src/components/appointments/AppointmentCheckoutModal.jsx",
+      "line": 32,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/appointments/NewAppointmentModal.jsx",
+      "line": 22,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain availability/directory pending state on changed scheduling inputs; previous slots must not remain selectable during a new check.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/appointments/NewAppointmentModal.jsx",
+      "line": 33,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain availability/directory pending state on changed scheduling inputs; previous slots must not remain selectable during a new check.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/appointments/PaymentOperationModal.jsx",
+      "line": 22,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain availability/directory pending state on changed scheduling inputs; previous slots must not remain selectable during a new check.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
+      "line": 47,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain reset when doctor/clinic/date changes: invalidate prior fee acceptance or time slots before requesting the new authoritative quote/availability.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
+      "line": 60,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain reset when doctor/clinic/date changes: invalidate prior fee acceptance or time slots before requesting the new authoritative quote/availability.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/appointments/ScheduleAppointmentModal.jsx",
+      "line": 27,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain availability/directory pending state on changed scheduling inputs; previous slots must not remain selectable during a new check.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/consultations/HistoryEntry.jsx",
+      "line": 16,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
+      "line": 21,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
+      "line": 29,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/patients/MedicalRecordDrawer.jsx",
+      "line": 35,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
+      "line": 72,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 32,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain owner-scoped settings loading/preview restoration; cleanup restores last confirmed reading preferences and excludes late account replies.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 42,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain owner-scoped settings loading/preview restoration; cleanup restores last confirmed reading preferences and excludes late account replies.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
+      "line": 46,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain owner-scoped settings loading/preview restoration; cleanup restores last confirmed reading preferences and excludes late account replies.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/components/workspace/ClinicalSummary.jsx",
+      "line": 27,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/hooks/useNotifications.js",
+      "line": 30,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain immediate account-scoped reset so notifications from the previous actor are never shown while the new subscription is being established.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/Appointments.jsx",
+      "line": 62,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/Consultation.jsx",
+      "line": 30,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/DoctorDashboard.jsx",
+      "line": 33,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/Laboratory.jsx",
+      "line": 44,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/Orders.jsx",
+      "line": 59,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
+      "line": 13,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain immediate actor/filter reset and pending state; generation/owner checks prevent previous-account replies or stale audit exports.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/admin/AuditLogs.jsx",
+      "line": 14,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain immediate actor/filter reset and pending state; generation/owner checks prevent previous-account replies or stale audit exports.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/admin/UserManagement.jsx",
+      "line": 20,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain immediate actor/filter reset and pending state; generation/owner checks prevent previous-account replies or stale audit exports.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/doctor/FeedbackReview.jsx",
+      "line": 34,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/doctor/StaffManagement.jsx",
+      "line": 29,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientAppointments.jsx",
+      "line": 68,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientAppointments.jsx",
+      "line": 153,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
+      "line": 54,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
+      "line": 55,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
+      "line": 60,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 37,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
+      "line": 51,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
+      "line": 35,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
+      "line": 31,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 36,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    },
+    {
+      "source": "frontend-web/src/pages/workspace/WorkspaceConsultation.jsx",
+      "line": 52,
+      "rule": "react-hooks/set-state-in-effect",
+      "decision": "Retain synchronous loading/reset before the scoped asynchronous read; completion is guarded by cleanup, identity or request generation. This prevents stale/empty success while new remote data is unconfirmed.",
+      "status": "reviewed-advisory; rule remains enabled"
+    }
+  ],
+  "warningBudget": 38,
+  "suppressionPolicy": "No inline or blanket suppressions added; new warnings exceed the build/CI lint budget."
+}

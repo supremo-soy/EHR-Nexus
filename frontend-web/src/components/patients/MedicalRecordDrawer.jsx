@@ -1,141 +1,62 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Activity, FileText, ShieldAlert, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, LoaderCircle, Search, UserRound, X } from 'lucide-react';
 import Modal from '../ui/Modal';
-
-import { Activity, FileText, Pill, AlertCircle, Calendar } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
-import { formatClinicalAge, formatDateOfBirth } from '../../utils/clinicalFormatters';
+import { formatClinicalAge } from '../../utils/clinicalFormatters';
+import { patientName, patientDate } from '../../utils/patientDirectory';
+import { medicalRecordNumber } from '../../utils/recordPresentation';
+import { recordVitals, recordList, recordAllergies, medicalEncounters } from '../../utils/medicalRecordPresentation';
 
+const muted = 'text-slate-500 dark:text-slate-400';
+const box = 'overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800';
+const button = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700';
+
+function ClinicalNote({ note }) {
+  return <details className="group/note min-w-0 rounded-xl border border-slate-200 dark:border-slate-600">
+    <summary aria-label={'Read ' + note.title.toLowerCase()} className="cursor-pointer list-none p-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 [&::-webkit-details-marker]:hidden"><span className="flex items-center justify-between gap-3"><span className="text-xs font-semibold">{note.title}</span><ChevronDown size={14} aria-hidden="true" className="shrink-0 text-slate-400 group-open/note:rotate-180" /></span><span className={'mt-2 line-clamp-2 whitespace-pre-wrap break-words text-sm leading-relaxed group-open/note:hidden ' + muted}>{note.text}</span><span className={'mt-2 block text-[11px] ' + muted}><span className="group-open/note:hidden">Read full note</span><span className="hidden group-open/note:inline">Collapse note</span></span></summary>
+    <div role="region" aria-label={'Full ' + note.title.toLowerCase()} tabIndex={0} className="max-h-72 overflow-y-auto overscroll-contain border-t border-slate-100 p-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700"><p className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]">{note.text}</p></div>
+  </details>;
+}
+function RecordContents({ patient, onClose }) {
+  const [encounters, setEncounters] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState(null);
+  const [search, setSearch] = useState(''), [page, setPage] = useState(0), [expanded, setExpanded] = useState(null);
+  const active = useRef(false), pending = useRef(false);
+  const load = useCallback(async () => {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      const rows = await FrontendAPI.getConsultations(patient.id);
+      if (!Array.isArray(rows)) throw new Error('Encounter records could not be confirmed. Please retry.');
+      if (active.current) { const records = medicalEncounters(rows); setEncounters(records); setExpanded(current => records.some(row => row.key === current) ? current : records[0]?.key ?? null); }
+    } catch (cause) { if (active.current) setError(cause); }
+    finally { pending.current = false; if (active.current) setLoading(false); }
+  }, [patient.id]);
+  useEffect(() => { active.current = true; load(); return () => { active.current = false; }; }, [load]);
+  const reload = () => { if (!pending.current) { setLoading(true); setError(null); load(); } };
+  const name = patientName(patient), age = formatClinicalAge(patient);
+  const gender = { male: 'Male', female: 'Female', other: 'Other' }[String(patient.gender || '').toLowerCase()] || 'Gender not recorded';
+  const initials = name === 'Patient name unavailable' ? '?' : name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  const problems = recordList(patient.activeProblems), allergies = recordAllergies(patient), vitals = recordVitals(patient);
+  const needle = search.trim().toLowerCase();
+  const matches = encounters.filter(row => [row.type, row.doctor, row.day, patientDate(row.day), row.status, row.diagnosis, ...row.notes.map(note => note.text), ...row.updates.map(note => note.text)].join(' ').toLowerCase().includes(needle));
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(matches.length / 5) - 1)), shown = matches.slice(currentPage * 5, currentPage * 5 + 5);
+  return <Modal isOpen onClose={onClose} position="right" title="Patient record">
+    <div className="space-y-5 p-4 sm:p-6">
+      <header className={box + ' p-4'}><div className="flex items-start gap-3"><span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-lg font-semibold text-blue-600 dark:bg-blue-900/20 dark:text-blue-300">{initials}</span><div className="min-w-0"><h3 className="break-words text-xl font-semibold">{name}</h3><p className={'mt-1 text-xs leading-relaxed ' + muted}>{['Age unverified', 'Unknown age'].includes(age) ? 'Age not confirmed' : age} · {gender}</p>{patient.dob && <p className={'mt-1 text-xs ' + muted}>DOB: {patientDate(patient.dob)}</p>}{medicalRecordNumber(patient) && <p className={'mt-1 text-xs ' + muted}>MRN: {medicalRecordNumber(patient)}</p>}</div></div></header>
+      <section aria-labelledby="record-vitals"><h3 id="record-vitals" className="mb-3 flex items-center gap-2 text-sm font-semibold"><Activity size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Recorded vital signs</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{vitals.map(vital => <div key={vital.label} className={box + ' p-3'}><p className={'text-[11px] ' + muted}>{vital.label}</p><p className="mt-2 break-words text-base font-semibold">{vital.value}{vital.unit && <span className={'ml-1 text-xs font-normal ' + muted}>{vital.unit}</span>}</p>{vital.note && <p className={'mt-1 text-[10px] ' + muted}>{vital.note}</p>}</div>)}</div></section>
+      <div className="grid gap-3 sm:grid-cols-2"><section className={box + ' p-4'} aria-labelledby="record-problems"><h3 id="record-problems" className="mb-3 flex items-center gap-2 text-sm font-semibold"><FileText size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Active problems</h3>{problems.length ? <ul className="max-h-40 space-y-2 overflow-y-auto text-sm">{problems.map((text, index) => <li key={index} className="break-words border-b border-slate-100 pb-2 last:border-0 last:pb-0 dark:border-slate-700">{text}</li>)}</ul> : <p className={'text-xs ' + muted}>No active problems recorded.</p>}</section><section className={box + ' p-4'} aria-labelledby="record-allergies"><h3 id="record-allergies" className="mb-3 flex items-center gap-2 text-sm font-semibold"><ShieldAlert size={17} className="text-rose-500 dark:text-rose-300" aria-hidden="true" />Allergies</h3>{allergies.listed.length ? <ul className="max-h-40 space-y-2 overflow-y-auto">{allergies.listed.map((text, index) => <li key={index} className="break-words rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 dark:border-rose-800 dark:text-rose-300">{text}</li>)}</ul> : <p className={'text-xs ' + muted}>{allergies.message}</p>}</section></div>
+      <section aria-labelledby="record-encounters" className={box}>
+        <header className="border-b border-slate-100 p-4 dark:border-slate-700"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 id="record-encounters" className="flex items-center gap-2 text-sm font-semibold"><CalendarDays size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Encounter history</h3><p className={'mt-1 text-xs ' + muted}>Newest recorded dates first. Select a visit to read its notes.</p></div><button type="button" aria-label="Reload encounter history" disabled={loading} onClick={reload} className={button}><RefreshCw size={14} className={loading ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Reload</button></div>{encounters.length > 0 && <label className="relative mt-4 block"><span className="sr-only">Search encounter history</span><Search size={15} aria-hidden="true" className="absolute left-3 top-3 text-slate-400" /><input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} placeholder="Search doctor, date, diagnosis, or notes..." className="min-h-10 w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-10 text-xs dark:border-slate-600 dark:bg-slate-900" />{search && <button type="button" aria-label="Clear encounter search" className="absolute right-2 top-2 rounded-sm p-1 text-slate-400" onClick={() => { setSearch(''); setPage(0); }}><X size={15} aria-hidden="true" /></button>}</label>}</header>
+        {error && <div role="alert" className="m-4 rounded-lg border border-slate-200 p-3 dark:border-slate-600"><p className="text-sm font-semibold">Encounter history unavailable</p><p className={'mt-1 text-xs ' + muted}>{encounters.length ? 'Previously loaded encounters remain below. Reload to check for updates.' : 'The visit history could not be loaded.'}</p><button type="button" disabled={loading} onClick={reload} className="mt-2 text-xs font-semibold underline">Retry encounter history</button></div>}
+        {loading && <p role="status" className={'flex items-center gap-2 p-4 text-xs ' + muted}><LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" />Loading encounters...</p>}
+        {!loading && !error && !encounters.length ? <p className={'p-6 text-center text-sm ' + muted}>No encounters recorded for this patient.</p> : encounters.length > 0 && !matches.length ? <div className="p-6 text-center"><p className="text-sm font-semibold">No matching encounters</p><button type="button" className="mt-2 text-xs font-semibold underline" onClick={() => { setSearch(''); setPage(0); }}>Clear encounter search</button></div> : <div className="divide-y divide-slate-100 dark:divide-slate-700">{shown.map(row => <details key={row.key} open={expanded === row.key} className="group/visit"><summary aria-label={'Encounter ' + patientDate(row.day, 'date not recorded') + ': ' + row.type} onClick={event => { event.preventDefault(); setExpanded(expanded === row.key ? null : row.key); }} className="flex cursor-pointer list-none items-start gap-3 p-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 [&::-webkit-details-marker]:hidden"><span className="rounded-lg bg-blue-50 p-2 text-blue-600 dark:bg-blue-900/20 dark:text-blue-300"><CalendarDays size={17} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">{patientDate(row.day, 'Date not recorded')}</span><span className={'rounded-full border px-2 py-0.5 text-[10px] ' + (row.draft ? 'border-amber-200 text-amber-700 dark:border-amber-700 dark:text-amber-300' : 'border-slate-200 text-slate-600 dark:border-slate-600 dark:text-slate-300')}>{row.status}</span></span><span className="mt-1 block break-words text-sm">{row.type}</span><span className={'mt-1 flex items-center gap-1 text-xs ' + muted}><UserRound size={12} aria-hidden="true" />{row.doctor}</span><span className={'mt-2 block text-[11px] ' + muted}>{expanded === row.key ? 'Hide encounter details' : 'Read encounter details'}</span></span><ChevronDown size={17} aria-hidden="true" className="mt-1 shrink-0 text-slate-400 group-open/visit:rotate-180" /></summary><div className="space-y-3 border-t border-slate-100 p-4 dark:border-slate-700">{row.draft && <p className="text-xs text-amber-700 dark:text-amber-300">This encounter is still in progress. Its notes have not been finalized.</p>}{row.diagnosis && <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-600"><p className={'mb-1 text-[11px] ' + muted}>Recorded diagnosis</p><p className="whitespace-pre-wrap break-words text-sm">{row.diagnosis}</p></div>}{row.notes.length ? <div className="grid items-start gap-3 sm:grid-cols-2">{row.notes.map(note => <ClinicalNote key={note.key} note={note} />)}</div> : <p className={'text-xs ' + muted}>No clinical notes recorded for this encounter.</p>}{row.updates.length > 0 && <div className="space-y-3"><h4 className="text-xs font-semibold">Recorded addenda</h4>{row.updates.map((note, index) => <div key={index} className="rounded-lg border border-slate-200 p-3 dark:border-slate-600"><p className={'mb-2 text-[11px] ' + muted}>{patientDate(note.day, 'Date not recorded')}</p><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{note.text}</p></div>)}</div>}</div></details>)}</div>}
+        {matches.length > 0 && <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 p-3 dark:border-slate-700"><p role="status" className={'text-[11px] ' + muted}>Showing {currentPage * 5 + 1}–{Math.min(currentPage * 5 + 5, matches.length)} of {matches.length} loaded encounters</p><div className="flex gap-1"><button type="button" aria-label="Previous encounter page" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setExpanded(null); }} className={button}><ChevronLeft size={14} aria-hidden="true" /></button><button type="button" aria-label="Next encounter page" disabled={(currentPage + 1) * 5 >= matches.length} onClick={() => { setPage(currentPage + 1); setExpanded(null); }} className={button}><ChevronRight size={14} aria-hidden="true" /></button></div></footer>}
+      </section>
+    </div>
+  </Modal>;
+}
 export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
-
-  const [consultations, setConsultations] = useState([]);
-
-  useEffect(() => {
-    if (isOpen && patient?.id) {
-      FrontendAPI.getConsultations(patient.id).then(res => setConsultations(res)).catch(err => console.error(err));
-    }
-  }, [isOpen, patient]);
-
-  if (!patient) return null;
-
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} position="right" title="Medical Record Overview">
-      <div className="flex flex-col h-full bg-slate-50/30">
-
-        {/* Header Profile */}
-        <div className="p-6 bg-white border-b border-slate-100 flex items-start justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl shrink-0">
-              {patient.name.split(' ').map(n => n[0]).join('')}
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-slate-800">{patient.name}</h2>
-              <p className="text-slate-500 font-medium mt-1">
-                {patient.gender ? `${patient.gender} • ` : ''}{formatClinicalAge(patient)}
-                {patient.dob && ` • DOB: ${formatDateOfBirth(patient.dob)}`}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Content Body */}
-        <div className="p-6 space-y-6 flex-1 overflow-y-auto">
-
-          {/* Quick Vitals */}
-          <section>
-            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-3">
-              <Activity className="text-primary" size={16} /> Latest Vitals
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 bg-white border border-slate-200 rounded-xl">
-                <p className="text-xs text-slate-500 font-bold mb-1">BP</p>
-                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.bp || 'N/A'} <span className="text-xs font-normal text-slate-400">mmHg</span></p>
-              </div>
-              <div className="p-3 bg-white border border-slate-200 rounded-xl">
-                <p className="text-xs text-slate-500 font-bold mb-1">Heart Rate</p>
-                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.hr || 'N/A'} <span className="text-xs font-normal text-slate-400">bpm</span></p>
-              </div>
-              <div className="p-3 bg-white border border-slate-200 rounded-xl">
-                <p className="text-xs text-slate-500 font-bold mb-1">Temp</p>
-                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.temp || 'N/A'} <span className="text-xs font-normal text-slate-400">°F</span></p>
-              </div>
-              <div className="p-3 bg-white border border-slate-200 rounded-xl">
-                <p className="text-xs text-slate-500 font-bold mb-1">Weight</p>
-                <p className="font-bold text-slate-800 text-lg">{patient.vitals?.weight || 'N/A'} <span className="text-xs font-normal text-slate-400">lbs</span></p>
-              </div>
-            </div>
-          </section>
-
-          {/* Active Problems & Allergies */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <section>
-              <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-3">
-                <AlertCircle className="text-danger" size={16} /> Active Problems
-              </h3>
-              <ul className="space-y-2">
-                {patient.activeProblems && patient.activeProblems.length > 0 ? (
-                  patient.activeProblems.map((problem, i) => (
-                    <li key={i} className="p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700">{problem}</li>
-                  ))
-                ) : (
-                  <li className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 text-center">No active problems recorded.</li>
-                )}
-              </ul>
-            </section>
-
-            <section>
-              <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-3">
-                <Pill className="text-warning-dark" size={16} /> Allergies
-              </h3>
-              <ul className="space-y-2">
-                {patient.allergies && patient.allergies.length > 0 ? (
-                  patient.allergies.map((allergy, i) => (
-                    <li key={i} className="p-3 bg-danger/5 border border-danger/20 rounded-xl text-sm font-bold text-danger flex justify-between">
-                      {allergy}
-                    </li>
-                  ))
-                ) : (
-                  <li className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 text-center">No known allergies.</li>
-                )}
-              </ul>
-            </section>
-          </div>
-
-          {/* Timeline */}
-          <section>
-            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-4">
-              <Calendar className="text-primary" size={16} /> Recent Encounters
-            </h3>
-
-            <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-200 before:to-transparent">
-
-              {consultations.length > 0 ? consultations.map((cons, idx) => (
-                <div key={cons.id} className={`relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group ${idx === 0 ? 'is-active' : ''}`}>
-                  <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white ${idx === 0 ? 'bg-primary text-white' : 'bg-slate-200 text-slate-500'} shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10`}>
-                    <FileText size={16} />
-                  </div>
-                  <div className={`w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm ${idx !== 0 ? 'opacity-70' : ''}`}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-slate-800">Encounter Note</span>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${idx === 0 ? 'text-primary bg-primary/10' : 'text-slate-500 bg-slate-100'}`}>
-                        {new Date(cons.date || cons.created_at).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-600 mt-2 line-clamp-2">
-                      {cons.soap?.subjective || cons.soap?.objective || cons.soap?.assessment || cons.soap?.plan || 'No details recorded.'}
-                    </p>
-                  </div>
-                </div>
-              )) : (
-                <div className="text-center py-6">
-                  <p className="text-sm text-slate-500">No previous encounters recorded.</p>
-                </div>
-              )}
-
-            </div>
-          </section>
-
-        </div>
-      </div>
-    </Modal>
-  );
+  const { currentUser } = useAuth();
+  return isOpen && patient?.id ? <RecordContents key={currentUser?.uid + ':' + patient.id} patient={patient} onClose={onClose} /> : null;
 }

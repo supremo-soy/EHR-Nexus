@@ -1,0 +1,17 @@
+# Private scanner service only. Never publish this port to the internet.
+# Set its service timezone to UTC so VERSION signature timestamps are UTC.
+TCPSocket 3310
+TCPAddr 127.0.0.1
+MaxThreads 2
+MaxQueue 8
+StreamMaxLength 16M
+MaxFileSize 16M
+MaxScanSize 32M
+MaxRecursion 8
+MaxFiles 1000
+MaxScanTime 60000
+AlertExceedsMax yes
+ScanPDF yes
+ScanArchive yes
+# Configure DatabaseDirectory, User, PidFile and logs for your installed service.
+# Keep official signed databases up to date with freshclam.

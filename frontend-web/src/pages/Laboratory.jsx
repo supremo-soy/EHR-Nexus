@@ -1,752 +1,124 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, FileText, FileImage, Search, Filter, CheckCircle2, Loader2, FlaskConical, ChevronUp, ChevronDown, User, Sparkles, ScanText, FileCheck, RefreshCw } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { FlaskConical, ScanText, Upload, Search, LoaderCircle, ChevronDown } from 'lucide-react';
 import { FrontendAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/ToastProvider';
 import LabDetailsModal from '../components/labs/LabDetailsModal';
-import Modal from '../components/ui/Modal';
-import Skeleton from '../components/ui/Skeleton';
-import EmptyState from '../components/ui/EmptyState';
-import { parseDocumentFile } from '../utils/documentOcr';
-import BiomarkerSparkline from '../components/labs/BiomarkerSparkline';
-import { compatibleLabTrend } from '../utils/labTrends';
+import SmartLabParserModal from '../components/labs/SmartLabParserModal';
+import LaboratoryQueue from '../components/labs/LaboratoryQueue';
+import { labQueueKey } from '../utils/labQueuePresentation';
+import { patientName } from '../utils/patientDirectory';
+import DocumentNotification from '../components/labs/DocumentNotification';
+import UploadSecurityQueue from '../components/labs/UploadSecurityQueue';
 
-const categories = [
-  "Complete Blood Count", "Urinalysis", "Fecalysis", "Blood Chemistry",
-  "Lipid Profile", "Liver Function Test", "Kidney Function Test",
-  "Electrolytes", "X-Ray", "Ultrasound", "ECG", "CT Scan", "MRI"
-];
+const muted = 'text-slate-500 dark:text-slate-400';
+const input = 'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900';
+const quiet = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700';
+const categories = ['Complete Blood Count', 'Urinalysis', 'Fecalysis', 'Blood Chemistry', 'Lipid Profile', 'Liver Function Test', 'Kidney Function Test', 'Electrolytes', 'X-Ray', 'Ultrasound', 'ECG', 'CT Scan', 'MRI'];
 
-export default function Laboratory() {
+function LaboratoryContent() {
   const navigate = useNavigate();
   const { userRole } = useAuth();
   const { addToast } = useToast();
-  const [dragActive, setDragActive] = useState(false);
-  const [labs, setLabs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedLab, setSelectedLab] = useState(null);
-  const [patients, setPatients] = useState([]);
-
-  // Smart OCR Extraction States
-  const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
-  const [ocrText, setOcrText] = useState('');
-  const [ocrResult, setOcrResult] = useState(null);
-  const [isExtracting, setIsExtracting] = useState(false);
-  const [ocrPatientId, setOcrPatientId] = useState('');
-  const [ocrFileName, setOcrFileName] = useState('');
-  const [ocrScanning, setOcrScanning] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState({ progress: 0, status: '' });
-  const ocrFileInputRef = useRef(null);
-
-  const processOcrDocument = async (file) => {
-    if (!file) return;
-    setOcrFileName(file.name);
-    setOcrScanning(true);
-    setOcrProgress({ progress: 10, status: 'Initializing OCR scanner...' });
-    addToast(`Scanning "${file.name}"...`, 'info');
-
+  const [labs, setLabs] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(null);
+  const [patients, setPatients] = useState([]), [patientSearch, setPatientSearch] = useState(''), [patientPage, setPatientPage] = useState({ rows: [], next: null });
+  const [patientLoading, setPatientLoading] = useState(true), [patientError, setPatientError] = useState(''), [patientCursor, setPatientCursor] = useState(null), [patientRetry, setPatientRetry] = useState(0);
+  const [patientId, setPatientId] = useState(''), [selectedLab, setSelectedLab] = useState(null), [parserOpen, setParserOpen] = useState(false);
+  const [reviewIntent, setReviewIntent] = useState('document');
+  const [reviewSession,setReviewSession]=useState(0);
+  const [category, setCategory] = useState(''), [uploading, setUploading] = useState(false), [uploadMessage, setUploadMessage] = useState(''), [dragging, setDragging] = useState(false);
+  const active = useRef(false), generation = useRef(0), pending = useRef(false), uploadLock = useRef(false), picker = useRef(null);
+  const lastRead = useRef(0);
+  const load = useCallback(async () => {
+    if (pending.current) return;
+    pending.current = true; lastRead.current = Date.now(); const request = ++generation.current;
     try {
-      const extractedText = await parseDocumentFile(file, (p) => {
-        setOcrProgress(p);
-      });
-
-      if (!extractedText || !extractedText.trim()) {
-        addToast('No readable text could be recognized from the document.', 'warning');
-        setOcrScanning(false);
-        return;
-      }
-
-      setOcrText(extractedText);
-      addToast('Document scanned! Extracting clinical biomarkers...', 'success');
-
-      // Auto-run biomarker extraction
-      setIsExtracting(true);
-      const res = await FrontendAPI.extractLabDocument(extractedText);
-      if (res.status === 'success' && res.extracted) {
-        setOcrResult(res.extracted);
-        addToast(`Extracted ${res.extracted.detectedCount} biomarker parameters!`, 'success');
-      }
-    } catch (err) {
-      console.error(err);
-      addToast(err.message || 'Failed to scan document.', 'error');
-    } finally {
-      setOcrScanning(false);
-      setIsExtracting(false);
-    }
-  };
-
-  const handleOcrFileSelect = async (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      await processOcrDocument(file);
-    }
-  };
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
-  const [sortField, setSortField] = useState('date');
-  const [sortDirection, setSortDirection] = useState('desc');
-
-  useEffect(() => {
-    let isMounted = true;
-    FrontendAPI.getLaboratoryResults().then(res => {
-      if (isMounted) {
-        setLabs(res);
-        setLoading(false);
-      }
-    });
-    FrontendAPI.getPatients().then(res => {
-      if (isMounted) {
-        setPatients(res || []);
-      }
-    });
-    return () => { isMounted = false };
+      const rows = await FrontendAPI.getLaboratoryResults();
+      if (!Array.isArray(rows)) throw new Error('Report queue could not be confirmed.');
+      if (active.current && request === generation.current) { setLabs(rows); setError(null); }
+    } catch (cause) { if (active.current && request === generation.current) setError(cause); }
+    finally { pending.current = false; if (active.current && request === generation.current) setLoading(false); }
   }, []);
-
-  const fileInputRef = React.useRef(null);
-
-  const handleDrag = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const getCategoryFromFile = (file) => {
-    const name = file.name.toLowerCase();
-    if (name.includes('cbc') || name.includes('blood') || name.includes('count')) return 'Complete Blood Count';
-    if (name.includes('urinalysis') || name.includes('urine')) return 'Urinalysis';
-    if (name.includes('lipid') || name.includes('cholesterol')) return 'Lipid Profile';
-    if (name.includes('xray') || name.includes('x-ray')) return 'X-Ray';
-    if (name.includes('ultrasound') || name.includes('sono')) return 'Ultrasound';
-    if (name.includes('fecalysis') || name.includes('stool')) return 'Fecalysis';
-    return null;
-  };
-
-  const processFiles = async (files) => {
-    if (!files || files.length === 0) return;
-
-    const categorySelect = document.getElementById('lab-category-select');
-    const selectedCategory = categorySelect ? categorySelect.value : '';
-
-    if (!ocrPatientId) { addToast('Select the patient before uploading reports.', 'error'); return; }
-    addToast(`Uploading ${files.length} document(s)...`, 'info');
-
-    const uploadPromises = Array.from(files).map(async (file) => {
+  // StrictMode replays this effect while the shared initial read is pending.
+  // Keep that request valid; the account-keyed component and active flag guard real unmounts.
+  useEffect(() => { active.current = true; load(); return () => { active.current = false; }; }, [load]);
+  const reload = () => { if (!pending.current) { setLoading(true); setError(null); load(); } };
+  useEffect(() => {
+    if (selectedLab || parserOpen || !labs?.some(row => ['queued', 'reading'].includes(row.processingState))) return;
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 15000);
+    return () => clearInterval(timer);
+  }, [labs, selectedLab, parserOpen, load]);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible' && !selectedLab && !parserOpen && Date.now()-lastRead.current>5000) load(); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [selectedLab, parserOpen, load]);
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(async () => {
+      setPatientLoading(true); setPatientError('');
       try {
-        const fileCategory = selectedCategory || getCategoryFromFile(file) || 'General Lab Test';
-        const upload = await FrontendAPI.uploadFile(file);
-        const res = await FrontendAPI.uploadLabResult({ patientId: ocrPatientId,
-          test: fileCategory, type: file.type.includes('image') ? 'image' : 'pdf', fileUrl: upload.url, filename: upload.filename });
-        setLabs(prev => [res.lab, ...prev]);
-      } catch (err) {
-        addToast(err.message || `Failed to upload ${file.name}`, 'error');
-      }
-    });
-
-    await Promise.all(uploadPromises);
-
+        const response = await FrontendAPI.getPatients({ paginate: true, pageSize: 20, search: patientSearch.trim(), ...(patientCursor ? { startAfter: patientCursor } : {}) });
+        if (!Array.isArray(response?.patients) || typeof response.hasMore !== 'boolean' || response.hasMore && (!response.patients.length || typeof response.nextCursor !== 'string' || !response.nextCursor || response.nextCursor === patientCursor)) throw new Error('Patient choices could not be confirmed.');
+        if (current) {
+          setPatientPage(previous => ({ rows: patientCursor ? [...previous.rows, ...response.patients.filter(row => !previous.rows.some(item => item.id === row.id))] : response.patients, next: response.hasMore ? response.nextCursor : null }));
+          setPatients(previous => [...previous, ...response.patients.filter(row => !previous.some(item => item.id === row.id))]);
+        }
+      } catch (cause) { if (current) setPatientError(cause.message || 'Patient choices could not be loaded.'); }
+      finally { if (current) setPatientLoading(false); }
+    }, patientSearch.trim() ? 300 : 0);
+    return () => { current = false; clearTimeout(timer); };
+  }, [patientSearch, patientCursor, patientRetry]);
+  const upsert = row => {
+    if (!active.current || !row?.id) return;
+    generation.current++; setLoading(false);
+    setLabs(previous => [row, ...(previous || []).filter(item => labQueueKey(item) !== labQueueKey(row))]);
   };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      processFiles(e.dataTransfer.files);
+  const selectedPatient = patients.find(patient => patient.id === patientId);
+  const choices = selectedPatient && !patientPage.rows.some(row => row.id === patientId) ? [selectedPatient, ...patientPage.rows] : patientPage.rows;
+  const processFiles = async files => {
+    if (uploadLock.current || !files?.length) return;
+    if (!selectedPatient) { setUploadMessage('Choose a patient before uploading a report.'); return; }
+    const targetId = patientId, test = category || 'General Lab Test';
+    uploadLock.current = true; setUploading(true); setUploadMessage('Uploading reports...');
+    let saved = 0, failed = 0;
+    for (const file of Array.from(files)) {
+      if (!active.current) break;
+      try {
+        if (!/\.(pdf|png|jpe?g|jfif|webp|bmp)$/i.test(file.name) || file.size > 15 * 1024 * 1024) throw new Error('Choose a PDF or supported image up to 15 MB.');
+        const attachment = await FrontendAPI.uploadFile(file);
+        if (!active.current) break;
+        if (!attachment?.url || !attachment.filename) throw new Error('Document upload could not be confirmed.');
+        const response = userRole==='Doctor'
+          ? await FrontendAPI.uploadLabResult({ patientId: targetId, test, type: /\.pdf$/i.test(file.name) ? 'pdf' : 'image', fileUrl: attachment.url, filename: attachment.filename })
+          : await FrontendAPI.submitPatientDocument({patientId:targetId,fileUrl:attachment.url,filename:attachment.filename,documentCategory:'laboratory'});
+        if (!response?.lab?.id) throw new Error('Report save could not be confirmed. Refresh the queue before retrying.');
+        upsert(response.lab); saved++;
+      } catch (cause) { failed++; if (active.current) addToast(cause.message || 'Report could not be uploaded.', 'error'); }
     }
+    uploadLock.current = false;
+    if (active.current) { setUploading(false); setUploadMessage(`${saved} report${saved === 1 ? '' : 's'} saved for review${failed ? `; ${failed} could not be saved` : ''}.`); }
   };
-
-  const handleFileSelect = (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      processFiles(e.target.files);
-    }
-  };
-
-  const handleRunOcrExtract = async () => {
-    if (!ocrText.trim()) {
-      addToast('Please enter or paste document text to parse.', 'error');
-      return;
-    }
-    setIsExtracting(true);
-    try {
-      const res = await FrontendAPI.extractLabDocument(ocrText);
-      if (res.status === 'success' && res.extracted) {
-        setOcrResult(res.extracted);
-        addToast(`Successfully extracted ${res.extracted.detectedCount} biomarker parameters!`, 'success');
-      } else {
-        addToast('No clinical biomarkers could be identified.', 'warning');
-      }
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to run smart OCR extractor.', 'error');
-    } finally {
-      setIsExtracting(false);
-    }
-  };
-
-  const handleSaveOcrResults = async () => {
-    if (!ocrResult || !ocrResult.biomarkers || ocrResult.biomarkers.length === 0) {
-      addToast('No extracted biomarkers to save.', 'error');
-      return;
-    }
-    if (!ocrPatientId) { addToast('Select the patient before saving an extraction.', 'error'); return; }
-    const selectedPatient = patients.find(p => p.id === ocrPatientId);
-    const pName = selectedPatient ? (selectedPatient.name || `${selectedPatient.firstName} ${selectedPatient.lastName}`) : 'General Clinic Patient';
-
-    try {
-      const newLab = {
-        patient: pName,
-        patientId: ocrPatientId || (selectedPatient ? selectedPatient.id : null),
-        test: 'Automated OCR Lab Panel',
-        type: 'ocr_extracted',
-        biomarkers: ocrResult.biomarkers,
-        ocrProvenance: { engine: 'ehr-nexus-parser', sourceFilename: ocrFileName || null, extractedAt: new Date().toISOString(), input: 'document-or-manual-text' }
-      };
-      const res = await FrontendAPI.uploadLabResult(newLab);
-      setLabs(prev => [res.lab || newLab, ...prev]);
-      addToast('Extracted lab report saved to patient record successfully!', 'success');
-      setIsOcrModalOpen(false);
-      setOcrText('');
-      setOcrResult(null);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to save lab report.', 'error');
-    }
-  };
-
-  const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  let processedLabs = labs.filter(l => {
-    const query = searchQuery.toLowerCase();
-    const matchesSearch =
-      String(l.patient || '').toLowerCase().includes(query) ||
-      String(l.id || '').toLowerCase().includes(query) ||
-      String(l.test || '').toLowerCase().includes(query);
-
-    const matchesStatus = statusFilter === 'All' || l.status === statusFilter;
-    const matchesType = typeFilter === 'All' || l.test === typeFilter;
-
-    return matchesSearch && matchesStatus && matchesType;
-  });
-
-  processedLabs.sort((a, b) => {
-    const aVal = String(a[sortField] || '').toLowerCase();
-    const bVal = String(b[sortField] || '').toLowerCase();
-    if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-    if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
-  });
-
-  if (loading) {
-    return (
-      <div className="space-y-6 max-w-7xl mx-auto">
-        <Skeleton.StatCard count={3} />
-        <Skeleton.Table rows={6} cols={5} />
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <label className="block p-4">Patient for document uploads
-        <select value={ocrPatientId} onChange={e => setOcrPatientId(e.target.value)} className="border rounded p-2 ml-3">
-          <option value="">Select patient</option>{patients.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </label>
-      <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
-
-        <div className="flex justify-between items-end mb-8 flex-wrap gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-3">
-              Laboratory Management
-            </h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Upload, process, and review patient laboratory results.</p>
-          </div>
-
-          <button
-            onClick={() => setIsOcrModalOpen(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-600/90 text-white rounded-xl font-bold shadow-md shadow-primary/20 transition-all hover-lift"
-          >
-            <FlaskConical size={18} />
-            Smart OCR Lab Parser
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-          {userRole !== 'Doctor' && (
-            <div className="lg:col-span-1 space-y-6">
-              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50">
-                <h2 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                  <Upload size={18} className="text-primary" />
-                  Upload Results
-                </h2>
-              </div>
-
-              <div className="p-6">
-                <form
-                  onDragEnter={handleDrag}
-                  onDragLeave={handleDrag}
-                  onDragOver={handleDrag}
-                  onDrop={handleDrop}
-                  className={cn(
-                    "border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center transition-colors cursor-pointer",
-                    dragActive ? "border-primary bg-primary/5" : "border-slate-300 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100/50 hover:border-slate-400"
-                  )}
-                >
-                  <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-full shadow-sm border border-slate-100 dark:border-slate-700/60 flex items-center justify-center text-primary mb-4">
-                    <Upload size={24} />
-                  </div>
-                  <p className="font-bold text-slate-700 dark:text-slate-200">Drag & drop files here</p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-4">PDF, JPG, PNG (Max 20MB)</p>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary/30 transition-all"
-                  >
-                    Browse Files
-                  </button>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileSelect}
-                    className="hidden"
-                    accept=".pdf,image/*"
-                    multiple
-                  />
-                </form>
-
-                <div className="mt-6 space-y-4">
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-1 block">Test Category</label>
-                    <select id="lab-category-select" className="w-full p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-primary/20 transition-all text-sm">
-                      <option value="">Select category...</option>
-                      {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                    </select>
-                  </div>
-
-                  <div className="p-4 bg-primary/5 border border-primary/20 rounded-xl flex items-start gap-3">
-                    <FlaskConical className="text-primary shrink-0 mt-0.5" size={18} />
-                    <div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">OCR Processing Enabled</p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Uploaded documents will be automatically scanned and mapped to patient records.</p>
-                    </div>
-                  </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className={`space-y-6 ${userRole !== 'Doctor' ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-              <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex justify-between items-center">
-                <h2 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                  <FileText size={18} className="text-primary" />
-                  Recent Uploads & Queue
-                </h2>
-                <div className="flex gap-2">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input
-                      type="text"
-                      placeholder="Search ID, Name or Test"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none w-64 transition-all"
-                    />
-                  </div>
-
-                  <div className="relative">
-                    <button
-                      onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
-                      className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800/50 transition-colors shadow-sm bg-white dark:bg-slate-800 relative"
-                    >
-                      <Filter size={18} />
-                      {(statusFilter !== 'All' || typeFilter !== 'All') && (
-                        <span className="w-2 h-2 rounded-full bg-primary absolute top-1 right-1"></span>
-                      )}
-                    </button>
-
-                    {isFilterMenuOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-100 dark:border-slate-700/60 p-4 z-10 animate-in fade-in slide-in-from-top-2">
-                        <div className="mb-4">
-                          <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Status</label>
-                          <select
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
-                          >
-                            <option value="All">All Statuses</option>
-                            <option value="verified">Verified</option>
-                            <option value="submitted">Processing OCR</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Test Type</label>
-                          <select
-                            value={typeFilter}
-                            onChange={(e) => setTypeFilter(e.target.value)}
-                            className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
-                          >
-                            <option value="All">All Tests</option>
-                            {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                          </select>
-                        </div>
-                        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex justify-end">
-                          <button
-                            onClick={() => { setStatusFilter('All'); setTypeFilter('All'); }}
-                            className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100"
-                          >
-                            Clear Filters
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                      <th className="p-4 font-bold">Result ID</th>
-                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('patient')}>
-                        <div className="flex items-center gap-1">Patient {sortField === 'patient' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                      </th>
-                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('test')}>
-                        <div className="flex items-center gap-1">Test Type {sortField === 'test' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                      </th>
-                      <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('status')}>
-                        <div className="flex items-center gap-1">Status {sortField === 'status' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                      </th>
-                      <th className="p-4 font-bold">Biomarkers & Trajectory</th>
-                      <th className="p-4 font-bold text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {processedLabs.length > 0 ? (
-                      processedLabs.map(lab => (
-                        <tr key={lab.id} className="hover:bg-slate-50/80 transition-colors group">
-                          <td className="p-4">
-                            <div className="flex items-center gap-2">
-                              {lab.type === 'pdf' ? <FileText size={16} className="text-danger" /> : <FileImage size={16} className="text-primary" />}
-                              <span className="font-medium text-slate-700 dark:text-slate-200 text-sm">{String(lab.id).slice(0, 8)}</span>
-                            </div>
-                          </td>
-                          <td className="p-4 font-bold text-slate-800 dark:text-slate-100 text-sm">{lab.patient}</td>
-                          <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{lab.test}</td>
-                          <td className="p-4">
-                            <span className="text-xs font-bold">{lab.state || 'unreviewed-legacy'}</span>
-                          </td>
-                          <td className="p-4">
-                            {lab.biomarkers && lab.biomarkers.length > 0 ? (
-                              <div className="flex items-center gap-2 flex-wrap max-w-xs">
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                  {lab.biomarkers[0].name}: <span className="font-bold">{lab.biomarkers[0].value}</span>
-                                </span>
-                                {lab.state === 'verified' && compatibleLabTrend(labs, lab.patientId, lab.biomarkers[0]).length > 1 ? (
-                                  <BiomarkerSparkline
-                                    points={compatibleLabTrend(labs, lab.patientId, lab.biomarkers[0])}
-                                    unit={lab.biomarkers[0].unit}
-                                    isHighAlert={lab.biomarkers[0].status === 'High'}
-                                  />
-                                ) : (
-                                  <span className="text-[10px] text-slate-400 font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
-                                    Baseline
-                                  </span>
-                                )}
-                                {lab.biomarkers.length > 1 && (
-                                  <span className="text-[10px] text-slate-400 font-medium">+{lab.biomarkers.length - 1} more</span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-xs text-slate-400 italic">Standard panel</span>
-                            )}
-                          </td>
-                          <td className="p-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => lab.patientId ? navigate(`/workspace/${lab.patientId}`) : addToast('Patient ID missing', 'error')}
-                                className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
-                                title="View Patient Chart"
-                              >
-                                <User size={18} />
-                              </button>
-                              <button
-                                onClick={() => setSelectedLab(lab)}
-                                className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
-                              >
-                                View Report
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="6">
-                          <EmptyState
-                            type="labs"
-                            title="No Laboratory Results"
-                            description="There are no active or completed diagnostic results in the queue."
-                          />
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      {/* Smart OCR Extraction Modal */}
-      <Modal
-        isOpen={isOcrModalOpen}
-        onClose={() => { setIsOcrModalOpen(false); setOcrResult(null); setOcrFileName(''); setOcrScanning(false); }}
-        title="Smart Document & Photo OCR Lab Parser"
-        width={ocrResult ? "max-w-5xl" : "max-w-2xl"}
-      >
-        <div className="space-y-5">
-          <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-              Assign to Patient
-            </label>
-            <select
-              value={ocrPatientId}
-              onChange={(e) => setOcrPatientId(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary/20 text-slate-800 dark:text-slate-100"
-            >
-              <option value="">Select patient (required)...</option>
-              {patients.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name || `${p.firstName} ${p.lastName}`} (ID: {p.id.slice(0, 8)})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Dual-Pane View when Results are Ready */}
-          {ocrResult ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-slate-100 dark:border-slate-700">
-              {/* Left Column: Recognized Text & Document Preview */}
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText size={14} className="text-primary" /> Recognized Raw Text
-                  </label>
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    {ocrText.length} characters
-                  </span>
-                </div>
-                <textarea
-                  value={ocrText}
-                  onChange={(e) => setOcrText(e.target.value)}
-                  rows={14}
-                  className="w-full p-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100 resize-none"
-                ></textarea>
-                <div className="flex justify-between items-center text-xs">
-                  <button
-                    type="button"
-                    onClick={handleRunOcrExtract}
-                    disabled={isExtracting}
-                    className="text-primary font-bold hover:underline flex items-center gap-1"
-                  >
-                    <RefreshCw size={12} className={isExtracting ? "animate-spin" : ""} /> Re-extract Parameters
-                  </button>
-                  <span className="text-slate-400 text-[11px]">{ocrResult.summary}</span>
-                </div>
-              </div>
-
-              {/* Right Column: Structured Extracted Biomarkers */}
-              <div className="space-y-3 flex flex-col justify-between">
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <CheckCircle2 size={14} className="text-emerald-500" />
-                      Extracted Parameters ({ocrResult.detectedCount})
-                    </h4>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-bold">
-                      Parsed via NLP
-                    </span>
-                  </div>
-
-                  <div className="max-h-[300px] overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs">
-                    <table className="w-full text-xs">
-                      <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 border-b border-slate-200 dark:border-slate-700">
-                        <tr>
-                          <th className="p-2.5 text-left font-bold text-slate-700 dark:text-slate-300">Biomarker</th>
-                          <th className="p-2.5 text-left font-bold text-slate-700 dark:text-slate-300">Value</th>
-                          <th className="p-2.5 text-left font-bold text-slate-700 dark:text-slate-300">Reference</th>
-                          <th className="p-2.5 text-right font-bold text-slate-700 dark:text-slate-300">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {ocrResult.biomarkers.map((b, bIdx) => (
-                          <tr key={bIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/60">
-                            <td className="p-2.5 font-medium text-slate-800 dark:text-slate-200">{b.name}</td>
-                            <td className="p-2.5 font-bold text-slate-900 dark:text-white">{b.value}</td>
-                            <td className="p-2.5 text-slate-400">{b.referenceRange}</td>
-                            <td className="p-2.5 text-right">
-                              <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
-                                b.status === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' :
-                                b.status === 'Low' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
-                                'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                              }`}>
-                                {b.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => { setOcrResult(null); setOcrText(''); setOcrFileName(''); }}
-                    className="px-3.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveOcrResults}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition-all text-xs"
-                  >
-                    <CheckCircle2 size={14} />
-                    Save Lab Report to Patient Chart
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* Photo & PDF Document Dropzone */}
-              <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <ScanText size={14} className="text-primary" />
-                  Upload Lab Photo / PDF Scan (.PDF, .PNG, .JPG)
-                </label>
-                <input
-                  type="file"
-                  ref={ocrFileInputRef}
-                  onChange={handleOcrFileSelect}
-                  accept=".pdf,image/png,image/jpeg,image/jpg,image/webp,image/bmp,.txt,.csv"
-                  className="hidden"
-                />
-                <div
-                  onClick={() => ocrFileInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-primary dark:hover:border-primary/80 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-primary/5 rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 group"
-                >
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <ScanText size={24} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                        {ocrFileName ? (
-                          <span className="text-primary flex items-center justify-center gap-1.5">
-                            <FileCheck size={16} /> {ocrFileName}
-                          </span>
-                        ) : 'Click or drop Patient Lab Photo (.PNG, .JPG) or PDF'}
-                      </p>
-                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                        Tesseract Optical Character Recognition & PDF text layers supported
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* OCR Live Scanning Progress */}
-                {ocrScanning && (
-                  <div className="mt-3 p-3 bg-primary/10 border border-primary/20 rounded-xl animate-in fade-in space-y-2">
-                    <div className="flex justify-between items-center text-xs font-bold text-primary">
-                      <span className="flex items-center gap-1.5">
-                        <Loader2 size={14} className="animate-spin" />
-                        {ocrProgress.status || 'Scanning document...'}
-                      </span>
-                      <span>{ocrProgress.progress}%</span>
-                    </div>
-                    <div className="w-full bg-primary/20 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-primary h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${Math.max(5, ocrProgress.progress)}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Recognized Text / Manual Input
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setOcrText("COMPLETE BLOOD COUNT (CBC)\nWBC: 14.8 K/uL (High)\nPlatelets: 280 K/uL\nHemoglobin: 13.5 g/dL\n\nMETABOLIC PANEL\nFasting Blood Glucose: 165 mg/dL (High)\nHbA1c: 7.4 %\nSerum Creatinine: 1.6 mg/dL (High)\nBUN: 24 mg/dL\nCardiac Troponin I: 0.08 ng/mL (High)\nC-Reactive Protein (CRP): 14.2 mg/L (High)")}
-                    className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
-                  >
-                    <Sparkles size={12} /> Insert Sample Lab Text
-                  </button>
-                </div>
-                <textarea
-                  value={ocrText}
-                  onChange={(e) => setOcrText(e.target.value)}
-                  placeholder="Scanned text from photo or PDF will automatically appear here. You can also paste text directly..."
-                  rows={5}
-                  className="w-full p-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-slate-800 dark:text-slate-100"
-                ></textarea>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleRunOcrExtract}
-                  disabled={isExtracting || ocrScanning || !ocrText.trim()}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-bold shadow-md shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50 text-sm"
-                >
-                  {isExtracting ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                  {isExtracting ? 'Extracting Biomarkers...' : 'Extract Parameters'}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </Modal>
-
-      <LabDetailsModal
-        isOpen={!!selectedLab}
-        onClose={() => setSelectedLab(null)}
-        key={selectedLab?.id}
-        lab={selectedLab}
-        onReviewed={updated => { setLabs(previous => previous.map(lab => lab.id === updated.id ? updated : lab)); setSelectedLab(updated); }}
-      />
-    </>
-  );
+  return <div className="mx-auto max-w-[1600px] space-y-6">
+    <UploadSecurityQueue/>
+    <DocumentNotification onOpen={row=>{upsert(row);setReviewIntent('document');setReviewSession(value=>value+1);setSelectedLab(row);}}/>
+    <header><p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><FlaskConical size={15} aria-hidden="true" />Diagnostics</p><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{userRole==='Doctor'?'Documents & results':'Laboratory reports'}</h1><p className={'mt-2 text-sm ' + muted}>{userRole==='Doctor'?'Review patient documents, then verify selected lab results when needed.':'Manage uploaded reports and review results before clinical verification.'}</p></header>
+    <details open={userRole!=='Doctor'} aria-label="Add laboratory report" className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 sm:p-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span className="flex items-center gap-2"><ScanText size={17} className="text-blue-600" aria-hidden="true"/>Add or read a lab report</span><ChevronDown size={16} aria-hidden="true"/></summary>
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-4"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Upload size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Add a report</h2><p className={'mt-1 text-xs ' + muted}>Choose the patient, then read a document and review the extracted values.</p></div>{userRole==='Doctor'&&<button type="button" onClick={() => setParserOpen(true)} disabled={uploading || !selectedPatient} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"><ScanText size={17} aria-hidden="true" />Read lab document</button>}</div>
+      <div className="mt-4 grid items-end gap-3 sm:grid-cols-2"><label><span className={'mb-1.5 block text-xs font-medium ' + muted}>Find patient by name</span><span className="relative block"><Search size={15} aria-hidden="true" className="absolute left-3 top-3.5 text-slate-400" /><input aria-label="Find upload patient" type="search" value={patientSearch} disabled={uploading} onChange={event => { setPatientSearch(event.target.value); setPatientCursor(null); setPatientPage({ rows: [], next: null }); setPatientLoading(true); }} placeholder="Type the beginning of a patient's name..." className={input + ' pl-9'} /></span></label><label><span className={'mb-1.5 block text-xs font-medium ' + muted}>Patient for this report</span><select aria-label="Patient for document uploads" value={patientId} disabled={uploading} onChange={event => setPatientId(event.target.value)} className={input}><option value="">Choose a patient</option>{choices.map(patient => <option key={patient.id} value={patient.id}>{patientName(patient)}</option>)}</select></label></div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className={'text-[11px] ' + muted}>{selectedPatient ? 'Report recipient: ' + patientName(selectedPatient) : 'Select a patient to enable document reading.'}</p>{patientLoading ? <p role="status" className={'flex items-center gap-1 text-[11px] ' + muted}><LoaderCircle size={12} className="motion-safe:animate-spin" aria-hidden="true" />Loading patient choices...</p> : patientPage.next ? <button type="button" disabled={uploading} onClick={() => { setPatientLoading(true); setPatientCursor(patientPage.next); }} className="min-h-8 text-xs font-semibold text-blue-600 dark:text-blue-300">More patient choices</button> : patientSearch && !patientPage.rows.length && <p className={'text-xs ' + muted}>No patients match this name.</p>}</div>
+      {patientError && <div role="alert" className="mt-3 rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-600">Patient choices are unavailable. <button type="button" disabled={patientLoading} onClick={() => setPatientRetry(value => value + 1)} className="font-semibold underline">Retry patient choices</button></div>}
+      {userRole !== 'Doctor' && <details className="group mt-4 border-t border-slate-100 pt-3 dark:border-slate-700"><summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold [&::-webkit-details-marker]:hidden">Upload original files for automatic reading<ChevronDown size={14} className="group-open:rotate-180" aria-hidden="true" /></summary><div className="mt-3 space-y-3"><label className="block max-w-sm text-xs font-medium">Test category<select aria-label="Upload test category" disabled={uploading} value={category} onChange={event => setCategory(event.target.value)} className={input + ' mt-1.5'}><option value="">General Lab Test</option>{categories.map(test => <option key={test}>{test}</option>)}</select></label><div onDragOver={event => { event.preventDefault(); if (!uploading) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); processFiles(event.dataTransfer.files); }} className={'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4 ' + (dragging ? 'border-blue-500' : 'border-slate-300 dark:border-slate-600')}><div><p className="text-sm font-medium">Choose or drop original reports</p><p className={'mt-1 text-xs ' + muted}>PDF, PNG, JPG/JFIF, WebP or BMP · Up to 15 MB per file</p><p className={'mt-1 text-[11px] ' + muted}>Laboratory originals are read automatically. Clinical verification is a separate step.</p></div><button type="button" disabled={uploading || !selectedPatient} onClick={() => picker.current?.click()} className={quiet}>{uploading ? 'Uploading...' : 'Choose files'}</button><input ref={picker} aria-label="Choose original laboratory files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" disabled={uploading} className="sr-only" onChange={event => { const files = event.target.files; processFiles(files); event.target.value = ''; }} /></div></div></details>}
+      {uploadMessage && <p role="status" className={'mt-3 text-xs ' + muted}>{uploadMessage}</p>}
+    </details>
+    <LaboratoryQueue labs={labs} loading={loading} error={error} onReload={reload} doctorView={userRole==='Doctor'} onOpen={(row,intent)=>{setReviewIntent(intent);setSelectedLab(row);}} onChart={id => navigate(userRole==='Doctor'?`/workspace/${id}`:'/dashboard/patients')} />
+    <SmartLabParserModal isOpen={parserOpen} onClose={() => setParserOpen(false)} patients={patients.map(patient => ({ ...patient, name: patientName(patient) }))} patientId={patientId} onPatientChange={setPatientId} onSaved={row => { upsert(row); addToast('Report saved. Clinical verification is pending.', 'success'); }} />
+    <LabDetailsModal documentFirst={userRole==='Doctor'} initialIntent={reviewIntent} isOpen={!!selectedLab} onClose={() => setSelectedLab(null)} key={selectedLab ? labQueueKey(selectedLab)+':'+reviewSession : 'closed'} lab={selectedLab} patients={patients.map(patient => ({ ...patient, name: patientName(patient) }))} onImport={row => { setSelectedLab(null); setPatientId(patients.some(patient => patient.id === row.patientId) ? row.patientId : ''); setParserOpen(true); }} onReviewed={row => { upsert(row); setSelectedLab(row); }} />
+  </div>;
 }
-
+export default function Laboratory() {
+  const { currentUser, userRole } = useAuth();
+  return <LaboratoryContent key={currentUser?.uid + ':' + userRole} />;
+}

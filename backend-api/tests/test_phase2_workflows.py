@@ -1,5 +1,6 @@
 """Endpoint regressions with synthetic records. Concurrency uses the real emulator."""
 import unittest
+import copy
 from unittest.mock import patch
 from datetime import date
 import test_phase1_access as access
@@ -8,6 +9,7 @@ from services.ai.risk_scores import calculate_news2_score, calculate_qsofa_score
 
 class Phase2WorkflowTests(unittest.TestCase):
     call = access.Phase1AccessTests.call
+    quoted_booking = access.Phase1AccessTests.quoted_booking
     def setUp(self):
         access.Phase1AccessTests.setUp(self)
         self.db.data['appointments']['a'].update(doctorId='doctor-a', date='2026-11-02')
@@ -34,7 +36,8 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(loaded['age'], age_at('2000-10-09'))
         self.assertEqual(age_at('2000-10-09', date(2026, 10, 8)), 25)
         self.assertEqual(age_at('2000-10-09', date(2026, 10, 9)), 26)
-        self.assertEqual(self.call('secretary', 'put', f'/patients/{pid}', json={'contactNumber': '123', 'chronicDiseases': ['Test chronic']}).status_code, 200)
+        self.assertEqual(self.call('secretary', 'put', f'/patients/{pid}', json={'chronicDiseases': ['Test chronic'], 'expectedVersion': loaded['version']}).status_code, 403)
+        self.assertEqual(self.call('doctor-a', 'put', f'/patients/{pid}', json={'contactNumber': '123', 'chronicDiseases': ['Test chronic'], 'expectedVersion': loaded['version']}).status_code, 200)
         self.assertEqual(self.db.data['patients'][pid]['chronicConditions'], ['Test chronic'])
         self.assertEqual(self.db.data['patients'][pid]['contactNumber'], '123')
 
@@ -49,12 +52,17 @@ class Phase2WorkflowTests(unittest.TestCase):
             self.assertEqual(legacy['ageProvenance'], 'invalid-dob')
 
     def test_profile_uses_protected_canonical_link(self):
-        response = self.call('patient-a', 'post', '/profile', json={'birthdate': '2000-01-01', 'mobileNumber': '456'})
+        version = self.call('patient-a','get','/profile/patient-details').json['version']
+        response = self.call('patient-a', 'put', '/profile/patient-details', json={'dob': '2000-01-01', 'expectedVersion':version})
         self.assertEqual(response.status_code, 200, response.json)
+        account = self.call('patient-a','get','/account').json
+        self.assertEqual(self.call('patient-a','put','/account',json={'phone':'456','expectedRevision':account['revision']}).status_code,200)
         self.assertEqual(self.db.data['patients']['record-a']['dob'], '2000-01-01')
+        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'], '456')
         self.assertNotIn('patient-a', self.db.data['patients'])
         before = self.db.data['users']['patient-a'].copy()
-        self.assertEqual(self.call('patient-a', 'post', '/profile', json={'birthdate': 'invalid'}).status_code, 400)
+        version = self.call('patient-a','get','/profile/patient-details').json['version']
+        self.assertEqual(self.call('patient-a', 'put', '/profile/patient-details', json={'dob': 'invalid','expectedVersion':version}).status_code, 400)
         self.assertEqual(self.db.data['users']['patient-a'], before)
 
     def test_general_writes_cannot_finalize_and_drafts_have_no_completion_effects(self):
@@ -69,6 +77,7 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(self.call('doctor-a', 'put', f"/consultations/{row['id']}", json={'soap': self.soap, 'expectedRevision': 0}).status_code, 409)
 
     def test_completion_is_atomic_repeatable_and_signed_content_immutable(self):
+        self.db.data['users']['doctor-a']['name'] = 'Sample Clinician'
         response = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
         self.assertEqual(response.status_code, 200, response.json)
         outcome = response.json['completion']
@@ -78,12 +87,55 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(len(self.db.data['document_jobs']), 1)
         row = self.db.data['consultations'][outcome['consultationId']]
         self.assertEqual(row['finalizedBy'], 'doctor-a')
+        self.assertEqual(row['doctorName'], 'Sample Clinician')
+        portal = self.call('patient-a', 'get', '/consultations/patient-a')
+        self.assertEqual(portal.status_code, 200, portal.json)
+        published = next(item for item in portal.json if item['id'] == outcome['consultationId'])
+        self.assertEqual(published['finalDiagnosis'], 'Synthetic diagnosis')
+        self.assertEqual(published['doctorName'], 'Sample Clinician')
+        self.assertEqual(published['status'], 'Finalized')
         self.assertIsNone(row['encounterAge'])
         repeated = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
         self.assertEqual(repeated.json['completion'], outcome)
         self.assertEqual(len(self.db.data['orders']), 2)
         self.assertEqual(self.call('doctor-a', 'post', '/consultations/complete', json={**self.command, 'finalDiagnosis': 'Changed'}).status_code, 409)
         self.assertEqual(self.call('doctor-a', 'put', f"/consultations/{row['completion']['consultationId']}", json={'soap': self.soap, 'expectedRevision': row['revision']}).status_code, 409)
+
+    def test_signed_medications_publish_to_patient_and_reconciliation_preserves_prescription(self):
+        self.db.data['users']['doctor-a']['name'] = 'Sample Prescriber'
+        self.command['medications'][0].update(sig='Synthetic recorded instructions', quantity=3)
+        review = self.call('doctor-a', 'post', '/ai/medication-check', json={'patientId': 'record-a', 'new_medications': self.command['medications']}).json
+        self.command['medicationReview']['fingerprint'] = review['fingerprint']
+        signed = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(signed.status_code, 200, signed.json)
+        listing = self.call('patient-a', 'get', '/medications/patient-a')
+        self.assertEqual(listing.status_code, 200, listing.json)
+        self.assertEqual(len(listing.json), 1)
+        medication = listing.json[0]
+        self.assertEqual(medication['prescribedBy'], 'Sample Prescriber')
+        self.assertEqual(medication['dosage'], '1 mg')
+        self.assertEqual(medication['frequency'], 'daily')
+        self.assertEqual(medication['duration'], '1 day')
+        self.assertEqual(medication['sig'], 'Synthetic recorded instructions')
+        self.assertEqual(medication['quantity'], 3)
+        self.assertEqual(medication['status'], 'Active')
+        self.assertEqual(self.call('patient-b', 'get', '/medications/record-a').status_code, 403)
+        self.assertEqual(self.call('patient-a', 'put', f"/medications/{medication['id']}", json={'status': 'Completed', 'reason': 'Synthetic reconciliation'}).status_code, 403)
+        result = self.call('doctor-a', 'put', f"/medications/{medication['id']}", json={'status': 'Completed', 'reason': 'Synthetic reconciliation', 'expectedRevision': medication['revision']})
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(self.call('patient-a', 'get', '/medications/patient-a').json[0]['status'], 'Completed')
+        self.assertEqual(self.db.data['orders'][medication['orderId']]['medications'][0]['duration'], '1 day')
+
+    def test_signing_keeps_paid_booking_status_consistent_without_changing_payment(self):
+        self.db.data['appointments']['a'].update(paymentVersion=1, paymentStatus='paid', bookingStatus='confirmed')
+        response = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(response.status_code, 200, response.json)
+        booking = self.db.data['appointments']['a']
+        self.assertEqual(booking['status'], 'completed')
+        self.assertEqual(booking['bookingStatus'], 'completed')
+        self.assertEqual(booking['paymentStatus'], 'paid')
+        replay = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(replay.json['completion'], response.json['completion'])
 
     def test_incomplete_or_cross_encounter_signing_leaves_no_partial_records(self):
         for change in ({'soap': {**self.soap, 'plan': '<p>&nbsp;</p>'}}, {'appointmentId': 'missing'}, {'labs': [{'name': ''}]}):
@@ -101,6 +153,33 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertNotIn('orders', self.db.data)
         self.assertEqual(self.db.data['appointments']['a']['status'], 'pending')
 
+    def test_current_vitals_preserve_other_recorded_fields_without_copying_them_into_visit(self):
+        self.db.data['patients']['record-a']['vitals'] = {'bp': '130/80', 'weight': '150 lbs', 'hr': 74}
+        command = {**self.command, 'patientUpdate': {'vitals': {'bp': '118/76'}, 'activeProblems': ['Synthetic updated problem']}}
+        result = self.call('doctor-a', 'post', '/consultations/complete', json=command)
+        self.assertEqual(result.status_code, 200, result.json)
+        signed = self.db.data['consultations'][result.json['completion']['consultationId']]
+        self.assertEqual(self.db.data['patients']['record-a']['vitals'], {'bp': '118/76', 'weight': '150 lbs', 'hr': 74})
+        self.assertEqual(signed['clinicalSnapshot']['vitals'], {'bp': '118/76'})
+        self.assertEqual(signed['clinicalSnapshot']['activeProblems'], ['Synthetic updated problem'])
+        self.assertEqual(signed['vitalSnapshotSource'], 'current-encounter-entry')
+
+    def test_signing_without_new_measurements_does_not_create_current_vitals_from_history(self):
+        self.db.data['patients']['record-a']['vitals'] = {'hr': 74, 'weight': '150 lbs'}
+        result = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(result.status_code, 200, result.json)
+        signed = self.db.data['consultations'][result.json['completion']['consultationId']]
+        self.assertEqual(signed['clinicalSnapshot']['vitals'], {})
+        self.assertEqual(self.db.data['patients']['record-a']['vitals'], {'hr': 74, 'weight': '150 lbs'})
+
+    def test_unit_selection_without_temperature_does_not_relabel_an_old_measurement(self):
+        self.db.data['patients']['record-a']['vitals'] = {'temp': 98.6, 'temperatureUnit': 'F'}
+        result = self.call('doctor-a', 'post', '/consultations/complete', json={**self.command, 'patientUpdate': {'vitals': {'temperatureUnit': 'C'}}})
+        self.assertEqual(result.status_code, 200, result.json)
+        signed = self.db.data['consultations'][result.json['completion']['consultationId']]
+        self.assertEqual(signed['clinicalSnapshot']['vitals'], {})
+        self.assertEqual(self.db.data['patients']['record-a']['vitals'], {'temp': 98.6, 'temperatureUnit': 'F'})
+
     def test_addenda_are_separate_and_retryable(self):
         outcome = self.call('doctor-a', 'post', '/consultations/complete', json=self.command).json['completion']
         pid = outcome['consultationId']
@@ -113,24 +192,24 @@ class Phase2WorkflowTests(unittest.TestCase):
 
     def test_booking_normalizes_overlap_cancel_reschedule_and_blocks(self):
         row = {'patientId': 'record-a', 'patientName': 'Spoofed', 'doctorId': 'doctor-a', 'date': '2026-11-03', 'time': '9:00 AM', 'durationMinutes': 60, 'type': 'Consultation'}
-        response = self.call('patient-a', 'post', '/appointments/', json=row)
+        response = self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(row))
         self.assertEqual(response.status_code, 201, response.json)
         appt = response.json['appointment']
         self.assertEqual(appt['time'], '09:00')
         self.assertEqual(appt['patientName'], 'Synthetic A')
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json={**row, 'time': '09:30'}).status_code, 409)
-        self.assertEqual(self.call('patient-a', 'put', f"/appointments/{appt['id']}", json={'status': 'cancelled'}).status_code, 200)
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=row).status_code, 201)
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'time': '09:30'})).status_code, 409)
+        self.assertEqual(self.call('patient-a', 'put', f"/appointments/{appt['id']}", json={'status': 'cancelled', 'expectedRevision': appt['revision']}).status_code, 200)
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(row)).status_code, 201)
         self.db.data['users']['doctor-a']['availability'] = {'blockedDates': ['2026-11-04']}
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json={**row, 'date': '2026-11-04'}).status_code, 409)
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json={**row, 'time': '18:00'}).status_code, 409)
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'date': '2026-11-04'})).status_code, 409)
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'time': '18:00'})).status_code, 409)
 
     def test_patient_portal_request_preserves_reason_and_reschedule_returns_to_pending(self):
         payload = {'patientId': 'record-a', 'patientName': 'Synthetic A',
                    'patientEmail': 'synthetic@example.test', 'doctorId': 'doctor-a',
                    'doctor': 'Demo clinician', 'date': '2026-11-03', 'time': '9:00 AM',
                    'type': 'Online', 'reason': 'Synthetic follow-up reason', 'status': 'pending'}
-        response = self.call('patient-a', 'post', '/appointments/', json=payload)
+        response = self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(payload))
         self.assertEqual(response.status_code, 201, response.json)
         appointment = response.json['appointment']
         self.assertEqual(appointment['reason'], payload['reason'])
@@ -148,7 +227,7 @@ class Phase2WorkflowTests(unittest.TestCase):
                    'date': '2026-11-03', 'time': '9:00 AM', 'clinic': 'Demo', 'specialty': 'Demo'}
         response = self.call('patient-a', 'post', '/appointments/', json=payload)
         self.assertEqual(response.status_code, 400, response.json)
-        self.assertIn('Unsupported fields: clinic, specialty', response.json['message'])
+        self.assertEqual('Request contains unsupported fields', response.json['message'])
         response = self.call('patient-a', 'put', '/appointments/a', json={'status': 'pending'})
         self.assertEqual(response.status_code, 403, response.json)
 
@@ -166,19 +245,19 @@ class Phase2WorkflowTests(unittest.TestCase):
         bm = {'name': 'Synthetic value', 'value': 4.5, 'unit': 'mmol/L', 'referenceRange': '3–6', 'status': 'Normal'}
         review = {'expectedRevision': 1, 'state': 'extracted', 'biomarkers': [bm], 'ocrProvenance': {'engine': 'synthetic', 'version': 'test'}}
         self.assertEqual(self.call('patient-a', 'post', f"/laboratory/{result['id']}/review", json=review).status_code, 403)
-        self.assertEqual(self.call('hcw', 'post', f"/laboratory/{result['id']}/review", json=review).status_code, 200)
-        self.assertEqual(self.call('doctor-a', 'post', f"/laboratory/{result['id']}/review", json={'expectedRevision': 2}).status_code, 200)
+        self.assertEqual(self.call('doctor-a', 'post', f"/laboratory/{result['id']}/review", json=review).status_code, 200)
+        self.assertEqual(self.call('doctor-a', 'post', f"/laboratory/{result['id']}/review", json={'expectedRevision': 2,'sourceCompared': True}).status_code, 200)
         loaded = self.call('patient-a', 'get', '/laboratory').json[0]
         self.assertEqual(loaded['biomarkers'][0]['unit'], 'mmol/L')
         self.assertEqual(loaded['biomarkers'][0]['referenceRange'], '3–6')
         self.assertEqual(loaded['state'], 'verified')
         self.assertEqual(self.db.data['orders']['lab']['status'], 'completed')
-        self.assertEqual(self.call('hcw', 'post', f"/laboratory/{result['id']}/review", json={'expectedRevision': 3}).status_code, 409)
+        self.assertEqual(self.call('hcw', 'post', f"/laboratory/{result['id']}/review", json={'expectedRevision': 3}).status_code, 403)
 
     def test_identity_links_and_merge_preserve_history_access(self):
         self.assertEqual(self.call('patient-a', 'post', '/patients/record-b/identity-link', json={'accountId': 'patient-a'}).status_code, 403)
         self.assertEqual(self.call('admin', 'post', '/patients/record-b/identity-link', json={'accountId': 'patient-a'}).status_code, 409)
-        response = self.call('admin', 'post', '/patients/record-a/merge/record-b', json={'reason': 'Synthetic reviewed duplicate', 'reviewedPatient': {'contactNumber': '789'}})
+        response = self.call('admin', 'post', '/patients/record-a/merge/record-b', json={'reason': 'Synthetic reviewed duplicate', 'expectedSourceVersion': self.call('admin','get','/patients/record-a').json['version'], 'expectedTargetVersion': self.call('admin','get','/patients/record-b').json['version'], 'reviewedPatient': {'contactNumber': '789'}})
         self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(self.db.data['users']['patient-a']['patientId'], 'record-b')
         self.assertEqual(self.db.data['consultations']['a']['patientId'], 'record-a')
@@ -199,12 +278,17 @@ class Phase2WorkflowTests(unittest.TestCase):
     def test_pdf_failure_is_retryable_without_duplicating_clinical_records(self):
         result = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
         order_id = result.json['completion']['orderIds'][0]
-        with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=RuntimeError('Synthetic document failure')):
+        sentinel='PRIVATE_EXPORT_SENTINEL sk_test_fixture_only C:\\private\\patient.txt'
+        with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=RuntimeError(sentinel)), self.assertLogs('operations',level='INFO') as captured:
             failed = self.call('doctor-a', 'post', f'/orders/{order_id}/document')
+        self.assertNotIn('PRIVATE_EXPORT_SENTINEL',failed.get_data(as_text=True)+repr(captured.output))
         self.assertEqual(failed.status_code, 503, failed.json)
         self.assertEqual(self.db.data['orders'][order_id]['documentStatus'], 'failed')
         self.assertEqual(self.db.data['appointments']['a']['status'], 'completed')
-        with patch('routes.pdf_generator.generate_prescription_pdf', return_value='ignored') as generator:
+        def synthetic_pdf(*args,**kwargs):
+            from pathlib import Path
+            (Path(kwargs['upload_dir'])/kwargs['filename']).write_bytes(b'%PDF synthetic generated document')
+        with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=synthetic_pdf) as generator:
             success = self.call('doctor-a', 'post', f'/orders/{order_id}/document')
             retry = self.call('doctor-a', 'post', f'/orders/{order_id}/document')
         self.assertEqual(success.status_code, 200, success.json)
@@ -220,3 +304,30 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a', 'delete', '/upload/linked.pdf').status_code, 409)
         self.assertEqual(self.call('patient-a', 'delete', '/upload/one.pdf').status_code, 200)
         self.assertNotIn('one.pdf', self.db.data['uploaded_files'])
+
+    def test_followup_booking_notice_is_atomic_and_not_repeated_on_signing_replay(self):
+        command = {**self.command,'followUp':{'date':'2026-11-04','time':'09:00'}}
+        response = self.call('doctor-a','post','/consultations/complete',json=command)
+        self.assertEqual(response.status_code,200,response.json)
+        follow_id = response.json['completion']['followUpId']
+        notices = [notice for notice in self.db.data.get('notifications',{}).values() if notice.get('appointmentId') == follow_id]
+        self.assertTrue(any(notice['recipientId']=='patient-a' for notice in notices))
+        before = copy.deepcopy(self.db.data['notifications'])
+        repeated = self.call('doctor-a','post','/consultations/complete',json=command)
+        self.assertEqual(repeated.status_code,200,repeated.json)
+        self.assertEqual(before,self.db.data['notifications'])
+
+    def test_signing_freezes_prescription_details_for_later_preview_and_generation(self):
+        from unittest.mock import patch
+        from test_phase1_access import server
+        self.db.data['users']['doctor-a'].update(name='Signing Doctor',specialty='Recorded specialty',prcNumber='PRC-1')
+        clinic={'name':'Signing Clinic','address':'Recorded address','contact':'Recorded phone'}
+        with patch.dict(server.app.config,CLINIC_DOCUMENT_INFO=clinic):
+            response=self.call('doctor-a','post','/consultations/complete',json=self.command)
+        self.assertEqual(response.status_code,200,response.json)
+        order=next(row for row in self.db.data['orders'].values() if row['type']=='Prescription')
+        self.assertEqual(order['prescriptionSnapshot']['doctor']['prcNumber'],'PRC-1')
+        self.assertEqual(order['prescriptionSnapshot']['clinic'],clinic)
+        job=next(iter(self.db.data['document_jobs'].values()))
+        self.assertEqual(job['clinic'],clinic)
+        self.assertEqual(job['patient'],order['prescriptionSnapshot']['patient'])

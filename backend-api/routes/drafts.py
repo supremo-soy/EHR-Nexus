@@ -9,24 +9,53 @@ from services.clinical_contract import atomic, read, ClinicalError, clinical_err
 
 drafts_bp = Blueprint('drafts', __name__)
 
+from services.draft_identity import draft_key
+
+
 def draft_ref(patient_id):
-    owner = request.user['uid']
-    key = hashlib.sha256(json.dumps([owner, patient_id], separators=(',', ':')).encode()).hexdigest()
+    key = draft_key(request.user['uid'], patient_id)
     return firestore.client().collection('clinical_drafts').document(key)
+
+def resolved_ref(patient_id, transaction=None):
+    """Continue the owner's unique retained draft after an identity merge.
+
+    Multiple retained revisions are intentionally not combined or auto-selected.
+    """
+    from services.patient_identity import record_ids
+    db = firestore.client()
+    try:
+        ids = record_ids(db, patient_id, transaction, allow_archived=True)
+    except ClinicalError as error:
+        if error.status != 404:
+            raise
+        ids = {patient_id}
+    candidates = []
+    for pid in sorted(ids):
+        ref = draft_ref(pid)
+        snap = read(ref, transaction)
+        if snap.exists:
+            row = snap.to_dict()
+            if row.get('ownerId') != request.user['uid'] or row.get('patientId') not in ids:
+                raise ClinicalError('Access denied to this draft', 403)
+            candidates.append(ref)
+    if len(candidates) > 1:
+        raise ClinicalError('Multiple retained drafts exist for this merged patient. Doctor review is required; no notes were combined or changed.', 409)
+    return (candidates[0] if candidates else draft_ref(patient_id)), ids
+
 
 @drafts_bp.route('/<patient_id>/draft', methods=['GET', 'PUT', 'DELETE'])
 @requires_auth
-@requires_role(CLINICAL_ROLES)
+@requires_role(['Doctor'])
 @clinical_errors
 def clinical_draft(patient_id):
     # This route can only address the caller's own draft, including for admins.
-    ref = draft_ref(patient_id)
     if request.method == 'GET':
+        ref, aliases = resolved_ref(patient_id)
         doc = ref.get()
         if not doc.exists:
             return jsonify({'draft': None, 'revision': 0}), 200
         draft = doc.to_dict()
-        if draft.get('ownerId') != request.user['uid'] or draft.get('patientId') != patient_id:
+        if draft.get('ownerId') != request.user['uid'] or draft.get('patientId') not in aliases:
             return jsonify({'status': 'error', 'message': 'Access denied to this draft'}), 403
         expires = draft.get('expiresAt')
         revision = draft.get('revision', 0)
@@ -48,16 +77,17 @@ def clinical_draft(patient_id):
     now = datetime.now(timezone.utc)
     owner = request.user['uid']
     def commit(transaction):
+        ref, aliases = resolved_ref(patient_id, transaction)
         doc = read(ref, transaction)
         current = doc.to_dict() if doc.exists else {}
-        if current and (current.get('ownerId') != owner or current.get('patientId') != patient_id):
+        if current and (current.get('ownerId') != owner or current.get('patientId') not in aliases):
             raise ClinicalError('Access denied to this draft', 403)
         revision = current.get('revision', 0)
         if expected != revision:
             raise ClinicalError('This draft changed in another tab or device. Reload the server draft before saving or discarding.', 409)
         # Keep the revision when clearing to prevent a stale save resurrecting a deleted note.
         transaction.set(ref, {
-            'ownerId': owner, 'patientId': patient_id,
+            'ownerId': owner, 'patientId': current.get('patientId') or patient_id,
             'consultationId': (form or {}).get('id'), 'formData': form,
             'revision': revision + 1, 'savedAt': now.isoformat(),
             'expiresAt': now + timedelta(days=7), 'updated_at': firestore.SERVER_TIMESTAMP,

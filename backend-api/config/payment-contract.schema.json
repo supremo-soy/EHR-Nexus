@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sandbox appointment checkout command: POST /api/v1/payments/checkout",
+  "description": "Authenticated patient command. Server resolves the accepted quote, owner, currency, amount, mode and approved reservation. Client cannot declare an amount or payment success.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["appointmentId", "quoteId", "idempotencyKey"],
+  "properties": {
+    "appointmentId": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^[^/]+$"},
+    "quoteId": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^[^/]+$"},
+    "idempotencyKey": {"type": "string", "format": "uuid"},
+    "acceptedPolicyVersion": {"type": "string", "minLength": 1, "description": "Required when the server reports changeRequiresAcceptance for a paid reschedule surcharge."}
+  }
+}

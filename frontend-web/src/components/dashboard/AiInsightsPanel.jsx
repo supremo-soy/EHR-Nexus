@@ -1,36 +1,31 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CheckCheck, ClipboardList, FlaskConical } from 'lucide-react';
+import { ArrowRight, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, FileText, FlaskConical, Search } from 'lucide-react';
+import { presentAppointment, displayAppointmentDate } from '../../utils/appointmentPresentation';
+import { clinicalNoteText, recordDay } from '../../utils/patientDiagnoses';
 
+const muted = 'text-slate-500 dark:text-slate-400';
+const pages = {results:'/dashboard/laboratories',orders:'/dashboard/orders'};
+function reviewItems(alerts) {
+  return alerts.filter(row=>row && Object.values(pages).includes(row.href)).map(row=>{
+    const kind = row.href === pages.results ? 'results' : 'orders';
+    const raw = clinicalNoteText(row.message);
+    const technical = /^(ocr[ _-]extracted|extracted|ready|submitted|pending|ai[ _-]analyzed)$/i.test(raw);
+    return {key:row.id, kind, href:pages[kind], patient:presentAppointment({patient:row.patient,patientId:row.patientId}).patientLabel,
+      description:technical || !raw ? kind === 'results' ? 'Laboratory result' : 'Clinical order' : raw, day:recordDay(row.time)};
+  }).sort((a,b)=> (a.kind === b.kind ? (b.day || '').localeCompare(a.day || '') : a.kind === 'results' ? -1 : 1));
+}
 export default function AiInsightsPanel({ alerts = [] }) {
-  return (
-    <section aria-labelledby="worklist-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5 dark:border-slate-700">
-        <div>
-          <h2 id="worklist-heading" className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white"><ClipboardList size={18} className="text-primary" />Review worklist</h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Pending orders and results in your scope</p>
-        </div>
-        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200">{alerts.length} shown</span>
-      </div>
-      <div className="divide-y divide-slate-100 dark:divide-slate-700">
-        {alerts.length === 0 && <div className="px-6 py-10 text-center"><CheckCheck size={24} className="mx-auto mb-3 text-emerald-600 dark:text-emerald-400" /><p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Nothing waiting for review</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Pending orders and results will appear here.</p></div>}
-        {alerts.map(alert => (
-          <Link key={alert.id} to={alert.href} aria-label={`Open ${alert.title.toLowerCase()} for ${alert.patient}: ${alert.message}`}
-            className="group block px-5 py-4 transition-colors hover:bg-slate-50 focus-visible:relative focus-visible:z-10 focus-visible:outline-offset-[-3px] dark:hover:bg-slate-700/40">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${alert.type === 'critical' ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300' : alert.type === 'warning' ? 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'}`}>{alert.title}</span>
-              <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{alert.time}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0"><p className="break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{alert.patient}</p><p className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">{alert.message}</p></div>
-              <ArrowUpRight size={18} className="shrink-0 text-slate-400 group-hover:text-primary" aria-hidden="true" />
-            </div>
-          </Link>
-        ))}
-      </div>
-      <div className="grid gap-2 border-t border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
-        <Link to="/dashboard/orders" className="flex min-h-10 items-center justify-between rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-700">View all clinical orders<ArrowUpRight size={16} /></Link>
-        <Link to="/dashboard/laboratories" className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-primary hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"><FlaskConical size={16} />Review laboratory results</Link>
-      </div>
-    </section>
-  );
+  const [filter,setFilter]=useState('all'), [search,setSearch]=useState(''), [page,setPage]=useState(0);
+  const rows=reviewItems(alerts), needle=search.trim().toLowerCase();
+  const matches=rows.filter(row=>(filter==='all' || row.kind===filter) && (!needle || (row.patient+' '+row.description).toLowerCase().includes(needle)));
+  const currentPage=Math.min(page,Math.max(0,Math.ceil(matches.length/4)-1)), shown=matches.slice(currentPage*4,currentPage*4+4);
+  return <section aria-labelledby="worklist-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 dark:text-slate-100 dark:border-slate-700 dark:bg-slate-800">
+    <header className="border-b border-slate-100 p-4 dark:border-slate-700 sm:p-5"><h2 id="worklist-heading" className="flex items-center gap-2 text-base font-semibold"><ClipboardList size={18} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Review worklist</h2><p className={'mt-1 text-xs leading-relaxed ' + muted}>Documents and pending orders returned for your account.</p>
+      {rows.length>0 && <div className="mt-4 space-y-3"><div className="flex gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-600 dark:bg-slate-900/40">{[['all','All'],['results','Documents'],['orders','Orders']].map(([key,label])=><button type="button" key={key} aria-label={'Show '+label.toLowerCase()+' worklist items'} aria-pressed={filter===key} onClick={()=>{setFilter(key);setPage(0);}} className={'min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 '+(filter===key?'bg-slate-100 text-slate-900 dark:bg-slate-700 dark:text-slate-100':'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700/40')}>{label}<span className="ml-1 text-[11px] tabular-nums">{key==='all'?rows.length:rows.filter(row=>row.kind===key).length}</span></button>)}</div><label className="relative block"><span className="sr-only">Search review worklist</span><Search size={14} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" /><input type="search" value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} placeholder="Search patient or order" className="min-h-10 w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-base sm:text-sm dark:border-slate-600 dark:bg-slate-900" /></label><p className={'text-xs ' + muted}>Documents first; newest within each category.</p></div>}
+    </header>
+    {!rows.length ? <div className="flex items-start gap-3 px-5 py-7"><CheckCheck size={22} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /><div><h3 className="text-sm font-semibold">Nothing waiting for review</h3><p className={'mt-1 text-xs leading-relaxed ' + muted}>Pending orders and uploaded documents will appear here.</p></div></div> : !matches.length ? <div className="p-6 text-center"><h3 className="text-sm font-semibold">No matching review items</h3><button type="button" className="mt-3 text-xs font-semibold underline" onClick={()=>{setFilter('all');setSearch('');setPage(0);}}>Clear worklist filters</button></div> : <ul className="divide-y divide-slate-100 dark:divide-slate-700">{shown.map((row,index)=>{const Icon=row.kind==='results'?FlaskConical:FileText;return <li key={row.key || index}><Link to={row.href} aria-label={(row.kind==='results'?'Open results':'Open orders')+' for '+row.patient+': '+row.description} className="group flex items-start gap-3 px-4 py-5 transition-colors hover:bg-slate-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 dark:hover:bg-slate-700/30 sm:px-5"><span className={'mt-0.5 shrink-0 '+(row.kind==='results'?'text-emerald-600 dark:text-emerald-300':'text-purple-600 dark:text-purple-300')}><Icon size={18} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className={'flex flex-wrap justify-between gap-2 text-[11px] ' + muted}><span>{row.kind==='results'?'Document awaiting review':'Pending order'}</span><span className="tabular-nums">{displayAppointmentDate(row.day)}</span></span><span className="mt-1.5 block break-words text-sm font-semibold">{row.patient}</span><span className={'mt-1 block break-words text-xs leading-relaxed ' + muted}>{row.description}</span><span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">{row.kind==='results'?'Review in Diagnostics':'Open Clinical Orders'}<ArrowRight size={12} aria-hidden="true" /></span></span></Link></li>;})}</ul>}
+    {rows.length>0 && <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-700"><p role="status" className={'text-xs ' + muted}>{matches.length?'Showing '+(currentPage*4+1)+'–'+Math.min(currentPage*4+4,matches.length)+' of '+matches.length:'0 matching items'}</p><div className="flex gap-1"><button type="button" aria-label="Previous worklist page" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)} className="flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-slate-200 p-2 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40 dark:hover:bg-slate-700 dark:border-slate-600"><ChevronLeft size={14} aria-hidden="true" /></button><button type="button" aria-label="Next worklist page" disabled={(currentPage+1)*4>=matches.length} onClick={()=>setPage(currentPage+1)} className="flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-slate-200 p-2 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40 dark:hover:bg-slate-700 dark:border-slate-600"><ChevronRight size={14} aria-hidden="true" /></button></div></div>}
+    <footer className="flex flex-wrap gap-3 border-t border-slate-100 px-5 py-3 text-xs dark:border-slate-700"><Link to={pages.orders} className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">All orders<ArrowRight size={13} aria-hidden="true" /></Link><Link to={pages.results} className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">All documents<ArrowRight size={13} aria-hidden="true" /></Link></footer>
+  </section>;
 }

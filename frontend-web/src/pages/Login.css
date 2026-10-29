@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: 40px 20px;
-  background: url('https://www.transparenttextures.com/patterns/cubes.png') repeat, radial-gradient(ellipse at 12% 15%, #dce8fa 0, transparent 42%), radial-gradient(ellipse at 90% 85%, #e5edf7 0, transparent 40%), #f5f7fb;
+  background: radial-gradient(ellipse at 12% 15%, #dce8fa 0, transparent 42%), radial-gradient(ellipse at 90% 85%, #e5edf7 0, transparent 40%), #f5f7fb;
   color: #172438;
 }
 .login-shell { width: 100%; max-width: 460px; }
@@ -42,15 +42,17 @@
 .login-footer span { color: #697c95; font-weight: 600; }
 .login-footer p { margin: 3px 0 0; }
 .login-message { padding: 12px 14px; margin: 0 0 20px; color: #234c94; background: #edf4ff; border: 1px solid #d5e4fc; border-radius: 10px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.dark .login-page { background: url('https://www.transparenttextures.com/patterns/cubes.png') repeat, radial-gradient(ellipse at 10% 10%, #172e50, transparent 50%), #0f172a; color: #edf3fc; }
-.dark .login-card { background: #1b273a; border-color: #2e3d53; }
-.dark .login-header > p, .dark .login-device-option > p, .dark .login-session-note, .dark .login-eyebrow { color: #a4b3c9; }
-.dark .login-field label, .dark .login-remember { color: #d0dbea; }
-.dark .login-input-wrap > input { background: #162235; border-color: #3a4b64; color: #edf3fc; }
+.dark .login-page { background: radial-gradient(ellipse at 10% 10%, #22303d, transparent 50%), var(--night-canvas); color: var(--night-heading); }
+.dark .login-card { background: var(--night-surface); border-color: var(--night-border); box-shadow: 0 24px 70px -28px #0008; }
+.dark .login-header > p, .dark .login-device-option > p, .dark .login-session-note, .dark .login-eyebrow { color: var(--night-muted); }
+.dark .login-field label, .dark .login-remember { color: var(--night-text); }
+.dark .login-input-wrap > input { background: var(--night-input); border-color: var(--night-border); color: var(--night-heading); }
 .dark .login-input-wrap > input:focus { border-color: #7ca7ff; }
 .dark .login-recovery { color: #94b8ff; }
-.dark .login-password-toggle:hover { background: #293c59; color: #94b8ff; }
-.dark .login-session-note { border-color: #2e3d53; }
+.dark .login-password-toggle:hover { background: var(--night-raised); color: #94b8ff; }
+.dark .login-session-note { border-color: var(--night-border); }
+.dark .login-footer, .dark .login-footer span { color: var(--night-subtle); }
+.dark .login-message { background: #20314a; border-color: #344e72; color: #bad5ff; }
 @media (max-width: 480px) {
   .login-page { padding: 24px 16px; }
   .login-card { padding: 26px 23px 23px; border-radius: 20px; }

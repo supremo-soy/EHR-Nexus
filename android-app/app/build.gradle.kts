@@ -1,8 +1,24 @@
+import java.net.URI
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.jetbrainsKotlinAndroid)
     id("com.google.gms.google-services")
 }
+
+// Secrets are read only from the operator's environment. No default release key.
+val clinicVersionCode=providers.gradleProperty("EHR_VERSION_CODE").orNull
+val clinicVersionName=providers.gradleProperty("EHR_VERSION_NAME").orNull
+val clinicKeystore=providers.environmentVariable("EHR_ANDROID_KEYSTORE").orNull
+val clinicStorePassword=providers.environmentVariable("EHR_ANDROID_STORE_PASSWORD").orNull
+val clinicKeyAlias=providers.environmentVariable("EHR_ANDROID_KEY_ALIAS").orNull
+val clinicKeyPassword=providers.environmentVariable("EHR_ANDROID_KEY_PASSWORD").orNull
+val clinicSigningConfigured=listOf(clinicKeystore,clinicStorePassword,clinicKeyAlias,clinicKeyPassword).all {!it.isNullOrBlank()}
+val clinicFirebaseProject=providers.gradleProperty("EHR_FIREBASE_PROJECT_ID").orNull
+val clinicSourceDigest=providers.gradleProperty("EHR_SOURCE_DIGEST").orNull
+val clinicFirebaseConfigSha=providers.gradleProperty("EHR_FIREBASE_CONFIG_SHA256").orNull
+val releaseEvidenceAssets=layout.buildDirectory.dir("generated/clinicReleaseAssets")
 
 android {
     namespace = "com.example.ehrnexus"
@@ -12,8 +28,11 @@ android {
         applicationId = "com.example.ehrnexus"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = clinicVersionCode?.toIntOrNull()?.also {require(it in 1..2100000000)} ?: 1
+        versionName = clinicVersionName ?: "1.0-dev"
+        val webUrl=providers.gradleProperty("EHR_WEB_BASE_URL").orElse("").get()
+        require(webUrl.isEmpty() || runCatching { val u=URI(webUrl); u.scheme=="https" && !u.host.isNullOrBlank() && u.userInfo==null && u.query==null && u.fragment==null && u.path in listOf("","/") }.getOrDefault(false)) { "EHR_WEB_BASE_URL requires an HTTPS origin" }
+        buildConfigField("String","WEB_BASE_URL","\"$webUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -21,15 +40,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if(clinicSigningConfigured)create("clinicRelease") {
+            val external=file(requireNotNull(clinicKeystore)).canonicalFile
+            require(!external.toPath().startsWith(rootProject.projectDir.parentFile.canonicalFile.toPath())) {"Release keystore must stay outside the workspace"}
+            storeFile=external;storePassword=clinicStorePassword;keyAlias=clinicKeyAlias;keyPassword=clinicKeyPassword
+        }
+    }
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:5000/api/v1/\"")
         }
         release {
+            if(clinicSigningConfigured)signingConfig=signingConfigs.getByName("clinicRelease")
             val apiUrl = providers.gradleProperty("EHR_API_BASE_URL").orElse("").get()
-            require(apiUrl.isEmpty() || (apiUrl.startsWith("https://") && !apiUrl.contains('"') && !apiUrl.contains('\\'))) {
-                "EHR_API_BASE_URL must be an HTTPS URL"
-            }
+            require(apiUrl.isEmpty() || runCatching {
+                val uri=URI(apiUrl)
+                uri.scheme=="https" && !uri.host.isNullOrBlank() && uri.userInfo==null && uri.query==null && uri.fragment==null && uri.path.trimEnd('/')=="/api/v1"
+            }.getOrDefault(false)) { "EHR_API_BASE_URL requires an HTTPS API origin and /api/v1/ path without credentials or query parameters" }
             buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
             isMinifyEnabled = false
             proguardFiles(
@@ -49,6 +77,7 @@ android {
         buildConfig = true
         compose = true
     }
+    sourceSets.getByName("release").assets.srcDir(releaseEvidenceAssets)
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.11"
     }
@@ -57,6 +86,52 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+val validateClinicRelease=tasks.register("validateClinicRelease") {
+    group="verification"
+    description="Refuse unconfigured or unsigned clinic releases; never generates a key or contacts a provider."
+    doLast {
+        require(clinicVersionCode?.toIntOrNull()?.let {it in 1..2100000000}==true) {"Set an explicit EHR_VERSION_CODE"}
+        require(clinicVersionName?.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?"))==true) {"Set an explicit EHR_VERSION_NAME"}
+        require(clinicSigningConfigured && file(requireNotNull(clinicKeystore)).isFile) {"An operator-owned external release key and signing environment are required"}
+        fun https(value:String?,api:Boolean):Boolean=runCatching {val u=URI(value?:"");u.scheme=="https" && !u.host.isNullOrBlank() && u.userInfo==null && u.query==null && u.fragment==null && (if(api)u.path=="/api/v1/" else u.path in listOf("","/"))}.getOrDefault(false)
+        require(https(providers.gradleProperty("EHR_API_BASE_URL").orNull,true) && https(providers.gradleProperty("EHR_WEB_BASE_URL").orNull,false)) {"Release requires explicit HTTPS API and web origins"}
+        require(!clinicFirebaseProject.isNullOrBlank()) {"Set the reviewed EHR_FIREBASE_PROJECT_ID"}
+        require(clinicSourceDigest?.matches(Regex("[a-f0-9]{64}"))==true && clinicFirebaseConfigSha?.matches(Regex("[a-f0-9]{64}"))==true) {"Build through the source-bound release runner"}
+        val config=JsonSlurper().parse(file("google-services.json")) as Map<*,*>
+        require((config["project_info"] as? Map<*,*>)?.get("project_id")==clinicFirebaseProject) {"Packaged Firebase project does not match the reviewed release project"}
+        val clients=config["client"] as? List<*> ?: error("Firebase client configuration missing")
+        fun configuredClient(entry:Any?):Boolean {
+            val client=entry as? Map<*,*> ?: return false
+            val info=client["client_info"] as? Map<*,*> ?: return false
+            val androidInfo=info["android_client_info"] as? Map<*,*> ?: return false
+            val keys=client["api_key"] as? List<*> ?: return false
+            return androidInfo["package_name"]=="com.example.ehrnexus" && keys.any {key->!((key as? Map<*,*>)?.get("current_key") as? String).isNullOrBlank()}
+        }
+        require(clients.any {configuredClient(it)}) {"Firebase Android package/API configuration missing"}
+        require(fileTree("src"){include("**/google-services.json")}.isEmpty) {"Variant Firebase configuration requires an explicit release review; use the reviewed app/google-services.json"}
+    }
+}
+val prepareClinicReleaseInputs=tasks.register("prepareClinicReleaseInputs") {
+    dependsOn(validateClinicRelease)
+    outputs.dir(releaseEvidenceAssets)
+    // Always rebind to the reviewed invocation, never reuse a previous candidate receipt.
+    outputs.upToDateWhen {false}
+    doLast {
+        val configFile=file("google-services.json")
+        val actual=MessageDigest.getInstance("SHA-256").digest(configFile.readBytes()).joinToString(""){"%02x".format(it)}
+        require(actual==clinicFirebaseConfigSha) {"Firebase configuration changed during release preparation"}
+        val directory=releaseEvidenceAssets.get().asFile.apply {mkdirs()}
+        directory.resolve("ehr-release-inputs.json").writeText(groovy.json.JsonOutput.toJson(mapOf(
+            "sourceDigest" to clinicSourceDigest,"firebaseConfigSha256" to actual,"firebaseProjectId" to clinicFirebaseProject,
+            "apiOrigin" to providers.gradleProperty("EHR_API_BASE_URL").get(),"webOrigin" to providers.gradleProperty("EHR_WEB_BASE_URL").get(),
+            "versionCode" to clinicVersionCode!!.toInt(),"versionName" to clinicVersionName)))
+    }
+}
+tasks.configureEach {
+    if(name=="preReleaseBuild" || name=="validateSigningRelease" || name=="packageRelease" || name=="bundleRelease")dependsOn(validateClinicRelease)
+    if(name=="mergeReleaseAssets")dependsOn(prepareClinicReleaseInputs)
 }
 
 dependencies {
@@ -83,6 +158,8 @@ dependencies {
     // Networking (Retrofit, Gson, OkHttp)
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    // Keep app and instrumentation JSON APIs aligned; transitive test dependencies include older Gson.
+    implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 

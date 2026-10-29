@@ -1,12 +1,44 @@
 package com.example.ehrnexus.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import com.example.ehrnexus.data.api.ApiReadStatus
+import com.example.ehrnexus.data.api.SessionLogout
+import com.example.ehrnexus.data.api.ApplicationSessionAttention
+import com.example.ehrnexus.data.api.WebFeature
+import com.example.ehrnexus.ui.components.WebHandoffCard
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import android.widget.Toast
+import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.data.api.requiredBody
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
+import com.example.ehrnexus.data.api.NativeAppearance
+import com.example.ehrnexus.data.api.confirmed
+import com.example.ehrnexus.data.api.checkedPage
+import com.example.ehrnexus.ui.screens.account.AccountScreen
+import com.example.ehrnexus.ui.screens.account.NotificationsScreen
+import com.example.ehrnexus.ui.screens.account.ReauthenticationDialog
 import androidx.navigation.navArgument
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.ui.screens.doctor.ClinicalOrdersScreen
@@ -15,9 +47,12 @@ import com.example.ehrnexus.ui.screens.doctor.ConsultationScreen
 import com.example.ehrnexus.ui.screens.doctor.DiagnosticsScreen
 import com.example.ehrnexus.ui.screens.doctor.DoctorDashboardScreen
 import com.example.ehrnexus.ui.screens.doctor.PatientListScreen
+import com.example.ehrnexus.ui.screens.doctor.DoctorChartScreen
 import com.example.ehrnexus.ui.screens.doctor.SchedulingScreen
+import com.example.ehrnexus.ui.screens.doctor.DocumentApprovalsScreen
 import com.example.ehrnexus.ui.screens.doctor.StaffManagementScreen
 import com.example.ehrnexus.ui.screens.login.LoginScreen
+import com.example.ehrnexus.ui.screens.patient.PatientCareScreen
 import com.example.ehrnexus.ui.screens.patient.PatientAppointmentsScreen
 import com.example.ehrnexus.ui.screens.patient.PatientDashboardScreen
 import com.example.ehrnexus.ui.screens.patient.PatientHistoryScreen
@@ -32,9 +67,46 @@ fun EhrNexusApp() {
     val context = LocalContext.current
     val sessionManager = remember { SessionManager(context) }
     val navController = rememberNavController()
+    val entry by navController.currentBackStackEntryAsState()
+    val currentRoute=entry?.destination?.route
+    var reauthenticate by remember { mutableStateOf(false) }
+    var unread by remember { mutableStateOf<Int?>(null) }
+    val preferences by NativeAppearance.preferences.collectAsState()
 
+    val scope=rememberCoroutineScope()
+    var loggingOut by remember { mutableStateOf(false) }
+    val logout = remember { SessionLogout() }
+    DisposableEffect(sessionManager) {
+        val remove=sessionManager.observeInvalidation { NativeAppearance.reset();ApplicationSessionAttention.reset();reauthenticate=false;ApiReadStatus.reset(sessionManager.snapshot().generation);scope.launch {
+            navController.navigate("login") { popUpTo(0) { inclusive=true };launchSingleTop=true }
+        } }
+        onDispose { remove() }
+    }
     // Always start at the Login screen as requested by user
     val startDestination = "login"
+    LaunchedEffect(currentRoute) {
+        unread=null
+        if(currentRoute!=null && currentRoute!="login" && sessionManager.isLoggedIn() && sessionManager.getUserRole() in listOf("Doctor","Patient")) {
+            val generation=sessionManager.snapshot().generation
+            runCatching { RetrofitClient.getInstance(context).getApiService().getNotificationPage(pageSize=50).requiredBody().checkedPage() }.getOrNull()?.let {
+                if(sessionManager.snapshot().generation==generation)unread=it.items.count { item -> !item.read }
+            }
+        }
+    }
+    val lifecycle=androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycle,currentRoute=="login") {
+        fun refreshAppearance() {
+            if(currentRoute==null || currentRoute=="login" || !sessionManager.isLoggedIn())return
+            val generation=sessionManager.snapshot().generation
+            scope.launch { runCatching { RetrofitClient.getInstance(context).getApiService().getAccount().requiredBody().checked() }.getOrNull()?.let {
+                if(sessionManager.snapshot().generation==generation)NativeAppearance.apply(requireNotNull(it.preferences).checked())
+            } }
+        }
+        refreshAppearance()
+        val observer=androidx.lifecycle.LifecycleEventObserver {_,event -> if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME)refreshAppearance() }
+        lifecycle.lifecycle.addObserver(observer)
+        onDispose { lifecycle.lifecycle.removeObserver(observer) }
+    }
 
     fun handleDrawerNavigation(route: String) {
         when (route) {
@@ -69,6 +141,7 @@ fun EhrNexusApp() {
                     launchSingleTop = true
                 }
             }
+            "document_approvals" -> { navController.navigate("document_approvals"){launchSingleTop=true} }
             "staff" -> {
                 navController.navigate("staff") {
                     launchSingleTop = true
@@ -78,9 +151,23 @@ fun EhrNexusApp() {
     }
 
     fun handleLogout() {
-        sessionManager.clearSession()
-        navController.navigate("login") {
-            popUpTo(0) { inclusive = true }
+        if(loggingOut)return
+        loggingOut=true
+        scope.launch {
+            try {
+                val outcome = logout.run(sessionManager) {
+                    val api = RetrofitClient.getInstance(context).getApiService()
+                    val current = api.getMobileSessions().requiredBody().checked().firstOrNull { it.current==true }
+                    if (current == null) false else {
+                        api.revokeMobileSession(current.id).requiredBody().confirmed()
+                        true
+                    }
+                }
+                if (outcome?.clearedCurrentAccount == true) {
+                    navController.navigate("login") { popUpTo(0) { inclusive=true };launchSingleTop=true }
+                    if (!outcome.serverRevoked) Toast.makeText(context,"Signed out locally. Server revocation was not confirmed; review sessions in the web portal.",Toast.LENGTH_LONG).show()
+                }
+            } finally { loggingOut=false }
         }
     }
 
@@ -90,16 +177,37 @@ fun EhrNexusApp() {
         }
     }
 
-    EhrNexusTheme {
+    EhrNexusTheme(preferences=preferences) {
+        val readFailed by ApiReadStatus.failed.collectAsState()
+        val sessionAttention by ApplicationSessionAttention.required.collectAsState()
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if(sessionAttention) {
+            Text("Your application session needs a new sign-in. Keep this screen open to retain unsaved inputs. The failed action has not been repeated.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
+            TextButton(onClick={reauthenticate=true}) { Text("Confirm sign-in in this app") }
+        }
+        // The legacy consultation editor's full navigation recovery is Phase 5.
+        // Reauthentication overlays it; do not introduce new navigation away from its unsaved form.
+        if(currentRoute!="login" && currentRoute!=null && !currentRoute.startsWith("consultation/") && sessionManager.isLoggedIn()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            TextButton(onClick={navController.navigate("account"){launchSingleTop=true}}){Text("Settings")}
+            TextButton(onClick={navController.navigate("notifications"){launchSingleTop=true}}){Text("Notifications${unread?.let { " · $it unread in latest page" }?:""}")}
+        }
+        if(readFailed) Text("Some records could not load. This screen may contain previous information. Refresh before acting.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
         NavHost(
+            modifier=Modifier.weight(1f),
             navController = navController,
             startDestination = startDestination
         ) {
+            composable("account") { AccountScreen(onBack={navController.popBackStack()},onLogout={handleLogout()},onReauthenticate={reauthenticate=true}) }
+            composable("notifications") { NotificationsScreen(onBack={navController.popBackStack()},onUnreadChanged={unread=it},onNavigate={route ->
+                val allowed=if(sessionManager.getUserRole()=="Doctor")setOf("scheduling","consultations","orders","diagnostics","staff","document_approvals") else setOf("patient_appointments","patient_medications","patient_history","patient_orders","patient_diagnoses","patient_documents","patient_records")
+                if(route in allowed)navController.navigate(route){launchSingleTop=true}
+            }) }
             // 1. Login Screen
             composable("login") {
                 LoginScreen(
                     onLoginSuccess = { role ->
-                        val destination = if (role.equals("Patient", ignoreCase = true)) "patient_dashboard" else "doctor_dashboard"
+                        ApplicationSessionAttention.reset()
+                        val destination = when(role) { "Patient" -> "patient_dashboard"; "Doctor" -> "doctor_dashboard"; else -> "login" }
                         navController.navigate(destination) {
                             popUpTo("login") { inclusive = true }
                         }
@@ -127,6 +235,10 @@ fun EhrNexusApp() {
                 PatientHistoryScreen(onBack = { navController.popBackStack() })
             }
 
+            mapOf("patient_orders" to "Orders","patient_diagnoses" to "Diagnoses","patient_documents" to "Documents","patient_records" to "Requests").forEach {(route,section)->
+                composable(route) {PatientCareScreen(section,onBack={navController.popBackStack()})}
+            }
+
             // 2. Doctor Dashboard
             composable("doctor_dashboard") {
                 DoctorDashboardScreen(
@@ -145,12 +257,18 @@ fun EhrNexusApp() {
                     onNavigateToScheduling = {
                         navController.navigate("scheduling")
                     },
+                    onNavigateToApprovals = {navController.navigate("document_approvals")},
                     onNavigateToStaff = {
                         navController.navigate("staff")
                     },
-                    onStartConsultation = { patientId, patientName ->
+                    onOpenPatientChart = {patientId->navController.navigate("patient_chart/${android.net.Uri.encode(patientId)}")},
+                    onOpenWorklistRecord = {patientId,kind,id->
+                        val section=if(kind=="document")"Documents" else "Orders"
+                        navController.navigate("patient_chart/${android.net.Uri.encode(patientId)}?section=$section&recordId=${android.net.Uri.encode(id)}")
+                    },
+                    onStartConsultation = { patientId, patientName, appointmentId ->
                         val encodedName = URLEncoder.encode(patientName, StandardCharsets.UTF_8.toString())
-                        navController.navigate("consultation/$patientId/$encodedName")
+                        navController.navigate("consultation/${android.net.Uri.encode(patientId)}/$encodedName?appointmentId=${android.net.Uri.encode(appointmentId.orEmpty())}")
                     },
                     onLogout = { handleLogout() }
                 )
@@ -160,11 +278,15 @@ fun EhrNexusApp() {
             composable("patient_list") {
                 PatientListScreen(
                     onBack = { navController.popBackStack() },
-                    onStartConsultation = { patientId, patientName ->
-                        val encodedName = URLEncoder.encode(patientName, StandardCharsets.UTF_8.toString())
-                        navController.navigate("consultation/$patientId/$encodedName")
-                    }
+                    onOpenPatient = {patientId->navController.navigate("patient_chart/${android.net.Uri.encode(patientId)}")}
                 )
+            }
+            composable("patient_chart/{patientId}?section={section}&recordId={recordId}",arguments=listOf(navArgument("patientId"){type=NavType.StringType},navArgument("section"){type=NavType.StringType;defaultValue="Overview"},navArgument("recordId"){type=NavType.StringType;nullable=true;defaultValue=null})) {entry->
+                DoctorChartScreen(patientId=entry.arguments?.getString("patientId").orEmpty(),initialSection=entry.arguments?.getString("section")?:"Overview",focusId=entry.arguments?.getString("recordId"),onBack={navController.popBackStack()},onQueue={navController.navigate("consultations"){launchSingleTop=true}},
+                    onStartUnscheduled={patientId,patientName,appointmentId->
+                        val name=URLEncoder.encode(patientName,StandardCharsets.UTF_8.toString())
+                        navController.navigate("consultation/${android.net.Uri.encode(patientId)}/$name?appointmentId=${android.net.Uri.encode(appointmentId.orEmpty())}")
+                    })
             }
 
             // 4. Consultations List (Active Queue & History)
@@ -173,7 +295,7 @@ fun EhrNexusApp() {
                     onBack = { navController.popBackStack() },
                     onStartConsultation = { patientId, patientName, appointmentId ->
                         val encodedName = URLEncoder.encode(patientName, StandardCharsets.UTF_8.toString())
-                        navController.navigate("consultation/$patientId/$encodedName?appointmentId=${appointmentId.orEmpty()}")
+                        navController.navigate("consultation/${android.net.Uri.encode(patientId)}/$encodedName?appointmentId=${android.net.Uri.encode(appointmentId.orEmpty())}")
                     }
                 )
             }
@@ -205,12 +327,15 @@ fun EhrNexusApp() {
                 )
             }
 
+            composable("document_approvals") {DocumentApprovalsScreen(onBack={navController.popBackStack()},onReauthenticate={reauthenticate=true})}
+
             // 8. Staff Management Screen
             composable("staff") {
                 StaffManagementScreen(
                     onBack = { navController.popBackStack() },
                     onNavigate = { route -> handleDrawerNavigation(route) },
-                    onLogout = { handleLogout() }
+                    onLogout = { handleLogout() },
+                    onReauthenticate = {reauthenticate=true}
                 )
             }
 
@@ -231,6 +356,7 @@ fun EhrNexusApp() {
                     appointmentId = backStackEntry.arguments?.getString("appointmentId")?.takeIf { it.isNotBlank() },
                     patientId = patientId,
                     patientName = patientName,
+                      onDiagnostics = { navController.navigate("diagnostics") { launchSingleTop=true } },
                     onBack = { navController.popBackStack() },
                     onConsultationComplete = {
                         if (!navController.popBackStack("consultations", inclusive = false)) {
@@ -240,5 +366,7 @@ fun EhrNexusApp() {
                 )
             }
         }
+        }
+        if(reauthenticate)ReauthenticationDialog(onDismiss={reauthenticate=false},onLogout={reauthenticate=false;handleLogout()})
     }
 }

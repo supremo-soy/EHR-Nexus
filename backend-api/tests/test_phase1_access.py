@@ -21,6 +21,12 @@ with patch.object(firebase_config, 'initialize_firebase'), patch.object(firestor
     runner = importlib.import_module('utils.async_runner')
 
 
+def pdf_bytes():
+    import fitz
+    with fitz.open() as document:
+        document.new_page().insert_text((72,72),'Synthetic document')
+        return document.tobytes()
+
 class Snapshot:
     def __init__(self, key, value):
         self.id, self.value, self.exists = key, value, value is not None
@@ -60,8 +66,9 @@ class Document:
         self.db.data.setdefault(self.collection_name, {}).pop(self.id, None)
 
 class Query:
-    def __init__(self, db, name, filters=(), cap=None):
+    def __init__(self, db, name, filters=(), cap=None, fields=None):
         self.db, self.name, self.filters, self.cap = db, name, filters, cap
+        self.fields = fields
     def document(self, key=None):
         if key is None:
             self.db.counter += 1
@@ -69,16 +76,18 @@ class Query:
         return Document(self.db, self.name, key)
     def where(self, field=None, op=None, value=None, *, filter=None):
         if filter is not None: field, op, value = filter.field_path, filter.op_string, filter.value
-        return Query(self.db, self.name, self.filters + ((field, op, value),), self.cap)
+        return Query(self.db, self.name, self.filters + ((field, op, value),), self.cap, self.fields)
     def order_by(self, *args, **kwargs):
         return self
     def limit(self, value):
-        return Query(self.db, self.name, self.filters, value)
+        return Query(self.db, self.name, self.filters, value, self.fields)
+    def select(self, fields):
+        return Query(self.db, self.name, self.filters, self.cap, fields)
     def stream(self, transaction=None):
         docs = []
         for key, data in self.db.data.get(self.name, {}).items():
             if all((data.get(field) == value if op == '==' else data.get(field) in value) for field, op, value in self.filters):
-                docs.append(Snapshot(key, data))
+                docs.append(Snapshot(key, data if self.fields is None else {field: data[field] for field in self.fields if field in data}))
         return iter(docs if self.cap is None else docs[:self.cap])
     def get(self):
         return list(self.stream())
@@ -93,8 +102,11 @@ class MemoryDB:
         self.counter = 0
     def collection(self, name):
         return Query(self, name)
-    def get_all(self, refs):
-        return [ref.get() for ref in refs]
+    def get_all(self, refs, field_paths=None):
+        snapshots = [ref.get() for ref in refs]
+        if field_paths is None:
+            return snapshots
+        return [Snapshot(snap.id, {field: snap.to_dict()[field] for field in field_paths if field in snap.to_dict()} if snap.exists else None) for snap in snapshots]
 
 class BufferedTransaction:
     def __init__(self):
@@ -123,6 +135,8 @@ def memory_atomic(db, operation):
 
 class Phase1AccessTests(unittest.TestCase):
     def setUp(self):
+        self.auth_time=int(datetime.now(timezone.utc).timestamp())
+        self.session_key='11111111-1111-4111-8111-111111111111'
         self.db = MemoryDB({
             'users': {
                 'patient-a': {'role': 'Patient', 'patientId': 'record-a'},
@@ -139,9 +153,12 @@ class Phase1AccessTests(unittest.TestCase):
             'ai_feedback_logs': {'a': {'doctorId': 'doctor-a', 'patientId': 'record-a'}, 'b': {'doctorId': 'doctor-b', 'patientId': 'record-b'}},
             'appointments': {'a': {'patientId': 'record-a', 'status': 'pending', 'date': '2026-11-01', 'time': '09:00'}},
         })
-        self.patches = [patch('services.clinical_contract.atomic', side_effect=memory_atomic),
+        self.patches = [patch('services.workflow_notifications.atomic', side_effect=memory_atomic), patch('services.appointment_notification_outbox.atomic', side_effect=memory_atomic), patch('services.operational_monitoring.atomic', side_effect=memory_atomic), patch('services.payment_reconciliation.atomic', side_effect=memory_atomic), patch('services.payment_operations.atomic', side_effect=memory_atomic), patch('services.appointment_payments.atomic', side_effect=memory_atomic), patch('services.clinical_contract.atomic', side_effect=memory_atomic),
             patch('services.task_queue.atomic', side_effect=memory_atomic),
             patch('routes.requests.atomic', side_effect=memory_atomic),
+            patch('services.record_request_workflow.atomic', side_effect=memory_atomic),
+            patch('services.request_drafts.atomic', side_effect=memory_atomic),
+            patch('routes.notifications.atomic', side_effect=memory_atomic),
             patch('routes.admin.atomic', side_effect=memory_atomic),
             patch('routes.doctors.atomic', side_effect=memory_atomic),
             patch('routes.drafts.atomic', side_effect=memory_atomic),
@@ -153,9 +170,10 @@ class Phase1AccessTests(unittest.TestCase):
             patch('routes.appointments.atomic', side_effect=memory_atomic),
             patch('routes.consultations.atomic', side_effect=memory_atomic),
             patch('routes.profile.atomic', side_effect=memory_atomic),
+            patch('routes.account.atomic', side_effect=memory_atomic),
             patch('routes.medications.atomic', side_effect=memory_atomic),
             patch.object(firestore, 'client', return_value=self.db),
-            patch.object(auth, 'verify_token', side_effect=lambda token: {'uid': token, 'role': 'Administrator', 'patientId': 'record-b', 'email': 'shared@example.test'}),
+            patch.object(auth, 'verify_token', side_effect=lambda token: {'uid': token, 'auth_time': self.auth_time, 'role': 'Administrator', 'patientId': 'record-b', 'email': 'shared@example.test'}),
             patch.object(server.AIEngine, 'summarize_notes', return_value=['synthetic summary'])]
         for name, module in list(sys.modules.items()):
             if (name == 'app' or name.startswith('routes.') or name.startswith('utils.')) and hasattr(module, 'db'):
@@ -163,9 +181,13 @@ class Phase1AccessTests(unittest.TestCase):
         for item in self.patches:
             item.start()
             self.addCleanup(item.stop)
+        client_patch=patch('firebase_admin.firestore.client',return_value=self.db)
+        client_patch.start();self.addCleanup(client_patch.stop)
         server.app.config.update(TESTING=True, RATELIMIT_ENABLED=False)
         server.limiter.enabled = False
         self.client = server.app.test_client()
+        self.client.environ_base['HTTP_X_WEB_SESSION']=self.session_key
+        for uid in self.db.data['users']:Phase1AccessTests.seed_session(self,uid)
         test_tmp = os.path.join(os.path.dirname(__file__), '..', '.test-tmp')
         os.makedirs(test_tmp, exist_ok=True)
         self.directory = tempfile.TemporaryDirectory(dir=test_tmp)
@@ -173,9 +195,57 @@ class Phase1AccessTests(unittest.TestCase):
         self.folder_patch = patch.dict(server.app.config, UPLOAD_FOLDER=self.directory.name)
         self.folder_patch.start()
         self.addCleanup(self.folder_patch.stop)
+        # Most suites exercise clinical/auth behavior, not the scanner. Keep
+        # that dependency explicit; phase-4 tests stop these mocks and exercise
+        # the real clearance service with controlled scanner verdicts.
+        from pathlib import Path
+        from services import upload_clearance as clearance
+        def cleared_bytes(db,name,tx=None,root=None,metadata=None):
+            from flask import has_app_context,current_app
+            base=root or (current_app.config['UPLOAD_FOLDER'] if has_app_context() else os.getenv('UPLOAD_FOLDER') or self.directory.name)
+            path=Path(base)/name
+            return path.read_bytes() if path.is_file() else b'%PDF synthetic dependency fixture'
+        self.clearance_gate=patch.object(clearance,'require_clean',side_effect=cleared_bytes)
+        self.inline_scan=patch.object(clearance,'scan_inline')
+        self.scan_atomic=patch.object(clearance,'atomic',side_effect=memory_atomic)
+        actual_store=clearance.store
+        def store_and_scan(db,root,name,raw,metadata):
+            row=actual_store(db,root,name,raw,metadata)
+            clearance.process_one(db,name,root,scanner=lambda _: {'verdict':'clean','engine':'Synthetic test scanner','engineVersion':'fixture-v1','signatureVersion':'fixture','signatureUpdatedAt':datetime.now(timezone.utc)})
+            return row
+        self.clearance_store=patch.object(clearance,'store',side_effect=store_and_scan)
+        for dependency in (self.clearance_gate,self.inline_scan,self.scan_atomic,self.clearance_store):
+            dependency.start();self.addCleanup(dependency.stop)
 
     def call(self, user, method, url, **kwargs):
-        return getattr(self.client, method)(f'/api/v1{url}', headers={'Authorization': f'Bearer {user}'}, **kwargs)
+        if user in self.db.data.get('users',{}):Phase1AccessTests.seed_session(self,user)
+        response = getattr(self.client, method)(f'/api/v1{url}', headers={'Authorization': f'Bearer {user}'}, **kwargs)
+        # Existing notification assertions run with an explicit simulated worker.
+        # Async delivery regressions disable this and invoke real pages themselves;
+        # financial notification jobs never auto-drain here.
+        if getattr(self, 'deliver_workflow_notifications', True):
+            from workflow_notice_support import drain
+            drain(self.db)
+        return response
+
+    def seed_session(self,uid,stamp=None,key=None,force=False):
+        from services.account_settings import session_digest
+        stamp=self.auth_time if stamp is None else stamp;key=key or self.session_key
+        digest=session_digest(uid,key);rows=self.db.data.setdefault('accountSessions',{})
+        if digest in rows and not force:return
+        profile=self.db.data['users'][uid];expiry=self.auth_time+900
+        profile['applicationSessionVersion']=1
+        rows[digest]={'ownerId':uid,'authTime':stamp,'role':profile.get('role'),
+            'accessRevision':profile.get('accessRevision',0),'expiresAt':expiry,
+            'absoluteExpiresAt':stamp+28800,'revoked':False,'createdAt':self.auth_time,'lastSeenAt':self.auth_time,'label':'Synthetic fixture'}
+        profile.setdefault('activeWebSessions',{})[digest]=expiry
+
+    def quoted_booking(self, payload, actor='patient-a'):
+        payload = {**payload, 'doctorId': payload.get('doctorId') or 'doctor-a', 'type': 'Consultation'}
+        response = self.call(actor, 'post', '/payments/quotes', json={'patientId': payload['patientId'], 'doctorId': payload['doctorId'], 'clinicName': 'General Clinic'})
+        self.assertEqual(response.status_code, 201, response.json)
+        quote = response.json['data']
+        return {**payload, 'quoteId': quote['id'], 'acceptedPolicyVersion': quote['policyVersion']}
 
     def test_unauthenticated_access_is_denied(self):
         self.assertEqual(self.client.post('/api/v1/ai/summarize', json={'patientId': 'record-a'}).status_code, 401)
@@ -213,7 +283,7 @@ class Phase1AccessTests(unittest.TestCase):
         with patch.object(runner.AsyncTaskRunner, 'submit_task', return_value='synthetic-task') as submit:
             response = self.call('doctor-a', 'post', '/ai/correlate', json={'patient': {'id': 'record-a'}})
             self.assertEqual(response.status_code, 202)
-            self.assertEqual(submit.call_args.kwargs, {'owner_id': 'doctor-a', 'patient_id': 'record-a'})
+            self.assertEqual(submit.call_args.kwargs, {'owner_id': 'doctor-a', 'patient_id': 'record-a', 'request_id': None})
         self.assertEqual(self.call('patient-a', 'post', '/ai/correlate', json={'patient': {'id': 'record-a'}}).status_code, 403)
 
     def test_task_runner_persists_owner_context_before_execution(self):
@@ -244,8 +314,9 @@ class Phase1AccessTests(unittest.TestCase):
         self.assertEqual(self.call('doctor-a', 'put', '/patients/record-a/draft', json=payload).status_code, 200)
         own = self.call('doctor-a', 'get', '/patients/record-a/draft').json['draft']
         self.assertEqual(own['formData'], payload['formData'])
-        for user in ['doctor-b', 'admin']:
+        for user in ['doctor-b']:
             self.assertIsNone(self.call(user, 'get', '/patients/record-a/draft').json['draft'])
+        self.assertEqual(self.call('admin', 'get', '/patients/record-a/draft').status_code, 403)
         self.assertIsNone(self.call('doctor-a', 'get', '/patients/record-b/draft').json['draft'])
         self.assertEqual(self.call('patient-a', 'get', '/patients/record-a/draft').status_code, 403)
         self.call('doctor-b', 'delete', '/patients/record-a/draft?expectedRevision=1')
@@ -266,10 +337,10 @@ class Phase1AccessTests(unittest.TestCase):
         booking['patientId'] = 'record-a'
         booking['time'] = '10:00'
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json={**booking, 'status': 'approved'}).status_code, 403)
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=booking).status_code, 201)
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**booking, 'date':'2026-11-02'})).status_code, 201)
         self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'status': 'approved'}).status_code, 403)
         self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'doctorId': 'doctor-b'}).status_code, 403)
-        self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'status': 'cancelled'}).status_code, 200)
+        self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'status': 'cancelled', 'expectedRevision': self.db.data['appointments']['a'].get('revision', 0)}).status_code, 200)
 
     def test_file_prefix_is_not_authorization(self):
         filename = 'patient-a_report.pdf'
@@ -283,7 +354,7 @@ class Phase1AccessTests(unittest.TestCase):
         self.assertEqual(self.call('patient-b', 'get', f'/upload/{filename}').status_code, 403)
 
     def test_upload_records_owner_and_only_owner_can_read(self):
-        response = self.call('patient-a', 'post', '/upload/', data={'file': (io.BytesIO(b'%PDF-synthetic'), 'synthetic.pdf')})
+        response = self.call('patient-a', 'post', '/upload/', data={'file': (io.BytesIO(pdf_bytes()), 'synthetic.pdf')})
         self.assertEqual(response.status_code, 201)
         url = f"/upload/{response.json['filename']}"
         own = self.call('patient-a', 'get', url)
@@ -300,20 +371,31 @@ class Phase1AccessTests(unittest.TestCase):
 
     def test_admin_role_changes_revoke_sessions_and_apply_immediately(self):
         admin = importlib.import_module('routes.admin')
-        with patch.object(admin.firebase_auth, 'set_custom_user_claims'), patch.object(admin.firebase_auth, 'revoke_refresh_tokens') as revoke:
-            self.assertEqual(self.call('admin', 'patch', '/admin/users/doctor-a', json={'role': 'Patient'}).status_code, 200)
+        with patch.object(admin.firebase_auth, 'get_user', return_value=MagicMock(custom_claims={})), patch.object(admin.firebase_auth, 'update_user'), patch.object(admin.firebase_auth, 'set_custom_user_claims'), patch.object(admin.firebase_auth, 'revoke_refresh_tokens') as revoke:
+            self.assertEqual(self.call('admin', 'patch', '/admin/users/doctor-a', json={'role': 'Patient', 'expectedRevision': 0}).status_code, 200)
             revoke.assert_called_once_with('doctor-a')
-        self.assertEqual(self.call('doctor-a', 'get', '/ai/feedback').status_code, 403)
+        self.assertEqual(self.call('doctor-a', 'get', '/ai/feedback').status_code, 401)
 
     def test_role_matrix_allows_assistance_but_reserves_consultation_signing(self):
-        for user in ['doctor-a', 'hcw', 'admin']:
+        for user in ['doctor-a']:
             self.assertEqual(self.call(user, 'put', '/patients/record-a/draft', json={'formData': {'subjective': 'synthetic'}}).status_code, 200)
+        self.assertEqual(self.call('admin', 'put', '/patients/record-a/draft', json={'formData': {}}).status_code, 403)
         for user in ['hcw', 'admin', 'secretary', 'patient-a']:
             self.assertEqual(self.call(user, 'post', '/consultations/', json={}).status_code, 403)
             self.assertEqual(self.call(user, 'post', '/consultations/a/finalize', json={}).status_code, 403)
 
+    def test_retired_healthcare_role_cannot_access_any_portal_or_be_assigned(self):
+        for path in ['/profile', '/account', '/patients', '/laboratory', '/orders', '/appointments/']:
+            self.assertEqual(self.call('hcw', 'get', path).status_code, 403, path)
+        self.assertEqual(self.call('hcw', 'put', '/patients/record-a/draft', json={'formData': {}}).status_code, 403)
+        self.assertEqual(self.call('admin', 'post', '/admin/users', json={'role': 'Healthcare Worker'}).status_code, 400)
+        self.assertEqual(self.call('admin', 'patch', '/admin/users/doctor-a', json={'role': 'Healthcare Worker'}).status_code, 400)
+
     def test_profile_update_cannot_restore_captured_stale_role(self):
-        self.assertEqual(self.call('doctor-a', 'post', '/profile', json={'name': 'Synthetic doctor', 'role': 'Administrator', 'isActive': False, 'patientId': 'record-b'}).status_code, 200)
+        self.assertEqual(self.call('doctor-a', 'post', '/profile', json={'name': 'Synthetic doctor', 'role': 'Administrator', 'isActive': False, 'patientId': 'record-b'}).status_code, 409)
+        self.assertEqual(self.call('doctor-a', 'post', '/profile', json={'name': 'Synthetic doctor'}).status_code, 409)
+        account = self.call('doctor-a','get','/account').json
+        self.assertEqual(self.call('doctor-a','put','/account',json={'name':'Synthetic doctor','expectedRevision':account['revision']}).status_code,200)
         profile = self.db.data['users']['doctor-a']
         self.assertEqual(profile['role'], 'Doctor')
         self.assertNotIn('patientId', profile)

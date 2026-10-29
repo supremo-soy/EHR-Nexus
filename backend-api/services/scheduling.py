@@ -10,11 +10,32 @@ from firebase_admin import firestore
 from services.clinical_contract import (ClinicalError, date_value, text, read,
                                         object_payload, canonical_patient_id, CLINIC_TZ)
 
-OCCUPIED = {'pending', 'confirmed', 'approved', 'completed'}
-STATUSES = OCCUPIED | {'cancelled', 'declined'}
+OCCUPIED = {'pending', 'awaiting_payment', 'confirmed', 'approved', 'completed'}
+STATUSES = OCCUPIED | {'cancelled', 'declined', 'expired', 'payment_review'}
 FIELDS = {'patientId', 'patientName', 'patient', 'patientEmail', 'doctorId', 'doctor',
           'doctorName', 'date', 'time', 'type', 'status', 'durationMinutes', 'timezone',
-          'reason', 'notes', 'symptoms', 'expectedRevision'}
+          'reason', 'notes', 'symptoms', 'expectedRevision', 'clinicName'}
+
+
+def working_window(profile, clinic_name=None):
+    """Intersect global working hours with the selected practice location."""
+    availability = profile.get('availability') or {}
+    start, end = minutes(availability.get('startTime', '09:00')), minutes(availability.get('endTime', '17:00'))
+    affiliations = [item for item in profile.get('affiliations', []) if isinstance(item, dict) and item.get('name')]
+    names = [item['name'] for item in affiliations] or [profile.get('clinic') or 'General Clinic']
+    selected = clinic_name or (profile.get('clinic') if profile.get('clinic') in names else names[0])
+    if selected not in names:
+        raise ClinicalError('Doctor is not available at this clinic', 409)
+    for affiliation in affiliations:
+        if affiliation['name'] != selected or not (affiliation.get('startTime') or affiliation.get('endTime')):
+            continue
+        if not affiliation.get('startTime') or not affiliation.get('endTime'):
+            raise ClinicalError('Clinic hours require review', 409)
+        opening, closing = minutes(affiliation['startTime']), minutes(affiliation['endTime'])
+        if opening >= closing:
+            raise ClinicalError('Clinic hours require review', 409)
+        start, end = max(start, opening), min(end, closing)
+    return start, end, selected
 
 def minutes(value):
     if not isinstance(value, str):
@@ -30,13 +51,17 @@ def minutes(value):
 def normalize(data, old=None):
     data = object_payload(data, FIELDS)
     row = {**(old or {}), **data}
+    from services.clinical_contract import document_id
+    document_id(row.get('patientId'), 'patientId')
+    if row.get('doctorId') not in (None, '', 'unknown', 'None'):
+        document_id(row['doctorId'], 'doctorId')
     date_value(row.get('date'))
     start = minutes(row.get('time'))
     duration = row.get('durationMinutes', 30)
     if type(duration) is not int or not 5 <= duration <= 240 or start + duration > 1440:
         raise ClinicalError('durationMinutes must be 5–240 within one clinic day')
-    status = row.get('status', 'pending').lower()
-    status = 'confirmed' if status == 'approved' else status
+    status = str(row.get('status', 'pending')).strip().lower()
+    status = {'approved': 'confirmed', 'pending approval': 'pending', 'canceled': 'cancelled'}.get(status, status)
     if status not in STATUSES:
         raise ClinicalError('Unsupported appointment status')
     if row.get('timezone', 'Asia/Manila') != 'Asia/Manila':
@@ -78,8 +103,10 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
             working = avail.get('workingDays', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
             if row['date'] in avail.get('blockedDates', []) or date_value(row['date']).strftime('%A') not in working:
                 raise ClinicalError('Doctor is unavailable on this date', 409)
-            if row['startMinute'] < minutes(avail.get('startTime', '09:00')) or row['endMinute'] > minutes(avail.get('endTime', '17:00')):
-                raise ClinicalError('Booking is outside doctor working hours', 409)
+            start, end, clinic = working_window(doctor.to_dict(), (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName'))
+            if row['startMinute'] < start or row['endMinute'] > end:
+                raise ClinicalError('Booking is outside doctor or clinic working hours', 409)
+            row['clinicName'] = clinic
         query = db.collection('appointments').where('date', '==', row['date'])
         # Query by date only avoids excluding records with legacy empty doctor IDs.
         for snap in query.stream(transaction=tx):
@@ -87,7 +114,9 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
             other_doctor = other.get('doctorId')
             if other_doctor in ('', 'unknown', 'None'):
                 other_doctor = None
-            if snap.id == appointment_id or other_doctor != (doctor_id or None) or other.get('status', '').lower() not in OCCUPIED:
+            other_status = str(other.get('status', '')).strip().lower()
+            other_status = 'pending' if other_status == 'pending approval' else other_status
+            if snap.id == appointment_id or other_doctor != (doctor_id or None) or other_status not in OCCUPIED:
                 continue
             try:
                 start = minutes(other['time'])

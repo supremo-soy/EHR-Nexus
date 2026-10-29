@@ -11,8 +11,10 @@ const PATH_LABELS = {
   'appointments': 'Appointments',
   'workspace': 'Patient Workspace',
   'overview': 'Overview',
-  'consultation': 'Consultation (SOAP)',
-  'diagnostic-engine': 'Diagnostic Engine',
+  'consultation': 'Clinical Notes (S&O)',
+  'diagnostic-engine': 'AI Support',
+  'assessment': 'Assessment & Plan',
+  'summary': 'Summary',
   'follow-up': 'Follow-Up & Referrals',
   'medications': 'Medications',
   'records': 'Medical Records',
@@ -45,7 +47,9 @@ export default function Breadcrumbs() {
 
   const crumbs = validIndices.map((origIdx, displayIdx) => {
     const segment = rawSegments[origIdx];
-    const path = '/' + rawSegments.slice(0, origIdx + 1).join('/');
+    const path = segment === 'workspace' && rawSegments[1]
+      ? `/workspace/${rawSegments[1]}/overview${location.search}`
+      : '/' + rawSegments.slice(0, origIdx + 1).join('/');
     const label = PATH_LABELS[segment] || segment.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     const isLast = displayIdx === validIndices.length - 1;
 
@@ -55,16 +59,16 @@ export default function Breadcrumbs() {
   return (
     <nav className="flex items-center gap-1.5 text-sm mb-4 px-1 py-2" aria-label="Breadcrumb">
       <Link 
-        to="/" 
+        to="/" aria-label="Home"
         className="text-slate-400 dark:text-slate-500 hover:text-primary transition-colors"
       >
-        <Home size={15} />
+        <Home size={15} aria-hidden="true" />
       </Link>
       {crumbs.map((crumb, i) => (
         <React.Fragment key={i}>
           <ChevronRight size={14} className="text-slate-300 dark:text-slate-600" />
           {crumb.isLast ? (
-            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[200px]">
+            <span aria-current="page" className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[200px]">
               {crumb.label}
             </span>
           ) : (

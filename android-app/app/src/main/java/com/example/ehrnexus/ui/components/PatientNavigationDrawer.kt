@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,7 +27,11 @@ private val patientNavItems = listOf(
     PatientNavItem("patient_dashboard", "Overview", Icons.Default.Dashboard),
     PatientNavItem("patient_appointments", "Appointments", Icons.Default.CalendarToday),
     PatientNavItem("patient_medications", "Medications", Icons.Default.Medication),
-    PatientNavItem("patient_history", "Visit History", Icons.Default.History)
+    PatientNavItem("patient_history", "Visit History", Icons.Default.History),
+    PatientNavItem("patient_orders", "Orders", Icons.Default.Assignment),
+    PatientNavItem("patient_diagnoses", "Diagnoses", Icons.Default.MedicalServices),
+    PatientNavItem("patient_documents", "My documents", Icons.Default.Description),
+    PatientNavItem("patient_records", "Record requests", Icons.Default.Folder)
 )
 
 @Composable
@@ -44,7 +50,7 @@ fun PatientNavigationDrawer(
             modifier = Modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,

@@ -1,0 +1,190 @@
+{
+  "kind": "synthetic-regression",
+  "cases": [
+    {
+      "id": "empty",
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "single-finding",
+      "current": {
+        "subjective": "Cough."
+      },
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "repeated-finding",
+      "current": {
+        "subjective": "Cough cough cough."
+      },
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "negated",
+      "current": {
+        "subjective": "No cough or fever."
+      },
+      "expected": {
+        "abstain": true,
+        "findings": [
+          {
+            "concept": "fever",
+            "assertion": "negated"
+          }
+        ]
+      }
+    },
+    {
+      "id": "uncertain",
+      "current": {
+        "subjective": "Possible cough and fever."
+      },
+      "expected": {
+        "abstain": true,
+        "findings": [
+          {
+            "concept": "fever",
+            "assertion": "uncertain"
+          }
+        ]
+      }
+    },
+    {
+      "id": "family",
+      "current": {
+        "subjective": "Mother has cough and fever."
+      },
+      "expected": {
+        "abstain": true,
+        "findings": [
+          {
+            "concept": "fever",
+            "experiencer": "family"
+          }
+        ]
+      }
+    },
+    {
+      "id": "historical",
+      "current": {
+        "subjective": "Previously cough and fever."
+      },
+      "expected": {
+        "abstain": true,
+        "findings": [
+          {
+            "concept": "fever",
+            "temporality": "historical"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conflicting",
+      "current": {
+        "subjective": "Cough and fever. No fever."
+      },
+      "expected": {
+        "abstain": true,
+        "findings": [
+          {
+            "concept": "fever",
+            "conflicting": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "assessment-excluded",
+      "current": {
+        "assessment": "Cough and fever."
+      },
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "history-only",
+      "history": [
+        {
+          "subjective": "Cough and fever."
+        }
+      ],
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "current-pair",
+      "current": {
+        "subjective": "Cough and fever."
+      },
+      "expected": {
+        "abstain": false
+      }
+    },
+    {
+      "id": "html-notes",
+      "current": {
+        "subjective": "<p>No fever.</p><p>Cough today.</p>"
+      },
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "invalid-vital",
+      "current": {
+        "vitals": {
+          "spo2": 900
+        }
+      },
+      "expected": {
+        "inputError": true
+      }
+    },
+    {
+      "id": "pediatric-scope",
+      "patient": {
+        "age": 12
+      },
+      "current": {
+        "subjective": "Cough and fever."
+      },
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "pregnancy-scope",
+      "patient": {
+        "age": 32,
+        "isPregnant": true
+      },
+      "current": {
+        "subjective": "Cough and fever."
+      },
+      "expected": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "boolean-age",
+      "patient": {
+        "age": true
+      },
+      "current": {
+        "subjective": "Cough and fever."
+      },
+      "expected": {
+        "abstain": true
+      }
+    }
+  ]
+}

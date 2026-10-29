@@ -1,43 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    function activeUser() {
-      return request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isActive', true) == true;
-    }
-    function role() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'Patient');
-    }
-    function isStaff() {
-      return role() in ['Doctor', 'Healthcare Worker', 'Secretary', 'Administrator'];
-    }
-    function ownsPatient(patientId) {
-      return patientId == request.auth.uid ||
-        patientId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('patientId', '') ||
-        (exists(/databases/$(database)/documents/patients/$(patientId)) &&
-         get(/databases/$(database)/documents/patients/$(patientId)).data.get('uid', '') == request.auth.uid);
-    }
-    // Client writes go through the API. Server/Admin access bypasses these
-    // rules and is separately authorized by the backend.
+    // Application sessions are verified by the API. Rules cannot inspect its
+    // custom session header. All browser/native reads and writes use the API;
+    // server Admin SDK access is separately authorized by backend controls.
     match /{document=**} {
       allow read, write: if false;
-    }
-
-    // Private profiles cannot be listed or edited by clients.
-    match /users/{userId} {
-      allow get: if activeUser() && request.auth.uid == userId;
-      allow list, write: if false;
-    }
-
-    // Rules for appointments collection (accessed via frontend onSnapshot)
-    match /appointments/{appointmentId} {
-      // Preserve existing single-clinic staff subscriptions, with live roles.
-      allow read: if activeUser() && (
-        isStaff() || (role() == 'Patient' && ownsPatient(resource.data.patientId))
-      );
-      allow write: if false;
     }
   }
 }

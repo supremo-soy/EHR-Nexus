@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": null,
+  "merchantOwner": null,
+  "policyVersion": null,
+  "environments": {
+    "sandbox": {"secretFileVariable": "PAYMONGO_SECRET_KEY_FILE", "webhookFileVariable": "PAYMONGO_WEBHOOK_SECRET_FILE"},
+    "live": {"secretFileVariable": "PAYMONGO_LIVE_SECRET_KEY_FILE", "webhookFileVariable": "PAYMONGO_LIVE_WEBHOOK_SECRET_FILE"}
+  },
+  "approvals": {
+    "merchant_and_channels": null,
+    "fees_and_policy": null,
+    "refund_authority": null,
+    "receipt_wording": null,
+    "accounting_and_settlement_owner": null,
+    "staging_security": null,
+    "secret_rotation_and_rollback": null,
+    "controlled_live_test_authorization": null
+  },
+  "providerAcceptance": {
+    "gcash": {},
+    "paymaya": {},
+    "card": {}
+  }
+}

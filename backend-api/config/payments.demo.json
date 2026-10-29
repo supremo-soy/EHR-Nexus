@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "consultation-demo-2026-10-15",
+  "demo": true,
+  "currency": "PHP",
+  "pricing": "fixed_per_service",
+  "services": [{"id": "consultation", "label": "General consultation", "appointmentType": "Consultation", "amountMinor": 50000}],
+  "paymentDue": "after_clinic_approval",
+  "paymentDeadlineHours": 24,
+  "cancellationNoticeDays": 3,
+  "refundPercent": 50,
+  "noShowRefundPercent": 0,
+  "methods": [
+    {"id": "gcash", "label": "GCash", "kind": "ewallet"},
+    {"id": "paymaya", "label": "Maya", "kind": "ewallet"},
+    {"id": "card", "label": "Debit or credit card", "kind": "card"}
+  ]
+}

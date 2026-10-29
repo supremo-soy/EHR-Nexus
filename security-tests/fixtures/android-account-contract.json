@@ -1,0 +1,31 @@
+{
+  "account": {
+    "name": "Synthetic Doctor",
+    "phone": "+63 900 000 0000",
+    "photoDataUrl": "",
+    "revision": 7,
+    "preferences": {
+      "theme": "dark",
+      "textSize": "large",
+      "density": "compact",
+      "documents": false,
+      "appointments": true,
+      "system": false,
+      "reminders": true
+    }
+  },
+  "save": {
+    "expectedRevision": 7,
+    "name": "Synthetic Doctor",
+    "phone": "+63 900 000 0000",
+    "preferences": {
+      "theme": "dark",
+      "textSize": "large",
+      "density": "compact",
+      "documents": false,
+      "appointments": true,
+      "system": false,
+      "reminders": true
+    }
+  }
+}

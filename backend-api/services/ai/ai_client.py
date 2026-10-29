@@ -59,9 +59,14 @@ def _post_json(endpoint: str, payload: dict) -> dict:
     req = urllib.request.Request(
         url,
         data=data,
-        headers={"Content-Type": "application/json", "Accept": "application/json", 'X-Internal-Secret': INTERNAL_SECRET},
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
         method="POST"
     )
+    # Authenticate only the intended request. urllib otherwise copies custom
+    # headers to a redirected destination, including a different origin.
+    req.add_unredirected_header('X-Internal-Secret', INTERNAL_SECRET)
+    from flask import has_request_context,g
+    if has_request_context():req.add_header('X-Request-ID',getattr(g,'request_id',''))
     with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as response:
         if response.status == 200:
             return json.loads(response.read().decode('utf-8'))
@@ -82,13 +87,18 @@ def is_ai_service_online() -> bool:
 # =========================================================================
 
 def correlate_diagnostics(patient_info, history, current):
+    from clinical_core import ENGINE_VERSION
+    from clinical_core.evidence_ranking import load_policy
     try:
         res = _post_json("/api/v1/ai/correlate", {
             "patient": patient_info or {},
             "history": history or [],
             "current": current or {}
         })
-        if res.get("status") == "success" and res.get('contractVersion') == 3 and "correlations" in res:
+        rows = res.get('correlations')
+        if (res.get("status") == "success" and res.get('contractVersion') == 3 and isinstance(rows, list) and rows
+            and all(item.get('provenance', {}).get('engineVersion') == ENGINE_VERSION
+                    and item.get('provenance', {}).get('rankingPolicyHash') == load_policy()['hash'] for item in rows)):
             for item in res['correlations']:
                 item.setdefault('provenance', {})['executionPath'] = 'remote-shared-core'
             return res["correlations"]
@@ -143,12 +153,8 @@ def parse_and_extract_lab_document(text_content):
         res = _post_json("/api/v1/ai/parse-lab-document", {
             "text_content": text_content or ""
         })
-        if res.get("status") == "success" and res.get("contractVersion") == 3:
-            return {
-                "biomarkers": res.get("biomarkers", []),
-                "detectedCount": res.get("detectedCount", 0),
-                "summary": res.get("summary", "")
-            }
+        if res.get("status") == "success" and res.get("contractVersion") == 3 and res.get('parserVersion') == '2.1.0':
+            return {key: res.get(key) for key in ('biomarkers', 'detectedCount', 'summary', 'parserVersion', 'warnings', 'unresolvedLines')}
     except Exception:
         pass
     return local_parse_lab(text_content)

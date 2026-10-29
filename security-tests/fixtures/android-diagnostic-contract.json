@@ -1,0 +1,18 @@
+{
+  "analysis": {
+    "patient": {"id": "record-a"},
+    "analysisRequestId": "synthetic-native-analysis-key",
+    "current": {"subjective": "Cough and fever today.", "objective": "Synthetic source examination", "rr": 16, "spo2": 98, "bp": "120/80", "hr": "72 bpm", "temp": 37, "temperatureUnit": "C", "supplementalOxygen": false, "consciousness": "A", "spo2Scale": 1, "isPregnant": null, "cardiovascularInputs": {"isSmoker": false, "hasDiabetes": null}}
+  },
+  "source": {
+    "id": "native-source", "sourceCollection": "laboratory", "patientId": "record-a", "patient": "Synthetic A", "test": "Synthetic source panel",
+    "state": "extracted", "revision": 2, "observationRevision": 1, "processingGeneration": 3, "processingState": "partially-extracted", "observationVerificationState": "unverified",
+    "filename": "synthetic_source.pdf", "fileUrl": "/api/v1/upload/synthetic_source.pdf", "documentCategory": "laboratory", "documentReviewState": "awaiting-review", "uploadedBy": "doctor-a",
+    "sourceIdentityReview": {"multiplePatients": false, "requiresSourceComparison": true, "dateCandidates": [{"sourceText": "03/04/2026", "page": 1, "line": 2}]},
+    "ocrProvenance": {"sourceFilename": "synthetic_source.pdf", "verification": "pending-clinical-verification", "unresolvedLines": [{"page": 1, "line": 4, "sourceText": "Synthetic unresolved label"}]},
+    "biomarkers": [{"name": "Synthetic marker", "value": 8.2, "unit": "mg/L", "referenceRange": {"low": 1, "high": 10}, "status": "uninterpreted", "method": "Source method", "source": {"page": 1, "line": 3}, "sourceText": "Synthetic marker 8.2 mg/L 1-10"}],
+    "notes": "Synthetic source notes"
+  },
+  "correctedObservation": {"name": "Synthetic marker", "value": "8.3", "unit": "mg/L", "referenceRange": {"low": 1, "high": 10}, "status": "uninterpreted", "method": "Source method", "source": {"page": 1, "line": 3}, "sourceText": "Synthetic marker 8.2 mg/L 1-10"},
+  "interpretation": {"assertion": ["affirmed", "negated", "uncertain"], "temporality": ["current", "historical"], "experiencer": ["patient", "family"]}
+}

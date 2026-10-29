@@ -42,7 +42,10 @@ fun DoctorDashboardScreen(
     onNavigateToDiagnostics: () -> Unit,
     onNavigateToScheduling: () -> Unit,
     onNavigateToStaff: () -> Unit,
-    onStartConsultation: (patientId: String, patientName: String) -> Unit,
+    onNavigateToApprovals: () -> Unit,
+    onStartConsultation: (patientId: String, patientName: String, appointmentId: String?) -> Unit,
+    onOpenPatientChart: (String) -> Unit,
+    onOpenWorklistRecord: (String,String,String) -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -86,6 +89,7 @@ fun DoctorDashboardScreen(
         }
     }
 
+    DoctorReadLifecycle(sessionManager,{}, {loadDashboard()})
     LaunchedEffect(Unit) {
         loadDashboard()
     }
@@ -108,11 +112,11 @@ fun DoctorDashboardScreen(
                         "diagnostics" -> onNavigateToDiagnostics()
                         "scheduling" -> onNavigateToScheduling()
                         "staff" -> onNavigateToStaff()
+                        "document_approvals" -> onNavigateToApprovals()
                         else -> onNavigateToPatients()
                     }
                 },
                 onLogout = {
-                    sessionManager.clearSession()
                     onLogout()
                 },
                 onCloseDrawer = {
@@ -137,6 +141,7 @@ fun DoctorDashboardScreen(
                         EhrNexusLogo(modifier = Modifier.width(140.dp))
                     },
                     actions = {
+                        TextButton(onClick=onNavigateToApprovals){Text("Approvals")}
                         IconButton(onClick = { loadDashboard() }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SecondarySlate)
                         }
@@ -259,7 +264,7 @@ fun DoctorDashboardScreen(
                                     items(stats.recentPatients) { patient ->
                                         RecentPatientPill(
                                             patient = patient,
-                                            onClick = { onStartConsultation(patient.id, patient.name) }
+                                            onClick = { onOpenPatientChart(patient.id) }
                                         )
                                     }
                                 }
@@ -386,6 +391,9 @@ fun DoctorDashboardScreen(
                                             fontSize = 12.sp,
                                             color = TextDark.copy(alpha = 0.8f)
                                         )
+                                        val patientId=alert.patientId;val recordId=alert.resourceId;val kind=alert.resourceKind
+                                        if(!patientId.isNullOrBlank() && !recordId.isNullOrBlank() && (kind=="document" || kind=="order"))
+                                            TextButton(onClick={onOpenWorklistRecord(patientId,requireNotNull(kind),recordId)}){Text("Open referenced record")}
                                     }
                                     Text(
                                         text = alert.time ?: "Recent",
@@ -397,55 +405,8 @@ fun DoctorDashboardScreen(
                         }
                     }
 
-                    // Waiting Room / Up Next Queue
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Waiting Room Queue",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextDark
-                            )
-                            Text(
-                                text = "${stats.upNext.size} in queue",
-                                fontSize = 12.sp,
-                                color = TextMuted
-                            )
-                        }
-                    }
-
-                    if (stats.upNext.isEmpty()) {
-                        item {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = SurfaceWhite,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("No patients currently waiting in queue.", color = TextMuted, fontSize = 13.sp)
-                                }
-                            }
-                        }
-                    } else {
-                        items(stats.upNext) { item ->
-                            WebQueueCard(
-                                item = item,
-                                onStartConsultation = {
-                                    onStartConsultation(item.id, item.name ?: "Patient")
-                                }
-                            )
-                        }
-                    }
+                    // The server queue supplies canonical identities, clinic date and eligibility.
+                    item { DoctorQueuePanel(onStart=onStartConsultation,onFullQueue=onNavigateToConsultations) }
 
                     item { Spacer(modifier = Modifier.height(16.dp)) }
                 }

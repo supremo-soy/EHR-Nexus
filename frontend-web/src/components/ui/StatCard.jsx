@@ -2,16 +2,16 @@
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default', onClick }) {
+export default function StatCard({ title, value, icon: Icon, trend, trendValue, className, colorTheme = 'default', onClick, plain = false, description }) {
   const isPositive = trend === 'up';
   const isNegative = trend === 'down';
 
   const themeClasses = {
     default: "bg-white border-slate-100 dark:bg-slate-800 dark:border-slate-700",
-    blue: "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
-    purple: "bg-gradient-to-br from-purple-50 to-fuchsia-50 border-purple-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
-    emerald: "bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
-    amber: "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50"
+    blue: "bg-linear-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
+    purple: "bg-linear-to-br from-purple-50 to-fuchsia-50 border-purple-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
+    emerald: "bg-linear-to-br from-emerald-50 to-teal-50 border-emerald-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
+    amber: "bg-linear-to-br from-amber-50 to-orange-50 border-amber-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50"
   };
 
   const iconColors = {
@@ -23,16 +23,17 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
   };
 
   return (
-    <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `${title}: ${value}` : undefined} onKeyDown={event => { if (onClick && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onClick(); } }} onClick={onClick} className={cn("p-6 rounded-2xl shadow-sm border flex flex-col justify-between relative overflow-hidden group transition-all duration-300 hover:shadow-md hover:-translate-y-1", onClick && "cursor-pointer", themeClasses[colorTheme], className)}>
+    <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `${title}: ${value}` : undefined} onKeyDown={event => { if (onClick && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onClick(); } }} onClick={onClick} className={cn(plain ? 'p-5' : 'p-6', "rounded-2xl border flex flex-col justify-between relative overflow-hidden group transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500", plain ? 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500' : 'shadow-xs duration-300 hover:shadow-md hover:-translate-y-1', onClick && "cursor-pointer", !plain && themeClasses[colorTheme], className)}>
       <div className="flex justify-between items-start mb-4">
         <div>
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{title}</p>
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">{title}</p>
           <h3 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{value}</h3>
         </div>
         <div className={cn("p-3 rounded-xl", iconColors[colorTheme])}>
           <Icon size={20} />
         </div>
       </div>
+      {description && <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p>}
 
       {trend && (
         <div className="flex items-center gap-2 mt-2">

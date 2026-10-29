@@ -1,0 +1,83 @@
+import {readCompleteList} from '../worklistPages';
+import {reportClientFailure} from '../clientDiagnostics';
+// scheduling endpoints. Transport, session identity and response checks are shared.
+import {BASE_URL,getAuthHeaders,requestJson,checkedJson,ApiError} from '../transport';
+export const schedulingAPI = {
+  getAppointments: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      return await readCompleteList('appointments/', {}, headers);
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
+  createAppointment: async (appointmentData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await requestJson(`${BASE_URL}/appointments/`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(appointmentData)
+      });
+      return await checkedJson(response);
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
+  updateAppointment: async (appointmentId, updateData) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await requestJson(`${BASE_URL}/appointments/${appointmentId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(updateData)
+      });
+      return await checkedJson(response);
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
+  deleteAppointment: async (appointmentId, expectedRevision) => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await requestJson(`${BASE_URL}/appointments/${appointmentId}`, {
+        method: 'DELETE',
+        headers, body: JSON.stringify({expectedRevision})
+      });
+      return await checkedJson(response);
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
+  getDoctors: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await requestJson(`${BASE_URL}/doctors/`, { headers });
+      const json = await checkedJson(response);
+      return json.data || json;
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
+  getDoctorAvailability: async (doctorId, date, options = {}) => {
+    try {
+      const headers = await getAuthHeaders();
+      const params = new URLSearchParams({date});
+      if (options.excludeAppointmentId) params.set('excludeAppointmentId', options.excludeAppointmentId);
+      if (options.durationMinutes) params.set('durationMinutes', options.durationMinutes);
+      if (options.clinicName) params.set('clinicName', options.clinicName);
+      const response = await requestJson(`${BASE_URL}/doctors/availability/${encodeURIComponent(doctorId)}?${params}`, { headers });
+      const json = await checkedJson(response);
+      if (!Array.isArray(json.slots)) throw new ApiError('Available appointment times could not be read. Please retry.',502);
+      return json.slots;
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  }
+};

@@ -1,8 +1,10 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate } from 'react-router-dom';
-import DashboardLayout from './layouts/DashboardLayout';
-import WorkspaceLayout from './layouts/WorkspaceLayout';
+const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
+const WorkspaceLayout = lazy(() => import('./layouts/WorkspaceLayout'));
+import WorkspaceIndexRedirect from './components/workspace/WorkspaceIndexRedirect';
 import Login from './pages/Login';
+const SecretaryActivation = lazy(() => import('./pages/SecretaryActivation'));
 
 // Main Doctor Dashboard Pages (Lazy Loaded)
 const DoctorDashboard = lazy(() => import('./pages/DoctorDashboard'));
@@ -12,6 +14,7 @@ const Laboratory = lazy(() => import('./pages/Laboratory'));
 const Appointments = lazy(() => import('./pages/Appointments'));
 const Orders = lazy(() => import('./pages/Orders'));
 const FeedbackReview = lazy(() => import('./pages/doctor/FeedbackReview'));
+const DocumentApprovals = lazy(() => import('./pages/doctor/DocumentApprovals'));
 const StaffManagement = lazy(() => import('./pages/doctor/StaffManagement'));
 
 // Workspace Pages (Lazy Loaded)
@@ -21,9 +24,10 @@ const DiagnosticEngine = lazy(() => import('./pages/workspace/DiagnosticEngine')
 const WorkspaceAssessment = lazy(() => import('./pages/workspace/WorkspaceAssessment'));
 const WorkspaceOrders = lazy(() => import('./pages/workspace/WorkspaceOrders'));
 const WorkspaceFollowUp = lazy(() => import('./pages/workspace/WorkspaceFollowUp'));
+const WorkspaceSummary = lazy(() => import('./pages/workspace/WorkspaceSummary'));
 
 // Patient Module (Lazy Loaded)
-import PatientLayout from './layouts/PatientLayout';
+const PatientLayout = lazy(() => import('./layouts/PatientLayout'));
 const PatientDashboard = lazy(() => import('./pages/patient/PatientDashboard'));
 const PatientAppointments = lazy(() => import('./pages/patient/PatientAppointments'));
 const PatientRecords = lazy(() => import('./pages/patient/PatientRecords'));
@@ -33,25 +37,30 @@ const PatientHistory = lazy(() => import('./pages/patient/PatientHistory'));
 const PatientMedications = lazy(() => import('./pages/patient/PatientMedications'));
 
 // Secretary Module (Lazy Loaded)
-import SecretaryLayout from './layouts/SecretaryLayout';
+const SecretaryLayout = lazy(() => import('./layouts/SecretaryLayout'));
 const SecretaryDashboard = lazy(() => import('./pages/secretary/SecretaryDashboard'));
 const SecretaryAppointments = lazy(() => import('./pages/secretary/SecretaryAppointments'));
 const SecretaryRequests = lazy(() => import('./pages/secretary/SecretaryRequests'));
 const SecretaryPatients = lazy(() => import('./pages/secretary/SecretaryPatients'));
+const SecretaryDocuments = lazy(() => import('./pages/secretary/SecretaryDocuments'));
+const SecretaryPayments = lazy(() => import('./pages/secretary/SecretaryPayments'));
 
 // Admin Module (Lazy Loaded)
-import AdminLayout from './layouts/AdminLayout';
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
 const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
 
 import { ToastProvider } from './components/ui/ToastProvider';
+import ReauthenticationDialog from './components/ui/ReauthenticationDialog';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import ResourceBoundary from './components/ui/ResourceBoundary';
+import RouteErrorBoundary from './components/ui/RouteErrorBoundary';
+import RouteAccessibility from './components/ui/RouteAccessibility';
 
 const PageLoader = () => (
-  <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-900">
+  <div role="status" aria-live="polite" className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-900">
     <div className="flex flex-col items-center gap-3">
       <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Loading module...</span>
@@ -60,39 +69,43 @@ const PageLoader = () => (
 );
 
 const router = createBrowserRouter(createRoutesFromElements(
-  <Route element={<Suspense fallback={<PageLoader />}><Outlet /></Suspense>}>
+  <Route errorElement={<RouteErrorBoundary />} element={<><RouteAccessibility/><Suspense fallback={<PageLoader />}><Outlet /></Suspense></>}>
             {/* Public Routes */}
             <Route path="/" element={<Login />} />
+            <Route path="/staff/activate" element={<SecretaryActivation />} />
+            <Route path="/patient/activate" element={<SecretaryActivation accountKind="patient" />} />
 
             {/* Main Dashboard Layout */}
           <Route path="/dashboard" element={
-            <ProtectedRoute allowedRoles={['Doctor', 'Healthcare Worker', 'Administrator']}>
+            <ProtectedRoute allowedRoles={['Doctor', 'Administrator']}>
               <DashboardLayout />
             </ProtectedRoute>
           }>
             <Route index element={<ResourceBoundary key="DoctorDashboard" operations={['getDashboardData']}><DoctorDashboard /></ResourceBoundary>} />
-            <Route path="patients" element={<ResourceBoundary key="PatientRecord" operations={['getPatients']}><PatientRecord /></ResourceBoundary>} />
-            <Route path="consultations" element={<ResourceBoundary key="Consultation" operations={['getDoctorConsultations', 'getAppointments', 'getPatients']}><Consultation /></ResourceBoundary>} />
-            <Route path="orders" element={<ResourceBoundary key="Orders" operations={['getOrders', 'getPatients']}><Orders /></ResourceBoundary>} />
-            <Route path="laboratories" element={<ResourceBoundary key="Laboratory" operations={['getLaboratoryResults', 'getPatients']}><Laboratory /></ResourceBoundary>} />
-            <Route path="appointments" element={<ResourceBoundary key="Appointments" operations={['getAppointments', 'getDoctors', 'getPatients']}><Appointments /></ResourceBoundary>} />
-            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor', 'Administrator']}><ResourceBoundary key="FeedbackReview" operations={['getAIFeedback']}><FeedbackReview /></ResourceBoundary></ProtectedRoute>} />
+            <Route path="patients" element={<PatientRecord />} />
+            <Route path="consultations" element={<Consultation />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="laboratories" element={<Laboratory />} />
+            <Route path="appointments" element={<Appointments />} />
+            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor', 'Administrator']}><FeedbackReview /></ProtectedRoute>} />
+            <Route path="requests" element={<ProtectedRoute allowedRoles={['Doctor', 'Administrator']}><DocumentApprovals /></ProtectedRoute>} />
             <Route path="staff" element={<ResourceBoundary key="StaffManagement" operations={['getSecretaries']}><StaffManagement /></ResourceBoundary>} />
           </Route>
 
           {/* Patient Workspace Layout */}
           <Route path="/workspace/:patientId" element={
-            <ProtectedRoute allowedRoles={['Doctor', 'Healthcare Worker', 'Administrator']}>
+            <ProtectedRoute allowedRoles={['Doctor']}>
               <WorkspaceLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<Navigate to="overview" replace />} />
-            <Route path="overview" element={<WorkspaceOverview />} />
-            <Route path="consultation" element={<WorkspaceConsultation />} />
-            <Route path="diagnostic-engine" element={<DiagnosticEngine />} />
-            <Route path="assessment" element={<WorkspaceAssessment />} />
-            <Route path="orders" element={<WorkspaceOrders />} />
-            <Route path="follow-up" element={<WorkspaceFollowUp />} />
+            <Route index element={<WorkspaceIndexRedirect />} />
+            <Route path="overview" element={<WorkspaceOverview />} errorElement={<RouteErrorBoundary />} />
+            <Route path="consultation" element={<WorkspaceConsultation />} errorElement={<RouteErrorBoundary />} />
+            <Route path="diagnostic-engine" element={<DiagnosticEngine />} errorElement={<RouteErrorBoundary />} />
+            <Route path="assessment" element={<WorkspaceAssessment />} errorElement={<RouteErrorBoundary />} />
+            <Route path="orders" element={<WorkspaceOrders />} errorElement={<RouteErrorBoundary />} />
+            <Route path="summary" element={<WorkspaceSummary />} errorElement={<RouteErrorBoundary />} />
+            <Route path="follow-up" element={<WorkspaceFollowUp />} errorElement={<RouteErrorBoundary />} />
           </Route>
 
           {/* Patient Portal */}
@@ -101,13 +114,13 @@ const router = createBrowserRouter(createRoutesFromElements(
               <PatientLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<ResourceBoundary key="PatientDashboard" operations={['getAppointments', 'getOrders', 'getConsultations']}><PatientDashboard /></ResourceBoundary>} />
-            <Route path="appointments" element={<ResourceBoundary key="PatientAppointments" operations={['getAppointments', 'getDoctors']}><PatientAppointments /></ResourceBoundary>} />
-            <Route path="records" element={<ResourceBoundary key="PatientRecords" operations={['getRequests']}><PatientRecords /></ResourceBoundary>} />
-            <Route path="diagnosis" element={<ResourceBoundary key="PatientDiagnosis" operations={['getConsultations']}><PatientDiagnosis /></ResourceBoundary>} />
-            <Route path="medications" element={<ResourceBoundary key="PatientMedications" operations={['getMedications']}><PatientMedications /></ResourceBoundary>} />
-            <Route path="orders" element={<ResourceBoundary key="PatientOrders" operations={['getOrders', 'getConsultations']}><PatientOrders /></ResourceBoundary>} />
-            <Route path="history" element={<ResourceBoundary key="PatientHistory" operations={['getConsultations']}><PatientHistory /></ResourceBoundary>} />
+            <Route index element={<PatientDashboard />} />
+            <Route path="appointments" element={<PatientAppointments />} />
+            <Route path="records" element={<PatientRecords />} />
+            <Route path="diagnosis" element={<PatientDiagnosis />} />
+            <Route path="medications" element={<PatientMedications />} />
+            <Route path="orders" element={<PatientOrders />} />
+            <Route path="history" element={<PatientHistory />} />
           </Route>
 
           {/* Secretary Portal */}
@@ -116,10 +129,12 @@ const router = createBrowserRouter(createRoutesFromElements(
               <SecretaryLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<ResourceBoundary key="SecretaryDashboard" operations={['getPatients', 'getRequests', 'getAppointments']}><SecretaryDashboard /></ResourceBoundary>} />
+            <Route index element={<SecretaryDashboard />} />
             <Route path="appointments" element={<ResourceBoundary key="SecretaryAppointments" operations={['getAppointments']}><SecretaryAppointments /></ResourceBoundary>} />
-            <Route path="requests" element={<ResourceBoundary key="SecretaryRequests" operations={['getRequests']}><SecretaryRequests /></ResourceBoundary>} />
+            <Route path="requests" element={<SecretaryRequests />} />
             <Route path="patients" element={<ResourceBoundary key="SecretaryPatients" operations={['getPatients']}><SecretaryPatients /></ResourceBoundary>} />
+            <Route path="documents" element={<SecretaryDocuments />} />
+            <Route path="payments" element={<SecretaryPayments />} />
           </Route>
 
           {/* System Admin Portal */}
@@ -128,16 +143,49 @@ const router = createBrowserRouter(createRoutesFromElements(
               <AdminLayout />
             </ProtectedRoute>
           }>
-            <Route index element={<ResourceBoundary key="AdminDashboard" operations={['adminGetUsers']}><AdminDashboard /></ResourceBoundary>} />
-            <Route path="users" element={<ResourceBoundary key="UserManagement" operations={['adminGetUsers']}><UserManagement /></ResourceBoundary>} />
-            <Route path="feedback" element={<ResourceBoundary key="FeedbackReview" operations={['getAIFeedback']}><FeedbackReview /></ResourceBoundary>} />
-            <Route path="audit-logs" element={<ResourceBoundary key="AuditLogs" operations={['adminGetAuditLogs']}><AuditLogs /></ResourceBoundary>} />
+            <Route index element={<AdminDashboard />} />
+            <Route path="users" element={<UserManagement />} />
+            <Route path="requests" element={<DocumentApprovals />} />
+            <Route path="feedback" element={<FeedbackReview />} />
+            <Route path="audit-logs" element={<AuditLogs />} />
+              <Route path="payments" element={<SecretaryPayments />} />
             <Route path="settings" element={<Navigate to="/admin" replace />} />
           </Route>
   </Route>
 ));
 
+function GlobalInputValidation() {
+  useEffect(() => {
+    const textTypes = new Set(['text', 'search', 'email', 'url', 'tel']);
+    const prepare = control => {
+      if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) return;
+      const type = control instanceof HTMLInputElement ? control.type : 'textarea';
+      if (type === 'number') {
+        const value = control.value.trim();
+        control.setCustomValidity(value && !Number.isFinite(Number(value)) ? 'Enter a valid number.' : '');
+      } else if (textTypes.has(type) || type === 'textarea') {
+        if (!control.hasAttribute('maxlength')) control.maxLength = type === 'search' ? 200 : type === 'textarea' ? 20000 : 10000;
+        if (type === 'email') {
+          control.setCustomValidity('');
+          if (control.value && !control.validity.valid) control.setCustomValidity('Enter a valid email address.');
+        } else control.setCustomValidity('');
+      }
+    };
+    const onInput = event => prepare(event.target);
+    const onSubmit = event => {
+      const form = event.target;
+      [...form.elements].forEach(prepare);
+      if (!form.checkValidity()) { event.preventDefault(); form.reportValidity(); }
+    };
+    document.addEventListener('input', onInput, true);
+    document.addEventListener('submit', onSubmit, true);
+    document.querySelectorAll('input,textarea').forEach(prepare);
+    return () => { document.removeEventListener('input', onInput, true); document.removeEventListener('submit', onSubmit, true); };
+  }, []);
+  return null;
+}
+
 function App() {
-  return <AuthProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>;
+  return <AuthProvider><ToastProvider><GlobalInputValidation /><ReauthenticationDialog /><RouterProvider router={router} /></ToastProvider></AuthProvider>;
 }
 export default App;

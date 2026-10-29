@@ -8,10 +8,11 @@ import { PenLine, Upload, Trash2, RotateCcw, Check, Info } from 'lucide-react';
  *   existingUrl: string — existing signature URL to preview
  *   onCancel() — called when user cancels
  */
-export default function SignaturePad({ onSave, existingUrl, onCancel }) {
+export default function SignaturePad({ onSave, existingUrl, onCancel, saveLabel = 'Save Signature' }) {
   const [activeTab, setActiveTab] = useState('draw');
   const [uploadPreview, setUploadPreview] = useState(null);
   const [uploadFile, setUploadFile] = useState(null);
+  const [error, setError] = useState('');
   const canvasRef = useRef(null);
   const isDrawing = useRef(false);
   const lastPos = useRef({ x: 0, y: 0 });
@@ -142,6 +143,11 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    setError('');
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setError('Choose a PNG, JPEG or WebP image of 2 MB or smaller.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       if (autoCleanPaper) {
@@ -158,17 +164,19 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
   };
 
   const handleSave = () => {
+    setError('');
     if (activeTab === 'draw') {
-      if (isCanvasBlank()) { alert('Please draw your signature first.'); return; }
+      if (isCanvasBlank()) { setError('Please draw your signature first.'); return; }
       onSave(getCanvas().toDataURL('image/png'), null);
     } else {
-      if (!uploadFile && !existingUrl) { alert('Please select an image file first.'); return; }
+      if (!uploadFile || !uploadPreview) { setError('Please select a new signature image first.'); return; }
       onSave(uploadPreview, uploadFile);
     }
   };
 
   return (
     <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden w-full max-w-lg mx-auto">
+      {error && <p role="alert" className="m-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{error}</p>}
       {/* Tab Header */}
       <div className="flex border-b border-slate-200 dark:border-slate-700">
         {[{ id: 'draw', label: 'Draw Signature', icon: PenLine }, { id: 'upload', label: 'Upload Image', icon: Upload }].map(({ id, label, icon: Icon }) => (
@@ -188,6 +196,8 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
               ref={canvasRef}
               width={480} height={160}
               className="w-full h-40 touch-none"
+              style={{ backgroundColor: '#fff' }}
+              aria-label="Draw your document signature"
               onMouseDown={startDraw} onMouseMove={draw} onMouseUp={stopDraw} onMouseLeave={stopDraw}
               onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw}
             />
@@ -221,7 +231,7 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
             <Upload size={22} className="text-slate-400 mb-2" />
             <span className="text-sm font-semibold text-slate-500">Click to select an image</span>
             <span className="text-xs text-slate-400 mt-1">PNG, JPG — transparent background preferred</span>
-            <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+            <input type="file" aria-label="Signature image" accept="image/png,image/jpeg,image/webp" onChange={handleFileChange} className="hidden" />
           </label>
           <div className="mt-3 flex items-center justify-between px-1">
             <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
@@ -229,7 +239,7 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
                 type="checkbox" 
                 checked={autoCleanPaper} 
                 onChange={(e) => setAutoCleanPaper(e.target.checked)} 
-                className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary"
+                className="w-4 h-4 rounded-sm border-slate-300 text-primary focus:ring-primary"
               />
               Auto-remove paper background
             </label>
@@ -245,7 +255,7 @@ export default function SignaturePad({ onSave, existingUrl, onCancel }) {
         </button>
         <button type="button" onClick={handleSave}
           className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-primary hover:bg-primary/90 rounded-xl shadow-md shadow-primary/20 transition-colors">
-          <Check size={16} /> Save Signature
+          <Check size={16} /> {saveLabel}
         </button>
       </div>
     </div>

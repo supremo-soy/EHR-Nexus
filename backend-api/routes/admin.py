@@ -1,203 +1,277 @@
-from services.clinical_contract import atomic
+"""Administrator account management and bounded audit reads."""
+import logging
+import re
+from uuid import uuid4
+from services import account_recovery
+from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 from firebase_admin import auth as firebase_auth, firestore
+from google.api_core.exceptions import FailedPrecondition
+from services.clinical_contract import atomic, read, ClinicalError, clinical_errors, object_payload
+from services.operations import bounded_rows
 from utils.auth import requires_auth, requires_role, KNOWN_ROLES
-from datetime import datetime
 
 admin_bp = Blueprint('admin', __name__)
 db = firestore.client()
 
-@admin_bp.route('/users', methods=['GET'])
+def user_view(row, uid):
+    # Account directories must never return session tokens, signatures or private settings.
+    keys = ('name', 'f_name', 'm_name', 'l_name', 'email')
+    result = {key: row[key] for key in keys if isinstance(row.get(key), str)}
+    result['isActive'] = row.get('isActive', True) is True
+    result['role'] = row.get('role', 'Patient')
+    stamp = row.get('createdAt')
+    result.update(id=uid, createdAt=stamp.isoformat() if hasattr(stamp, 'isoformat') else stamp,
+                  accessRevision=row.get('accessRevision', 0), invitationPending=bool(row.get('pendingInvitationId')))
+    return result
+
+@admin_bp.get('/users')
 @requires_auth
 @requires_role(['Administrator'])
+@clinical_errors
 def get_users():
     try:
-        # Fetch from Firestore 'users' collection to get roles and info
-        users_ref = db.collection('users')
-        from services.operations import bounded_rows
-        docs = bounded_rows(users_ref)
-        
-        users_list = []
-        for doc in docs:
-            user_data = doc.to_dict()
-            user_data['id'] = doc.id
-            # Handle non-serializable datetimes
-            if 'createdAt' in user_data and hasattr(user_data['createdAt'], 'timestamp'):
-                user_data['createdAt'] = user_data['createdAt'].timestamp() * 1000
-            elif 'createdAt' in user_data:
-                user_data['createdAt'] = str(user_data['createdAt'])
-                
-            users_list.append(user_data)
-            
-        return jsonify({
-            "status": "success",
-            "data": users_list
-        }), 200
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        docs = bounded_rows(db.collection('users'))
+        users = [user_view(doc.to_dict(), doc.id) for doc in docs]
+        users.sort(key=lambda row: (str(row.get('name') or '').casefold(), row['id']))
+        return jsonify(status='success', data=users)
+    except ClinicalError:
+        raise
+    except Exception:
+        return jsonify(status='error', message='User accounts could not be loaded. Please retry.'), 503
 
-@admin_bp.route('/users', methods=['POST'])
+@admin_bp.post('/users')
 @requires_auth
 @requires_role(['Administrator'])
+@clinical_errors
 def create_user():
-    data = request.json
+    data = object_payload(request.get_json(silent=True), {'email', 'password', 'role', 'f_name', 'm_name', 'l_name', 'name', 'clinic', 'idempotencyKey'})
+    role = data.get('role')
+    if role not in KNOWN_ROLES:
+        raise ClinicalError('Select a supported account role')
+    if role == 'Secretary':
+        if data.get('password'): raise ClinicalError('Secretary accounts use private password-setup invitations; do not submit a password.')
+        from services.secretary_invitations import create_invitation
+        invitation = create_invitation(db, request.user, {k: v for k, v in data.items() if k not in ('role', 'password', 'name')})
+        return jsonify(status='success', data=invitation), 201
+    email, password = data.get('email'), data.get('password')
+    if not isinstance(email, str) or len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email.strip()):
+        raise ClinicalError('Enter a valid email address')
+    if not isinstance(password, str) or not 8 <= len(password) <= 128:
+        raise ClinicalError('Temporary password must contain 8 to 128 characters')
+    names = {}
+    for key in ('f_name', 'm_name', 'l_name'):
+        value = data.get(key, '')
+        if not isinstance(value, str) or len(value.strip()) > 150:
+            raise ClinicalError('Name fields must be text of up to 150 characters')
+        names[key] = value.strip()
+    if not names['f_name'] or not names['l_name']:
+        raise ClinicalError('First name and last name are required')
+    name = ' '.join(value for value in names.values() if value)
+    uid = uuid4().hex
+    op_id = account_recovery.begin(db, uid, request.user['uid'], 'create')
     try:
-        email = data.get('email')
-        password = data.get('password')
-        role = data.get('role')
-        if role not in KNOWN_ROLES:
-            return jsonify({'status': 'error', 'message': 'Invalid role'}), 400
-        
-        f_name = data.get('f_name', '').strip()
-        m_name = data.get('m_name', '').strip()
-        l_name = data.get('l_name', '').strip()
-        
-        # Build backwards-compatible name
-        legacy_name = data.get('name', '')
-        if legacy_name:
-            legacy_name = legacy_name.strip()
-        if f_name and l_name:
-            name_parts = [f_name]
-            if m_name: name_parts.append(m_name)
-            name_parts.append(l_name)
-            name = " ".join(name_parts)
-        elif legacy_name:
-            name = legacy_name
-            parts = name.split()
-            f_name = parts[0] if parts else ""
-            l_name = parts[-1] if len(parts) > 1 else ""
-            m_name = " ".join(parts[1:-1]) if len(parts) > 2 else ""
-        else:
-            name = None
-        
-        if not all([email, password, role, name, f_name, l_name]):
-            return jsonify({"status": "error", "message": "Missing required fields (email, password, role, f_name, l_name)"}), 400
-            
-        # Create user in Firebase Auth
-        user_record = firebase_auth.create_user(
-            email=email,
-            password=password,
-            display_name=name
-        )
-        
-        # Set custom claims (optional but good practice)
-        firebase_auth.set_custom_user_claims(user_record.uid, {'role': role})
-        
-        # Add to Firestore
-        user_data = {
-            'uid': user_record.uid,
-            'email': email,
-            'f_name': f_name,
-            'm_name': m_name,
-            'l_name': l_name,
-            'name': name,  # For backwards compatibility with older system modules
-            'role': role,
-            'createdAt': firestore.SERVER_TIMESTAMP,
-            'isActive': True
-        }
-        
+        firebase_auth.create_user(uid=uid, email=email.strip(), password=password, display_name=name, disabled=True)
+        firebase_auth.set_custom_user_claims(uid, {'role': role})
+        row = {**names, 'uid': uid, 'name': name, 'email': email.strip(), 'role': role,
+               'creationOperationId': op_id,
+               'createdAt': firestore.SERVER_TIMESTAMP, 'isActive': True, 'accessRevision': 0}
+        patient = None
         if role == 'Patient':
-            patient_data = {
-                'f_name': f_name,
-                'm_name': m_name,
-                'l_name': l_name,
-                'name': name,
-                'name_lowercase': name.lower() if name else "",
-                'email': email,
-                'status': 'Active',
-                'age': None,
-                'gender': 'unknown',
-                'contactNumber': '',
-                'lastVisit': None,
-                'created_at': firestore.SERVER_TIMESTAMP,
-                'updated_at': firestore.SERVER_TIMESTAMP
-            }
             from services.clinical_contract import patient_input
-            patient_data = {**patient_data, **patient_input({'f_name': f_name, 'm_name': m_name, 'l_name': l_name, 'email': email}, create=True)}
-            user_data['patientId'] = user_record.uid
+            patient = {**patient_input({**names, 'email': email.strip()}, create=True), 'uid': uid,
+                       'status': 'Active', 'created_at': firestore.SERVER_TIMESTAMP, 'updated_at': firestore.SERVER_TIMESTAMP}
+            row['patientId'] = uid
         def persist(tx):
-            tx.create(db.collection('users').document(user_record.uid), user_data)
-            if role == 'Patient': tx.create(db.collection('patients').document(user_record.uid), patient_data)
+            account_recovery.assert_primary(db, tx, op_id)
+            actor = read(db.collection('users').document(request.user['uid']), tx).to_dict() or {}
+            if actor.get('role') != 'Administrator' or actor.get('isActive', True) is not True:
+                raise ClinicalError('Administrator access changed. Sign in again.', 403)
+            tx.create(db.collection('users').document(uid), row)
+            if patient is not None:
+                tx.create(db.collection('patients').document(uid), patient)
+        atomic(db, persist)
+        firebase_auth.update_user(uid, disabled=False)
+        account_recovery.complete(db, op_id, 'complete')
+        return jsonify(status='success', message='Account created.', data=user_view({**row, 'createdAt': None}, uid)), 201
+    except Exception as error:
         try:
-            atomic(db, persist)
-        except Exception:
-            # Compensate an Auth account created before its audited DB profile.
-            firebase_auth.delete_user(user_record.uid)
-            raise
-        
-        user_data['id'] = user_record.uid
-        user_data['createdAt'] = None # Remove non-serializable object for JSON response
-        
-        return jsonify({
-            "status": "success",
-            "message": f"User {email} created successfully",
-            "data": user_data
-        }), 201
-        
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+            if isinstance(error, (firebase_auth.EmailAlreadyExistsError, firebase_auth.UidAlreadyExistsError)):
+                account_recovery.complete(db, op_id, 'compensated')
+            else:
+                account_recovery.recover(db, op_id)
+        except Exception: logging.getLogger('operations').error('admin_account_creation_recovery_pending operation_id=%s', op_id)
+        if isinstance(error, ClinicalError): raise
+        if isinstance(error, firebase_auth.EmailAlreadyExistsError):
+            raise ClinicalError('An account already uses this email address', 409)
+        logging.getLogger('operations').error('admin_account_creation_failed exception_type=%s', type(error).__name__)
+        return jsonify(status='error', recoveryId=op_id, message='Account creation could not be confirmed. Refresh users and check account recovery before retrying.'), 503
 
-@admin_bp.route('/users/<uid>', methods=['PATCH'])
+@admin_bp.patch('/users/<uid>')
 @requires_auth
 @requires_role(['Administrator'])
+@clinical_errors
 def update_user(uid):
-    data = request.json
+    data = object_payload(request.get_json(silent=True), {'role', 'isActive', 'expectedRevision'})
+    if not any(key in data for key in ('role', 'isActive')):
+        raise ClinicalError('No account access change was supplied')
+    if 'role' in data and data['role'] not in KNOWN_ROLES:
+        raise ClinicalError('Select a supported account role')
+    if 'isActive' in data and type(data['isActive']) is not bool:
+        raise ClinicalError('isActive must be boolean')
+    if 'expectedRevision' in data and (type(data['expectedRevision']) is not int or data['expectedRevision'] < 0):
+        raise ClinicalError('Invalid account revision')
+    ref = db.collection('users').document(uid)
+    snap = ref.get()
+    if not snap.exists: raise ClinicalError('User account was not found', 404)
+    old = snap.to_dict()
+    if old.get('pendingInvitationId'):
+        raise ClinicalError('Use the secretary invitation workflow for this pending account; direct activation or role changes are blocked.', 409)
+    updates = {key: data[key] for key in ('role', 'isActive') if key in data}
+    if uid == request.user['uid'] and (updates.get('isActive') is False or updates.get('role', old.get('role')) != old.get('role')):
+        raise ClinicalError('You cannot disable or change the role of your own administrator account', 409)
+    if updates.get('isActive') is True and updates.get('role', old.get('role')) not in KNOWN_ROLES:
+        raise ClinicalError('Assign a supported role before activating this retired account', 409)
+    if 'expectedRevision' not in data:
+        raise ClinicalError('Refresh users and provide the reviewed account revision before changing access.', 409)
+    expected = data['expectedRevision']
+    if old.get('accessRevision', 0) != expected:
+        raise ClinicalError('This account changed. Refresh users before retrying.', 409)
+    op_id = account_recovery.begin(db, uid, request.user['uid'], 'update', expected)
+    committed = False
     try:
-        updates = {}
-        if 'role' in data and data['role'] not in KNOWN_ROLES:
-            return jsonify({'status': 'error', 'message': 'Invalid role'}), 400
-        if 'isActive' in data and not isinstance(data['isActive'], bool):
-            return jsonify({'status': 'error', 'message': 'isActive must be boolean'}), 400
-        if 'isActive' in data:
-            updates['isActive'] = data['isActive']
-            # Also disable/enable in Firebase Auth
-            firebase_auth.update_user(uid, disabled=not data['isActive'])
-            
-        if 'role' in data:
-            updates['role'] = data['role']
-            firebase_auth.set_custom_user_claims(uid, {'role': data['role']})
-            
-        if updates:
-            atomic(db, lambda tx: tx.update(db.collection('users').document(uid), updates))
-            firebase_auth.revoke_refresh_tokens(uid)
-            
-        return jsonify({"status": "success", "message": "User updated successfully"}), 200
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        firebase_auth.update_user(uid, disabled=True)
+        if 'role' in updates:
+            record = firebase_auth.get_user(uid)
+            claims = record.custom_claims if isinstance(record.custom_claims, dict) else {}
+            firebase_auth.set_custom_user_claims(uid, {**claims, 'role': updates['role']})
+        def persist(tx):
+            account_recovery.assert_primary(db, tx, op_id)
+            actor = read(db.collection('users').document(request.user['uid']), tx).to_dict() or {}
+            current = read(ref, tx).to_dict() or {}
+            if actor.get('role') != 'Administrator' or actor.get('isActive', True) is not True:
+                raise ClinicalError('Administrator access changed. Sign in again.', 403)
+            if not current or current.get('accessRevision', 0) != expected:
+                raise ClinicalError('This account changed. Refresh users before retrying.', 409)
+            import time
+            changed = {**updates, 'accessRevision': expected + 1,'sessionAuthAfter':int(time.time())}
+            tx.update(ref, changed)
+            return {**current, **changed}
+        saved = atomic(db, persist)
+        committed = True
+        firebase_auth.revoke_refresh_tokens(uid)
+        firebase_auth.update_user(uid, disabled=saved.get('isActive', True) is not True)
+        account_recovery.complete(db, op_id, 'complete')
+        return jsonify(status='success', message='Account access updated.', data=user_view(saved, uid))
+    except Exception as error:
+        try: account_recovery.recover(db, op_id)
+        except Exception: logging.getLogger('operations').error('admin_account_access_recovery_pending operation_id=%s', op_id)
+        if isinstance(error, ClinicalError): raise
+        logging.getLogger('operations').error('admin_account_update_failed exception_type=%s', type(error).__name__)
+        message = 'Access change was saved, but session sign-out could not be confirmed. Refresh users.' if committed else 'Account access could not be updated. Refresh users before retrying.'
+        return jsonify(status='error', recoveryId=op_id, message=message), 503
 
-@admin_bp.route('/audit-logs', methods=['GET'])
+
+@admin_bp.get('/account-recovery')
 @requires_auth
 @requires_role(['Administrator'])
-def get_audit_logs():
+@clinical_errors
+def account_recovery_list():
+    if request.args: raise ClinicalError('Unsupported recovery filter')
+    try: return jsonify(status='success', data=account_recovery.pending(db))
+    except ClinicalError: raise
+    except Exception:
+        return jsonify(status='error', message='Account recovery is unavailable. Check its Firestore index and retry.'), 503
+
+
+@admin_bp.post('/account-recovery/<operation_id>/reconcile')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def reconcile_account(operation_id):
+    from services.clinical_contract import text
+    data = object_payload(request.get_json(silent=True), {'expectedRevision', 'reason'})
+    if type(data.get('expectedRevision')) is not int or data['expectedRevision'] < 0:
+        raise ClinicalError('Refresh recovery status and supply expectedRevision')
+    reason = text(data.get('reason'), 'Recovery review reason', True)
+    try: state = account_recovery.recover(db, operation_id, request.user['uid'], data['expectedRevision'], reason)
+    except ClinicalError: raise
+    except Exception:
+        return jsonify(status='error', message='Reconciliation could not be confirmed. Refresh recovery status before retrying.'), 503
+    return jsonify(status='success', data={'id': operation_id, 'state': state})
+
+def audit_stamp(row):
+    stamp = row.get('timestamp')
     try:
-        user_id = request.args.get('userId')
-        action = request.args.get('action')
-        limit = min(max(int(request.args.get('limit', 50)), 1), 100)
-        
-        logs_ref = db.collection('auditLogs')
-        
-        query = logs_ref
-        if user_id:
-            query = query.where('userId', '==', user_id)
-        if action:
-            query = query.where('action', '==', action)
-            
-        query = query.order_by('timestamp', direction=firestore.Query.DESCENDING).limit(limit)
-        docs = query.stream()
-        
-        logs = []
-        for doc in docs:
-            log_data = doc.to_dict()
-            log_data['id'] = doc.id
-            if 'timestamp' in log_data and hasattr(log_data['timestamp'], 'isoformat'):
-                log_data['timestamp'] = log_data['timestamp'].isoformat()
-            elif 'timestamp' in log_data:
-                log_data['timestamp'] = str(log_data['timestamp'])
-            logs.append(log_data)
-            
-        return jsonify({
-            "status": "success",
-            "data": logs
-        }), 200
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        if type(stamp) in (int, float):
+            stamp = datetime.fromtimestamp(stamp / 1000 if stamp > 100000000000 else stamp, timezone.utc)
+        elif isinstance(stamp, str):
+            stamp = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+        if isinstance(stamp, datetime):
+            return (stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
+    except (ValueError, TypeError, OverflowError, OSError):
+        pass
+    return ''
+
+@admin_bp.post('/audit-exports')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def export_audit_logs():
+    """Re-read selected records; never export client-supplied audit content."""
+    import csv
+    import io
+    from services.audit_events import event
+    data = object_payload(request.get_json(silent=True), {'ids'})
+    ids = data.get('ids')
+    if not isinstance(ids,list) or not 1 <= len(ids) <= 100 or any(not isinstance(key,str) or not key or '/' in key or len(key)>200 for key in ids):
+        raise ClinicalError('Select between 1 and 100 loaded audit entries')
+    ids=list(dict.fromkeys(ids))
+    rows=[]
+    for key in ids:
+        snap=db.collection('auditLogs').document(key).get()
+        if not snap.exists: raise ClinicalError('An audit entry is unavailable. Reload before exporting.',409)
+        row=snap.to_dict()
+        actor_id=row.get('userId') or row.get('actorId')
+        actor=db.collection('users').document(actor_id).get() if isinstance(actor_id,str) and actor_id and '/' not in actor_id else None
+        actor_row=actor.to_dict() if actor and actor.exists else {}
+        labels={'patients':'Patient record','appointments':'Appointment','consultations':'Consultation','laboratory':'Lab report','laboratories':'Lab report','orders':'Clinical order','medications':'Medication','users':'User account','requests':'Document request','ai_feedback_logs':'AI feedback','auditLogs':'Audit record'}
+        details=row.get('details') if isinstance(row.get('details'),dict) else {}
+        summary=' · '.join(f'{label}: {details[field]}' for field,label in [('count','Records'),('revision','Revision'),('expectedRevision','Previous revision')] if type(details.get(field)) is int and details[field]>=0) or 'Activity recorded'
+        rows.append([audit_stamp(row),actor_row.get('name') or 'Account name unavailable',row.get('role',''),row.get('action',''),labels.get(str(row.get('resource','')).split('/')[0],'System activity'),summary])
+    def cell(value):
+        value=str(value or '')
+        return "'"+value if value.lstrip(' \t\r\n\v\f\ufeff\x00').startswith(('=','+','-','@')) else value
+    output=io.StringIO(newline=''); writer=csv.writer(output,quoting=csv.QUOTE_ALL)
+    writer.writerow(['Timestamp (UTC)','Account','Role','Action','Resource','Details'])
+    writer.writerows([[cell(value) for value in row] for row in rows])
+    atomic(db, lambda tx: tx.create(db.collection('auditLogs').document(), event(request.user,'AUDIT_EXPORT',['auditLogs'],reason='selected_metadata_export')))
+    return jsonify(status='success',csv=output.getvalue(),count=len(rows))
+
+@admin_bp.get('/audit-logs')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def get_audit_logs():
+    if set(request.args) - {'userId', 'action', 'limit'}: raise ClinicalError('Unsupported audit filter')
+    try: limit = int(request.args.get('limit', 50))
+    except (ValueError, TypeError): raise ClinicalError('Audit limit must be an integer')
+    if not 1 <= limit <= 100: raise ClinicalError('Audit limit must be between 1 and 100')
+    user_id, action = request.args.get('userId'), request.args.get('action')
+    if any(value and len(value) > 200 for value in (user_id, action)):
+        raise ClinicalError('Invalid audit filter')
+    query = db.collection('auditLogs')
+    if user_id: query = query.where('userId', '==', user_id)
+    if action: query = query.where('action', '==', action)
+    try:
+        try: docs = list(query.order_by('timestamp', direction=firestore.Query.DESCENDING).limit(limit).stream())
+        except FailedPrecondition as error:
+            if 'index' not in str(error).lower(): raise
+            docs = bounded_rows(query)
+        rows = [{**doc.to_dict(), 'id': doc.id} for doc in docs]
+        rows.sort(key=audit_stamp, reverse=True)
+        for row in rows: row['timestamp'] = audit_stamp(row) or None
+        return jsonify(status='success', data=rows[:limit])
+    except ClinicalError: raise
+    except Exception:
+        return jsonify(status='error', message='Audit logs could not be loaded. Please retry.'), 503

@@ -1,0 +1,299 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-10-17T15:03:26.373566+00:00",
+  "candidateHash": "83ed76465587fe107f4d258d29a36370deb79b0a32b24719256d9c4ca236ace4",
+  "implementation": "Local phase 10 engineering checks complete; release acceptance blocked",
+  "results": {
+    "backendTests": 661,
+    "webTests": 666,
+    "webFiles": 65,
+    "aiAuthenticationTests": 21,
+    "firestoreWorkflowTests": 43,
+    "firestoreRulesTests": 20,
+    "connectedBrowserJourneys": 11,
+    "androidJvmTests": 25,
+    "androidCompilation": "debug/release/androidTest passed",
+    "lintErrors": 0,
+    "existingLintWarnings": 38,
+    "sourceSecretFindings": 0,
+    "publicArtifactFindings": 0,
+    "dependencyPolicyChecksPassed": 8,
+    "historicalBlobsScanned": 1759,
+    "historicalRulesTriggered": 2
+  },
+  "engineeringEvidence": [
+    {
+      "suite": "core",
+      "path": ".cache/quality/security-phase10/core-r2/report.json",
+      "sha256": "df5327b85c883c4594812440481c77d756010c853627340fac3ac01e9c3c2a09",
+      "observedAt": "2026-10-17T14:53:55.015181+00:00",
+      "passed": true,
+      "checks": [
+        {
+          "id": "backend",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 58.81,
+          "outputBytes": 345372,
+          "log": ".cache/quality/security-phase10/core-r2/backend.log",
+          "logSha256": "2493614fb9ac847b1bde5490d51654a89f280c047b81e8d80403017bfe2314fd"
+        },
+        {
+          "id": "ai",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 6.69,
+          "outputBytes": 75,
+          "log": ".cache/quality/security-phase10/core-r2/ai.log",
+          "logSha256": "804c523347bbbf82af136cadc89410342738cd39190e47899fa7f71e02e6c855"
+        },
+        {
+          "id": "web",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 231.3,
+          "outputBytes": 502,
+          "log": ".cache/quality/security-phase10/core-r2/web.log",
+          "logSha256": "ae1a3c3ea526e5f169f3655d09bb96229a14bd6a2d2712ce3ecbb181a8cd0201"
+        },
+        {
+          "id": "privacy",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 1.14,
+          "outputBytes": 535,
+          "log": ".cache/quality/security-phase10/core-r2/privacy.log",
+          "logSha256": "3f722027fe10aec31235780779e4bfcddb3d98827cd557b86a7cf8af443ed789"
+        },
+        {
+          "id": "lint",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 46.44,
+          "outputBytes": 57088,
+          "log": ".cache/quality/security-phase10/core-r2/lint.log",
+          "logSha256": "a204bd8060714679c79427ca8fe91e37ab49dccb67c8a33169b438034f687dd0"
+        },
+        {
+          "id": "build",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 51.88,
+          "outputBytes": 11777,
+          "log": ".cache/quality/security-phase10/core-r2/build.log",
+          "logSha256": "d4d89c4d873c41eb65424b2b0c84bcdbc711891608e70f248bb100c3b5b3e949"
+        },
+        {
+          "id": "mobile-contract",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 1.67,
+          "outputBytes": 4026,
+          "log": ".cache/quality/security-phase10/core-r2/mobile-contract.log",
+          "logSha256": "3513a3c4532fdf92746f0cb6fff633c0249ebbc80cbd4d00af5c1a8aacff2336"
+        },
+        {
+          "id": "source-secrets",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 17.23,
+          "outputBytes": 195,
+          "log": ".cache/quality/security-phase10/core-r2/source-secrets.log",
+          "logSha256": "14ce2fdcbf56ba9aadef0e268bc2e6d0c12b6d6e57f8734ed2a751d290baa6f8"
+        },
+        {
+          "id": "public-artifacts",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 0.83,
+          "outputBytes": 74,
+          "log": ".cache/quality/security-phase10/core-r2/public-artifacts.log",
+          "logSha256": "9431b5197d4c598a4e74cf8a6ad8940f264eb27dbec21dc29f5470a6346ad9c9"
+        }
+      ]
+    },
+    {
+      "suite": "firestore",
+      "path": ".cache/quality/security-phase10/firestore-r2/report.json",
+      "sha256": "9e30fce7abfe52c3de0ed58e7b5db32173d4af6b53e13d827aad4388b7088194",
+      "observedAt": "2026-10-17T14:56:27.929245+00:00",
+      "passed": true,
+      "checks": [
+        {
+          "id": "firestore",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 150.81,
+          "outputBytes": 48877,
+          "log": ".cache/quality/security-phase10/firestore-r2/firestore.log",
+          "logSha256": "2bbdb145b353e9a5471956859a84b24a163cce39a0fada4ff3906d7ce09a004e"
+        }
+      ]
+    },
+    {
+      "suite": "journeys",
+      "path": ".cache/quality/security-phase10/journeys-r2/report.json",
+      "sha256": "b3c0e1e0e56f10499032ee23eaac4f881e68b9f6b6f7c0b8af350bcec380d5e2",
+      "observedAt": "2026-10-17T14:46:55.487666+00:00",
+      "passed": true,
+      "checks": [
+        {
+          "id": "journeys",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 442.16,
+          "outputBytes": 7471,
+          "log": ".cache/quality/security-phase10/journeys-r2/journeys.log",
+          "logSha256": "a3cabe37bac9227fcce473330fd58d36b27d2d64b7f237fa181d9c8409b6c42a"
+        }
+      ]
+    },
+    {
+      "suite": "android",
+      "path": ".cache/quality/security-phase10/android-r2/report.json",
+      "sha256": "dce3cf0381005ba3e44f507c7bc4051acb7a392e9096db175867c8daebc608ad",
+      "observedAt": "2026-10-17T14:57:08.278634+00:00",
+      "passed": true,
+      "checks": [
+        {
+          "id": "android",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 38.12,
+          "outputBytes": 3386,
+          "log": ".cache/quality/security-phase10/android-r2/android.log",
+          "logSha256": "eb7595fc14c1dbb051d460322c762ceb4524b8f4a14468ff682f594844cc8ac2"
+        }
+      ]
+    },
+    {
+      "suite": "audit",
+      "path": ".cache/quality/security-phase10/audit-r3/report.json",
+      "sha256": "d546dfdfc2b82b7b3f4f7b3224ce172509a30646d04d5c3426f94f445bf317d1",
+      "observedAt": "2026-10-17T15:02:28.145142+00:00",
+      "passed": false,
+      "checks": [
+        {
+          "id": "dependencies",
+          "exitCode": 0,
+          "timedOut": false,
+          "seconds": 16.97,
+          "outputBytes": 454,
+          "log": ".cache/quality/security-phase10/audit-r3/dependencies.log",
+          "logSha256": "2e5290f847b2b52447d996620011c34414a618d99e910c32d6fcd9ba82ea78af"
+        },
+        {
+          "id": "historical-secrets",
+          "exitCode": 1,
+          "timedOut": false,
+          "seconds": 22.5,
+          "outputBytes": 571,
+          "log": ".cache/quality/security-phase10/audit-r3/historical-secrets.log",
+          "logSha256": "d64c61f56b7cf41cb47c15b4f7e9b42776dca831c5eecb9c1a7d6c8abfc09073"
+        }
+      ]
+    }
+  ],
+  "historyFindings": [
+    {
+      "file": "backend-api/ehr-nexus-firebase-adminsdk-fbsvc-3e14345175.json",
+      "rule": "private-key",
+      "blob": "80dab87ac3cbb16251f2ea8406b345d881900cff"
+    },
+    {
+      "file": "backend-api/ehr-nexus-firebase-adminsdk-fbsvc-3e14345175.json",
+      "rule": "credential-file-in-git",
+      "blob": "80dab87ac3cbb16251f2ea8406b345d881900cff"
+    }
+  ],
+  "containerEvidence": {
+    "path": "MD FILES/SECURITY_PHASE_8_IMAGE_FINDINGS.json",
+    "sha256": "a51b8ca40b1ec432ae2bac52f2c9c266fafc5316cf4e7a774872cbeba8813f13",
+    "highCriticalCount": 50
+  },
+  "openFindings": [
+    {
+      "id": "container-python-api-ai",
+      "severity": "high",
+      "status": "open",
+      "owner": "engineering",
+      "firstObservedAt": "2026-10-17T07:07:57.083594+00:00",
+      "resolvedAt": null,
+      "retestEvidenceId": null
+    },
+    {
+      "id": "container-node-build",
+      "severity": "high",
+      "status": "open",
+      "owner": "engineering",
+      "firstObservedAt": "2026-10-17T07:07:57.083594+00:00",
+      "resolvedAt": null,
+      "retestEvidenceId": null
+    },
+    {
+      "id": "container-redis-infrastructure",
+      "severity": "high",
+      "status": "open",
+      "owner": "engineering",
+      "firstObservedAt": "2026-10-17T07:07:57.083594+00:00",
+      "resolvedAt": null,
+      "retestEvidenceId": null
+    },
+    {
+      "id": "historical-firebase-credential",
+      "severity": "high",
+      "status": "open",
+      "owner": "Firebase operator",
+      "firstObservedAt": "2026-10-17T15:02:28.145142+00:00",
+      "resolvedAt": null,
+      "retestEvidenceId": null
+    }
+  ],
+  "externalGates": [
+    {
+      "id": "container-high-findings",
+      "state": "blocked",
+      "owner": "engineering",
+      "evidence": "MD FILES/SECURITY_PHASE_8_IMAGE_FINDINGS.json"
+    },
+    {
+      "id": "disclosed-credential-revocation",
+      "state": "pending-operator-verification",
+      "owner": "Firebase operator"
+    },
+    {
+      "id": "cloud-iam-rules-mfa-recovery",
+      "state": "pending-independent-verification",
+      "owner": "security reviewer"
+    },
+    {
+      "id": "actual-scanner-and-mail-delivery",
+      "state": "pending-operator-verification",
+      "owner": "clinic operator"
+    },
+    {
+      "id": "actual-provider-sandbox-wallet-card-refund",
+      "state": "pending-provider-verification",
+      "owner": "payment reviewer"
+    },
+    {
+      "id": "physical-android-and-hosted-matrix",
+      "state": "pending",
+      "owner": "device/release reviewer"
+    },
+    {
+      "id": "restore-incident-training-clinical-review",
+      "state": "pending-human-review",
+      "owner": "clinic owner"
+    },
+    {
+      "id": "hosting",
+      "state": "deferred-by-user",
+      "owner": "clinic owner"
+    }
+  ],
+  "releaseAccepted": false,
+  "independentReviews": "pending",
+  "scoresAssigned": false,
+  "limits": "Actual provider, SMTP, scanner, hosted CI, physical-device, clinical and cloud-configuration acceptance are not established by synthetic local tests."
+}

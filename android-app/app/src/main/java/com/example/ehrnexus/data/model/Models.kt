@@ -30,7 +30,7 @@ data class UserProfile(
     val uid: String? = null,
     val email: String? = null,
     val name: String? = null,
-    val role: String? = "Patient",
+    val role: String? = null,
     val title: String? = null,
     val department: String? = null,
     val specialty: String? = null,
@@ -60,9 +60,17 @@ data class Patient(
     val chronicConditions: List<String>? = null,
     val activeProblems: List<String>? = emptyList(),
     val bloodType: String? = null,
-    val status: String? = "Active",
+    val status: String? = null,
     val lastVisit: String? = null,
-    val vitals: Map<String, Any>? = null
+    val vitals: Map<String, Any>? = null,
+    val version: String? = null,
+    val mrn: String? = null,
+    val ageProvenance: String? = null,
+    val sexAtBirth: String? = null,
+    val isPregnant: Boolean? = null,
+    val cardiovascularInputs: Map<String, Any?>? = null,
+    val allergyDetails: Any? = null,
+    val medicalHistory: Any? = null
 ) {
     val displayName: String
         get() = name ?: listOfNotNull(firstName, middleName, lastName).joinToString(" ").ifBlank { "Unknown Patient" }
@@ -133,7 +141,8 @@ data class DashboardAlert(
     val title: String? = null,
     val patient: String? = null,
     val message: String? = null,
-    val time: String? = null
+    val time: String? = null,
+    val patientId: String? = null, val resourceId: String? = null, val resourceKind: String? = null
 )
 
 data class ChartDataPoint(
@@ -143,6 +152,7 @@ data class ChartDataPoint(
 
 data class Appointment(
     val id: String? = null,
+    val revision: Int? = null,
     val patientId: String? = null,
     val patientName: String? = null,
     val patient: String? = null,
@@ -151,9 +161,20 @@ data class Appointment(
     val date: Any? = null,
     val time: String? = null,
     val type: String? = null,
-    val status: String? = "pending",
+    val status: String? = null,
     val notes: String? = null,
-    val reason: String? = null
+    val reason: String? = null,
+    val bookingStatus: String? = null,
+    val paymentVersion: Int? = null,
+    val paymentStatus: String? = null,
+    val quoteId: String? = null,
+    val feeQuote: Map<String, Any?>? = null,
+    val paymentDueAt: String? = null,
+    val paymentDueMinor: Long? = null,
+    val reservationExpiresAt: String? = null,
+    val checkoutAttemptId: String? = null,
+    val durationMinutes: Int? = null, val clinicName: String? = null, val timezone: String? = null,
+    val paidCreditMinor: Long? = null
 ) {
     val displayPatientName: String
         get() = patientName ?: patient ?: "Unknown Patient"
@@ -205,7 +226,9 @@ data class NotificationItem(
     val title: String? = null,
     val message: String? = null,
     val read: Boolean = false,
-    val type: String? = null
+    val type: String? = null,
+    val href: String? = null, val kind: String? = null, val documentId: String? = null,
+    val requestId: String? = null, val appointmentId: String? = null, val timestamp: String? = null
 )
 
 data class Medication(
@@ -254,6 +277,18 @@ data class PatientSummary(
         }
 }
 
+data class SignedAddendum(
+    val id: String? = null,
+    val text: String? = null,
+    val authorId: String? = null,
+    val authorName: String? = null,
+    val signedAt: Any? = null,
+    val created_at: Any? = null
+) {
+    val displayText: String
+        get() = "Signed amendment - ${authorName?.takeIf { it.isNotBlank() } ?: authorId?.takeIf { it.isNotBlank() }?.let { "Author ID: $it" } ?: "Author not recorded"} - ${ConsultationHistoryItem(date = signedAt ?: created_at).displayDate}\n${text.orEmpty()}"
+}
+
 data class ConsultationHistoryItem(
     val id: String? = null,
     val patientId: String? = null,
@@ -265,7 +300,11 @@ data class ConsultationHistoryItem(
     val status: String? = null,
     val finalDiagnosis: String? = null,
     val soap: SoapNotes? = null,
-    val patient: PatientSummary? = null
+    val patient: PatientSummary? = null,
+    val addenda: List<SignedAddendum>? = null,
+    val clinicalSnapshot: Map<String, Any?>? = null,
+    val encounterDate: Any? = null,
+    val finalizedAt: Any? = null
 ) {
     val displayDate: String
         get() = when (val d = date) {
@@ -280,6 +319,9 @@ data class ConsultationHistoryItem(
             else -> d?.toString() ?: "Unknown Date"
         }
 
+    val amendmentSummary: String
+        get() = addenda.orEmpty().joinToString("\n\n") { it.displayText }
+
     val displayPatientName: String
         get() = patient?.name ?: "Unknown Patient"
 
@@ -292,7 +334,10 @@ data class OrderMedication(
     val dosage: String? = null,
     val frequency: String? = null,
     val duration: String? = null,
-    val sig: String? = null
+    val sig: String? = null,
+    val quantity: Double? = null,
+    val genericName: String? = null,
+    val ingredients: List<String>? = null
 ) {
     val displaySummary: String
         get() = listOfNotNull(
@@ -318,7 +363,12 @@ data class ClinicalOrder(
     val prescriptionId: String? = null,
     val pdfUrl: String? = null,
     val documentStatus: String? = null,
-    val signatureUrl: String? = null
+    val signatureUrl: String? = null,
+    @SerializedName("created_at") val createdAt: Any? = null,
+    val revision: Int? = null,
+    val resultId: String? = null,
+    val resultUrl: String? = null,
+    val prescriptionSnapshot: Map<String, Any?>? = null
 ) {
     val isPrescription: Boolean
         get() = type.equals("Prescription", ignoreCase = true)
@@ -327,7 +377,7 @@ data class ClinicalOrder(
         get() = type?.contains("Lab", ignoreCase = true) == true
 
     val needsDocumentGeneration: Boolean
-        get() = isPrescription && documentStatus != null && documentStatus != "ready"
+        get() = isPrescription && documentStatus?.trim()?.lowercase() in setOf("pending", "queued", "failed")
 
     val allMedications: List<OrderMedication>
         get() {
@@ -397,7 +447,8 @@ data class CreateOrderRequest(
     val details: String? = null,
     val medications: List<OrderMedication>? = null,
     val priority: String = "Routine",
-    val status: String = "pending"
+    val status: String = "pending",
+    val idempotencyKey: String? = null
 )
 
 data class CreateOrderResponse(
@@ -519,7 +570,12 @@ data class LaboratoryResult(
     val uploadedBy: String? = null,
     val revision: Int = 0,
     val ocrProvenance: Map<String, Any?>? = null,
-    val biomarkers: List<Biomarker> = emptyList()
+    val biomarkers: List<Biomarker> = emptyList(),
+    val processingState: String? = null,
+    val processingGeneration: Int? = null,
+    val sourceChecksum: String? = null,
+    val sourceFilename: String? = null,
+    val replacesId: String? = null
 ) {
     val displayDate: String
         get() = when (val d = date) {
@@ -609,8 +665,8 @@ data class CreateSecretaryRequest(
     @SerializedName("m_name") val middleName: String = "",
     @SerializedName("l_name") val lastName: String,
     val email: String,
-    val password: String,
-    val clinic: String
+    val clinic: String,
+    val idempotencyKey: String
 )
 
 data class SecretaryApiResponse<T>(
@@ -619,3 +675,7 @@ data class SecretaryApiResponse<T>(
     val data: T? = null
 )
 
+
+
+data class GeneratedDocument(val status: String? = null, val url: String? = null)
+data class DocumentGenerationResponse(val status: String? = null, val document: GeneratedDocument? = null)

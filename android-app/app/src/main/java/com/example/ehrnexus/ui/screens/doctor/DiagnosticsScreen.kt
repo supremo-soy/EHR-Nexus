@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.data.api.loadLaboratoryResults
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.data.api.WebFeature
+import com.example.ehrnexus.ui.components.WebHandoffCard
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.LaboratoryResult
 import com.example.ehrnexus.data.model.Patient
@@ -41,7 +45,7 @@ val standardLabCategories = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DiagnosticsScreen(
+private fun LegacyDiagnosticsScreen(
     @Suppress("UNUSED_PARAMETER") onBack: () -> Unit = {},
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit
@@ -72,7 +76,7 @@ fun DiagnosticsScreen(
         scope.launch {
             try {
                 val api = RetrofitClient.getInstance(context).getApiService()
-                val labsRes = api.getLaboratoryResults()
+                val labsRes = api.loadLaboratoryResults()
                 if (labsRes.isSuccessful && labsRes.body() != null) {
                     labs = labsRes.body()!!
                 }
@@ -99,7 +103,6 @@ fun DiagnosticsScreen(
             val query = searchQuery.trim().lowercase()
             val matchesSearch = query.isEmpty() ||
                     (lab.patient?.lowercase()?.contains(query) == true) ||
-                    (lab.id?.lowercase()?.contains(query) == true) ||
                     (lab.test?.lowercase()?.contains(query) == true)
 
             val matchesStatus = statusFilter == "All" || lab.status?.equals(statusFilter, ignoreCase = true) == true
@@ -125,7 +128,6 @@ fun DiagnosticsScreen(
                     onNavigate(route)
                 },
                 onLogout = {
-                    sessionManager.clearSession()
                     onLogout()
                 },
                 onCloseDrawer = {
@@ -220,7 +222,7 @@ fun DiagnosticsScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search by patient, test or ID...", fontSize = 13.sp) },
+                        placeholder = { Text("Search by patient or test...", fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(Icons.Default.Search, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
                         },
@@ -465,7 +467,7 @@ fun DiagnosticCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "#${lab.id?.take(8) ?: "RES"}",
+                        text = "Lab report",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextMuted
@@ -776,7 +778,7 @@ fun LabReportDetailsDialog(
                             color = TextDark
                         )
                         Text(
-                            text = "Report #${lab.id ?: "N/A"}",
+                            text = "Lab report",
                             fontSize = 11.sp,
                             color = TextMuted
                         )
@@ -819,6 +821,10 @@ fun LabReportDetailsDialog(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    item {
+                        if(lab.state!="verified") Text("Unverified extraction: compare every value with the original. OCR confidence is not clinical accuracy.",color=MaterialTheme.colorScheme.error)
+                        WebHandoffCard(WebFeature.DOCTOR_DOCUMENTS,"Verify against the original","Source viewing, corrections and clinical verification are completed in the web portal.")
+                    }
                     // Biomarkers Section
                     item {
                         Row(

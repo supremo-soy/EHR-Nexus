@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "status": "unvalidated-research-ranking",
+  "minimumCurrentGroups": 2,
+  "minimumNetScore": 0.5,
+  "absencePenalty": 0.5,
+  "historyWeight": 0.15,
+  "maximumHistoryBonus": 0.5,
+  "maximumResults": 3,
+  "relatedGroups": {
+    "cough": ["cough", "chronic cough", "productive cough", "dry cough"],
+    "breathlessness": ["shortness of breath", "dyspnea", "breathlessness", "difficulty breathing"],
+    "fatigue": ["fatigue", "weakness", "lethargy"],
+    "chest discomfort": ["chest pain", "chest tightness", "chest pressure"]
+  },
+  "limitation": "Weights reflect frequency in the unvalidated local rule library, not diagnostic likelihood. Missing findings are unknown; documented absences do not exclude disease."
+}

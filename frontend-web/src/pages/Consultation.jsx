@@ -1,219 +1,111 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PlayCircle, Clock, CheckCircle2, User, FileText, Loader2, Calendar, Search } from 'lucide-react';
-import { FrontendAPI } from '../services/api';
-import ConsultationCard from '../components/consultations/ConsultationCard';
+import {useCallback,useEffect,useState} from 'react';
+import {useNavigate} from 'react-router-dom';
+import {PlayCircle,Clock,CheckCircle2,FileText,Calendar,Search,RefreshCw,ArrowRight,BookOpen,Save,ChevronLeft,ChevronRight} from 'lucide-react';
+import {useAuth} from '../context/AuthContext';
+import {FrontendAPI} from '../services/api';
+import HistoryEntry from '../components/consultations/HistoryEntry';
+import RequestState from '../components/ui/RequestState';
+import {clinicalNoteText} from '../utils/patientDiagnoses';
+import {presentAppointment,displayAppointmentDate,appointmentDate} from '../utils/appointmentPresentation';
+import {queueAppointment,sortedQueue,consultationPath,savedDraftTime} from '../utils/consultationQueue';
 
-export default function Consultation() {
-  const navigate = useNavigate();
-  const [queue, setQueue] = useState([]);
-  const [loading, setLoading] = useState(true);
+const panel='rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
+const base='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:ring-offset-slate-800';
+const quiet=base+' border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
+const blue=base+' border-blue-600 bg-blue-600 text-white hover:bg-blue-700';
+const violet=base+' border-violet-600 bg-violet-600 text-white hover:bg-violet-700';
+const link=base+' border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900';
+const input='mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
+const badge='inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold';
+const confirmed=badge+' border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200';
+const pending=badge+' border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200';
+const saved=badge+' border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200';
 
-  const [activeTab, setActiveTab] = useState('queue');
-  const [history, setHistory] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-
-
-
-  const fetchQueue = useCallback(() => {
-    setLoading(true);
-    FrontendAPI.getAppointments().then(res => {
-      const today = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Manila',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).format(new Date());
-      const validQueue = res.filter(app => {
-        // Only show pending/approved/confirmed for the queue, completed go to history
-        const isActive = app.status === 'confirmed' || app.status === 'approved' || app.status === 'pending';
-        let appDateStr = '';
-        if (app.date) {
-          if (typeof app.date === 'string') {
-            appDateStr = app.date.split('T')[0];
-          } else if (app.date._seconds) {
-            appDateStr = new Date(app.date._seconds * 1000).toISOString().split('T')[0];
-          } else {
-            appDateStr = new Date(app.date).toISOString().split('T')[0];
-          }
-        }
-        return isActive && appDateStr === today;
-      });
-
-      // Sort by time
-      validQueue.sort((a, b) => {
-        if (!a.time) return 1;
-        if (!b.time) return -1;
-        return a.time.localeCompare(b.time);
-      });
-      setQueue(validQueue);
-      setLoading(false);
-    });
-  }, []);
-
-  const fetchHistory = useCallback(() => {
-    setLoading(true);
-    Promise.all([FrontendAPI.getDoctorConsultations(startDate, endDate), FrontendAPI.getOrders()]).then(([consRes, ordersRes]) => {
-      setHistory(consRes);
-      setOrders(Array.isArray(ordersRes) ? ordersRes : []);
-      setLoading(false);
-    }).catch(err => {
-      console.error("Failed to fetch history or orders", err);
-      setLoading(false);
-    });
-  }, [startDate, endDate]);
-  useEffect(() => {
-    if (activeTab === 'queue') {
-      fetchQueue();
-    } else {
-      fetchHistory();
-    }
-  }, [activeTab, fetchHistory, fetchQueue]);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64 text-slate-400">
-        <Loader2 className="animate-spin" size={32} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-5xl mx-auto animate-in fade-in duration-500">
-      <div className="flex justify-between items-end mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Consultations</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Manage your active queue and view consultation history.</p>
-        </div>
-      </div>
-
-      <div className="flex space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-6 max-w-sm">
-        <button
-          onClick={() => setActiveTab('queue')}
-          className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
-            activeTab === 'queue'
-              ? 'bg-white dark:bg-slate-700 text-primary shadow-sm'
-              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
-          }`}
-        >
-          Active Queue
-        </button>
-        <button
-          onClick={() => setActiveTab('history')}
-          className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
-            activeTab === 'history'
-              ? 'bg-white dark:bg-slate-700 text-primary shadow-sm'
-              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
-          }`}
-        >
-          History
-        </button>
-      </div>
-
-      {activeTab === 'queue' ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex items-center justify-between">
-            <h2 className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-              <Clock size={18} className="text-primary" />
-              Today's Schedule
-            </h2>
-            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{queue.length} Waiting</span>
-          </div>
-        
-          <div className="divide-y divide-slate-100">
-          {queue.map((patient, idx) => (
-            <div key={idx} className="p-6 flex items-center justify-between hover:bg-slate-50 dark:bg-slate-800/50 transition-colors group">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg">
-                  <User size={24} />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{patient.name || patient.patientName || patient.patient_name || patient.patient}</h3>
-                  <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    <span className="flex items-center gap-1"><Clock size={14} /> {patient.time}</span>
-                    <span className="flex items-center gap-1"><FileText size={14} /> {patient.type}</span>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-4">
-                {patient.status === 'completed' ? (
-                  <span className="px-3 py-1 bg-success/10 text-success text-sm font-bold rounded-full flex items-center gap-1">
-                    <CheckCircle2 size={16} /> Completed
-                  </span>
-                ) : (
-                  <button 
-                    onClick={() => navigate(`/workspace/${patient.patientId || patient.patient_id || patient.id}/overview?appointmentId=${encodeURIComponent(patient.id)}`)}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold opacity-90 group-hover:opacity-100"
-                  >
-                    <PlayCircle size={18} />
-                    Start Session
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-          
-          {queue.length === 0 && (
-            <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 dark:text-slate-400">
-              <CheckCircle2 size={48} className="text-slate-300 mb-4" />
-              <p className="text-xl font-bold text-slate-700 dark:text-slate-200">No patients in the queue.</p>
-              <p className="mt-2 text-slate-500 dark:text-slate-400">You can add new appointments from the Appointments tab.</p>
-            </div>
-          )}
-        </div>
-      </div>
-      ) : (
-        <div className="animate-in fade-in duration-300">
-          <div className="flex flex-col md:flex-row gap-4 mb-6 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm items-end">
-            <div className="flex-1 w-full">
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Start Date</label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                <input 
-                  type="date" 
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
-                />
-              </div>
-            </div>
-            <div className="flex-1 w-full">
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">End Date</label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                <input 
-                  type="date" 
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
-                />
-              </div>
-            </div>
-            <button 
-              onClick={fetchHistory}
-              className="px-6 py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary/90 flex items-center gap-2 h-10 w-full md:w-auto justify-center"
-            >
-              <Search size={16} /> Filter
-            </button>
-          </div>
-
-          <div className="space-y-6">
-            {history.length > 0 ? history.map(cons => (
-              <ConsultationCard key={cons.id} consultation={cons} orders={orders.filter(o => o.patientId === cons.patientId)} />
-            )) : (
-              <div className="p-12 text-center flex flex-col items-center justify-center text-slate-500 bg-white rounded-2xl border">
-                <FileText size={48} className="text-slate-300 mb-4" />
-                <p className="text-xl font-bold text-slate-700">No completed consultations found.</p>
-                <p className="mt-2 text-slate-500">Try adjusting your date filters.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function useRead(key,loader,enabled=true){
+  const [state,setState]=useState({key:null,data:null,error:null,busy:true}),[attempt,setAttempt]=useState(0);
+  const refresh=useCallback(()=>setAttempt(value=>value+1),[]);
+  useEffect(()=>{
+    if(!enabled)return;
+    let current=true;
+    setState(previous=>({key,data:previous.key===key?previous.data:null,error:null,busy:true}));
+    loader().then(data=>{if(current)setState({key,data,error:null,busy:false});})
+      .catch(error=>{if(current)setState(previous=>({...previous,error,busy:false}));});
+    return()=>{current=false;};
+  },[key,loader,enabled,attempt]);
+  return state.key===key?{...state,refresh}:{data:null,error:null,busy:true,refresh};
 }
-
+export default function Consultation(){const {currentUser,userRole}=useAuth();return <ConsultationSession key={currentUser?.uid+':'+userRole}/>;}
+function ConsultationSession(){
+  const navigate=useNavigate();
+  const {userRole}=useAuth();
+  const canConsult=userRole==='Doctor';
+  const [tab,setTab]=useState(canConsult?'queue':'history'),[search,setSearch]=useState(''),[status,setStatus]=useState('all'),[sort,setSort]=useState('time'),[queuePage,setQueuePage]=useState(0);
+  const [startDate,setStartDate]=useState(''),[endDate,setEndDate]=useState(''),[historySearch,setHistorySearch]=useState(''),[historyStatus,setHistoryStatus]=useState('all'),[filterError,setFilterError]=useState('');
+  const [filters,setFilters]=useState({startDate:'',endDate:'',search:'',status:'all'}),[historyPage,setHistoryPage]=useState(1);
+  const [queueBatch,setQueueBatch]=useState(0),[queueCursors,setQueueCursors]=useState([null]);
+  const queueCursor=queueCursors[queueBatch] || null;
+  const readQueue=useCallback(async()=>{
+    const data=await FrontendAPI.getConsultationQueue({cursor:queueCursor,pageSize:50});
+    if(!Array.isArray(data?.appointments)||!Array.isArray(data.drafts)||!appointmentDate(data.clinicDate)||!Number.isInteger(data.completedToday)||data.completedToday<0
+      ||!data.appointments.every(row=>row&&typeof row.id==='string'&&typeof row.patientId==='string')
+      ||!data.drafts.every(row=>row&&typeof row.patientId==='string'&&typeof row.canResume==='boolean'))throw new Error('The consultation queue could not be confirmed. Please retry.');
+    if(data.hasMore !== undefined && (typeof data.hasMore !== 'boolean' || (data.hasMore && typeof data.nextCursor !== 'string')))throw new Error('The queue continuation could not be confirmed. Refresh the queue.');
+    return data;
+  },[queueCursor]);
+  const [historyCursors,setHistoryCursors]=useState([null]);
+  const historyCursor=historyCursors[historyPage-1] || null;
+  const historyKey=JSON.stringify([filters,historyPage]);
+  const readHistory=useCallback(async()=>{
+    if(FrontendAPI.getDoctorConsultationsPage){
+      const result=await FrontendAPI.getDoctorConsultationsPage({...filters,cursor:historyCursor});
+      return {...result,consultations:result.items,total:null,page:historyPage,pageSize:10};
+    }
+    const result=await FrontendAPI.getDoctorConsultations(filters.startDate,filters.endDate,historyPage,{search:filters.search,status:filters.status});
+    if(!Array.isArray(result?.consultations)||!Number.isInteger(result.total)||result.total<0||!Number.isInteger(result.page)||result.page<1||typeof result.hasMore!=='boolean')throw new Error('Consultation history could not be confirmed. Please retry.');
+    return result;
+  },[filters,historyPage,historyCursor]);
+  const queue=useRead('queue:'+queueBatch,readQueue,canConsult),history=useRead(historyKey,readHistory,tab==='history');
+  const resetQueue=useCallback(()=>{setQueueBatch(0);setQueueCursors([null]);setQueuePage(0);},[]);
+  const refreshQueue=useCallback(()=>{resetQueue();queue.refresh();},[resetQueue,queue.refresh]);
+  useEffect(()=>{
+    if(tab==='history')return;
+    let last=Date.now();
+    const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-last>=15000){last=Date.now();refreshQueue();}};
+    const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[tab,refreshQueue]);
+  const appointments=(queue.data?.appointments||[]).map(queueAppointment),drafts=(queue.data?.drafts||[]).map(row=>({...row,patientName:clinicalNoteText(row.patientName)}));
+  const matched=sortedQueue(appointments,search,status,sort),page=Math.min(queuePage,Math.max(0,Math.ceil(matched.length/10)-1)),shown=matched.slice(page*10,page*10+10);
+  const draftRows=drafts.filter(row=>presentAppointment(row).patientLabel.toLowerCase().includes(search.trim().toLowerCase()));
+  const resource=tab==='history'?history:{...queue,refresh:refreshQueue};
+  const selectTab=value=>{setTab(value);setSearch('');setStatus('all');resetQueue();};
+  const openDraft=row=>navigate(consultationPath(row.patientId,row.appointmentId,row.canResume?'consultation':'overview'));
+  const applyFilters=event=>{
+    event.preventDefault();
+    if(startDate&&endDate&&startDate>endDate){setFilterError('Start date must be on or before end date.');return;}
+    setFilterError('');setHistoryPage(1);setHistoryCursors([null]);setFilters({startDate,endDate,search:historySearch.trim(),status:historyStatus});
+  };
+  const resetHistory=()=>{setStartDate('');setEndDate('');setHistorySearch('');setHistoryStatus('all');setFilterError('');setHistoryPage(1);setHistoryCursors([null]);setFilters({startDate:'',endDate:'',search:'',status:'all'});};
+  const loadError=(record,label)=><div className="space-y-3">{record.data&&<p className="text-sm text-amber-800 dark:text-amber-200">{label} could not be refreshed. Previously loaded records may be out of date.</p>}<RequestState error={record.error} onRetry={record.refresh}/></div>;
+  return <div className="mx-auto max-w-[1600px] space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight"><FileText size={26} className="text-blue-600"/>Consultations</h1><p className="mt-2 text-sm text-slate-500">{canConsult?'Open scheduled visits, continue saved notes, and review past consultations.':'Read-only consultation oversight. Clinical changes and private drafts are restricted to doctors.'}</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={resource.busy} onClick={resource.refresh} className={quiet}><RefreshCw size={15} className={resource.busy?'motion-safe:animate-spin':''}/>Refresh {tab==='history'?'history':'queue'}</button><button type="button" onClick={()=>navigate('/dashboard/appointments')} className={link}><Calendar size={15}/>View schedule</button><button type="button" onClick={()=>navigate('/dashboard/patients')} className={blue}><Search size={15}/>Find patient</button></div></header>
+    {tab!=='history'&&<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['queue',"Today's bookings",appointments.length,Calendar,'text-blue-600'],['pending','Need confirmation',appointments.filter(row=>row.status==='pending').length,Clock,'text-amber-600'],['drafts','Saved drafts',drafts.length,Save,'text-violet-600'],['completed','Completed today',queue.data?.completedToday,CheckCircle2,'text-emerald-600']].map(([key,label,count,Icon,color])=>key==='completed'?<div key={key} className={panel+' p-4'}><span className="flex items-center justify-between text-xs text-slate-500">{label}<Icon size={17} className={color}/></span><p className="mt-2 text-2xl font-semibold">{queue.data?count:'—'}</p><p className="mt-1 text-[11px] text-slate-500">Completed bookings on this page</p></div>:<button key={key} type="button" aria-label={'Show '+label.toLowerCase()} onClick={()=>{selectTab(key==='drafts'?'drafts':'queue');setStatus(key==='pending'?'pending':'all');}} className={panel+' p-4 text-left hover:border-blue-300 focus-visible:ring-2 focus-visible:ring-blue-500'}><span className="flex items-center justify-between gap-2 text-xs text-slate-500">{label}<Icon size={17} className={color}/></span><span className="mt-2 block text-2xl font-semibold">{queue.data?count:'—'}</span><span className="mt-1 block text-[11px] text-slate-500">{key==='drafts'?'Your private saved notes':'Within the current queue page'}</span></button>)}</div>}
+    <nav aria-label="Consultation views" className="flex flex-wrap gap-2">{[['queue','Active Queue',Clock],['drafts','Saved drafts',Save],['history','History',BookOpen]].filter(([key])=>canConsult||key==='history').map(([key,label,Icon])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>selectTab(key)} className={tab===key?blue:quiet}><Icon size={15}/>{label}</button>)}</nav>
+    {resource.error&&loadError(resource,tab==='history'?'History':'Queue')}
+    {tab!=='history'?<section aria-label={tab==='drafts'?'Saved consultation drafts':'Today consultation queue'} className={panel+' overflow-hidden'}>
+      <div className="space-y-4 border-b border-slate-100 p-4 dark:border-slate-700 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{tab==='drafts'?'Continue your saved notes':"Today's appointments"}</h2><p className="mt-1 text-xs text-slate-500">{tab==='drafts'?'Open a draft to review and restore it in the patient workspace.':queue.data?displayAppointmentDate(queue.data.clinicDate)+' · Confirmed bookings and requests needing confirmation.':'Schedule and saved notes are loading.'}</p></div>{queue.data&&<span className={tab==='drafts'?saved:confirmed}>{tab==='drafts'?drafts.length+' saved':appointments.filter(row=>row.status==='confirmed').length+' confirmed'}</span>}</div>
+        <div className="flex flex-wrap items-end gap-3"><label className="relative min-w-[180px] flex-1 text-xs text-slate-500">Find a patient<Search size={15} className="absolute bottom-3.5 left-3 text-slate-400"/><input aria-label="Search consultation queue" type="search" value={search} onChange={event=>{setSearch(event.target.value);resetQueue();}} placeholder={tab==='drafts'?'Search saved drafts by patient':'Search patient, visit type or reason'} className={input+' pl-9'}/></label>{tab==='queue'&&<><label className="text-xs text-slate-500">Booking status<select aria-label="Queue booking status" value={status} onChange={event=>{setStatus(event.target.value);resetQueue();}} className={input}><option value="all">All open bookings</option><option value="confirmed">Confirmed</option><option value="pending">Needs confirmation</option><option value="unassigned">Needs doctor assignment</option></select></label><label className="text-xs text-slate-500">Sort by<select aria-label="Sort consultation queue" value={sort} onChange={event=>{setSort(event.target.value);resetQueue();}} className={input}><option value="time">Scheduled time</option><option value="patient">Patient name</option></select></label></>}{(search||status!=='all')&&<button type="button" onClick={()=>{setSearch('');setStatus('all');resetQueue();}} className={quiet}>Clear queue filters</button>}</div>
+      </div>
+      {queue.busy&&!queue.data?<p role="status" className="p-10 text-center text-sm text-slate-500">Loading consultation queue...</p>:queue.data&&tab==='queue'?<>{shown.length?<ul className="divide-y divide-slate-100 dark:divide-slate-700">{shown.map(row=>{
+        const draft=drafts.find(item=>item.patientId===row.patientId),different=Boolean(draft&&draft.appointmentId!==row.id);
+        return <li key={row.id} className="flex flex-wrap items-center justify-between gap-4 p-4 hover:bg-slate-50/60 dark:hover:bg-slate-700/20 sm:p-5"><div className="flex w-full min-w-0 gap-3 lg:w-auto lg:flex-1"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950"><Calendar size={20}/></span><div className="min-w-0"><h3 className="break-words text-sm font-semibold">{row.patient}</h3><p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><Clock size={12}/>{row.clock.label}</span><span>{row.type}</span></p>{row.reason&&<p className="mt-2 max-w-xl line-clamp-2 whitespace-pre-wrap break-words text-xs leading-5 text-slate-500">{row.reason}</p>}<div className="mt-2 flex flex-wrap gap-2"><span className={row.status==='confirmed'?confirmed:pending}>{row.status==='confirmed'?'Confirmed':'Needs confirmation'}</span>{row.needsAssignment&&<span className={pending}>Doctor assignment required</span>}{row.otherDoctor&&<span className={pending}>Assigned to another doctor</span>}{draft&&<span className={saved}><Save size={11}/>{different?'Separate saved draft':'Draft saved'}</span>}</div></div></div><div className="flex w-full flex-wrap gap-2 lg:w-auto">{draft?<button type="button" onClick={()=>openDraft(draft)} className={violet}><Save size={15}/>{draft.canResume?different?'Open saved draft':'Resume consultation':'Review saved draft'}</button>:row.canStart?<button type="button" onClick={()=>navigate(consultationPath(row.patientId,row.id))} className={blue}><PlayCircle size={15}/>Start consultation</button>:<button type="button" onClick={()=>navigate('/dashboard/appointments')} className={link}><Calendar size={15}/>Review booking</button>}<button type="button" onClick={()=>navigate(canConsult?consultationPath(row.patientId,null,'overview'):'/dashboard/patients')} className={quiet}>Patient chart<ArrowRight size={14}/></button></div></li>;
+      })}</ul>:<div className="p-10 text-center"><Calendar size={30} className="mx-auto text-blue-500"/><h3 className="mt-3 font-semibold">{appointments.length?'No bookings match these filters':"No open appointments on this page"}</h3><p className="mt-2 text-sm text-slate-500">{appointments.length?'Clear the filters or try another patient name.':'Check Scheduling for bookings, or find a patient to open their workspace.'}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" onClick={()=>navigate('/dashboard/appointments')} className={link}>View schedule</button><button type="button" onClick={()=>navigate('/dashboard/patients')} className={blue}>Find patient</button></div></div>}
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 text-xs text-slate-500 dark:border-slate-700"><p>{matched.length?`${page*10+1}–${Math.min((page+1)*10,matched.length)} of ${matched.length} matching bookings`:'0 matching bookings'} · Times shown are scheduled booking times.</p><div className="flex gap-2"><button type="button" aria-label="Previous queue page" disabled={!page} onClick={()=>setQueuePage(page-1)} className={quiet}><ChevronLeft size={14}/>Previous</button><button type="button" aria-label="Next queue page" disabled={(page+1)*10>=matched.length} onClick={()=>setQueuePage(page+1)} className={quiet}>Next<ChevronRight size={14}/></button></div></footer>
+      </>:queue.data&&<>{draftRows.length?<ul className="divide-y divide-slate-100 dark:divide-slate-700">{draftRows.map(row=><li key={row.id||row.patientId} className="flex flex-wrap items-center justify-between gap-4 p-5"><div className="w-full min-w-0 lg:w-auto lg:flex-1"><h3 className="break-words text-sm font-semibold">{presentAppointment(row).patientLabel}</h3><p className="mt-1 text-xs text-slate-500">Saved {savedDraftTime(row.savedAt)} · Asia/Manila</p><span className={saved+' mt-2'}>{!row.canResume?'Booking link needs review':row.appointmentId?'Linked to a booking':'Unscheduled visit draft'}</span>{!row.canResume&&<p className="mt-2 text-xs text-amber-800 dark:text-amber-200">{clinicalNoteText(row.blockedReason)}</p>}</div><button type="button" onClick={()=>openDraft(row)} className={violet}><Save size={15}/>{row.canResume?'Resume draft':'Review in chart'}</button></li>)}</ul>:<div className="p-10 text-center"><Save size={28} className="mx-auto text-violet-500"/><h3 className="mt-3 font-semibold">{search?'No saved drafts match this patient':'No saved drafts on this page'}</h3><p className="mt-2 text-sm text-slate-500">Saved clinical notes appear here until cleared or expired.</p></div>}</>}
+      {queue.data&&<nav aria-label="Queue batches" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 text-xs text-slate-500 dark:border-slate-700"><span>Queue page {queueBatch+1}. Counts and filters describe this page.{queue.data.hasMore?' More bookings or drafts remain, including legacy records.':''}</span><div className="flex gap-2"><button type="button" disabled={queue.busy||queueBatch===0} onClick={()=>{setQueueBatch(value=>value-1);setQueuePage(0);}} className={quiet}>Previous queue batch</button><button type="button" disabled={queue.busy||!queue.data.hasMore} onClick={()=>{setQueueCursors(previous=>[...previous.slice(0,queueBatch+1),queue.data.nextCursor]);setQueueBatch(value=>value+1);setQueuePage(0);}} className={quiet}>Next queue batch</button></div></nav>}
+    </section>:<section aria-label="Consultation history" className="space-y-4">
+      <form onSubmit={applyFilters} className={panel+' space-y-4 p-4 sm:p-5'}><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_160px_160px_170px]"><label className="text-xs text-slate-500">Patient or recorded diagnosis<input aria-label="Search consultation history" type="search" maxLength={120} value={historySearch} onChange={event=>setHistorySearch(event.target.value)} placeholder="Search across consultation history" className={input}/></label><label htmlFor="history-start" className="text-xs text-slate-500">Start Date<input id="history-start" type="date" value={startDate} onChange={event=>setStartDate(event.target.value)} className={input}/></label><label htmlFor="history-end" className="text-xs text-slate-500">End Date<input id="history-end" type="date" value={endDate} onChange={event=>setEndDate(event.target.value)} className={input}/></label><label className="text-xs text-slate-500">Note status<select aria-label="History note status" value={historyStatus} onChange={event=>setHistoryStatus(event.target.value)} className={input}><option value="all">All notes</option><option value="finalized">Signed / finalized</option><option value="draft">Draft notes</option><option value="other">Other recorded states</option></select></label></div><div className="flex flex-wrap items-center gap-2"><button type="submit" className={blue}><Search size={14}/>Filter</button><button type="button" onClick={resetHistory} className={quiet}>Clear history filters</button><p className="text-xs text-slate-500">Filters apply to all history pages. Records use stable ID ordering.</p></div>{filterError&&<p role="alert" className="text-sm text-amber-800 dark:text-amber-200">{filterError}</p>}</form>
+      {history.busy&&!history.data?<p role="status" className="p-10 text-center text-sm text-slate-500">Loading consultation history...</p>:history.data&&<><p className="text-xs text-slate-500">{history.data.total === null ? `${history.data.consultations.length} records on this page${history.data.hasMore ? ' - More records remain' : ''}` : `${history.data.total} consultations matching the applied filters`}</p><div className="space-y-3">{history.data.consultations.length?history.data.consultations.map(row=><HistoryEntry key={row.id} summary={row}/>):<div className={panel+' p-10 text-center'}><BookOpen size={28} className="mx-auto text-blue-500"/><h3 className="mt-3 font-semibold">{history.data.hasMore ? 'No matching notes on this page.' : 'No consultations found.'}</h3><p className="mt-2 text-sm text-slate-500">{history.data.hasMore ? 'Continue to check the remaining records.' : 'Try another patient, status, or date range.'}</p></div>}</div>{(history.data.total>0||history.data.total===null)&&<nav aria-label="Consultation history pages" className="flex items-center justify-between gap-3"><button type="button" disabled={history.busy||history.data.page<=1} onClick={()=>setHistoryPage(history.data.page-1)} className={quiet}><ChevronLeft size={14}/>Previous</button><span className="text-xs text-slate-500">Page {history.data.page}{history.data.total!==null ? ` of ${Math.max(1,Math.ceil(history.data.total/(history.data.pageSize||10)))}` : ''}</span><button type="button" disabled={history.busy||!history.data.hasMore} onClick={()=>{setHistoryCursors(previous=>[...previous.slice(0,history.data.page),history.data.nextCursor]);setHistoryPage(history.data.page+1);}} className={quiet}>Next<ChevronRight size={14}/></button></nav>}</>}
+    </section>}
+  </div>;
+}

@@ -1,324 +1,111 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Filter, Plus, Search, CheckCircle2, AlertTriangle, ChevronUp, ChevronDown, User, UploadCloud, Eye } from 'lucide-react';
-import { useToast } from '../components/ui/ToastProvider';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {useNavigate} from 'react-router-dom';
+import {Plus,Search,RefreshCw,ClipboardList,Clock,FileCheck2,AlertTriangle,FileText,UserRound,Upload,Eye,ChevronLeft,ChevronRight} from 'lucide-react';
+import {useAuth} from '../context/AuthContext';
+import {useToast} from '../components/ui/ToastProvider';
+import {FrontendAPI} from '../services/api';
 import NewOrderModal from '../components/orders/NewOrderModal';
 import UploadLabModal from '../components/labs/UploadLabModal';
-import Skeleton from '../components/ui/Skeleton';
-import EmptyState from '../components/ui/EmptyState';
-import { FrontendAPI } from '../services/api';
+import LabDetailsModal from '../components/labs/LabDetailsModal';
+import Modal from '../components/ui/Modal';
+import {clinicalOrder,sortClinicalOrders} from '../utils/clinicalOrders';
+import {clinicalNoteText} from '../utils/patientDiagnoses';
+import {displayAppointmentDate} from '../utils/appointmentPresentation';
 
-export default function Orders() {
-  const navigate = useNavigate();
-  const { addToast } = useToast();
-  const [activeTab, setActiveTab] = useState('pending');
-  const [isNewOrderOpen, setIsNewOrderOpen] = useState(false);
-  const [selectedOrderForUpload, setSelectedOrderForUpload] = useState(null);
-
-  // Search, Filter, Sort state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [priorityFilter, setPriorityFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
-  const [sortField, setSortField] = useState('date');
-  const [sortDirection, setSortDirection] = useState('desc');
-
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  React.useEffect(() => {
-    let isMounted = true;
-    FrontendAPI.getOrders().then(res => {
-      if (isMounted) {
-        setOrders(res);
-        setLoading(false);
-      }
-    }).catch(console.error);
-    return () => { isMounted = false };
-  }, []);
-
-  const handleSignOrder = async id => {
-    try {
-      const result = await FrontendAPI.generateOrderDocument(id);
-      setOrders(previous => previous.map(order => order.id === id ? { ...order, pdfUrl: result.document.url, documentStatus: 'ready' } : order));
-      addToast('Prescription document generated.', 'success');
-    } catch (error) { addToast(error.message, 'error'); }
-  };
-
-  const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  let processedOrders = orders.filter(o => {
-    const matchesTab = activeTab === 'all' || o.status === activeTab;
-    
-    const query = searchQuery.toLowerCase();
-    const matchesSearch = 
-      String(o.patient || '').toLowerCase().includes(query) ||
-      String(o.id || '').toLowerCase().includes(query) ||
-      String(o.details || '').toLowerCase().includes(query);
-      
-    const matchesPriority = priorityFilter === 'All' || o.priority === priorityFilter;
-    const matchesType = typeFilter === 'All' || o.type === typeFilter;
-    
-    return matchesTab && matchesSearch && matchesPriority && matchesType;
-  });
-
-  processedOrders.sort((a, b) => {
-    const aVal = String(a[sortField] || '').toLowerCase();
-    const bVal = String(b[sortField] || '').toLowerCase();
-    if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-    if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
-  });
-
-  if (loading) {
-    return (
-      <div className="space-y-6 max-w-7xl mx-auto">
-        <Skeleton.StatCard count={3} />
-        <Skeleton.Table rows={6} cols={6} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
-      <div className="flex justify-between items-end mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-3">
-            Clinical Orders
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Manage, review, and sign active treatment plans and prescriptions.</p>
-        </div>
-        
-        <div className="flex gap-3">
-          <button 
-            onClick={() => setIsNewOrderOpen(true)}
-            className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
-          >
-            <Plus size={20} />
-            New Order
-          </button>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex space-x-1 bg-slate-200/50 p-1 rounded-xl w-full md:w-max">
-            {['pending', 'completed', 'all'].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-6 py-2 rounded-lg text-sm font-bold capitalize transition-all ${
-                  activeTab === tab 
-                    ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-sm' 
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <div className="relative w-full md:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-              <input 
-                type="text" 
-                placeholder="Search orders..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" 
-              />
-            </div>
-            
-            <div className="relative">
-              <button 
-                onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
-                className="p-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:bg-slate-800/50 transition-colors shadow-sm relative"
-              >
-                <Filter size={18} />
-                {(priorityFilter !== 'All' || typeFilter !== 'All') && (
-                  <span className="w-2 h-2 rounded-full bg-primary absolute top-1 right-1"></span>
-                )}
-              </button>
-
-              {isFilterMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-100 dark:border-slate-700/60 p-4 z-10 animate-in fade-in slide-in-from-top-2">
-                  <div className="mb-4">
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Priority</label>
-                    <select 
-                      value={priorityFilter}
-                      onChange={(e) => setPriorityFilter(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
-                    >
-                      <option value="All">All Priorities</option>
-                      <option value="Urgent">Urgent</option>
-                      <option value="Routine">Routine</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Type</label>
-                    <select 
-                      value={typeFilter}
-                      onChange={(e) => setTypeFilter(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
-                    >
-                      <option value="All">All Types</option>
-                      <option value="Medication">Medication</option>
-                      <option value="Laboratory">Laboratory</option>
-                      <option value="Imaging">Imaging</option>
-                    </select>
-                  </div>
-                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex justify-end">
-                    <button 
-                      onClick={() => { setPriorityFilter('All'); setTypeFilter('All'); }}
-                      className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100"
-                    >
-                      Clear Filters
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead>
-              <tr className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                <th className="p-4 font-bold">Order ID</th>
-                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('patient')}>
-                  <div className="flex items-center gap-1">Patient {sortField === 'patient' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                </th>
-                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('type')}>
-                  <div className="flex items-center gap-1">Type & Details {sortField === 'type' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                </th>
-                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('date')}>
-                  <div className="flex items-center gap-1">Date {sortField === 'date' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                </th>
-                <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50" onClick={() => handleSort('priority')}>
-                  <div className="flex items-center gap-1">Priority {sortField === 'priority' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                </th>
-                <th className="p-4 font-bold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {processedOrders.length > 0 ? (
-                processedOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="p-4 font-medium text-slate-700 dark:text-slate-200 text-sm">{String(order.id).slice(0, 8)}</td>
-                    <td className="p-4 font-bold text-slate-800 dark:text-slate-100">{order.patient}</td>
-                    <td className="p-4">
-                      <div className="flex flex-col">
-                        <span className="font-bold text-slate-700 dark:text-slate-200 text-sm">{order.type}</span>
-                        <span className="text-slate-500 dark:text-slate-400 text-xs mt-0.5 max-w-[250px] truncate" title={order.details}>{order.details}</span>
-                      </div>
-                    </td>
-                    <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{order.date}</td>
-                    <td className="p-4">
-                      <span className={`px-2.5 py-1 rounded-md text-xs font-bold w-max flex items-center gap-1 ${
-                        order.priority === 'Urgent' ? 'bg-danger/10 text-danger' : 'bg-slate-100 text-slate-600 dark:text-slate-300'
-                      }`}>
-                        {order.priority === 'Urgent' && <AlertTriangle size={12} />}
-                        {order.priority}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button 
-                          onClick={() => order.patientId ? navigate(`/workspace/${order.patientId}`) : addToast('Patient ID missing', 'error')}
-                          className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
-                          title="View Patient Chart"
-                        >
-                          <User size={18} />
-                        </button>
-
-                        {/* If an uploaded document exists (e.g. lab result or prescription PDF), show View Document button */}
-                        {(order.resultUrl || order.pdfUrl) && (
-                          <button 
-                            onClick={() => {
-                              const fileUrl = order.resultUrl || order.pdfUrl;
-                              import('../services/api').then(({ FrontendAPI }) => FrontendAPI.viewDocument(fileUrl));
-                            }}
-                            className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                            title={order.resultUrl ? "View Uploaded Lab Result" : "View Prescription PDF"}
-                          >
-                            <Eye size={18} />
-                          </button>
-                        )}
-
-                        {/* Action based on Order Type */}
-                        {(order.type === 'Laboratory Request' || order.type === 'Laboratory' || order.type === 'Lab' || order.type === 'Lab Test') ? (
-                          order.resultUrl ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-600 font-bold text-xs px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
-                              <CheckCircle2 size={13} /> Result Attached
-                            </span>
-                          ) : (
-                            <button 
-                              onClick={() => setSelectedOrderForUpload(order)}
-                              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm shadow-purple-600/20"
-                              title="Attach lab report document"
-                            >
-                              <UploadCloud size={13} /> Attach Result
-                            </button>
-                          )
-                        ) : order.type === 'Prescription' && !order.pdfUrl ? (
-                          <button 
-                            onClick={() => handleSignOrder(order.id)}
-                            className="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
-                          >
-                            Generate PDF
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-success font-bold text-sm px-4 py-2">
-                            <CheckCircle2 size={16} /> {order.status}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="6">
-                    <EmptyState 
-                      type="orders"
-                      title={`No ${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Orders`}
-                      description={`There are currently no clinical orders marked as ${activeTab}.`}
-                    />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <NewOrderModal 
-        isOpen={isNewOrderOpen}
-        onClose={() => setIsNewOrderOpen(false)}
-        onOrderCreated={(newOrder) => {
-          setOrders(prev => [newOrder, ...prev]);
-        }}
-      />
-
-      <UploadLabModal
-        isOpen={Boolean(selectedOrderForUpload)}
-        onClose={() => setSelectedOrderForUpload(null)}
-        order={selectedOrderForUpload}
-        onSuccess={(updatedOrder) => {
-          setOrders(prev => prev.map(o => o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o));
-        }}
-        uploaderRole="doctor"
-      />
-    </div>
-  );
+const panel='rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
+const quiet='inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:hover:bg-slate-700';
+const actionBase='inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:ring-offset-slate-800';
+const actionColors={
+  details:actionBase+' border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900',
+  upload:actionBase+' border-violet-600 bg-violet-600 text-white hover:border-violet-700 hover:bg-violet-700',
+  pdf:actionBase+' border-indigo-600 bg-indigo-600 text-white hover:border-indigo-700 hover:bg-indigo-700',
+  review:actionBase+' border-emerald-700 bg-emerald-700 text-white hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600',
+  progress:actionBase+' border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900',
+  cancel:actionBase+' border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200 dark:hover:bg-rose-900',
+  confirm:actionBase+' border-rose-700 bg-rose-700 text-white hover:border-rose-800 hover:bg-rose-800',
+};
+const input='min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
+const badge='inline-flex self-start items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold';
+const badgeColors={
+  pending:'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
+  processing:'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
+  submitted:'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200',
+  completed:'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+  cancelled:'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200',
+  neutral:'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
+};
+function Status({row}){
+  const key=['submitted','completed','cancelled'].includes(row.bucket)?row.bucket:['pending','processing'].includes(row.status)?row.status:'neutral';
+  const Icon=key==='pending'?Clock:key==='processing'?RefreshCw:key==='completed'?FileCheck2:key==='submitted'?ClipboardList:null;
+  return <span className={badge+' '+badgeColors[key]}>{Icon&&<Icon size={12} aria-hidden="true"/>}{row.label}</span>;
 }
-
+function Priority({row}){
+  const color=row.priority==='STAT'?badgeColors.cancelled:row.priority==='Urgent'?'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200':row.priority==='Routine'?badgeColors.processing:badgeColors.neutral;
+  return <span className={badge+' '+color}>{['STAT','Urgent'].includes(row.priority)&&<AlertTriangle size={12} aria-hidden="true"/>}{row.priority}</span>;
+}
+export default function Orders(){const {currentUser,userRole}=useAuth();return <OrdersSession key={currentUser?.uid+':'+userRole}/>;}
+function OrdersSession(){
+  const {currentUser,userRole}=useAuth(),{addToast}=useToast(),navigate=useNavigate();
+  const [orders,setOrders]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[actionError,setActionError]=useState('');
+  const [view,setView]=useState('open'),[query,setQuery]=useState(''),[type,setType]=useState('all'),[priority,setPriority]=useState('all'),[sort,setSort]=useState('newest'),[page,setPage]=useState(0),[size,setSize]=useState(10);
+  const [create,setCreate]=useState(false),[upload,setUpload]=useState(null),[selected,setSelected]=useState(null),[lab,setLab]=useState(null),[cancel,setCancel]=useState(false),[working,setWorking]=useState({});
+  const [pdfRecovery,setPdfRecovery]=useState({});
+  const active=useRef(false),pending=useRef(false),generation=useRef(0),locks=useRef(new Set()),lastRead=useRef(0);
+  const load=useCallback(async(force=false)=>{
+    if(pending.current&&force!==true)return;pending.current=true;lastRead.current=Date.now();setLoading(true);const run=++generation.current;
+    try{const data=await FrontendAPI.getOrders();if(!Array.isArray(data))throw new Error('Order records could not be confirmed.');if(active.current&&run===generation.current){setOrders(data);setError('');setActionError('');}}
+    catch(cause){if(active.current&&run===generation.current)setError(cause.message||'Orders could not load.');}
+    finally{pending.current=false;if(active.current&&run===generation.current)setLoading(false);}
+  },[]);
+  useEffect(()=>{active.current=true;load();return()=>{active.current=false;};},[load]);
+  useEffect(()=>{const refresh=()=>{if(document.visibilityState==='visible'&&!create&&!upload&&!selected&&!lab&&Date.now()-lastRead.current>10000)load();};window.addEventListener('focus',refresh);return()=>window.removeEventListener('focus',refresh);},[load,create,upload,selected,lab]);
+  const upsert=(row,merge=false)=>{if(!active.current||!row?.id)return;generation.current++;setLoading(false);setOrders(previous=>[merge?{...previous?.find(item=>item.id===row.id),...row}:row,...(previous||[]).filter(item=>item.id!==row.id)]);};
+  const run=async(row,operation,action)=>{
+    if(locks.current.has(row.id))return;locks.current.add(row.id);setWorking(previous=>({...previous,[row.id]:operation}));setActionError('');
+    try{await action();}catch(cause){if(active.current){setActionError(cause.message||'Order action failed. Refresh before trying again.');addToast(cause.message||'Order action failed.','error');}}
+    finally{locks.current.delete(row.id);if(active.current)setWorking(previous=>{const next={...previous};delete next[row.id];return next;});}
+  };
+  const generate=row=>run(row,'pdf',async()=>{const response=await FrontendAPI.generateOrderDocument(row.id);if(typeof response?.document?.url!=='string'||!response.document.url)throw new Error('PDF generation could not be confirmed. Refresh this order before retrying.');if(active.current){setPdfRecovery(previous=>{const next={...previous};delete next[row.id];return next;});upsert({id:row.id,pdfUrl:response.document.url,documentStatus:'ready'},true);addToast('Prescription PDF is ready.','success');}});
+  const openFile=(row,url)=>run(row,'opening',async()=>{
+    try { await FrontendAPI.viewDocument(url); }
+    catch(cause) {
+      if(active.current && url===row.pdfUrl && [404,423].includes(cause.status) && canGenerate(clinicalOrder(row))) {
+        setPdfRecovery(previous=>({...previous,[row.id]:true}));
+        throw new Error('The prescription file is unavailable. Use Retry PDF to recover it from the signed record.',{cause});
+      }
+      throw cause;
+    }
+  });
+  const reviewResult=row=>run(row,'result',async()=>{const response=await FrontendAPI.getLabResult(row.resultId);if(!response?.lab||response.lab.orderId!==row.id)throw new Error('The linked result could not be confirmed. Refresh orders before retrying.');if(active.current)setLab(response.lab);});
+  const manage=(row,status)=>run(row,'saving',async()=>{const response=await FrontendAPI.updateOrder(row.id,{status,expectedRevision:row.revision??0});if(response?.status!=='success'||response.order?.id!==row.id||response.order.status!==status)throw new Error('Order status could not be confirmed. Refresh this order.');if(active.current){upsert(response.order);setCancel(false);addToast(status==='cancelled'?'Order cancelled.':'Order marked in progress.','success');}});
+  const rows=(orders||[]).filter(row=>row&&typeof row==='object').map(clinicalOrder);
+  const matches=sortClinicalOrders(rows.filter(row=>(view==='all'||view==='urgent'&&row.urgent||view===row.bucket)&&row.search.includes(query.trim().toLowerCase())&&(type==='all'||row.kind===type)&&(priority==='all'||row.priority===priority)),sort);
+  const current=Math.min(page,Math.max(0,Math.ceil(matches.length/size)-1)),shown=matches.slice(current*size,current*size+size);
+  const detail=selected?(rows.find(row=>row.id===selected)||null):null;
+  const reset=()=>{setQuery('');setType('all');setPriority('all');setPage(0);};
+  const canGenerate=row=>row.kind==='prescription'&&row.bucket!=='cancelled'&&['pending','failed','processing','ready'].includes(row.raw.documentStatus)&&(userRole==='Administrator'||userRole==='Doctor'&&row.raw.doctorId===currentUser?.uid);
+  const actions=(row,inside=false)=>{
+    const available=Boolean(row.raw.documentStatus==='requires-review'||row.raw.pdfUrl||canGenerate(row)||row.canUpload&&row.raw.patientId||row.raw.resultId||row.raw.resultUrl);
+    if(inside&&!available)return null;
+    return <div className="flex flex-wrap gap-2">
+      {row.raw.documentStatus==='requires-review'&&<p role="status" className="w-full text-sm text-amber-800 dark:text-amber-200">This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.</p>}
+      {!inside&&<button type="button" aria-label={'Open order details for '+row.patient+': '+row.type} onClick={()=>{setSelected(row.id);setCancel(false);setActionError('');}} className={actionColors.details}><Eye size={14}/>Details</button>}
+      {row.raw.pdfUrl&&!pdfRecovery[row.id]?<button type="button" disabled={Boolean(working[row.id])} onClick={()=>openFile(row.raw,row.raw.pdfUrl)} className={actionColors.pdf}><FileText size={14}/>View PDF</button>:canGenerate(row)?<button type="button" disabled={Boolean(working[row.id])} onClick={()=>generate(row.raw)} className={actionColors.pdf}><FileText size={14}/>{working[row.id]==='pdf'?'Preparing PDF...':pdfRecovery[row.id]||row.raw.documentStatus==='failed'?'Retry PDF':'Generate PDF'}</button>:null}
+      {row.canUpload&&row.raw.patientId&&<button type="button" disabled={Boolean(working[row.id])} onClick={()=>setUpload(row.raw)} className={actionColors.upload}><Upload size={14}/>Attach result</button>}
+      {row.raw.resultId?<button type="button" disabled={Boolean(working[row.id])} onClick={()=>reviewResult(row.raw)} className={actionColors.review}><FileCheck2 size={14}/>Review result</button>:row.raw.resultUrl?<button type="button" disabled={Boolean(working[row.id])} onClick={()=>openFile(row.raw,row.raw.resultUrl)} className={actionColors.review}><FileCheck2 size={14}/>View result</button>:null}
+    </div>;
+  };
+  return <div className="mx-auto max-w-[1600px] space-y-5"><header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight"><ClipboardList size={26} className="text-blue-600"/>Clinical orders</h1><p className="mt-2 text-sm text-slate-500">Track requests, review attached results, and access issued prescriptions.</p></div><div className="flex gap-2"><button type="button" disabled={loading} onClick={load} className={quiet}><RefreshCw size={15} className={loading?'motion-safe:animate-spin':''}/>Refresh orders</button>{userRole==='Doctor'&&<button type="button" onClick={()=>setCreate(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"><Plus size={17}/>New order</button>}</div></header>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['open','Open orders',Clock,'text-blue-600'],['submitted','Awaiting result review',ClipboardList,'text-violet-500'],['urgent','Urgent / STAT',AlertTriangle,'text-amber-600'],['completed','Completed',FileCheck2,'text-emerald-600']].map(([key,label,Icon,color])=><button key={key} type="button" aria-label={'Show '+label.toLowerCase()} aria-pressed={view===key} onClick={()=>{setView(key);reset();}} className={`${panel} p-4 text-left aria-pressed:ring-1 aria-pressed:ring-blue-500`}><span className="flex items-center justify-between gap-2 text-xs text-slate-500">{label}<Icon size={17} className={color}/></span><span className="mt-2 block text-2xl font-semibold">{orders===null?'—':rows.filter(row=>key==='urgent'?row.urgent:row.bucket===key).length}</span><span className="mt-1 block text-[11px] text-slate-500">Within loaded orders</span></button>)}</div>
+    {error&&<div role="alert" className={`${panel} p-4 text-sm`}><p>{orders?'Orders could not be refreshed. Previously loaded records remain available.':'Orders could not be loaded.'}</p><button type="button" disabled={loading} onClick={load} className="mt-2 min-h-9 font-semibold underline">Retry orders</button></div>}
+    {actionError&&<p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm text-amber-800 dark:border-amber-800 dark:text-amber-200">{actionError}</p>}
+    <section aria-label="Clinical order queue" className={`${panel} overflow-hidden`}><div className="grid gap-4 border-b border-slate-100 p-4 dark:border-slate-700 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(220px,360px)]"><div className="flex flex-wrap gap-2">{[['open','Open'],['submitted','Awaiting review'],['completed','Completed'],['cancelled','Cancelled'],['all','All orders']].map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>{setView(key);setPage(0);}} className={quiet+' aria-pressed:border-blue-600 aria-pressed:bg-blue-600 aria-pressed:text-white aria-pressed:hover:bg-blue-700 dark:aria-pressed:border-blue-500 dark:aria-pressed:bg-blue-600 dark:aria-pressed:hover:bg-blue-700'}>{label}</button>)}</div><label className="relative block"><Search size={16} className="absolute left-3 top-3.5 text-slate-400"/><input type="search" aria-label="Search clinical orders" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}} placeholder="Search patient, request, medication or instructions" className={`${input} w-full pl-10`}/></label><div className="flex flex-wrap items-end gap-3 xl:col-span-2">{[['Order type',type,value=>setType(value),[['all','All types'],['prescription','Prescriptions'],['laboratory','Laboratory requests'],['imaging','Imaging'],['referral','Referrals'],['other','Other types']]],['Order priority',priority,value=>setPriority(value),[['all','All priorities'],['STAT','STAT'],['Urgent','Urgent'],['Routine','Routine']]],['Sort orders',sort,value=>setSort(value),[['newest','Newest first'],['oldest','Oldest first'],['patient','Patient A–Z'],['priority','Priority first']]],['Orders per page',size,value=>setSize(Number(value)),[10,20,50].map(value=>[value,value+' per page'])]].map(([label,value,change,options])=><label key={label} className="min-w-0 text-xs text-slate-500">{label}<select aria-label={label} value={value} onChange={event=>{change(event.target.value);setPage(0);}} className={`${input} mt-1.5 block max-w-full`}>{options.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>)}{(query||type!=='all'||priority!=='all')&&<button type="button" onClick={reset} className={quiet}>Clear order filters</button>}</div></div>
+      {loading&&orders===null?<p role="status" className="p-10 text-center text-sm text-slate-500">Loading clinical orders…</p>:orders!==null&&!matches.length?<div className="p-10 text-center"><ClipboardList size={28} className="mx-auto text-slate-400"/><h2 className="mt-3 font-semibold">{rows.length?'No orders match this view':'No clinical orders yet'}</h2><p className="mt-2 text-sm text-slate-500">{rows.length?'Try All orders or clear your filters.':'Create a request, or issue a prescription through a signed consultation.'}</p>{rows.length>0&&<button type="button" onClick={()=>{setView('all');reset();}} className={quiet+' mt-4'}>Show all orders</button>}</div>:orders!==null&&<><div className="hidden max-h-[60vh] overflow-auto xl:block"><table className="w-full min-w-[900px] table-fixed text-left"><caption className="sr-only">Clinical orders in the selected view</caption><thead className="sticky top-0 bg-white text-xs text-slate-500 dark:bg-slate-800"><tr>{[['Patient','19%'],['Order / instructions','28%'],['Recorded date','13%'],['Status / priority','17%'],['Actions','23%']].map(([label,width])=><th scope="col" key={label} style={{width}} className="border-b border-slate-100 px-4 py-3 font-medium dark:border-slate-700">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{shown.map(row=><tr key={row.id} className="align-top hover:bg-slate-50/60 dark:hover:bg-slate-700/20"><td className="break-words p-4 text-sm font-semibold">{row.patient}</td><td className="p-4"><p className="text-sm font-semibold">{row.type}</p><p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs leading-5 text-slate-500">{row.details}</p>{row.kind==='prescription'&&!row.raw.pdfUrl&&!canGenerate(row)&&<p className="mt-2 text-xs text-slate-500">PDF not available for this order</p>}</td><td className="p-4 text-xs text-slate-500">{displayAppointmentDate(row.day)}</td><td className="space-y-2 p-4"><Status row={row}/><div><Priority row={row}/></div></td><td className="p-4">{actions(row)}</td></tr>)}</tbody></table></div><ul className="max-h-[65vh] divide-y divide-slate-100 overflow-auto dark:divide-slate-700 xl:hidden">{shown.map(row=><li key={row.id} className="space-y-3 p-4"><div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-semibold">{row.patient}</p><Status row={row}/></div><p className="text-sm font-medium">{row.type}</p><p className="line-clamp-2 whitespace-pre-wrap break-words text-xs text-slate-500">{row.details}</p>{row.kind==='prescription'&&!row.raw.pdfUrl&&!canGenerate(row)&&<p className="text-xs text-slate-500">PDF not available for this order</p>}<div className="flex flex-wrap items-center gap-3"><p className="text-xs text-slate-500">{displayAppointmentDate(row.day)}</p><Priority row={row}/></div>{actions(row)}</li>)}</ul></>}
+      {orders!==null&&<footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 text-xs text-slate-500 dark:border-slate-700"><p>{matches.length?`Showing ${current*size+1}–${Math.min((current+1)*size,matches.length)} of ${matches.length} loaded orders`:'0 matching orders'}</p><div className="flex gap-2"><button type="button" aria-label="Previous order page" disabled={!current} onClick={()=>setPage(current-1)} className={quiet}><ChevronLeft size={14}/>Previous</button><button type="button" aria-label="Next order page" disabled={(current+1)*size>=matches.length} onClick={()=>setPage(current+1)} className={quiet}>Next<ChevronRight size={14}/></button></div></footer>}
+    </section>
+    {create&&<NewOrderModal isOpen onClose={()=>setCreate(false)} onOrderCreated={row=>{upsert(row);setView('open');reset();load(true);}}/>}
+    {upload&&<UploadLabModal isOpen order={upload} onClose={()=>setUpload(null)} onSuccess={upsert}/>}
+    {lab&&<LabDetailsModal isOpen documentFirst={userRole==='Doctor'} lab={lab} onClose={()=>setLab(null)} onReviewed={updated=>{setLab(updated);if(updated.state==='verified')load(true);}}/>}
+    {detail&&<Modal isOpen title="Order details" onClose={()=>{if(!working[detail.id])setSelected(null);}} width="max-w-2xl"><div className="space-y-5 p-5">{actionError&&<div role="alert" className="rounded-xl border border-amber-200 p-3 text-sm"><p>{actionError}</p><button type="button" disabled={loading} onClick={async()=>{await load();setCancel(false);}} className={quiet+' mt-2'}>Reload latest orders</button></div>}<div className="flex flex-wrap justify-between gap-3"><div><p className="text-lg font-semibold">{detail.patient}</p><p className="mt-1 text-xs text-slate-500">{detail.type} &middot; {displayAppointmentDate(detail.day)}</p></div><Status row={detail}/></div><div className="flex items-center gap-2 text-xs text-slate-500">Recorded priority: <Priority row={detail}/></div><section><h3 className="text-sm font-semibold">Full instructions</h3><div tabIndex={0} className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 p-4 text-sm leading-6 dark:border-slate-700">{detail.details}</div></section>{detail.medications.length>0&&<section className="space-y-3"><h3 className="text-sm font-semibold">Issued medications</h3>{detail.medications.map((item,index)=><div key={index} className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700"><p className="font-semibold">{clinicalNoteText(item.name)||'Name not recorded'}</p>{['dosage','frequency','duration','sig','quantity'].map(field=>item[field]!=null&&<p key={field} className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-500">{field==='sig'?'Instructions':field}: {typeof item[field]==='number'?item[field]:clinicalNoteText(item[field])}</p>)}</div>)}</section>}{actions(detail,true)}<button type="button" disabled={!detail.raw.patientId} onClick={()=>navigate(userRole==='Doctor'?'/workspace/'+detail.raw.patientId:'/dashboard/patients')} className={actionColors.details}><UserRound size={15}/>Open patient chart</button>{userRole==='Doctor'&&detail.canManage&&<section className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700"><p className="text-xs text-slate-500">Status changes affect this request. Laboratory completion follows result verification.</p>{detail.status==='pending'&&<button type="button" disabled={Boolean(working[detail.id])} onClick={()=>manage(detail.raw,'processing')} className={actionColors.progress}>Mark in progress</button>}<button type="button" disabled={Boolean(working[detail.id])} onClick={()=>setCancel(true)} className={actionColors.cancel+' ml-2'}>Cancel order</button>{cancel&&<div className="rounded-xl border border-amber-200 p-4 dark:border-amber-800"><p className="text-sm">Cancel this {detail.type.toLowerCase()} for {detail.patient}?</p><div className="mt-3 flex gap-2"><button type="button" disabled={Boolean(working[detail.id])} onClick={()=>manage(detail.raw,'cancelled')} className={actionColors.confirm}>Confirm cancellation</button><button type="button" onClick={()=>setCancel(false)} className={quiet}>Keep order</button></div></div>}</section>}{detail.kind==='prescription'&&<p className="text-xs text-slate-500">Issued prescription instructions are read-only. Review medication changes in the patient chart.</p>}</div></Modal>}
+  </div>;
+}

@@ -31,6 +31,14 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
   const details = formData.allergyDetails ?? patient.allergyDetails ?? [];
   const allergyStatus = formData.allergyStatus || patient.allergyStatus || 'unknown';
   const allergySummary = allergyStatus === 'none-known' ? 'No known allergies (reviewed)' : allergyStatus === 'known' ? 'Allergies recorded' : 'Allergy history not reviewed';
+  const removeAllergy = index => setFormData(previous => {
+    const records = previous.allergyDetails ?? patient.allergyDetails ?? [];
+    const removed = records[index]?.substance?.trim().toLowerCase();
+    const remaining = records.filter((_, position) => position !== index);
+    const legacy = typeof previous.allergies === 'string' ? previous.allergies.split(',') : patient.allergies || [];
+    const allergies = legacy.map(value => value.trim()).filter(value => value && value.toLowerCase() !== removed);
+    return {...previous, allergyDetails:remaining, allergies:allergies.join(', '), allergyStatus:remaining.length || allergies.length ? 'known' : 'unknown'};
+  });
   const factor = (key, value) => set('cardiovascularInputs', { ...factors, [key]: value, source: 'clinician-entry', recordedAt: new Date().toISOString() });
   const triState = (label, value, change) => (
     <Field label={label}><select className={controlClass} value={value === true ? 'yes' : value === false ? 'no' : ''} onChange={e => change(e.target.value === '' ? null : e.target.value === 'yes')}>
@@ -38,15 +46,15 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
     </select></Field>
   );
   return (
-    <section aria-labelledby={headingId} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <section aria-labelledby={headingId} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800">
       <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
         <h2 id={headingId} className="text-base font-semibold text-slate-900 dark:text-white">Additional clinical information</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Expand a section when relevant. Calculator inputs are optional; missing information leaves the score unavailable.</p>
       </div>
       <OptionalSection title="Additional assessment" description="Respiratory measurements and NEWS2 / qSOFA inputs" icon={Activity}>
         <div className={gridClass}>
-          <Field label="Respiratory rate (breaths/min)"><input type="number" value={formData.rr ?? ''} onChange={e => set('rr', e.target.value)} className={controlClass} /></Field>
-          <Field label="Oxygen saturation / SpO2 (%)"><input type="number" value={formData.spo2 ?? ''} onChange={e => set('spo2', e.target.value)} className={controlClass} /></Field>
+          <Field label="Respiratory rate (breaths/min)"><input type="number" min="1" max="100" step="1" inputMode="numeric" value={formData.rr ?? ''} onChange={e => set('rr', e.target.value)} className={controlClass} /></Field>
+          <Field label="Oxygen saturation / SpO2 (%)"><input type="number" min="1" max="100" step="1" inputMode="numeric" value={formData.spo2 ?? ''} onChange={e => set('spo2', e.target.value)} className={controlClass} /></Field>
           {triState('Receiving supplemental oxygen', formData.supplementalOxygen, value => set('supplementalOxygen', value))}
           <Field label="Consciousness (ACVPU)"><select value={formData.consciousness || ''} onChange={e => { set('consciousness', e.target.value); set('mentalStatus', e.target.value === 'alert' ? false : e.target.value ? true : null); }} className={controlClass}>
             <option value="">Not recorded</option>{[['alert', 'Alert'], ['new confusion', 'New confusion'], ['voice', 'Responds to voice'], ['pain', 'Responds to pain'], ['unresponsive', 'Unresponsive']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -75,7 +83,7 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
             <option value="">Not recorded</option><option value="not-applicable">Not applicable / other population</option><option value="white">White reference cohort</option><option value="black">Black reference cohort</option>
           </select></Field>
         </div>
-        <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Do not infer the reference cohort. This historical estimate has no established local population calibration.</p>
+        <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Historical PCE reference only. Current 2026 ACC/AHA lipid guidance recommends PREVENT-ASCVD, which is not implemented here. Do not infer the cohort or use this estimate as a treatment recommendation; local population calibration is not established.</p>
       </OptionalSection>
       <OptionalSection title="Allergy review" description={`${allergySummary}${details.length ? ` / ${details.length} recorded reaction${details.length === 1 ? '' : 's'}` : ''}`} icon={ShieldCheck} optional={false}>
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -87,16 +95,16 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
         <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">Clear only after reconciliation. Clearing the list sets the history to unknown until reviewed.</p>
         {details.length > 0 && <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-600">{details.map((entry, index) => <li key={index} className="flex items-center justify-between gap-3 p-3">
           <div className="min-w-0"><p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{entry.substance}</p><p className="mt-1 break-words text-xs text-slate-500 dark:text-slate-400">{entry.reaction || 'Reaction not recorded'} / Severity: {entry.severity || 'unknown'}</p></div>
-          <button type="button" aria-label={`Remove allergy to ${entry.substance}`} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950" onClick={() => set('allergyDetails', details.filter((_, i) => i !== index))}><Trash2 size={16} /></button>
+          <button type="button" aria-label={`Remove allergy to ${entry.substance}`} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950" onClick={() => removeAllergy(index)}><Trash2 size={16} /></button>
         </li>)}</ul>}
         <div className="mt-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-900/40">
           <h3 className="mb-3 text-xs font-semibold text-slate-700 dark:text-slate-200">Add a recorded reaction</h3>
           <div className={gridClass}>
-            <Field label="Substance"><input value={substance} onChange={e => setSubstance(e.target.value)} className={controlClass} /></Field>
-            <Field label="Observed reaction"><input value={reaction} onChange={e => setReaction(e.target.value)} className={controlClass} /></Field>
+            <Field label="Substance"><input minLength="2" maxLength="120" value={substance} onChange={e => setSubstance(e.target.value)} className={controlClass} /></Field>
+            <Field label="Observed reaction"><input maxLength="500" value={reaction} onChange={e => setReaction(e.target.value)} className={controlClass} /></Field>
             <Field label="Recorded severity"><select value={severity} onChange={e => setSeverity(e.target.value)} className={controlClass}>{['unknown', 'mild', 'moderate', 'severe'].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select></Field>
           </div>
-          <button type="button" disabled={!substance.trim()} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => { set('allergyDetails', [...details, { substance: substance.trim(), reaction: reaction.trim(), severity }]); set('allergyStatus', 'known'); setSubstance(''); setReaction(''); }}><Plus size={14} />Add recorded allergy</button>
+          <button type="button" disabled={substance.trim().length < 2} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => { set('allergyDetails', [...details, { substance: substance.trim(), reaction: reaction.trim(), severity }]); set('allergyStatus', 'known'); setSubstance(''); setReaction(''); }}><Plus size={14} />Add recorded allergy</button>
         </div>
       </OptionalSection>
     </section>

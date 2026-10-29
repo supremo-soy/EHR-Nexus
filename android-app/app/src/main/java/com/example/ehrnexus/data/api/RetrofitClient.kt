@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 
 class RetrofitClient private constructor(context: Context) {
 
+    val firebaseApiKey: String = context.getString(com.example.ehrnexus.R.string.google_api_key).also {require(it.isNotBlank())}
     private val sessionManager = SessionManager(context)
 
     private val refreshLock = Any()
@@ -23,53 +24,22 @@ class RetrofitClient private constructor(context: Context) {
             .create(FirebaseTokenService::class.java)
     }
 
-    // Retry once; the refresh client has no authenticator or sensitive logging.
-    private val authenticator = Authenticator { _, response ->
-        if (response.priorResponse != null) {
-            sessionManager.clearSession()
+    private val authenticator = BoundSessionAuthenticator(sessionManager) { refreshToken ->
+        val response=tokenService.refresh(firebaseApiKey,refreshToken=refreshToken).execute()
+        val value=response.body()
+        if(response.isSuccessful && value!=null && value.id_token.isNotBlank() && value.refresh_token.isNotBlank())
+            RefreshedTokens(value.id_token,value.refresh_token)
+        else {
+            if(response.code() in 400..499) throw ExpiredRefreshException()
             null
-        } else synchronized(refreshLock) {
-            val currentToken = sessionManager.getAuthToken()
-            if (currentToken == null) return@synchronized null
-            if (response.request.header("Authorization") != "Bearer $currentToken") {
-                return@synchronized response.request.newBuilder().header("Authorization", "Bearer $currentToken").build()
-            }
-            val refreshToken = sessionManager.getRefreshToken() ?: run {
-                sessionManager.clearSession()
-                return@synchronized null
-            }
-            try {
-                val refreshed = tokenService.refresh(FIREBASE_API_KEY, refreshToken = refreshToken).execute()
-                val tokens = refreshed.body()
-                if (refreshed.isSuccessful && tokens != null) {
-                    // Do not recreate a session that was signed out while refreshing.
-                    if (sessionManager.getRefreshToken() != refreshToken) return@synchronized null
-                    sessionManager.saveAuthSession(tokens.id_token, tokens.refresh_token)
-                    response.request.newBuilder().header("Authorization", "Bearer ${tokens.id_token}").build()
-                } else {
-                    if (refreshed.code() in 400..499) sessionManager.clearSession()
-                    null
-                }
-            } catch (_: Exception) { null }
         }
     }
-
-    // Auth interceptor to inject "Authorization: Bearer <token>"
-    private val authInterceptor = Interceptor { chain ->
-        val original = chain.request()
-        val builder = original.newBuilder()
-
-        sessionManager.getAuthToken()?.let { token ->
-            builder.header("Authorization", "Bearer $token")
-        }
-
-        builder.header("Content-Type", "application/json")
-        chain.proceed(builder.build())
-    }
+    private val authInterceptor = BoundSessionInterceptor(sessionManager)
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
         .authenticator(authenticator)
+        .retryOnConnectionFailure(false)
         .followRedirects(false)
         .followSslRedirects(false)
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -77,11 +47,27 @@ class RetrofitClient private constructor(context: Context) {
         .build()
 
     // Backend Flask API
+    // Recovery and staged reauthentication must never carry the old account's credentials.
+    fun getPublicApiService(token: String? = null, sessionKey: String? = null): EhrApiService {
+        val (baseUrl,generation) = sessionManager.serverSnapshot()
+        val client = OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
+            .connectTimeout(30,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).addInterceptor { chain ->
+                if(sessionManager.serverSnapshot() != Pair(baseUrl,generation)) throw SessionChangedException()
+                val request = chain.request().newBuilder().header("Cache-Control","no-store")
+                token?.let { request.header("Authorization","Bearer $it") };sessionKey?.let { request.header("X-Web-Session",it) }
+                val response = chain.proceed(request.build())
+                if(sessionManager.serverSnapshot() != Pair(baseUrl,generation)) { response.close();throw SessionChangedException() }
+                response
+            }.build()
+        return Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(GsonConverterFactory.create()).build().create(EhrApiService::class.java)
+    }
+
     fun getApiService(): EhrApiService {
-        val baseUrl = sessionManager.getBaseUrl()
+        val (baseUrl,generation)=sessionManager.serverSnapshot()
+        val boundClient=okHttpClient.newBuilder().addInterceptor(BoundGenerationInterceptor(sessionManager,generation)).build()
         return Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(okHttpClient)
+            .client(boundClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(EhrApiService::class.java)
@@ -105,7 +91,6 @@ class RetrofitClient private constructor(context: Context) {
     }
 
     companion object {
-        const val FIREBASE_API_KEY = "AIzaSyAhNGEpgE7GL5hX5LdKpTlHh4oX4y4ERXA"
 
         @Volatile
         private var instance: RetrofitClient? = null

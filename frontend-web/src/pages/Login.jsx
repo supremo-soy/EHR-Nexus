@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import {reportClientFailure} from '../services/clientDiagnostics';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, Eye, EyeOff, ShieldCheck, LoaderCircle } from 'lucide-react';
 import './Login.css';
@@ -6,13 +7,12 @@ import BrandLogo from '../components/ui/BrandLogo';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { recoverPassword } from '../services/sessionAuth';
-import { profileSignInError } from '../services/signInErrors';
-import { FrontendAPI } from '../services/api';
+import { portalForRole } from '../utils/portalRoles';
 
 export default function Login() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { login, setUserRole, signInError } = useAuth();
+  const { login, currentUser, userRole, loading, signInError } = useAuth();
 
   const [email, setEmail] = useState('');
   const [remember, setRemember] = useState(false);
@@ -22,6 +22,13 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  // AuthProvider owns registration and profile verification. Firebase sign-in
+  // alone must not race that bootstrap with a second protected profile read.
+  useEffect(() => {
+    const destination = portalForRole(userRole);
+    if (!loading && currentUser && destination) navigate(destination, { replace: true });
+  }, [currentUser, userRole, loading, navigate]);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -30,35 +37,8 @@ export default function Login() {
     try {
       await login(email, password, remember);
 
-      // Fetch user profile to determine role securely
-      let role = 'Patient';
-      try {
-        const profile = await FrontendAPI.getProfile();
-        role = profile?.role || 'Patient';
-      } catch (profileErr) {
-        throw new Error(profileSignInError(profileErr), { cause: profileErr });
-      }
-
-      if (setUserRole) setUserRole(role);
-
-      if (role === 'Patient') {
-        addToast('Successfully logged in to Patient Portal.', 'success');
-        navigate('/patient');
-      } else if (role === 'Administrator') {
-        addToast(`Successfully logged in as System Administrator.`, 'success');
-        navigate('/admin');
-      } else if (role === 'Secretary') {
-        addToast(`Successfully logged in as Medical Secretary.`, 'success');
-        navigate('/secretary');
-      } else if (role === 'Healthcare Worker' || role === 'Doctor') {
-        addToast(`Successfully logged in as ${role}.`, 'success');
-        navigate('/dashboard');
-      } else {
-        addToast('Successfully logged in.', 'success');
-        navigate('/dashboard');
-      }
     } catch (error) {
-      console.error(error);
+      reportClientFailure('Login',error);
       let errorMessage;
 
       // Parse Firebase auth error codes
@@ -89,7 +69,7 @@ export default function Login() {
   };
 
   return (
-    <main className="login-page">
+    <main id="main-content" tabIndex={-1} className="login-page">
       <div className="login-shell">
         <section className="login-card" aria-labelledby="login-title">
           <header className="login-header">

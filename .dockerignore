@@ -9,11 +9,23 @@
 **/.gradle
 **/.test-tmp
 .cache
+**/.cache
+**/.venv
+**/.npmrc
+**/.pypirc
+**/.codex
+MD FILES
+**/payment-evidence
+**/.operations-state
+**/*.consumed
 backend-api/uploads
 **/*firebase-adminsdk*.json
 **/serviceAccountKey.json
 **/*.log
 **/*.key
+**/*.pem
+**/*credentials*.json
+**/*service-account*.json
 **/*.enc
 **/backups
 security-tests

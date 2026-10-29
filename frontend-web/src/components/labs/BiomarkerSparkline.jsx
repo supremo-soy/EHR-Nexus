@@ -82,7 +82,7 @@ export default function BiomarkerSparkline({
           />
         )}
       </svg>
-      <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeColor}`}>
+      <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${badgeColor}`}>
         <TrendIcon size={10} />
         {Math.abs(pctChange)}%
       </span>

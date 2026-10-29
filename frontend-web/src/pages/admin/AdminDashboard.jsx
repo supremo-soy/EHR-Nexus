@@ -1,148 +1,23 @@
-import { useState, useEffect } from 'react';
-import { FrontendAPI } from '../../services/api';
-import { Server, Users, Activity, ShieldCheck, Database, Cpu } from 'lucide-react';
-import StatCard from '../../components/ui/StatCard';
-import Skeleton from '../../components/ui/Skeleton';
-
-export default function AdminDashboard() {
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [apiHealth, setApiHealth] = useState(null);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    // Check API Health
-    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-    fetch(`${apiBase}/health`)
-      .then(res => { if (!res.ok) throw new Error('Heartbeat unavailable'); return res.json(); })
-      .then(data => {
-        if (isMounted) setApiHealth(data.status === 'success');
-      })
-      .catch(() => {
-        if (isMounted) setApiHealth(false);
-      });
-
-    // Fetch total users
-    FrontendAPI.adminGetUsers()
-      .then(data => {
-        if (isMounted) setUsers(data);
-      })
-      .catch(console.error)
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => { isMounted = false; };
-  }, []);
-
-  const totalUsers = users.length;
-  const activeDoctors = users.filter(u => u.role === 'Doctor' && u.isActive !== false).length;
-  const activeSecretaries = users.filter(u => u.role === 'Secretary' && u.isActive !== false).length;
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <div className="space-y-2">
-            <div className="h-8 w-48 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-lg"></div>
-            <div className="h-4 w-64 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-lg"></div>
-          </div>
-        </div>
-        <Skeleton.StatCard count={4} />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
-          <Skeleton.Card />
-          <Skeleton.Card />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">System Dashboard</h1>
-          <p className="text-slate-500 dark:text-slate-400">Account counts and API heartbeat. Database, AI release, and system load require operational monitoring.</p>
-        </div>
-        <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-          <div className={`w-3 h-3 rounded-full ${apiHealth ? 'bg-emerald-500' : 'bg-red-500 animate-pulse'}`}></div>
-          <span className="text-sm font-bold text-slate-700 dark:text-slate-200">API heartbeat: {apiHealth ? 'Responding' : 'Unavailable'}</span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Total Users"
-          value={loading ? "..." : totalUsers}
-          icon={Users}
-          color="bg-blue-500"
-        />
-        <StatCard
-          title="Active Doctors"
-          value={loading ? "..." : activeDoctors}
-          icon={Activity}
-          color="bg-emerald-500"
-        />
-        <StatCard
-          title="Secretaries"
-          value={loading ? "..." : activeSecretaries}
-          icon={ShieldCheck}
-          color="bg-amber-500"
-        />
-        <StatCard
-          title="System Load"
-          value="Unmonitored"
-          icon={Cpu}
-          color="bg-purple-500"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-            <Server className="text-blue-500" size={20}/> Server Infrastructure
-          </h2>
-          <div className="space-y-4">
-            <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
-              <div>
-                <p className="font-bold text-slate-700 dark:text-slate-200">Main API Server</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Flask • Port 5000</p>
-              </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">{apiHealth === null ? 'Checking' : apiHealth ? 'Responding' : 'Unavailable'}</span>
-            </div>
-            <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
-              <div>
-                <p className="font-bold text-slate-700 dark:text-slate-200">AI Diagnostic Engine</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">TensorFlow/Sklearn</p>
-              </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Release status not monitored</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-            <Database className="text-purple-500" size={20}/> Database Connectivity
-          </h2>
-          <div className="space-y-4">
-            <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/60">
-              <div>
-                <p className="font-bold text-slate-700 dark:text-slate-200">Firestore (Cloud)</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Throughput telemetry not configured</p>
-              </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Not independently monitored</span>
-            </div>
-            <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/60">
-              <div>
-                <p className="font-bold text-slate-700 dark:text-slate-200">Firebase Auth</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Identity Provider</p>
-              </div>
-              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold">Not independently monitored</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {Link} from 'react-router-dom';
+import OperationalAlerts from '../../components/ui/OperationalAlerts';
+import {ArrowUpRight,RefreshCw,Users,ShieldCheck,ClipboardCheck,MessageSquare,Server,CheckCircle2,AlertCircle,Clock3} from 'lucide-react';
+import {FrontendAPI} from '../../services/api';
+import {useAuth} from '../../context/AuthContext';
+import {adminPanel,adminButton,adminDate} from '../../utils/adminPresentation';
+const shortcuts=[['/admin/users','User management','Create accounts and manage portal access.',Users],['/admin/requests','Record requests','Review document requests and release status.',ClipboardCheck],['/admin/feedback','AI feedback','Review clinician feedback and recorded outcomes.',MessageSquare],['/admin/audit-logs','Audit logs','Inspect access and administrative activity.',ShieldCheck]];
+export default function AdminDashboard(){
+ const {currentUser}=useAuth();const uid=currentUser?.uid;
+ const [users,setUsers]=useState(null),[operations,setOperations]=useState(null),[errors,setErrors]=useState({}),[loading,setLoading]=useState(true);
+ const active=useRef(false),generation=useRef(0);
+ const load=useCallback(async()=>{const run=++generation.current;setLoading(true);const results=await Promise.allSettled([FrontendAPI.adminGetUsers(),FrontendAPI.adminGetOperations()]);if(!active.current||run!==generation.current)return;const issues={};const [accounts,telemetry]=results;if(accounts.status==='fulfilled'&&Array.isArray(accounts.value))setUsers(accounts.value);else issues.users='Account counts could not be refreshed.';if(telemetry.status==='fulfilled'&&telemetry.value?.queue&&['database','worker','uploadStorage','rateLimiter'].every(key=>typeof telemetry.value?.readiness?.[key]==='boolean'))setOperations(telemetry.value);else issues.operations='Operational checks are unavailable. No healthy status can be confirmed.';setErrors(issues);setLoading(false);},[]);
+ useEffect(()=>{const current=active,sequence=generation;current.current=true;setUsers(null);setOperations(null);load();return()=>{current.current=false;sequence.current++;};},[uid,load]);
+ const partial=Object.keys(operations?.queueErrors||{}).length>0;
+ const checks=operations?.readiness||{};const problems=Object.values(checks).filter(value=>value!==true).length;
+ const count=(predicate)=>users?users.filter(predicate).length:null;
+ return <div className="space-y-5"><header className="flex flex-wrap items-start justify-between gap-3"><div><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><ShieldCheck size={14}/>System administration</p><h1 className="text-3xl font-bold tracking-tight">Administration overview</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Manage access, review activity, and check reported service readiness.</p></div><button className={adminButton} disabled={loading} onClick={load}><RefreshCw size={15} className={loading?'animate-spin':''}/>Refresh overview</button></header>
+ {Object.entries(errors).map(([key,message])=><p role="alert" key={key} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{message}{(key==='users'?users:operations)&&' Previously loaded values remain visible.'}</p>)}
+ <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['Accounts',users?.length,Users],['Active doctors',count(row=>row.role==='Doctor'&&row.isActive!==false),ShieldCheck],['Active secretaries',count(row=>row.role==='Secretary'&&row.isActive!==false),ClipboardCheck],['Inactive accounts',count(row=>row.isActive===false),Users]].map(([label,value,Icon])=><div key={label} className={adminPanel+' p-4'}><p className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">{label}<Icon size={17} className="text-blue-500"/></p><p className="mt-3 text-3xl font-bold">{value??'-'}</p></div>)}</div>
+ <section aria-label="Administration shortcuts" className="grid gap-3 sm:grid-cols-2">{shortcuts.map(([path,title,description,Icon])=><Link key={path} to={path} className={adminPanel+' group flex items-start gap-3 p-4 transition hover:border-blue-300 dark:hover:border-blue-600'}><span className="rounded-xl bg-blue-50 p-2.5 text-blue-600 dark:bg-blue-950 dark:text-blue-300"><Icon size={19}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p></div><ArrowUpRight size={16} className="text-slate-400 group-hover:text-blue-500"/></Link>)}</section>
+ <section className={adminPanel+' overflow-hidden'} aria-label="Operational readiness"><header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-700"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Server size={17} className="text-blue-500"/>Service readiness</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{operations?`Last checked ${adminDate(operations.checkedAt)} (Asia/Manila)`:'No operational check confirmed yet.'}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${errors.operations||!operations?'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300':problems||partial?'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200':'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200'}`}>{errors.operations?'Unavailable':!operations?loading?'Checking...':'Not checked':problems?`${problems} checks need attention`:partial?'Partial results':'Reported checks passed'}</span></header><div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">{[['database','Database'],['worker','Background worker'],['uploadStorage','Upload storage'],['rateLimiter','Rate limiter'],...(typeof checks.reports==='boolean'?[['reports','Dashboard reports']]:[]),...(typeof checks.payments==='boolean'?[['payments','Payment maintenance']]:[])].map(([key,label])=>{const available=!errors.operations&&typeof checks[key]==='boolean';const okay=available&&checks[key];const Icon=okay?CheckCircle2:available?AlertCircle:Clock3;return <div key={key} className="flex items-center gap-2.5 rounded-xl border border-slate-100 p-3 dark:border-slate-700"><Icon size={17} className={okay?'text-emerald-600':available?'text-amber-600':'text-slate-400'}/><div><p className="text-xs font-semibold">{label}</p><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{okay?'Ready':available?'Needs attention':'Not confirmed'}</p></div></div>;})}</div>{partial&&<p role="status" className="border-t border-amber-100 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Some queue counts are unavailable. Service checks remain visible; unavailable counts are not zero.{Object.values(operations.queueErrors).includes('missing_index')&&' Required Firestore indexes are missing or still building.'}</p>}<div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4 dark:border-slate-700 sm:grid-cols-4">{[['pending','Queued jobs'],['olderThan60Seconds','Waiting over 60s'],['expiredLeases','Expired job leases'],['failedLast15Minutes','Failed in 15 min']].map(([key,label])=><div key={key}><p className="text-[11px] text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 font-semibold">{Number.isSafeInteger(operations?.queue?.[key])?operations.queue[key]:'-'}</p></div>)}</div><p className="border-t border-slate-100 px-4 py-3 text-[11px] leading-relaxed text-slate-500 dark:border-slate-700 dark:text-slate-400">Readiness reflects the backend's latest checks. It does not certify AI accuracy or report continuous system uptime.</p></section><OperationalAlerts key={uid}/></div>;
 }

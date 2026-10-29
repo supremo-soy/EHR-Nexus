@@ -22,15 +22,8 @@ export function sanitizeHtml(dirty) {
     if (typeof DOMPurify?.sanitize === 'function') {
       return DOMPurify.sanitize(text, { USE_PROFILES: { html: true } });
     }
-  } catch (err) {
-    console.warn('DOMPurify error, applying regex sanitizer fallback:', err);
-  }
-
-  // Robust defensive regex fallback for scripts and event attributes
-  return text
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\s*on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, 'blocked:');
+  } catch { /* Sanitization failure must never make untrusted HTML executable. */ }
+  return text.replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 }
 
 export default sanitizeHtml;

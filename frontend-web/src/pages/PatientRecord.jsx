@@ -1,396 +1,114 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-
-import { Search, Filter, UserPlus, FileText, ChevronDown, ChevronUp, Phone } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Search, UserPlus, FileText, Phone, Mail, Users, RefreshCw, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/ToastProvider';
 import NewPatientModal from '../components/patients/NewPatientModal';
 import MedicalRecordDrawer from '../components/patients/MedicalRecordDrawer';
 import { FrontendAPI } from '../services/api';
-import { formatClinicalAge, formatDateOfBirth } from '../utils/clinicalFormatters';
+import { formatClinicalAge } from '../utils/clinicalFormatters';
+import { patientName, patientDate, patientVisit } from '../utils/patientDirectory';
+import { medicalRecordNumber } from '../utils/recordPresentation';
+import { clinicalNoteText } from '../utils/patientDiagnoses';
 
-import EmptyState from '../components/ui/EmptyState';
+const muted = 'text-slate-500 dark:text-slate-400';
+const quiet = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+const input = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200';
+const statuses = ['Active', 'Critical', 'Inactive'];
+const value = raw => typeof raw === 'string' && raw.trim() && !/^(n\/a|unknown)$/i.test(raw.trim()) ? raw.trim() : 'Not recorded';
 
-export default function PatientRecord() {
-
-  const { addToast } = useToast();
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Filtering and Sorting
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [genderFilter, setGenderFilter] = useState('All');
-  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
-  const [sortField, setSortField] = useState('name');
-  const [sortDirection, setSortDirection] = useState('asc');
-
-  // Modal states
-  const [isNewPatientOpen, setIsNewPatientOpen] = useState(false);
-  const [selectedPatientRecord, setSelectedPatientRecord] = useState(null);
-
-  const [patients, setPatients] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const requestGeneration = useRef(0);
-  const [nextCursor, setNextCursor] = useState(null);
-
-  const fetchPatients = useCallback(async (cursor = null, isInitial = false) => {
-    const generation = ++requestGeneration.current;
-    try {
-      if (isInitial) setLoading(true);
-      else setLoadingMore(true);
-
-      const params = {
-        paginate: true,
-        pageSize: 15, search: searchQuery.trim() || undefined, status: statusFilter, gender: genderFilter,
-        startAfter: cursor || undefined
-      };
-
-      const res = await FrontendAPI.getPatients(params);
-      if (requestGeneration.current !== generation) return;
-
-      let incoming = [];
-      let moreAvailable = false;
-      let cursorVal = null;
-
-      if (Array.isArray(res)) {
-        incoming = res;
-        moreAvailable = false;
-      } else if (res && res.patients) {
-        incoming = res.patients;
-        moreAvailable = !!res.hasMore;
-        cursorVal = res.nextCursor || null;
-      }
-
-      if (cursor) {
-        setPatients(prev => {
-          const existingIds = new Set(prev.map(p => p.id));
-          const uniqueIncoming = incoming.filter(p => !existingIds.has(p.id));
-          return [...prev, ...uniqueIncoming];
-        });
-      } else {
-        setPatients(incoming);
-      }
-
-      setHasMore(moreAvailable);
-      setNextCursor(cursorVal);
-    } catch (err) {
-      if (requestGeneration.current !== generation) return;
-      console.error('Failed to fetch patients:', err);
-      addToast('Failed to load patient records', 'error');
-    } finally {
-      if (requestGeneration.current === generation) { setLoading(false); setLoadingMore(false); }
-    }
-  }, [searchQuery, statusFilter, genderFilter, addToast]);
-
-  useEffect(() => {
-    const generationRef = requestGeneration;
-    const timer = setTimeout(() => fetchPatients(null, true), 300);
-    return () => { clearTimeout(timer); generationRef.current++; };
-  }, [fetchPatients]);
-
-  // Optimistic status update with instant UI reflection and rollback safety
-  const handleStatusChangeOptimistic = async (patientId, newStatus) => {
-    const previousPatients = [...patients];
-    setPatients(prev => prev.map(p => p.id === patientId ? { ...p, status: newStatus } : p));
-
-    try {
-      await FrontendAPI.updatePatient(patientId, { status: newStatus });
-      addToast(`Status saved as ${newStatus}`, 'success');
-    } catch (err) {
-      console.error('Failed to update patient status on server:', err);
-      setPatients(previousPatients);
-      addToast('Server sync failed. Status rolled back.', 'error');
-    }
-  };
-
-  // Optimistic handler for newly registered patient
-  const handlePatientCreatedOptimistic = (newPatient) => {
-    setPatients(prev => [newPatient, ...prev]);
-  };
-
-  const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  let processedPatients = patients.filter(p => {
-    const matchesSearch =
-      String(p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      String(p.id || '').toLowerCase().includes(searchQuery.toLowerCase());
-
-    const matchesStatus = statusFilter === 'All' || String(p.status || 'Active').toLowerCase() === statusFilter.toLowerCase();
-    const matchesGender = genderFilter === 'All' || String(p.gender || 'unknown').toLowerCase() === genderFilter.toLowerCase();
-
-    return matchesSearch && matchesStatus && matchesGender;
-  });
-
-  processedPatients.sort((a, b) => {
-    const aVal = String(a[sortField] || '').toLowerCase();
-    const bVal = String(b[sortField] || '').toLowerCase();
-    if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-    if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
-  });
-
-  return (
-    <>
-      <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
-        <div className="flex flex-wrap gap-3 justify-between items-end mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Patient Directory</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Manage all registered patients across your practice.</p>
-          </div>
-          <button
-            onClick={() => setIsNewPatientOpen(true)}
-            className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
-          >
-            <UserPlus size={20} />
-            Add New Patient
-          </button>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-6 border-b border-slate-100 dark:border-slate-700/60 bg-slate-50/50 flex flex-col md:flex-row gap-4 justify-between items-center">
-            <div className="relative w-full md:w-96">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input
-                type="text"
-                aria-label="Search patient name prefix" placeholder="Name starts with..."
-                value={searchQuery}
-                onChange={(e) => { setLoading(true); setSearchQuery(e.target.value); } }
-                className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/50 outline-none transition-all text-sm"
-              />
-            </div>
-            <div className="relative">
-              <button
-                onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:bg-slate-800/50 transition-colors font-medium text-sm w-full md:w-auto justify-center shadow-sm"
-              >
-                <Filter size={16} />
-                Filter List
-                {(statusFilter !== 'All' || genderFilter !== 'All') && (
-                  <span className="w-2 h-2 rounded-full bg-primary absolute top-2 right-2"></span>
-                )}
-              </button>
-
-              {isFilterMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-100 dark:border-slate-700/60 p-4 z-10 animate-in fade-in slide-in-from-top-2">
-                  <div className="mb-4">
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Status</label>
-                    <select
-                      aria-label="Patient status" value={statusFilter}
-                      onChange={(e) => { setLoading(true); setStatusFilter(e.target.value); } }
-                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
-                    >
-                      <option value="All">Active directory</option>
-                      <option value="Inactive">Inactive records</option>
-                      <option value="Active">Active</option>
-                      <option value="Critical">Critical</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Gender</label>
-                    <select
-                      aria-label="Patient gender" value={genderFilter}
-                      onChange={(e) => { setLoading(true); setGenderFilter(e.target.value); } }
-                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-sm outline-none"
-                    >
-                      <option value="All">All Genders</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                    </select>
-                  </div>
-                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex justify-end">
-                    <button
-                      onClick={() => { setStatusFilter('All'); setGenderFilter('All'); }}
-                      className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100"
-                    >
-                      Clear Filters
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[800px]">
-              <thead>
-                <tr className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50 transition-colors" onClick={() => handleSort('name')}>
-                    <div className="flex items-center gap-1">Patient Name {sortField === 'name' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                  </th>
-                  <th className="p-4 font-bold">Contact</th>
-                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50 transition-colors" onClick={() => handleSort('age')}>
-                    <div className="flex items-center gap-1">Age / Gender {sortField === 'age' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                  </th>
-                  <th className="p-4 font-bold cursor-pointer hover:bg-slate-50 dark:bg-slate-800/50 transition-colors" onClick={() => handleSort('lastVisit')}>
-                    <div className="flex items-center gap-1">Last Visit {sortField === 'lastVisit' && (sortDirection === 'asc' ? <ChevronUp size={14}/> : <ChevronDown size={14}/>)}</div>
-                  </th>
-                  <th className="p-4 font-bold">Status</th>
-                  <th className="p-4 font-bold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
-                          <div className="space-y-2">
-                            <div className="w-32 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div>
-                            <div className="w-16 h-3 bg-slate-200 dark:bg-slate-700 rounded"></div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4"><div className="w-20 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div></td>
-                      <td className="p-4"><div className="w-24 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div></td>
-                      <td className="p-4"><div className="w-28 h-4 bg-slate-200 dark:bg-slate-700 rounded"></div></td>
-                      <td className="p-4"><div className="w-16 h-5 bg-slate-200 dark:bg-slate-700 rounded-full inline-block"></div></td>
-                      <td className="p-4 text-right"><div className="w-12 h-8 bg-slate-200 dark:bg-slate-700 rounded-xl inline-block"></div></td>
-                    </tr>
-                  ))
-                ) : processedPatients.length > 0 ? (
-                  processedPatients.map((patient) => (
-                    <tr key={patient.id} className="hover:bg-slate-50/80 transition-colors group">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
-                            {typeof patient.name === 'string' && patient.name.trim() !== ''
-                              ? patient.name.split(' ').map(n => n[0]).join('')
-                              : `${String(patient.firstName || '')[0] || ''}${String(patient.lastName || '')[0] || ''}`}
-                          </div>
-                          <div>
-                            <span className="font-bold text-slate-800 dark:text-slate-100 block">
-                              {typeof patient.name === 'string' && patient.name.trim() !== '' ? patient.name : `${patient.firstName || ''} ${patient.lastName || ''}`.trim()}
-                            </span>
-                            <div className="flex gap-1 mt-1">
-                              {patient.activeProblems && patient.activeProblems.length > 0 ? (
-                                patient.activeProblems.slice(0, 2).map((problem, idx) => (
-                                  <span key={idx} className="px-1.5 py-0.5 bg-red-50 text-red-600 rounded text-[10px] font-bold border border-red-100 truncate max-w-[100px]">
-                                    {problem}
-                                  </span>
-                                ))
-                              ) : patient.dob ? (
-                                <span className="text-xs text-slate-400">DOB: {formatDateOfBirth(patient.dob)}</span>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300 font-medium text-sm">
-                        <div className="flex items-center gap-1.5">
-                          <Phone size={14} className="text-slate-400" />
-                          {patient.contactNumber || 'N/A'}
-                        </div>
-                      </td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{formatClinicalAge(patient)} • {patient.gender || 'N/A'}</td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300 text-sm">{patient.lastVisit || 'New Patient'}</td>
-                      <td className="p-4">
-                        <div className="relative group/status inline-block">
-                          <select
-                            value={patient.status || 'Active'}
-                            onChange={(e) => handleStatusChangeOptimistic(patient.id, e.target.value)}
-                            className={`text-xs font-bold px-2.5 py-1 rounded-md cursor-pointer appearance-none pr-6 transition-all border ${
-                              patient.status === 'Active'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
-                                : patient.status === 'Critical'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800 animate-pulse'
-                                : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600'
-                            } focus:outline-none focus:ring-2 focus:ring-primary/40`}
-                            title="Click to change status (Instant optimistic sync)"
-                          >
-                            <option value="Active">Active</option>
-                            <option value="Critical">Critical</option>
-                            <option value="Inactive">Inactive</option>
-                          </select>
-                          <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" />
-                        </div>
-                      </td>
-                      <td className="p-4 text-right">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => setSelectedPatientRecord(patient)}
-                            className="p-2 text-slate-400 hover:text-slate-800 dark:text-slate-100 hover:bg-slate-100 rounded-lg transition-colors"
-                            title="View Full Record"
-                          >
-                            <FileText size={18} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="6">
-                      <EmptyState
-                        type="patients"
-                        title="No Patients Found"
-                        description="There are no patient profiles matching the query or selected filters."
-                      />
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Cursor Pagination & Optimistic Sync Footer */}
-          <div className="p-4 border-t border-slate-100 dark:border-slate-700/60 bg-slate-50/50 dark:bg-slate-800/50 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-              <span>Showing <strong className="text-slate-800 dark:text-slate-200 font-bold">{processedPatients.length}</strong> loaded patients</span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Optimistic UI Sync
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {hasMore ? (
-                <button
-                  onClick={() => fetchPatients(nextCursor, false)}
-                  disabled={loadingMore}
-                  className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50"
-                >
-                  {loadingMore ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-                      Loading Next Page...
-                    </>
-                  ) : (
-                    <>
-                      Load More (Next 15)
-                      <ChevronDown size={14} />
-                    </>
-                  )}
-                </button>
-              ) : (
-                <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
-                  All {patients.length} patients loaded
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <NewPatientModal
-        isOpen={isNewPatientOpen}
-        onClose={() => setIsNewPatientOpen(false)}
-        onPatientCreated={handlePatientCreatedOptimistic}
-      />
-
-      <MedicalRecordDrawer
-        isOpen={!!selectedPatientRecord}
-        onClose={() => setSelectedPatientRecord(null)}
-        patient={selectedPatientRecord}
-      />
-    </>
-  );
+function Identity({ patient }) {
+  const name = patientName(patient);
+  const initials = name === 'Patient name unavailable' ? '?' : name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  const problems = Array.isArray(patient.activeProblems) ? patient.activeProblems.map(clinicalNoteText).filter(Boolean) : [];
+  return <div className="flex min-w-0 items-start gap-3">
+    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xs font-semibold text-blue-600 dark:bg-blue-900/20 dark:text-blue-300">{initials}</span>
+    <div className="min-w-0"><p className="break-words text-[15px] font-semibold text-slate-900 dark:text-slate-100">{name}</p>
+      {medicalRecordNumber(patient) && <p className={'mt-1 text-[11px] ' + muted}>MRN: {medicalRecordNumber(patient)}</p>}
+      {problems.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{problems.slice(0, 2).map((problem, index) => <span key={index} title={problem} className="max-w-40 truncate rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-600 dark:text-slate-300">{problem}</span>)}{problems.length > 2 && <span className={'text-[10px] ' + muted}>+{problems.length - 2} more</span>}</div>}
+    </div>
+  </div>;
+}
+function Contact({ patient }) {
+  return <div className={'min-w-0 space-y-1.5 text-sm ' + muted}><p className="flex items-start gap-2"><Phone size={13} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="break-all">{value(patient.contactNumber || patient.phone)}</span></p>{value(patient.email) !== 'Not recorded' && <p className="flex items-start gap-2"><Mail size={13} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="break-all">{patient.email}</span></p>}</div>;
+}
+function Demographics({ patient }) {
+  const gender = { male: 'Male', female: 'Female', other: 'Other' }[String(patient.gender || '').toLowerCase()] || 'Not recorded';
+  const age = formatClinicalAge(patient);
+  return <div className={'space-y-1 text-sm ' + muted}><p>{['Age unverified', 'Unknown age'].includes(age) ? 'Age not confirmed' : age}</p><p>{gender}</p>{patient.dob && <p className="text-[11px]">DOB: {patientDate(patient.dob)}</p>}</div>;
+}
+function Status({ patient, disabled, saving, onChange }) {
+  const current = statuses.find(status => status.toLowerCase() === String(patient.status || '').toLowerCase()) || '';
+  return <div><select aria-label={'Status for ' + patientName(patient)} value={current} disabled={disabled} onChange={event => onChange(patient, event.target.value)} className="min-h-9 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">{!current && <option value="">Not recorded</option>}{statuses.map(status => <option key={status}>{status}</option>)}</select>{saving && <p role="status" className={'mt-1 text-[11px] ' + muted}>Saving status...</p>}</div>;
+}
+function RecordAction({ patient, onOpen }) {
+  return <button type="button" aria-label={'Open record for ' + patientName(patient)} onClick={() => onOpen({ ...patient, name: patientName(patient) })} className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-blue-600 hover:bg-blue-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:bg-slate-700"><FileText size={15} aria-hidden="true" />Open record</button>;
 }
 
+function Directory() {
+  const { currentUser } = useAuth();
+  const { addToast } = useToast();
+  const uid = currentUser?.uid;
+  const [search, setSearch] = useState(''), [status, setStatus] = useState('All'), [gender, setGender] = useState('All');
+  const [pageSize, setPageSize] = useState(20), [cursors, setCursors] = useState([null]), [refresh, setRefresh] = useState(0);
+  const [page, setPage] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(null);
+  const [isNewPatientOpen, setIsNewPatientOpen] = useState(false), [selected, setSelected] = useState(null), [savingId, setSavingId] = useState(null);
+  const active = useRef(false), mutation = useRef(false), previousSearch = useRef('');
+  const cursor = cursors.at(-1), query = search.trim();
+  const signature = JSON.stringify([uid, query, status, gender, pageSize, cursor, refresh]);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  useEffect(() => {
+    let current = true;
+    const load = async () => {
+      setLoading(true); setError(null);
+      try {
+        const result = await FrontendAPI.getPatients({ paginate: true, pageSize, search: query, status, gender, ...(cursor ? { startAfter: cursor } : {}) });
+        if (!Array.isArray(result?.patients) || typeof result.hasMore !== 'boolean' || (result.hasMore && (!result.patients.length || typeof result.nextCursor !== 'string' || !result.nextCursor || result.nextCursor === cursor))) throw new Error('This directory page could not be confirmed. Reload the directory.');
+        if (current) setPage({ ...result, signature });
+      } catch (cause) { if (current) setError({ ...cause, message: cause.message || 'The directory could not be loaded. Please retry.', signature }); }
+      finally { if (current) setLoading(false); }
+    };
+    const changed = previousSearch.current !== query; previousSearch.current = query;
+    const timer = changed ? setTimeout(load, 300) : null;
+    if (!changed) load();
+    return () => { current = false; if (timer) clearTimeout(timer); };
+  }, [signature, query, uid, status, gender, pageSize, cursor]);
+  const currentError = error?.signature === signature ? error : null;
+  const waiting = !currentError && (loading || page?.signature !== signature);
+  const patients = page?.signature === signature && !currentError ? page.patients : [];
+  const reset = () => setCursors([null]);
+  const reload = () => { reset(); setRefresh(count => count + 1); };
+  const clear = () => { setSearch(''); setStatus('All'); setGender('All'); reset(); };
+  const filtered = query || status !== 'All' || gender !== 'All';
+  const changeStatus = async (patient, next) => {
+    if (mutation.current || !statuses.includes(next)) return;
+    mutation.current = true; setSavingId(patient.id);
+    try {
+      await FrontendAPI.updatePatient(patient.id, { status: next, expectedVersion: patient.version });
+      if (active.current) { addToast('Patient status saved.', 'success'); reload(); }
+    } catch (cause) { if (active.current) addToast(cause.message || 'Status could not be saved. The recorded status is unchanged.', 'error'); }
+    finally { mutation.current = false; if (active.current) setSavingId(null); }
+  };
 
+  return <div className="mx-auto max-w-[1600px] space-y-6">
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><Users size={15} aria-hidden="true" />Patient records</p><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Patient directory</h1><p className={'mt-2 text-sm ' + muted}>Find registered patients and open their clinical records.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={waiting || !!savingId} onClick={reload} className={quiet}><RefreshCw size={15} className={waiting ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Refresh</button><button type="button" onClick={() => setIsNewPatientOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><UserPlus size={17} aria-hidden="true" />Add patient</button></div></header>
+    <section aria-label="Patient directory" className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700"><div><h2 className="text-sm font-semibold">Browse patient records</h2><p className={'mt-1 text-xs ' + muted}>Alphabetical by name. One page at a time.</p></div><span className={'text-xs ' + muted}>{status === 'All' ? 'Current directory' : status + ' records'}</span></div>
+      <div className="border-b border-slate-100 p-4 dark:border-slate-700 sm:px-5"><div className="flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 basis-72"><span className={'mb-1.5 block text-xs font-medium ' + muted}>Patient name</span><span className="relative block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input type="search" aria-label="Search patient name prefix" placeholder="Type the beginning of a patient's name..." value={search} onChange={event => { setSearch(event.target.value); reset(); }} className={input + ' w-full pl-10 pr-10'} />{search && <button type="button" aria-label="Clear patient search" onClick={() => { setSearch(''); reset(); }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400"><X size={15} aria-hidden="true" /></button>}</span></label>
+        <label><span className={'mb-1.5 block text-xs font-medium ' + muted}>Status</span><select aria-label="Patient status" value={status} onChange={event => { setStatus(event.target.value); reset(); }} className={input}><option value="All">Current directory</option><option>Active</option><option>Critical</option><option>Inactive</option></select></label>
+        <label><span className={'mb-1.5 block text-xs font-medium ' + muted}>Gender</span><select aria-label="Patient gender" value={gender} onChange={event => { setGender(event.target.value); reset(); }} className={input}><option value="All">All genders</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+        <label><span className={'mb-1.5 block text-xs font-medium ' + muted}>Page size</span><select aria-label="Patients per page" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); reset(); }} className={input}>{[20, 50, 100].map(size => <option key={size} value={size}>{size} per page</option>)}</select></label>
+      </div><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className={'text-[11px] ' + muted}>Name search includes later pages. Current directory excludes inactive records.</p>{filtered && <button type="button" onClick={clear} className="min-h-8 text-xs font-semibold text-blue-600 dark:text-blue-300">Clear filters</button>}</div></div>
+      {currentError ? <div role="alert" className="m-5 rounded-xl border border-slate-200 p-5 dark:border-slate-600"><h3 className="text-sm font-semibold">Directory unavailable</h3><p className={'mt-2 text-xs ' + muted}>{currentError.message}</p><button type="button" onClick={reload} className={quiet + ' mt-4'}>Reload directory</button></div> : waiting ? <p role="status" className={'flex items-center justify-center gap-2 py-16 text-sm ' + muted}><LoaderCircle size={20} className="motion-safe:animate-spin" aria-hidden="true" />Loading patient records...</p> : !patients.length ? <div className="px-5 py-12 text-center"><Users size={28} className="mx-auto mb-3 text-slate-400" aria-hidden="true" /><h3 className="text-sm font-semibold">{filtered ? 'No matching patients' : 'No patient records yet'}</h3><p className={'mx-auto mt-2 max-w-sm text-xs leading-relaxed ' + muted}>{filtered ? 'Try the beginning of a full name or adjust the filters.' : 'Add a patient to begin building your directory.'}</p>{filtered && <button type="button" onClick={clear} className={quiet + ' mt-4'}>Reset directory filters</button>}</div> : <>
+        <div className="hidden max-h-[60vh] overflow-auto xl:block"><table className="w-full min-w-[900px] table-fixed text-left"><caption className="sr-only">Registered patients in alphabetical order</caption><thead className="sticky top-0 z-10 border-b border-slate-100 bg-white dark:border-slate-700 dark:bg-slate-800"><tr className={'text-xs ' + muted}>{[['Patient', '27%'], ['Contact', '19%'], ['Age / gender', '15%'], ['Last visit', '13%'], ['Status', '12%'], ['Record', '14%']].map(([label, width]) => <th key={label} scope="col" style={{ width }} className="px-4 py-3 font-medium">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{patients.map(patient => <tr key={patient.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/20"><td className="px-4 py-4"><Identity patient={patient} /></td><td className="px-4 py-4"><Contact patient={patient} /></td><td className="px-4 py-4"><Demographics patient={patient} /></td><td className={'px-4 py-4 text-sm ' + muted}>{patientVisit(patient.lastVisit)}</td><td className="px-4 py-4"><Status patient={patient} disabled={!!savingId} saving={savingId === patient.id} onChange={changeStatus} /></td><td className="px-3 py-4"><RecordAction patient={patient} onOpen={setSelected} /></td></tr>)}</tbody></table></div>
+        <ul aria-label="Patient cards" className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700 xl:hidden">{patients.map(patient => <li key={patient.id} className="p-4 sm:px-5"><Identity patient={patient} /><div className="mt-4 grid min-w-0 grid-cols-2 gap-4"><div><p className={'mb-2 text-[10px] ' + muted}>Contact</p><Contact patient={patient} /></div><div><p className={'mb-2 text-[10px] ' + muted}>Age / gender</p><Demographics patient={patient} /></div></div><p className={'mt-3 text-xs ' + muted}>Last visit: {patientVisit(patient.lastVisit)}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2"><Status patient={patient} disabled={!!savingId} saving={savingId === patient.id} onChange={changeStatus} /><RecordAction patient={patient} onOpen={setSelected} /></div></li>)}</ul>
+      </>}
+      {!waiting && !currentError && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 dark:border-slate-700"><p role="status" className={'text-xs ' + muted}>Page {cursors.length} · {patients.length} {patients.length === 1 ? 'patient' : 'patients'} shown</p><div className="flex gap-2"><button type="button" aria-label="Previous patient page" disabled={cursors.length === 1 || !!savingId} onClick={() => setCursors(values => values.slice(0, -1))} className={quiet}><ChevronLeft size={15} aria-hidden="true" />Previous</button><button type="button" aria-label="Next patient page" disabled={!page?.hasMore || !!savingId} onClick={() => setCursors(values => [...values, page.nextCursor])} className={quiet}>Next<ChevronRight size={15} aria-hidden="true" /></button></div></footer>}
+    </section>
+    <NewPatientModal isOpen={isNewPatientOpen} onClose={() => setIsNewPatientOpen(false)} onPatientCreated={reload} />
+    {selected && <MedicalRecordDrawer key={selected.id} isOpen onClose={() => setSelected(null)} patient={selected} />}
+  </div>;
+}
+export default function PatientRecord() {
+  const { currentUser } = useAuth();
+  return <Directory key={currentUser?.uid} />;
+}

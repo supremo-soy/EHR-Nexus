@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "checkIntervalSeconds": 60,
+  "staleAfterSeconds": 180,
+  "backupMaxAgeHours": 24,
+  "minimumFreePercent": 10,
+  "failedJobsThreshold": 3,
+  "backupRetentionDays": 30,
+  "minimumBackups": 2,
+  "operatorRole": "Administrator",
+  "recoveryTargets": {"rpoHours": 24, "rtoHours": 4, "clinicApproved": false}
+}

@@ -1,5 +1,17 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.data.api.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.example.ehrnexus.ui.state.NativeOrderFormViewModel
+import com.example.ehrnexus.ui.state.DoctorOrdersState
+import com.example.ehrnexus.ui.state.DoctorOrderPatientState
+import com.example.ehrnexus.data.model.text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.DialogProperties
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +41,7 @@ import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.ClinicalOrder
 import com.example.ehrnexus.data.model.CreateOrderRequest
 import com.example.ehrnexus.data.model.Patient
+import com.example.ehrnexus.data.model.documentGuidance
 import com.example.ehrnexus.ui.components.DoctorDrawerContent
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.launch
@@ -72,17 +85,18 @@ fun ClinicalOrdersScreen(
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
-    val sessionManager = remember { SessionManager(context) }
+    val sessionManager = doctorStore() ?: return
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
 
     val doctorName = remember { sessionManager.getUserName() }
 
-    var orders by remember { mutableStateOf<List<ClinicalOrder>>(emptyList()) }
-    var patients by remember { mutableStateOf<List<Patient>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var isRefreshing by remember { mutableStateOf(false) }
+    val queue=doctorModel(sessionManager,"doctor-orders-pages"){DoctorOrdersState(sessionManager,RetrofitClient.getInstance(context).getApiService())}
+    if(!queue.current())return
+    val page by queue.pager.pages.collectAsState()
+    val orders=page.items
+    val isLoading=page.busy
 
     // Tab state: "pending", "completed", "all"
     var activeTab by remember { mutableStateOf("pending") }
@@ -96,62 +110,19 @@ fun ClinicalOrdersScreen(
     var showFilterDialog by remember { mutableStateOf(false) }
 
     // Dialogs
+    val orderForm: NativeOrderFormViewModel = viewModel(key = "native-order:${sessionManager.getUserId()}:${sessionManager.serverSnapshot()}", factory = object: ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T: ViewModel> create(modelClass: Class<T>): T = NativeOrderFormViewModel(sessionManager) as T
+    })
+    val orderSubmission = orderForm.submission
     var showNewOrderDialog by remember { mutableStateOf(false) }
     var selectedOrderForDetails by remember { mutableStateOf<ClinicalOrder?>(null) }
-    var signingOrderId by remember { mutableStateOf<String?>(null) }
 
-    fun loadData() {
-        scope.launch {
-            try {
-                val api = RetrofitClient.getInstance(context).getApiService()
-                val ordersRes = api.getOrders()
-                if (ordersRes.isSuccessful && ordersRes.body() != null) {
-                    orders = ordersRes.body()!!
-                }
-                val patientsRes = api.getPatients()
-                if (patientsRes.isSuccessful && patientsRes.body() != null) {
-                    patients = patientsRes.body()!!
-                }
-            } catch (e: Exception) {
-                snackbarHostState.showSnackbar("Network error loading clinical orders.")
-            } finally {
-                isLoading = false
-                isRefreshing = false
-            }
-        }
-    }
+    fun loadData(){queue.refresh(activeTab)}
+    LaunchedEffect(queue){queue.start()}
+    DoctorReadLifecycle(queue,{queue.pause()},{queue.refresh(activeTab)})
 
-    LaunchedEffect(Unit) {
-        loadData()
-    }
-
-    fun signOrder(orderId: String) {
-        scope.launch {
-            signingOrderId = orderId
-            try {
-                val api = RetrofitClient.getInstance(context).getApiService()
-                val response = api.generateOrderDocument(orderId)
-                if (response.isSuccessful) {
-                    val refreshed = api.getOrders()
-                    if (refreshed.isSuccessful && refreshed.body() != null) {
-                        orders = refreshed.body()!!
-                        if (selectedOrderForDetails?.id == orderId) {
-                            selectedOrderForDetails = orders.find { it.id == orderId }
-                        }
-                    }
-                    snackbarHostState.showSnackbar("Prescription document generated.")
-                } else {
-                    snackbarHostState.showSnackbar("Document generation failed. The encounter remains signed; retry generation.")
-                }
-            } catch (e: Exception) {
-                snackbarHostState.showSnackbar("Document generation could not be confirmed. Retry generation.")
-            } finally {
-                signingOrderId = null
-            }
-        }
-    }
-
-    // Filter and Sort logic matching Web Orders.jsx exactly
+    // Status is server-filtered; the remaining controls describe the current page.
     val filteredOrders = remember(orders, activeTab, searchQuery, priorityFilter, typeFilter, sortField, sortDirection) {
         val filtered = orders.filter { order ->
             val matchesTab = when (activeTab) {
@@ -163,7 +134,6 @@ fun ClinicalOrdersScreen(
             val query = searchQuery.trim().lowercase()
             val matchesSearch = query.isEmpty() ||
                     (order.patient?.lowercase()?.contains(query) == true) ||
-                    (order.id?.lowercase()?.contains(query) == true) ||
                     (order.details?.lowercase()?.contains(query) == true) ||
                     (order.type?.lowercase()?.contains(query) == true)
 
@@ -218,7 +188,6 @@ fun ClinicalOrdersScreen(
                     onNavigate(route)
                 },
                 onLogout = {
-                    sessionManager.clearSession()
                     onLogout()
                 },
                 onCloseDrawer = {
@@ -253,7 +222,6 @@ fun ClinicalOrdersScreen(
                     },
                     actions = {
                         IconButton(onClick = {
-                            isRefreshing = true
                             loadData()
                         }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PrimaryBlue)
@@ -297,7 +265,7 @@ fun ClinicalOrdersScreen(
                             count = pendingCount,
                             isSelected = activeTab == "pending",
                             selectedColor = Color(0xFFF59E0B),
-                            onClick = { activeTab = "pending" },
+                            onClick = { activeTab = "pending";queue.refresh(activeTab) },
                             modifier = Modifier.weight(1f)
                         )
                         TabChip(
@@ -305,7 +273,7 @@ fun ClinicalOrdersScreen(
                             count = completedCount,
                             isSelected = activeTab == "completed",
                             selectedColor = SuccessGreen,
-                            onClick = { activeTab = "completed" },
+                            onClick = { activeTab = "completed";queue.refresh(activeTab) },
                             modifier = Modifier.weight(1f)
                         )
                         TabChip(
@@ -313,7 +281,7 @@ fun ClinicalOrdersScreen(
                             count = orders.size,
                             isSelected = activeTab == "all",
                             selectedColor = PrimaryBlue,
-                            onClick = { activeTab = "all" },
+                            onClick = { activeTab = "all";queue.refresh(activeTab) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -330,7 +298,7 @@ fun ClinicalOrdersScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search by patient, ID or details...", fontSize = 13.sp) },
+                        placeholder = { Text("Search by patient or details...", fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(Icons.Default.Search, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
                         },
@@ -488,6 +456,16 @@ fun ClinicalOrdersScreen(
                     }
                 }
 
+                Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text("Page ${page.number}: ${orders.size} records. Counts, search, sorting and priority/type filters describe this page; the status tab filters on the server.",style=MaterialTheme.typography.bodySmall)
+                    page.error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick={queue.previous()},enabled=page.previous && !page.busy){Text("Previous")}
+                        OutlinedButton(onClick={queue.next()},enabled=page.hasMore && !page.busy){Text("Next page")}
+                        if(page.error!=null)TextButton(onClick={queue.retry()},enabled=!page.busy){Text("Retry page")}
+                    }
+                    if(page.previous)Text("Back navigation retains the latest 32 page positions. Refresh returns to the first page.",style=MaterialTheme.typography.bodySmall)
+                }
                 // Content list or Loading / Empty States
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -527,7 +505,7 @@ fun ClinicalOrdersScreen(
                                 text = if (searchQuery.isNotBlank() || priorityFilter != "All" || typeFilter != "All")
                                     "Try adjusting your search query or active filters."
                                 else
-                                    "No clinical orders matching this tab.",
+                                    "No matching orders on this page. Continue to the next page when available.",
                                 fontSize = 13.sp,
                                 color = TextMuted,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -555,8 +533,8 @@ fun ClinicalOrdersScreen(
                         items(filteredOrders, key = { it.id ?: it.hashCode().toString() }) { order ->
                             OrderCard(
                                 order = order,
-                                isSigning = signingOrderId == order.id,
-                                onSign = { order.id?.let { signOrder(it) } },
+                                isSigning = false,
+                                onSign = { selectedOrderForDetails=order },
                                 onClick = { selectedOrderForDetails = order }
                             )
                         }
@@ -587,10 +565,11 @@ fun ClinicalOrdersScreen(
     // New Order Dialog
     if (showNewOrderDialog) {
         NewOrderDialog(
-            patients = patients,
+            form = orderForm,
             onDismiss = { showNewOrderDialog = false },
             onOrderCreated = { createdOrder ->
-                orders = listOf(createdOrder) + orders
+                queue.refresh(activeTab)
+                orderForm.confirmed()
                 showNewOrderDialog = false
                 scope.launch {
                     snackbarHostState.showSnackbar("Order created successfully!")
@@ -601,12 +580,7 @@ fun ClinicalOrdersScreen(
 
     // Order Details Dialog
     selectedOrderForDetails?.let { order ->
-        OrderDetailsDialog(
-            order = order,
-            isSigning = signingOrderId == order.id,
-            onSign = { order.id?.let { signOrder(it) } },
-            onDismiss = { selectedOrderForDetails = null }
-        )
+        order.id?.let {id->ClinicalOrderDialog(id){selectedOrderForDetails=null;queue.reload()}}
     }
 }
 
@@ -713,7 +687,7 @@ fun OrderCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "#${order.id?.take(8) ?: "ORD"}",
+                        text = "Clinical order",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextMuted
@@ -840,7 +814,9 @@ fun OrderCard(
                     }
                 }
 
-                if (order.needsDocumentGeneration) {
+                if (order.isPrescription && order.documentStatus == "requires-review") {
+                    Text(order.documentGuidance(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                } else if (order.needsDocumentGeneration) {
                     Button(
                         onClick = onSign,
                         enabled = !isSigning,
@@ -1097,32 +1073,40 @@ fun FilterOrdersDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewOrderDialog(
-    patients: List<Patient>,
+    form: NativeOrderFormViewModel,
     onDismiss: () -> Unit,
     onOrderCreated: (ClinicalOrder) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedPatientId by remember { mutableStateOf(patients.firstOrNull()?.id ?: "") }
-    var orderType by remember { mutableStateOf("Laboratory Request") }
-    var priority by remember { mutableStateOf("Routine") }
-    var details by remember { mutableStateOf("") }
+    val submission = form.submission
+    var selectedPatientId by form.patientId
+    var orderType by form.orderType
+    var priority by form.priority
+    var details by form.details
     var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val uncertain by submission.uncertainty.collectAsState()
+    val commandInFlight by submission.inFlight.collectAsState()
+    val recoveryBlocked = form.recoveryError.value != null
+    var errorMessage by remember { mutableStateOf<String?>(form.recoveryError.value ?: if (uncertain) "A retained request needs confirmation. Check saved orders before creating another request." else null) }
 
-    var expandedPatientDropdown by remember { mutableStateOf(false) }
     var expandedTypeDropdown by remember { mutableStateOf(false) }
     var expandedPriorityDropdown by remember { mutableStateOf(false) }
 
-    val orderTypes = listOf("Laboratory Request", "Imaging / Radiology", "Specialist Referral")
+    val orderTypes = NativeOrderKind.values().map { it.label }
     val priorities = listOf("Routine", "Urgent", "STAT")
 
-    val selectedPatient = remember(patients, selectedPatientId) {
-        patients.find { it.id == selectedPatientId }
-    }
+    val owner=doctorStore()?:return
+    val selector=doctorModel(owner,"order-patient-selector"){DoctorOrderPatientState(owner,RetrofitClient.getInstance(context).getApiService())}
+    if(!selector.current() || !form.currentAccountMatches())return
+    val patientPage by selector.pager.pages.collectAsState()
+    val selectedPatient=selector.patient?.takeIf {it.id==selectedPatientId}
+    var showPatients by remember {mutableStateOf(false)}
+    LaunchedEffect(selectedPatientId){if(selectedPatientId.isNotBlank())selector.choose(selectedPatientId)}
+    DisposableEffect(selector){onDispose {selector.pause()}}
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!isSubmitting && !commandInFlight) onDismiss() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = SurfaceWhite,
@@ -1131,7 +1115,7 @@ fun NewOrderDialog(
             Column(
                 modifier = Modifier
                     .padding(20.dp)
-                    .fillMaxWidth()
+                    .fillMaxWidth().heightIn(max=680.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = "Create Clinical Order",
@@ -1140,46 +1124,19 @@ fun NewOrderDialog(
                     color = TextDark
                 )
                 Text(
-                    text = "Submit a diagnostic test or prescription order",
+                    text = "Request a laboratory test, imaging or referral",
                     fontSize = 12.sp,
                     color = TextMuted
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Patient Dropdown
-                Text("PATIENT *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
-                Spacer(modifier = Modifier.height(4.dp))
-                ExposedDropdownMenuBox(
-                    expanded = expandedPatientDropdown,
-                    onExpandedChange = { expandedPatientDropdown = !expandedPatientDropdown }
-                ) {
-                    OutlinedTextField(
-                        value = selectedPatient?.displayName ?: "Select Patient",
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPatientDropdown) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expandedPatientDropdown,
-                        onDismissRequest = { expandedPatientDropdown = false }
-                    ) {
-                        patients.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text(p.displayName, fontSize = 13.sp) },
-                                onClick = {
-                                    selectedPatientId = p.id
-                                    expandedPatientDropdown = false
-                                }
-                            )
-                        }
-                    }
-                }
-
+                Text("Patient",style=MaterialTheme.typography.titleSmall)
+                Text(selectedPatient?.displayName ?: selectedPatientId.takeIf {it.isNotBlank()}?.let {"Selected record: $it (reload details before a new order)"} ?: "No patient selected")
+                if(selector.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+                selector.message?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+                if(!uncertain)OutlinedButton(onClick={showPatients=true;selector.start()},enabled=!isSubmitting && !commandInFlight && !recoveryBlocked){Text("Search / choose patient")}
+                if(selectedPatientId.isNotBlank())TextButton(onClick={selector.choose(selectedPatientId)},enabled=!selector.busy && !isSubmitting && !commandInFlight){Text("Reload selected patient")}
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Type & Priority Row
@@ -1193,9 +1150,10 @@ fun NewOrderDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         ExposedDropdownMenuBox(
                             expanded = expandedTypeDropdown,
-                            onExpandedChange = { expandedTypeDropdown = !expandedTypeDropdown }
+                            onExpandedChange = { if (!isSubmitting && !commandInFlight && !uncertain) expandedTypeDropdown = !expandedTypeDropdown }
                         ) {
                             OutlinedTextField(
+                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
                                 value = orderType,
                                 onValueChange = {},
                                 readOnly = true,
@@ -1211,6 +1169,7 @@ fun NewOrderDialog(
                             ) {
                                 orderTypes.forEach { t ->
                                     DropdownMenuItem(
+                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
                                         text = { Text(t, fontSize = 12.sp) },
                                         onClick = {
                                             orderType = t
@@ -1228,9 +1187,10 @@ fun NewOrderDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         ExposedDropdownMenuBox(
                             expanded = expandedPriorityDropdown,
-                            onExpandedChange = { expandedPriorityDropdown = !expandedPriorityDropdown }
+                            onExpandedChange = { if (!isSubmitting && !commandInFlight && !uncertain) expandedPriorityDropdown = !expandedPriorityDropdown }
                         ) {
                             OutlinedTextField(
+                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
                                 value = priority,
                                 onValueChange = {},
                                 readOnly = true,
@@ -1246,6 +1206,7 @@ fun NewOrderDialog(
                             ) {
                                 priorities.forEach { pr ->
                                     DropdownMenuItem(
+                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
                                         text = { Text(pr, fontSize = 12.sp) },
                                         onClick = {
                                             priority = pr
@@ -1264,8 +1225,9 @@ fun NewOrderDialog(
                 Text("ORDER DETAILS / INSTRUCTIONS *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
+                    enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
                     value = details,
-                    onValueChange = { details = it; errorMessage = null },
+                    onValueChange = { if(it.length<=3000){details = it; errorMessage = null} },
                     placeholder = { Text("e.g. Complete Blood Count (CBC) with differential...", fontSize = 13.sp) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1287,6 +1249,7 @@ fun NewOrderDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
+                        enabled = !isSubmitting && !commandInFlight,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1295,64 +1258,85 @@ fun NewOrderDialog(
 
                     Button(
                         onClick = {
+                            if (isSubmitting || commandInFlight || recoveryBlocked) return@Button
+                            if (!form.currentAccountMatches()) {
+                                errorMessage = "The account or server changed. Reopen orders after signing in."
+                                return@Button
+                            }
                             if (selectedPatientId.isBlank() || details.isBlank()) {
                                 errorMessage = "Please select a patient and fill in details."
                                 return@Button
                             }
-
                             isSubmitting = true
                             errorMessage = null
-
                             scope.launch {
                                 try {
                                     val api = RetrofitClient.getInstance(context).getApiService()
-                                    val req = CreateOrderRequest(
-                                        patientId = selectedPatientId,
-                                        patient = selectedPatient?.displayName ?: "Patient",
-                                        type = orderType,
-                                        details = details.trim(),
-                                        priority = priority,
-                                        status = "pending"
-                                    )
-                                    val res = api.createOrder(req)
-                                    if (res.isSuccessful && res.body()?.order != null) {
-                                        onOrderCreated(res.body()!!.order!!)
+                                    val result = if (uncertain) {
+                                        val owner = SessionManager(context).getUserId() ?: throw java.io.IOException("Account unavailable")
+                                        submission.reconcileExact(owner) {id->
+                                            val response=api.getOrderReceipt(id)
+                                            if(response.code()==404)null else response.requiredBody().checked(id)
+                                        }
                                     } else {
-                                        // Fallback optimistic creation if body wrapped differently
-                                        val fallback = ClinicalOrder(
-                                            id = "ORD-${System.currentTimeMillis().toString().takeLast(6)}",
+                                        requireNotNull(selectedPatient) {"Reload the selected patient before submitting"}
+                                        val request = CreateOrderRequest(
                                             patientId = selectedPatientId,
                                             patient = selectedPatient?.displayName ?: "Patient",
-                                            type = orderType,
-                                            details = details.trim(),
-                                            priority = priority,
-                                            status = "pending",
-                                            date = "Just now"
+                                            consultationId = submission.pending?.consultationId,
+                                            type = NativeOrderKind.fromLabel(orderType).apiValue,
+                                            details = details.trim(), priority = priority
                                         )
-                                        onOrderCreated(fallback)
+                                        submission.submit(request) { api.createOrder(it) }
                                     }
-                                } catch (e: Exception) {
-                                    errorMessage = "Error creating order: ${e.message}"
-                                } finally {
-                                    isSubmitting = false
-                                }
+                                    if(!form.currentAccountMatches())throw SessionChangedException()
+                                    when (result) {
+                                        is OrderSubmissionResult.Confirmed -> onOrderCreated(result.order)
+                                        is OrderSubmissionResult.Rejected -> errorMessage = result.message
+                                        is OrderSubmissionResult.Unconfirmed -> errorMessage = result.message
+                                    }
+                                } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+                                catch (_: Exception) { errorMessage = "Order outcome could not be confirmed. Review saved orders before repeating this action." }
+                                finally { isSubmitting = false }
                             }
                         },
-                        enabled = !isSubmitting,
+                        enabled = !isSubmitting && !commandInFlight && !recoveryBlocked && (uncertain || selectedPatient!=null),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        if (isSubmitting) {
+                        if (isSubmitting || commandInFlight) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SurfaceWhite, strokeWidth = 2.dp)
                         } else {
-                            Text("Submit Order")
+                            Text(if (uncertain) "Check saved order" else "Submit Order")
                         }
                     }
                 }
             }
         }
     }
+    if(showPatients)Dialog(onDismissRequest={showPatients=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surface){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Choose patient",style=MaterialTheme.typography.titleLarge)
+            WorkflowField("Patient name prefix",selector.query,150,!patientPage.busy){selector.query=it}
+            Button(onClick={selector.search()},enabled=!patientPage.busy){Text("Search active patients")}
+            WorkflowStatus(patientPage.busy,patientPage.error)
+            Text("Page ${patientPage.number}; ${patientPage.items.size} matches for ${selector.applied.ifBlank {"all active patients"}}. Selected patient stays unchanged while paging.")
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick={selector.previous()},enabled=patientPage.previous && !patientPage.busy){Text("Previous")}
+                OutlinedButton(onClick={selector.next()},enabled=patientPage.hasMore && !patientPage.busy){Text("Next matches")}
+                if(patientPage.error!=null)TextButton(onClick={selector.retry()},enabled=!patientPage.busy){Text("Retry")}
+            }
+            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(patientPage.started && patientPage.items.isEmpty())item {Text("No matches on this page.")}
+                items(patientPage.items,key={it.id}) {patient->OutlinedButton(onClick={selectedPatientId=patient.id;showPatients=false},enabled=!isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,modifier=Modifier.fillMaxWidth()) {
+                    Column {Text(patient.displayName);Text("MRN: ${patient.mrn ?: "Not recorded"} ? Record ${patient.id}",style=MaterialTheme.typography.bodySmall)}
+                }}
+            }
+            TextButton(onClick={showPatients=false}){Text("Back to order")}
+        }}
+    }
+
 }
 
 @Composable
@@ -1378,7 +1362,7 @@ fun OrderDetailsDialog(
                 ) {
                     Column {
                         Text("Order Details", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextDark)
-                        Text("#${order.id ?: "Unknown"}", fontSize = 12.sp, color = TextMuted)
+                        Text("Clinical order", fontSize = 12.sp, color = TextMuted)
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
@@ -1392,7 +1376,10 @@ fun OrderDetailsDialog(
                     DetailRow(label = "Order Type", value = order.type ?: "General")
                     DetailRow(label = "Priority", value = order.priority ?: "Routine")
                     DetailRow(label = "Status", value = order.status?.replaceFirstChar { it.uppercase() } ?: "Pending")
-                    if (order.isPrescription) DetailRow(label = "Document", value = order.documentStatus ?: "Unavailable")
+                    if (order.isPrescription) {
+                        DetailRow(label = "Document", value = order.documentStatus ?: "Unavailable")
+                        Text(order.documentGuidance(), fontSize = 12.sp, color = if (order.documentStatus == "requires-review") MaterialTheme.colorScheme.error else TextMuted)
+                    }
                     DetailRow(label = "Date", value = order.displayDate)
                     if (!order.doctorName.isNullOrBlank()) {
                         DetailRow(label = "Prescribing Doctor", value = order.doctorName)

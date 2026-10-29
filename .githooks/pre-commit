@@ -1,0 +1,10 @@
+#!/bin/sh
+# Checked-in hook; enable with git config core.hooksPath .githooks only when
+# existing hook integration has been reviewed. Never bypass existing app hooks.
+if [ -x backend-api/venv/Scripts/python.exe ]; then
+    exec backend-api/venv/Scripts/python.exe security-tests/quality/secret_scan.py --staged
+elif command -v python3 >/dev/null 2>&1; then
+    exec python3 security-tests/quality/secret_scan.py --staged
+else
+    exec python security-tests/quality/secret_scan.py --staged
+fi

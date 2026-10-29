@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 .env
+.env.*
+!.env.example
 venv/
 env/
 request_log.txt
@@ -32,6 +34,14 @@ test_models/
 # Operational exports and independent recovery secrets
 *.enc
 *.key
+*.pem
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
 backups/
 frontend-web/cypress/screenshots/
 frontend-web/cypress/videos/
+backend-api/config/payment-evidence/
+.operations-state/
+*.consumed

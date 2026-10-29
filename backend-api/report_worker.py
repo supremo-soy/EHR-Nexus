@@ -3,11 +3,12 @@ import os
 import logging
 import time
 from pathlib import Path
-from dotenv import load_dotenv
 
 def main():
-    load_dotenv(Path(__file__).parent / '.env')
-    load_dotenv(Path(__file__).parent.parent / '.env')
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from clinical_core.runtime_secrets import load_local_environment
+    load_local_environment(Path(__file__).parent)
     from firebase_config import initialize_firebase
     initialize_firebase()
     from firebase_admin import firestore

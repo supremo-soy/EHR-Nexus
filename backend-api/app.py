@@ -6,7 +6,6 @@ import time
 import uuid
 from flask import Flask, jsonify, request, redirect, g
 from flask_cors import CORS
-from dotenv import load_dotenv
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.exceptions import HTTPException
@@ -17,12 +16,21 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 # Load environment variables
-load_dotenv(os.path.join(backend_dir, '.env'))
-load_dotenv(os.path.join(backend_dir, '..', '.env'))
+sys.path.insert(0, os.path.dirname(backend_dir))
+from clinical_core.error_safety import generic_message
+from clinical_core.safe_access_logging import install_access_redaction
+install_access_redaction()
+from clinical_core.runtime_secrets import load_local_environment
+load_local_environment(backend_dir)
 from services.runtime import validate_production, readiness
 validate_production()
+from services.payment_setup import validate_payment_environment
+validate_payment_environment()
 
 from ai_engine import AIEngine
+from services.clinical_contract import ClinicalError
+from clinical_core.input_validation import ClinicalInputError
+from services.public_errors import expected_error
 from firebase_config import initialize_firebase, verify_token
 
 # Initialize Firebase Connection BEFORE importing blueprints
@@ -37,18 +45,22 @@ from routes.consultations import consultations_bp
 from routes.orders import orders_bp
 from routes.laboratory import laboratory_bp
 from routes.profile import profile_bp
+from routes.account import account_bp
 from routes.dashboard import dashboard_bp
 from routes.upload import upload_bp
 from routes.admin import admin_bp
 from routes.requests import requests_bp
 from routes.doctors import doctors_bp
+from routes.payments import payments_bp
 from routes.cds_hooks import cds_hooks_bp
 from routes.medications import medications_bp
 from routes.notifications import notifications_bp
 from routes.drafts import drafts_bp
 from routes.operations import operations_bp
+from routes.finding_reviews import finding_reviews_bp
 
 app = Flask(__name__)
+app.register_blueprint(finding_reviews_bp, url_prefix='/api/v1/ai')
 app.url_map.strict_slashes = False
 logging.basicConfig(level=logging.INFO)
 
@@ -60,15 +72,16 @@ def request_metadata():
 
 @app.after_request
 def response_metadata(response):
-    if response.status_code == 500:
-        # Keep the existing response: Flask-CORS has already attached its headers.
-        # Replacing it here hides server failures behind a browser network error.
-        response.set_data(app.json.dumps({'status': 'error', 'message': 'Service unavailable. Please retry.',
-                                          'requestId': getattr(g, 'request_id', '')}))
-        response.content_type = 'application/json'
+    from services.public_errors import normalize_error
+    response=normalize_error(response)
     response.headers['X-Request-ID'] = getattr(g, 'request_id', '')
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Frame-Options'] = 'DENY'
+    if response.status_code in (401,403,429) and not getattr(g,'security_denial_recorded',False):
+        from services.access_security import security_event
+        security_event('rate_limit' if response.status_code==429 else 'request_denied',response.status_code,getattr(request,'user',{}).get('role'))
     logging.getLogger('operations').info('request_completed endpoint=%s status=%s duration_ms=%s query_documents=%s request_id=%s',
         request.endpoint or 'unmatched', response.status_code, round((time.monotonic() - getattr(g, 'request_started', time.monotonic())) * 1000), getattr(g, 'query_documents', 0), getattr(g, 'request_id', ''))
     return response
@@ -86,6 +99,20 @@ limiter = Limiter(
     storage_uri=os.getenv('RATELIMIT_STORAGE_URI', 'memory://')
 )
 
+@app.post('/api/v1/auth/password-reset')
+@limiter.limit('5 per minute', key_func=get_remote_address)
+def password_reset_email():
+    from services.password_recovery import recover
+    from services.clinical_contract import ClinicalError
+    from services.public_errors import expected_error
+    try:
+        message = recover(firestore.client(), request.get_json(silent=True), get_remote_address())
+        return jsonify(status='success', message=message)
+    except ClinicalError as exc:
+        return expected_error(exc)
+    except Exception:
+        return jsonify(status='error', message='Password recovery is temporarily unavailable. Please try again later.'), 503
+
 @app.before_request
 def redirect_to_v1():
     # If the request path starts with /api/ but not /api/v1/ or /api/health or /api/test
@@ -101,13 +128,16 @@ def redirect_to_v1():
 def handle_exception(e):
     # pass through HTTP errors
     if isinstance(e, HTTPException):
-        return jsonify({
+        response=e.get_response()
+        response.set_data(jsonify({
             "status": "error",
-            "message": e.description,
+            "message": generic_message(e.code),
             "code": e.code
-        }), e.code
+        }).get_data())
+        response.content_type='application/json'
+        return response
     # now you're handling non-HTTP exceptions only
-    logging.getLogger('operations').error('request_failed exception_type=%s', type(e).__name__)
+    logging.getLogger('operations').error('request_failed exception_type=%s request_id=%s', type(e).__name__,getattr(g,'request_id',''))
     return jsonify({
         "status": "error",
         "message": "An unexpected error occurred. Please try again later.",
@@ -116,7 +146,7 @@ def handle_exception(e):
 
 # Enable CORS for the React frontend
 allowed_origins = os.getenv('ALLOWED_ORIGINS', 'http://localhost:5173').split(',')
-CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
+CORS(app, resources={r"/api/*": {"origins": allowed_origins}}, expose_headers=['X-Request-ID','X-Application-Session'])
 
 # Ensure uploads directory exists
 UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER') or os.path.join(os.path.dirname(__file__), 'uploads')
@@ -132,11 +162,13 @@ app.register_blueprint(consultations_bp, url_prefix='/api/v1/consultations')
 app.register_blueprint(orders_bp, url_prefix='/api/v1/orders')
 app.register_blueprint(laboratory_bp, url_prefix='/api/v1/laboratory')
 app.register_blueprint(profile_bp, url_prefix='/api/v1/profile')
+app.register_blueprint(account_bp, url_prefix='/api/v1/account')
 app.register_blueprint(dashboard_bp, url_prefix='/api/v1/dashboard')
 app.register_blueprint(upload_bp, url_prefix='/api/v1/upload')
 app.register_blueprint(admin_bp, url_prefix='/api/v1/admin')
 app.register_blueprint(requests_bp, url_prefix='/api/v1/requests')
 app.register_blueprint(doctors_bp, url_prefix='/api/v1/doctors')
+app.register_blueprint(payments_bp, url_prefix='/api/v1/payments')
 app.register_blueprint(cds_hooks_bp, url_prefix='/api/v1/cds-services')
 app.register_blueprint(medications_bp, url_prefix='/api/v1/medications')
 app.register_blueprint(notifications_bp, url_prefix='/api/v1/notifications')
@@ -193,11 +225,11 @@ def ai_summarize_notes():
             "summaries": summaries
         }), 200
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @app.route('/api/v1/ai/correlate', methods=['POST'])
 @requires_auth
-@requires_role(CLINICAL_ROLES)
+@requires_role(['Doctor'])
 @limiter.limit("10 per minute")
 def ai_correlate():
     """
@@ -217,28 +249,18 @@ def ai_correlate():
     try:
         from services.clinical_context import assemble_context
         patient, history, current = assemble_context(db, patient['id'], current)
-        from utils.validators import validate_vitals
-        vitals_to_check = {}
-        if current:
-            for k in ['hr', 'heart_rate', 'temp', 'blood_sugar', 'sugar']:
-                if k in current:
-                    vitals_to_check[k] = current[k]
-        if vitals_to_check:
-            is_vitals_valid, vitals_err = validate_vitals(vitals_to_check)
-            if not is_vitals_valid:
-                return jsonify({"status": "error", "message": vitals_err}), 400
 
         from ai_engine import AIEngine
         from utils.async_runner import AsyncTaskRunner
         task_id = AsyncTaskRunner().submit_task(
             AIEngine.correlate_diagnostics, patient, history, current,
-            owner_id=request.user['uid'], patient_id=patient['id'])
+            owner_id=request.user['uid'], patient_id=patient['id'], request_id=data.get('analysisRequestId'))
         return jsonify({"status": "accepted", "taskId": task_id}), 202
-    except ValueError as e:
-        return jsonify(status="error", message=str(e)), getattr(e, "status", 400)
+    except (ClinicalError,ClinicalInputError) as e:
+        return expected_error(e if isinstance(e,ClinicalError) else ClinicalError(str(e),422))
     except Exception as e:
         logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
     # Deleted duplicate fallback logic as AIEngine handles it natively
 
@@ -262,7 +284,7 @@ def medication_check():
             report, _, _ = build_review(db, data['patientId'], data.get('new_medications', []), data.get('patientUpdate'))
             return jsonify({**report, 'screeningStatus': report['status'], 'status': 'success'}), 200
         except ClinicalError as exc:
-            return jsonify(status='error', message=str(exc)), exc.status
+            return expected_error(exc)
     new_meds = data.get('new_medications', [])
     current_meds = data.get('current_medications', [])
     allergies = data.get('allergies', [])
@@ -289,7 +311,7 @@ def get_alerts():
 
 @app.route('/api/v1/ai/suggest', methods=['POST'])
 @requires_auth
-@requires_role(CLINICAL_ROLES)
+@requires_role(['Doctor'])
 @limiter.limit("10 per minute")
 def generate_suggestion():
     """
@@ -308,16 +330,6 @@ def generate_suggestion():
     try:
         from services.clinical_context import assemble_context
         patient, _, soap_data = assemble_context(db, patient['id'], soap_data)
-        from utils.validators import validate_vitals
-        vitals_to_check = {}
-        if soap_data:
-            for k in ['hr', 'heart_rate', 'temp', 'blood_sugar', 'sugar']:
-                if k in soap_data:
-                    vitals_to_check[k] = soap_data[k]
-        if vitals_to_check:
-            is_vitals_valid, vitals_err = validate_vitals(vitals_to_check)
-            if not is_vitals_valid:
-                return jsonify({"status": "error", "message": vitals_err}), 400
 
         from ai_engine import AIEngine
         from utils.async_runner import AsyncTaskRunner
@@ -325,22 +337,24 @@ def generate_suggestion():
             AIEngine.generate_suggestion, field, patient, soap_data,
             owner_id=request.user['uid'], patient_id=patient['id'])
         return jsonify({"status": "accepted", "taskId": task_id}), 202
-    except ValueError as e:
-        return jsonify(status="error", message=str(e)), getattr(e, "status", 400)
+    except (ClinicalError,ClinicalInputError) as e:
+        return expected_error(e if isinstance(e,ClinicalError) else ClinicalError(str(e),422))
     except Exception as e:
         logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @app.route('/api/v1/ai/feedback', methods=['POST'])
 @requires_auth
-@requires_role(CLINICAL_ROLES)
+@requires_role(['Doctor'])
 def submit_ai_feedback():
     """
     Captures clinician feedback (accept/reject/override) on AI diagnostic recommendations.
     Records feedback for clinician review and offline evaluation; never trains online.
     """
+    from services.clinical_contract import ClinicalError, atomic, read
     try:
         data = request.json or {}
+        if not isinstance(data, dict): raise ClinicalError('Feedback must be an object')
         patient_id = data.get('patientId')
         if not patient_id:
             return jsonify({'status': 'error', 'message': 'patientId is required'}), 400
@@ -358,6 +372,23 @@ def submit_ai_feedback():
         if action not in ['accepted', 'rejected', 'modified']:
             return jsonify({'status': 'error', 'message': 'Invalid feedback action'}), 400
 
+        feedback_key = data.get('requestId')
+        feedback_fingerprint = None
+        feedback_ref = None
+        if feedback_key is not None:
+            import re, hashlib, json
+            if not isinstance(feedback_key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}', feedback_key):
+                raise ClinicalError('Invalid feedback request key')
+            if not isinstance(notes, str) or not 10 <= len(notes.strip()) <= 2000:
+                raise ClinicalError('Document feedback in 10-2000 characters')
+            feedback_fingerprint = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+            identity = hashlib.sha256(json.dumps([doctor_id, feedback_key]).encode()).hexdigest()
+            feedback_ref = db.collection('ai_feedback_logs').document(identity)
+            prior = feedback_ref.get()
+            if prior.exists:
+                if prior.to_dict().get('requestFingerprint') != feedback_fingerprint:
+                    raise ClinicalError('Feedback request changed; review the retained request', 409)
+                return jsonify(status='success', id=identity), 201
         feedback_entry = {
             "patientId": patient_id,
             "condition": condition,
@@ -384,6 +415,9 @@ def submit_ai_feedback():
             source = next((row for row in task_row['result'] if row.get('predictionId') == metadata.get('predictionId') and row.get('condition') == condition), None)
             if not source:
                 return jsonify(status='error', message='Prediction does not match the stored task result'), 400
+            if 'expectedInputFingerprint' in data:
+                from services.diagnostic_currentness import require_current_analysis
+                require_current_analysis(db, request.user, metadata['taskId'], data['expectedInputFingerprint'])
             metadata = {'taskId': metadata['taskId'], 'predictionId': source['predictionId'],
                         'contextHash': source['contextHash'], **source.get('provenance', {})}
         else:
@@ -395,9 +429,15 @@ def submit_ai_feedback():
                               modelVersion=metadata.get('modelVersion'), contextHash=metadata.get('contextHash'),
                               predictionLinked=source is not None, outcome=None)
 
-        from services.clinical_contract import atomic
-        feedback_ref = db.collection('ai_feedback_logs').document()
-        atomic(db, lambda tx: tx.create(feedback_ref, feedback_entry))
+        feedback_ref = feedback_ref or db.collection('ai_feedback_logs').document()
+        def save_feedback(tx):
+            if feedback_fingerprint:
+                prior = read(feedback_ref, tx)
+                if prior.exists:
+                    if prior.to_dict().get('requestFingerprint') != feedback_fingerprint: raise ClinicalError('Feedback request changed',409)
+                    return
+            tx.create(feedback_ref, {**feedback_entry, **({'requestFingerprint': feedback_fingerprint} if feedback_fingerprint else {})})
+        atomic(db, save_feedback)
         
         # Log to audit trail
 
@@ -406,9 +446,11 @@ def submit_ai_feedback():
             "message": f"Feedback '{action}' recorded successfully for {condition}",
             "id": feedback_ref.id
         }), 201
+    except ClinicalError as e:
+        return expected_error(e)
     except Exception as e:
         logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @app.route('/api/v1/ai/feedback', methods=['GET'])
 @requires_auth
@@ -422,30 +464,18 @@ def get_ai_feedback():
             limit_num = min(max(int(request.args.get('limit', 50)), 1), 100)
         except ValueError:
             return jsonify({'status': 'error', 'message': 'Invalid limit'}), 400
-        query = db.collection('ai_feedback_logs')
-        if request.user['role'] != 'Administrator':
-            query = query.where('doctorId', '==', request.user['uid'])
-        logs_stream = query.order_by('timestamp', direction=firestore.Query.DESCENDING).limit(limit_num).stream()
-        
-        logs = []
-        for doc in logs_stream:
-            d = doc.to_dict()
-            d['id'] = doc.id
-            if 'timestamp' in d and d['timestamp'] is not None:
-                if hasattr(d['timestamp'], 'isoformat'):
-                    d['timestamp'] = d['timestamp'].isoformat()
-                else:
-                    d['timestamp'] = str(d['timestamp'])
-            logs.append(d)
-
-        return jsonify({"status": "success", "feedback": logs, "count": len(logs)}), 200
+        from services.feedback_history import feedback_history
+        return jsonify(feedback_history(db, request.user, limit_num)), 200
     except Exception as e:
+        from services.clinical_contract import ClinicalError
+        if isinstance(e, ClinicalError):
+            return expected_error(e)
         logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @app.route('/api/v1/ai/feedback/<feedback_id>/review', methods=['POST'])
 @requires_auth
-@requires_role(['Doctor', 'Administrator'])
+@requires_role(['Doctor'])
 def review_ai_feedback(feedback_id):
     from services.clinical_contract import ClinicalError, atomic, read, object_payload, text
     try:
@@ -473,7 +503,7 @@ def review_ai_feedback(feedback_id):
         return jsonify(status='success', reviewStatus='clinician-reviewed', trainingEligible=False,
                        message='Outcome recorded for offline evaluation; no model update or release approval was performed'), 200
     except ClinicalError as exc:
-        return jsonify(status='error', message=str(exc)), exc.status
+        return expected_error(exc)
 
 @app.route('/api/v1/tasks/<task_id>', methods=['GET'])
 @requires_auth
@@ -490,6 +520,10 @@ def get_task_status(task_id):
         if not can_access_task(request.user, task_data):
             return jsonify({'status': 'error', 'message': 'Access denied to this task'}), 403
         task_data = {key: task_data.get(key) for key in ('status', 'result', 'error', 'created_at', 'updated_at', 'attempts', 'ownerId', 'patientId')}
+        # Historical failures may contain raw provider exceptions.
+        if task_data.get('error') or task_data.get('status') == 'FAILED':
+            task_data['error'] = 'Task execution could not complete. Refresh its status before submitting again.'
+            task_data['result'] = None
         for k in ['created_at', 'updated_at']:
             if k in task_data and task_data[k] is not None:
                 if hasattr(task_data[k], 'isoformat'):
@@ -498,7 +532,7 @@ def get_task_status(task_id):
                     task_data[k] = str(task_data[k])
         return jsonify(task_data), 200
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 if __name__ == '__main__':
     # Run the Flask app

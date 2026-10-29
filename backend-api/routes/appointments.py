@@ -2,15 +2,20 @@ from services.operations import bounded_rows
 from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
 import datetime
+import hashlib
+import json
+import re
 from utils.auth import requires_auth, requires_role, patient_ids_for, patient_access_error
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
+from services.clinical_contract import ClinicalError, clinical_errors, date_value
 
 appointments_bp = Blueprint('appointments', __name__)
 db = firestore.client()
 
 @appointments_bp.route('/', methods=['GET'])
 @requires_auth
+@clinical_errors
 def get_appointments():
     """Retrieve appointments for a doctor or patient."""
     try:
@@ -19,8 +24,16 @@ def get_appointments():
         role = user.get('role', 'Patient')
 
         date_filter = request.args.get('date')
+        if set(request.args) - {'date', 'paging', 'pageSize', 'cursor', 'status'}: raise ClinicalError('Unsupported appointment filter')
+        if date_filter: date_value(date_filter)
         
+        from services.worklist_pages import paged, worklist
+        if paged(request.args):
+            result = worklist(db, user, 'appointments', request.args)
+            log_action(uid, user.get('email'), role, 'READ_APPOINTMENTS', 'appointments')
+            return jsonify(result), 200
         appointments_ref = db.collection('appointments')
+        if date_filter: appointments_ref = appointments_ref.where('date', '==', date_filter)
 
         if role == 'Patient':
             docs = []
@@ -46,17 +59,21 @@ def get_appointments():
         appointments = []
         for doc in docs:
             app_data = doc.to_dict()
+            app_data.pop('creationCommandHash', None)
             app_data['id'] = doc.id
             appointments.append(app_data)
             
         log_action(uid, user.get('email'), role, 'READ_APPOINTMENTS', 'appointments')
             
         return jsonify(appointments), 200
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+    except ClinicalError: raise
+    except Exception:
+        return jsonify(status='error', message='Appointments could not be loaded. Please retry.'), 503
 
 from services.clinical_contract import atomic, read, ClinicalError, clinical_errors, canonical_patient_id
 from services.scheduling import normalize, prepare_booking, write_locks, FIELDS
+from services.appointment_billing import accept_quote, apply_payment_transition
+from services.appointment_notifications import notification_plan, write_notifications
 
 @appointments_bp.route('/', methods=['POST'])
 @requires_auth
@@ -73,32 +90,123 @@ def create_appointment():
         raise ClinicalError('Patients may only request pending appointments', 403)
     if data.get('status') == 'completed':
         raise ClinicalError('Complete an appointment by signing its consultation')
-    ref = db.collection('appointments').document()
+    # Native Doctor creation can reconcile an interrupted response by this exact
+    # actor-scoped command ID. Legacy callers keep their existing random IDs.
+    command_key = data.get('idempotencyKey')
+    patient_key = data.get('requestId')
+    command_hash = None
+    if patient_key is not None:
+        if user['role'] != 'Patient' or command_key is not None: raise ClinicalError('Use the Patient request contract',403)
+        if not isinstance(patient_key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,160}',patient_key): raise ClinicalError('Invalid Patient request key')
+        data = {key:value for key,value in data.items() if key != 'requestId'}
+        command_hash = hashlib.sha256(json.dumps(data,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
+        key = 'patient-booking-' + hashlib.sha256(f"{user['uid']}:{patient_key}".encode()).hexdigest()
+        ref = db.collection('appointments').document(key)
+    elif command_key is not None:
+        if user['role'] != 'Doctor': raise ClinicalError('This command key is only supported for Doctor bookings', 403)
+        if not isinstance(command_key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,160}', command_key):
+            raise ClinicalError('Invalid booking command key')
+        data = {key: value for key, value in data.items() if key != 'idempotencyKey'}
+        command_hash = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
+        key = 'doctor-booking-' + hashlib.sha256(f"{user['uid']}:{command_key}".encode()).hexdigest()
+        ref = db.collection('appointments').document(key)
+    else:
+        ref = db.collection('appointments').document()
     def book(tx):
+        if command_hash:
+            existing = read(ref, tx)
+            if existing.exists:
+                saved = existing.to_dict()
+                if saved.get('creationCommandHash') != command_hash or saved.get('createdBy') != user['uid']:
+                    raise ClinicalError('The booking command was already used for different inputs', 409)
+                if user['role']=='Doctor' and saved.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
+                    raise ClinicalError('The saved booking assignment changed. Review the schedule.', 409)
+                if user['role']=='Patient' and saved.get('patientId') not in patient_ids_for(user): raise ClinicalError('Access denied',403)
+                return {k: v for k, v in saved.items() if k not in ('created_at', 'updated_at', 'creationCommandHash')}
         pid = data['patientId']
         if user['role'] == 'Patient' and pid == user['uid'] and user.get('patientId'):
             pid = user['patientId']
         pid, patient = canonical_patient_id(db, pid, tx)
-        row = normalize({**data, 'patientId': pid})
+        booking_data = {k: v for k, v in data.items() if k not in ('quoteId', 'acceptedPolicyVersion')}
+        row = normalize({**booking_data, 'patientId': pid})
+        quote_usage = None
+        if user['role'] == 'Patient':
+            quote_usage = accept_quote(db, tx, user, row, data, ref.id)
+        elif 'quoteId' in data or 'acceptedPolicyVersion' in data:
+            raise ClinicalError('Use a patient account to accept a payable quote')
+        if row['status'] == 'completed':
+            raise ClinicalError('Complete an appointment by signing its consultation')
         row.update(patientName=patient.get('name'), patient=patient.get('name'), revision=1,
                    createdBy=user['uid'], created_at=firestore.SERVER_TIMESTAMP)
+        if command_hash: row['creationCommandHash'] = command_hash
         locks = prepare_booking(db, tx, row, ref.id)
+        notifications = notification_plan(db, tx, row, ref.id, user['uid'])
+        if quote_usage:
+            tx.set(*quote_usage)
         tx.create(ref, row)
         write_locks(tx, locks)
-        return {k: v for k, v in row.items() if k != 'created_at'}
+        write_notifications(db, tx, notifications)
+        return {k: v for k, v in row.items() if k not in ('created_at', 'creationCommandHash')}
     row = atomic(db, book)
     return jsonify(status='success', appointment={**row, 'id': ref.id}), 201
+
+@appointments_bp.route('/request-status', methods=['POST'])
+@requires_auth
+@clinical_errors
+def patient_request_status():
+    from services.clinical_contract import object_payload
+    user=request.user
+    if user['role']!='Patient': raise ClinicalError('Patient account required',403)
+    body=object_payload(request.get_json(silent=True),{'command'})
+    command=body.get('command')
+    if not isinstance(command,dict): raise ClinicalError('The exact retained booking request is required')
+    key=command.get('requestId')
+    if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,160}',key): raise ClinicalError('Invalid Patient request key')
+    denied=patient_access_error(command.get('patientId'),clinical=False)
+    if denied:return denied
+    identity='patient-booking-'+hashlib.sha256(f"{user['uid']}:{key}".encode()).hexdigest()
+    snap=db.collection('appointments').document(identity).get()
+    if not snap.exists:return jsonify(status='success',state='unconfirmed',appointment=None),200
+    row=snap.to_dict()
+    fingerprint=hashlib.sha256(json.dumps({k:v for k,v in command.items() if k!='requestId'},sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
+    if row.get('creationCommandHash')!=fingerprint or row.get('createdBy')!=user['uid'] or row.get('patientId') not in patient_ids_for(user): raise ClinicalError('The saved booking does not match this request; clinic review is required',409)
+    log_action(user['uid'],None,'Patient','READ_BOOKING_REQUEST_STATUS','appointments/'+identity)
+    return jsonify(status='success',state='confirmed',appointment={**{k:v for k,v in row.items() if k not in ('creationCommandHash','created_at','updated_at')},'id':identity}),200
+
+@appointments_bp.route('/<appointment_id>', methods=['GET'])
+@requires_auth
+@clinical_errors
+def get_appointment(appointment_id):
+    from services.clinical_contract import document_id
+    document_id(appointment_id, 'appointmentId')
+    snap = db.collection('appointments').document(appointment_id).get()
+    if not snap.exists: raise ClinicalError('Appointment not found', 404)
+    row = snap.to_dict(); user = request.user
+    if user['role'] == 'Patient' and row.get('patientId') not in patient_ids_for(user):
+        raise ClinicalError('Access denied', 403)
+    if user['role'] == 'Doctor' and row.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
+        raise ClinicalError('Access denied to another doctor booking', 403)
+    if user['role'] not in ('Doctor', 'Patient', 'Secretary', 'Administrator'):
+        raise ClinicalError('Access denied', 403)
+    log_action(user['uid'], user.get('email'), user['role'], 'READ_APPOINTMENT', f'appointments/{appointment_id}')
+    return jsonify(status='success', appointment={**{k:v for k,v in row.items() if k != 'creationCommandHash'}, 'revision':row.get('revision') or 0, 'id':snap.id}), 200
 
 @appointments_bp.route('/<appointment_id>', methods=['PUT', 'DELETE'])
 @requires_auth
 @clinical_errors
 def update_appointment(appointment_id):
     user = request.user
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        raise ClinicalError('Payload must be an object')
+    if 'expectedRevision' in data and (type(data['expectedRevision']) is not int or data['expectedRevision'] < 0):
+        raise ClinicalError('expectedRevision must be a non-negative integer')
     if request.method == 'DELETE':
         if user['role'] not in ('Administrator', 'Secretary'):
             raise ClinicalError('Access denied', 403)
-        data = {'status': 'cancelled'}
+        data = {'status': 'cancelled', **({'expectedRevision': data['expectedRevision']} if 'expectedRevision' in data else {})}
     ref = db.collection('appointments').document(appointment_id)
     authorized_ids = patient_ids_for(user) if user['role'] == 'Patient' else set()
     def update(tx):
@@ -113,25 +221,42 @@ def update_appointment(appointment_id):
                 raise ClinicalError('Patients may only reschedule or cancel their own booking', 403)
             if 'status' in data and data['status'] != 'cancelled':
                 raise ClinicalError('Patients cannot approve appointments', 403)
-        elif user['role'] == 'Doctor' and old.get('doctorId') not in (None, '', user['uid']):
+        elif user['role'] == 'Doctor' and old.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
             raise ClinicalError('Access denied to another doctor booking', 403)
-        if old.get('status') in ('completed', 'cancelled', 'declined'):
+        if str(old.get('status', '')).strip().lower() in ('completed', 'cancelled', 'canceled', 'declined', 'expired', 'payment_review'):
             if data == {'status': old['status']}:
                 return old
             raise ClinicalError('Closed bookings cannot be edited; create a new booking', 409)
         if data.get('status') == 'completed':
             raise ClinicalError('Complete an appointment by signing its consultation')
-        if data.get('expectedRevision', old.get('revision', 0)) != old.get('revision', 0):
+        revision = old.get('revision') if old.get('revision') is not None else 0
+        if 'expectedRevision' not in data:
+            raise ClinicalError('expectedRevision is required. Refresh appointments before editing.', 409)
+        if data['expectedRevision'] != revision:
             raise ClinicalError('Appointment was changed; reload before retrying', 409)
         if 'patientId' in data and data['patientId'] != old.get('patientId'):
             raise ClinicalError('Patient assignment cannot be changed')
-        row = normalize(data, old)
+        closing = str(data.get('status', '')).strip().lower() in ('declined', 'cancelled', 'canceled')
+        if closing and not set(data) - {'status', 'expectedRevision'}:
+            # A malformed historical time must not prevent releasing a booking.
+            row = {**old, 'status': 'declined' if str(data['status']).strip().lower() == 'declined' else 'cancelled'}
+        else:
+            row = normalize(data, old)
+        if row['status'] == 'completed':
+            raise ClinicalError('Complete an appointment by signing its consultation')
+        if row.get('doctorId') and row['status'] not in ('declined', 'cancelled'):
+            doctor = read(db.collection('users').document(row['doctorId']), tx)
+            profile = doctor.to_dict() if doctor.exists else {}
+            row['doctorName'] = profile.get('name') or ' '.join(profile.get(part) or '' for part in ('f_name', 'm_name', 'l_name')).strip() or None
         if user['role'] == 'Patient' and row['status'] != 'cancelled' and any(field in data for field in ('date', 'time')):
             row['status'] = 'pending'
-        row.update(revision=old.get('revision', 0) + 1, updated_at=firestore.SERVER_TIMESTAMP)
+        apply_payment_transition(row, old, data)
+        row.update(revision=revision + 1, updated_at=firestore.SERVER_TIMESTAMP)
         locks = prepare_booking(db, tx, row, ref.id, old)
+        notifications = notification_plan(db, tx, row, ref.id, user['uid'], old)
         tx.set(ref, row)
         write_locks(tx, locks)
-        return {k: v for k, v in row.items() if k not in ('created_at', 'updated_at')}
+        write_notifications(db, tx, notifications)
+        return {k: v for k, v in row.items() if k not in ('created_at', 'updated_at', 'creationCommandHash')}
     row = atomic(db, update)
     return jsonify(status='success', appointment={**row, 'id': ref.id}), 200

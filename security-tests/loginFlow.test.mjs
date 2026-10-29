@@ -2,11 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ auth: { currentUser: null }, callback: null, signIn: vi.fn(), signOut: vi.fn(), profile: vi.fn(), toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: { currentUser: null }, callback: null, signIn: vi.fn(), signOut: vi.fn(), profile: vi.fn(), register: vi.fn(), toast: vi.fn() }));
 vi.mock('../frontend-web/src/lib/firebase', () => ({ auth: mocks.auth }));
 vi.mock('firebase/auth', () => ({ onAuthStateChanged: (_auth, callback) => { mocks.callback = callback; return () => {}; }, signOut: mocks.signOut }));
 vi.mock('../frontend-web/src/services/sessionAuth', () => ({ signIn: mocks.signIn, recoverPassword: vi.fn() }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getProfile: mocks.profile } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getProfile: mocks.profile, registerBrowserSession: mocks.register, endCurrentBrowserSession: async () => ({}) } }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/components/ui/Modal', () => ({ default: () => null }));
 import { AuthProvider, useAuth } from '../frontend-web/src/context/AuthContext.jsx';
@@ -19,7 +19,8 @@ beforeEach(async () => {
   mocks.signOut.mockImplementation(async () => { mocks.auth.currentUser = null; await mocks.callback(null); });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   router = createMemoryRouter([{ path: '/', element: React.createElement(Login) },
-    { path: '/dashboard', element: React.createElement('p', null, 'Doctor dashboard') }], { initialEntries: ['/'] });
+    { path: '/dashboard', element: React.createElement('p', null, 'Doctor dashboard') },
+    { path: '/admin', element: React.createElement('p', null, 'Admin dashboard') }], { initialEntries: ['/'] });
   await act(async () => root.render(React.createElement(AuthProvider, null,
     React.createElement(SessionProbe), React.createElement(RouterProvider, { router }))));
   await act(async () => mocks.callback(null));
@@ -37,6 +38,8 @@ test('redesigned form submits credentials and navigates only after role verifica
   await fill('#login-email', 'demo@example.test'); await fill('#login-password', 'synthetic-password');
   await submit();
   expect(mocks.signIn).toHaveBeenCalledWith('demo@example.test', 'synthetic-password', false);
+  expect(mocks.profile).not.toHaveBeenCalled(); expect(router.state.location.pathname).toBe('/');
+  await act(async () => { mocks.auth.currentUser = { uid: 'doctor' }; await mocks.callback(mocks.auth.currentUser); });
   expect(mocks.profile).toHaveBeenCalledOnce(); expect(router.state.location.pathname).toBe('/dashboard');
 });
 test('credential rejection stays on the form and permits retry', async () => {
@@ -59,4 +62,33 @@ test('backend connection failure survives auth-driven form remount and signs out
   await act(async () => session.login('demo@example.test', 'synthetic-password', false));
   expect(session.signInError).toBe('');
   vi.restoreAllMocks();
+});
+
+test('an old health worker profile is signed out before receiving a portal session', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  mocks.profile.mockResolvedValue({role:'Healthcare Worker'});
+  await act(async () => {mocks.auth.currentUser={uid:'retired-role-user'}; await mocks.callback(mocks.auth.currentUser);});
+  expect(mocks.signOut).toHaveBeenCalledOnce();
+  expect(session.currentUser).toBeNull();
+  expect(session.userRole).toBeNull();
+  expect(router.state.location.pathname).toBe('/');
+  vi.restoreAllMocks();
+});
+
+
+test('admin login waits for session registration before its only profile read', async () => {
+  let finish;
+  mocks.register.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  mocks.profile.mockResolvedValue({ role: 'Administrator' });
+  mocks.signIn.mockResolvedValue({});
+  await fill('#login-email', 'admin@example.test'); await fill('#login-password', 'synthetic-password');
+  await submit();
+  expect(mocks.profile).not.toHaveBeenCalled();
+  let bootstrap;
+  await act(async () => { mocks.auth.currentUser = { uid: 'admin' }; bootstrap = mocks.callback(mocks.auth.currentUser); });
+  expect(mocks.profile).not.toHaveBeenCalled();
+  expect(router.state.location.pathname).toBe('/');
+  await act(async () => { finish({}); await bootstrap; });
+  expect(mocks.profile).toHaveBeenCalledOnce();
+  expect(router.state.location.pathname).toBe('/admin');
 });

@@ -1,7 +1,13 @@
+import { diagnosticInputIssues } from './diagnosticInputs';
 // Poll the durable calculation without turning failures or timeouts into no-match results.
-export async function analyzeDiagnostics(api, { patientId, current, taskId, onTaskId, isCurrent = () => true, timeoutMs = 120000, intervalMs = 1000 }) {
+export async function analyzeDiagnostics(api, { patientId, current, taskId, requestId, onTaskId, isCurrent = () => true, timeoutMs = 120000, intervalMs = 1000 }) {
+  if (!isCurrent()) return {status:'cancelled'};
+  const issues = diagnosticInputIssues(current);
+  if (issues.length) return {status:'invalid-input', issues, correlations:[]};
   if (!taskId) {
-    const response = await api.correlateDiagnostics({id:patientId}, [], current);
+    const args = [{id:patientId}, [], current];
+    if (requestId) args.push(requestId);
+    const response = await api.correlateDiagnostics(...args);
     if (!isCurrent()) return {status:'cancelled'};
     if (response.status === 'accepted' && response.taskId) {
       taskId = response.taskId;

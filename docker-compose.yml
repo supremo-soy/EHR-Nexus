@@ -34,9 +34,9 @@ services:
     volumes: [uploads:/data/uploads]
     depends_on: [redis, ai-service]
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
   frontend-web:
-    image: node:24.15-alpine
+    image: node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f
     working_dir: /app
     volumes: [./frontend-web:/app, frontend_modules:/app/node_modules]
     ports: ["127.0.0.1:5173:5173"]

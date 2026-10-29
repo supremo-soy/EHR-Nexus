@@ -20,12 +20,16 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.data.api.requiredBody
+import com.example.ehrnexus.data.api.confirmed
 import com.example.ehrnexus.BuildConfig
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.FirebaseLoginRequest
 import com.example.ehrnexus.ui.theme.*
 import com.example.ehrnexus.ui.components.EhrNexusLogo
 import kotlinx.coroutines.launch
+import com.example.ehrnexus.ui.screens.account.RecoveryDialog
+import com.example.ehrnexus.data.model.AccountInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,6 +46,7 @@ fun LoginScreen(
     var isPasswordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showRecovery by remember { mutableStateOf(false) }
 
     // Server Configuration state
     var showServerConfig by remember { mutableStateOf(false) }
@@ -50,7 +55,7 @@ fun LoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(MaterialTheme.colorScheme.background)
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -69,14 +74,14 @@ fun LoginScreen(
                 text = "Sign in to your portal",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextDark,
+                color = MaterialTheme.colorScheme.onSurface,
                 letterSpacing = (-0.5).sp
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Sign in with your EHR NEXUS credentials",
                 fontSize = 13.sp,
-                color = TextMuted
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -85,16 +90,16 @@ fun LoginScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = SurfaceWhite,
+                color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 4.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
-                        text = "Doctor Sign In",
+                        text = "Doctor or Patient Sign In",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextDark
+                        color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -102,10 +107,13 @@ fun LoginScreen(
                     // Email Field
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it; errorMessage = null },
+                        onValueChange = { if(it.length<=254)email = it; errorMessage = null },
+                        enabled = !isLoading,
+                        isError = email.isNotBlank() && !AccountInput.email(email),
+                        supportingText = { if(email.isNotBlank() && !AccountInput.email(email))Text("Enter a valid email address.") },
                         label = { Text("Email Address") },
                         leadingIcon = {
-                            Icon(Icons.Default.Email, contentDescription = null, tint = PrimaryBlue)
+                            Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -118,16 +126,17 @@ fun LoginScreen(
                     // Password Field
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { password = it; errorMessage = null },
+                        onValueChange = { if(it.length<=4096)password = it; errorMessage = null },
+                        enabled = !isLoading,
                         label = { Text("Password") },
                         leadingIcon = {
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = PrimaryBlue)
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
                         trailingIcon = {
                             IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                                 Icon(
                                     imageVector = if (isPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = null
+                                    contentDescription = if (isPasswordVisible) "Hide password" else "Show password"
                                 )
                             }
                         },
@@ -138,12 +147,13 @@ fun LoginScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
 
+                    TextButton(onClick={showRecovery=true},enabled=!isLoading) { Text("Forgot password?") }
                     // Error Message
                     errorMessage?.let { error ->
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = error,
-                            color = DangerRed,
+                            color = MaterialTheme.colorScheme.error,
                             fontSize = 13.sp
                         )
                     }
@@ -153,8 +163,8 @@ fun LoginScreen(
                     // Sign In Button
                     Button(
                         onClick = {
-                            if (email.isBlank() || password.isBlank()) {
-                                errorMessage = "Please enter both email and password."
+                            if (!AccountInput.email(email) || password.isBlank()) {
+                                errorMessage = "Please enter a valid email and password."
                                 return@Button
                             }
 
@@ -162,12 +172,13 @@ fun LoginScreen(
                             errorMessage = null
 
                             scope.launch {
+                                var attemptGeneration: Long? = null
                                 try {
                                     val client = RetrofitClient.getInstance(context)
 
                                     // 1. Authenticate with Firebase via REST
                                     val authResponse = client.firebaseAuthService.signInWithEmailPassword(
-                                        apiKey = RetrofitClient.FIREBASE_API_KEY,
+                                        apiKey = client.firebaseApiKey,
                                         request = FirebaseLoginRequest(email.trim(), password)
                                     )
 
@@ -179,30 +190,35 @@ fun LoginScreen(
 
                                     val authData = authResponse.body()!!
                                     sessionManager.saveAuthSession(authData.idToken, authData.refreshToken)
+                                    val generation=sessionManager.snapshot().generation
+                                    attemptGeneration=generation
 
-                                    // 2. Fetch User Profile to get Role
+                                    // Register the bounded application session before protected reads.
+                                    val api=client.getApiService()
+                                    api.registerMobileSession(mapOf("sessionKey" to requireNotNull(sessionManager.pendingSessionKey()))).requiredBody().confirmed()
+                                    if(!sessionManager.activateServerSession(generation)) return@launch
                                     val profileResponse = client.getApiService().getProfile()
                                     val role = profileResponse.body()?.role
                                     if (!profileResponse.isSuccessful || role !in listOf("Doctor", "Patient")) {
-                                        sessionManager.clearSession()
+                                        attemptGeneration?.let { sessionManager.clearIfCurrent(it) }
                                         isLoading = false
                                         errorMessage = "Unable to authorize this account. Check your account status or use the web portal."
                                         return@launch
                                     }
 
-                                    sessionManager.saveUser(
+                                    if(!sessionManager.saveUserIfCurrent(generation,
                                         userId = authData.localId,
                                         email = authData.email,
                                         role = requireNotNull(role),
                                         name = profileResponse.body()?.name ?: "User"
-                                    )
+                                    )) return@launch
 
                                     isLoading = false
                                     password = ""
                                     onLoginSuccess(requireNotNull(role))
 
                                 } catch (e: Exception) {
-                                    sessionManager.clearSession()
+                                    attemptGeneration?.let { sessionManager.clearIfCurrent(it) }
                                     isLoading = false
                                     errorMessage = "Connection error: Could not reach backend server. Tap 'Server Settings' below to configure server IP."
                                 }
@@ -212,13 +228,13 @@ fun LoginScreen(
                             .fillMaxWidth()
                             .height(50.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         enabled = !isLoading
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = SurfaceWhite,
+                                color = MaterialTheme.colorScheme.surface,
                                 strokeWidth = 2.dp
                             )
                         } else {
@@ -232,7 +248,7 @@ fun LoginScreen(
 
             // Server Settings Toggle (Useful for Emulator vs Real Phone testing)
             TextButton(
-                onClick = { showServerConfig = !showServerConfig }
+                onClick = { showServerConfig = !showServerConfig },enabled = !isLoading
             ) {
                 Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -245,19 +261,20 @@ fun LoginScreen(
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceWhite,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Backend API URL", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (BuildConfig.DEBUG) "Debug emulator: http://10.0.2.2:5000/api/v1/" else "Enter your clinic's HTTPS API URL.",
                             fontSize = 11.sp,
-                            color = TextMuted
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = serverUrl,
+                            enabled = !isLoading,
                             onValueChange = { serverUrl = it },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -265,15 +282,16 @@ fun LoginScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
+                            enabled = !isLoading,
                             onClick = {
                                 try {
                                     sessionManager.setBaseUrl(serverUrl)
                                     showServerConfig = false
                                 } catch (e: IllegalArgumentException) {
-                                    errorMessage = e.message
+                                    errorMessage = "Enter a valid HTTPS server address, or the supported local development address."
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text("Save Server URL")
@@ -283,4 +301,5 @@ fun LoginScreen(
             }
         }
     }
+    if(showRecovery)RecoveryDialog(onDismiss={showRecovery=false})
 }

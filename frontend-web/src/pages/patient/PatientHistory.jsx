@@ -1,132 +1,90 @@
-import { useState, useEffect } from 'react';
-import { History, Calendar, Clock, Activity, Loader2, ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Activity, AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, History, LoaderCircle, RefreshCw, Search, UserRound } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { formatDoctorName } from '../../utils/clinicalFormatters';
-import { sanitizeHtml } from '../../utils/sanitize';
+import CareNote from '../../components/patients/PatientCareNote';
+import { displayAppointmentDate } from '../../utils/appointmentPresentation';
+import { patientVisitRecords, visitSearchText } from '../../utils/patientHistory';
 
+const muted = 'text-slate-500 dark:text-slate-400';
+const panel = 'overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
+const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+const input = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs dark:border-slate-600 dark:bg-slate-900';
+const tones = { green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300', amber: 'bg-amber-50 text-amber-800 dark:bg-amber-900/25 dark:text-amber-200', neutral: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' };
+
+function Visit({ record, expanded, selected, selectedRef }) {
+  const finalized = record.state.key === 'finalized';
+  const measurement = record.measurements;
+  return <details ref={selectedRef} data-visit-record open={expanded} className={'group/visit ' + (selected ? 'border-l-4 border-l-blue-500 bg-blue-50/20 dark:bg-blue-900/10' : '')}>
+    <summary className="list-none cursor-pointer p-4 transition-colors hover:bg-slate-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 dark:hover:bg-slate-700/25 sm:p-5 [&::-webkit-details-marker]:hidden">
+      <span className="flex items-start gap-3"><span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-300"><CalendarDays size={18} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">{displayAppointmentDate(record.day)}</span><span className={'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ' + tones[record.state.tone]}>{finalized && <CheckCircle2 size={12} aria-hidden="true" />}{record.state.label}</span></span><span className="mt-1.5 block break-words text-sm font-medium">{record.type}</span>{selected && <span className="mt-1 block text-[11px] font-semibold text-blue-700 dark:text-blue-200">Selected visit from Doctor&apos;s Orders</span>}<span className={'mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs ' + muted}><span className="inline-flex items-center gap-1.5"><UserRound size={13} aria-hidden="true" />{record.doctor}</span>{record.time && <span className="inline-flex items-center gap-1.5"><Clock3 size={13} aria-hidden="true" />{record.time}</span>}</span><span className="mt-2 block text-[11px] font-medium text-blue-600 dark:text-blue-300"><span className="group-open/visit:hidden">View visit details</span><span className="hidden group-open/visit:inline">Hide visit details</span></span></span><ChevronDown size={17} className="mt-1 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none group-open/visit:rotate-180" aria-hidden="true" /></span>
+    </summary>
+    <div className="space-y-4 border-t border-slate-100 p-4 dark:border-slate-700 sm:p-5">
+      {finalized ? <>
+        <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 dark:border-blue-800/60 dark:bg-blue-900/10"><h3 className="mb-2 text-xs font-semibold text-blue-700 dark:text-blue-300">Recorded diagnosis</h3><p className={'whitespace-pre-wrap break-words text-sm leading-relaxed ' + (!record.diagnosis ? muted : 'font-medium')}>{record.diagnosis || 'No final diagnosis recorded for this visit.'}</p></div>
+        {(record.assessment || record.plan) && <section aria-label="Visit notes"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-semibold">Assessment &amp; care plan</h3><p className={'text-[11px] ' + muted}>Select a note to read more</p></div><div className="grid items-start gap-3 lg:grid-cols-2">{record.assessment && <CareNote label="Doctor assessment" kind="assessment" text={record.assessment} />}{record.plan && <CareNote label="Care plan" kind="plan" text={record.plan} />}</div></section>}
+        {measurement && <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-600"><summary className="cursor-pointer text-xs font-semibold">Recorded measurements</summary><dl className="mt-4 grid gap-3 sm:grid-cols-3">{[['Blood pressure', measurement.systolic !== null ? measurement.systolic + '/' + measurement.diastolic + ' mmHg' : null], ['Heart rate', measurement.hr !== null ? measurement.hr + ' beats/min' : null], ['Temperature', measurement.temp !== null ? measurement.temp.toFixed(1) + ' °C' : null]].filter(([, value]) => value !== null).map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-900/40"><dt className={'text-xs ' + muted}>{label}</dt><dd className="mt-1 text-sm font-medium">{value}</dd></div>)}</dl></details>}
+        {record.updates.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-800 dark:bg-amber-900/10"><summary className="cursor-pointer text-xs font-semibold">Doctor updates ({record.updates.length})</summary><div className="mt-4 max-h-80 space-y-4 overflow-y-auto overscroll-contain" role="region" aria-label="Doctor updates" tabIndex={0}>{record.updates.map((note, index) => <div key={index}><p className={'mb-1 text-xs ' + muted}>{displayAppointmentDate(note.day)}</p><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{note.text}</p></div>)}</div></details>}
+      </> : <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900/40"><p className="text-sm font-medium">{record.state.key === 'progress' ? 'Visit notes are not finalized yet' : record.state.key === 'completed' ? 'Historical completed visit' : record.state.key === 'cancelled' ? 'Cancelled visit record' : 'Visit status is not recorded'}</p><p className={'mt-2 text-xs leading-relaxed ' + muted}>{record.state.key === 'progress' ? 'Your doctor’s finalized diagnosis and care instructions will appear once the visit is signed.' : 'This entry retains the recorded visit details. Finalized clinical notes are not available for this record.'}</p></div>}
+    </div>
+  </details>;
+}
+
+function HistoryRecords() {
+  const { currentUser } = useAuth();
+  const uid = currentUser?.uid, navigate = useNavigate();
+  const { state: navigationState } = useLocation();
+  const [selectionDismissed, setSelectionDismissed] = useState(false);
+  const selectedKey = !selectionDismissed && navigationState?.visitOwner === uid && typeof navigationState?.visitKey === 'string' ? navigationState.visitKey : '';
+  const selectedVisitRef = useRef(null), focusedKey = useRef('');
+  const [rows, setRows] = useState([]), [loaded, setLoaded] = useState(false), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  const [search, setSearch] = useState(''), [year, setYear] = useState(''), [status, setStatus] = useState(''), [page, setPage] = useState(0);
+  const active = useRef(false), pending = useRef(false), lastRead = useRef(0);
+  const load = useCallback(async () => {
+    if (!uid || pending.current) return;
+    pending.current = true; setBusy(true); setError('');
+    try {
+      const result = await FrontendAPI.getConsultations(uid);
+      if (!Array.isArray(result)) throw new Error('Unreadable history');
+      if (active.current) { setRows(patientVisitRecords(result)); setLoaded(true); lastRead.current = Date.now(); }
+    } catch { if (active.current) setError('Your visit history could not be loaded. Please try again.'); }
+    finally { pending.current = false; if (active.current) setBusy(false); }
+  }, [uid]);
+  useEffect(() => {
+    active.current = true; load();
+    const refresh = () => { if (!document.hidden && Date.now() - lastRead.current >= 30000) load(); };
+    window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
+    return () => { active.current = false; window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, [load]);
+  const years = [...new Set(rows.map(row => row.day.slice(0, 4)).filter(Boolean))].sort().reverse();
+  const needle = search.trim().toLowerCase();
+  const filtered = rows.filter(row => (!year || row.day.startsWith(year)) && (!status || row.state.key === status) && (!needle || visitSearchText(row).includes(needle)));
+  const selectedIndex = selectedKey ? filtered.findIndex(row => row.key === selectedKey) : -1;
+  const currentPage = Math.min(selectedIndex >= 0 ? Math.floor(selectedIndex / 5) : page, Math.max(0, Math.ceil(filtered.length / 5) - 1)), shown = filtered.slice(currentPage * 5, currentPage * 5 + 5);
+  useEffect(() => {
+    if (!loaded || !selectedKey || selectedIndex < 0 || focusedKey.current === selectedKey) return;
+    const node = selectedVisitRef.current;
+    if (!node) return;
+    focusedKey.current = selectedKey;
+    node.scrollIntoView?.({ block: 'start' });
+    node.querySelector('summary')?.focus({ preventScroll: true });
+  }, [loaded, selectedKey, selectedIndex]);
+  const clear = () => { setSelectionDismissed(true); setSearch(''); setYear(''); setStatus(''); setPage(0); };
+  return <div className="space-y-6 pb-6 text-slate-900 dark:text-slate-100">
+    <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end"><div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><History size={16} aria-hidden="true" />Your visit records</p><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Visit history</h1><p className={'mt-2 max-w-xl text-sm leading-relaxed ' + muted}>Review past consultations, finalized findings, and updates from your care team.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={() => navigate('/patient/orders')}><ClipboardList size={15} aria-hidden="true" />Doctor&apos;s orders</button><button type="button" className={button} disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />{busy && loaded ? 'Refreshing...' : 'Refresh history'}</button></div></header>
+    {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"><p className="flex items-center gap-2"><AlertCircle size={17} aria-hidden="true" />{error}</p>{loaded && <p className="mt-2 text-xs">Previously loaded records remain visible and may be out of date.</p>}<button type="button" className="mt-3 font-semibold underline" disabled={busy} onClick={load}>Retry history</button></div>}
+    {loaded && selectedKey && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs text-blue-700 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200"><p>{selectedIndex >= 0 ? 'The visit linked to your order is open below.' : 'The linked visit is not available in your history. Your other visit records are shown below.'}</p><button type="button" className="font-semibold underline" onClick={clear}>Show all visits</button></div>}
+    {busy && !loaded ? <div role="status" className={panel + ' flex min-h-64 items-center justify-center gap-2 p-6 text-sm ' + muted}><LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />Loading your visit history...</div> : !loaded ? null : rows.length === 0 ? <section className={panel + ' p-6 sm:p-8'}><History size={28} className="mb-4 text-blue-500" aria-hidden="true" /><h2 className="text-lg font-semibold">No visit records yet</h2><p className={'mt-2 max-w-lg text-sm leading-relaxed ' + muted}>Recorded clinic visits will appear here. You can request a visit or check existing bookings in Appointments.</p><button type="button" className={button + ' mt-5'} onClick={() => navigate('/patient/appointments')}>View appointments<ArrowRight size={14} aria-hidden="true" /></button></section> : <>
+      <section aria-label="History summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3">{[['Visit records', rows.length, 'All recorded visit entries', History], ['Finalized visits', rows.filter(row => row.state.key === 'finalized').length, 'Notes signed by your doctor', CheckCircle2], ['Most recent record', displayAppointmentDate(rows.find(row => row.day)?.day), 'By recorded visit date', CalendarDays]].map(([label, value, description, Icon], index) => <div key={label} className={panel + ' p-4 ' + (index === 2 ? 'col-span-2 sm:col-span-1' : '')}><div className="flex items-center justify-between gap-2"><p className={'text-xs font-medium ' + muted}>{label}</p><Icon size={17} className="text-blue-500 dark:text-blue-300" aria-hidden="true" /></div><p className={'mt-2 font-semibold ' + (index === 2 ? 'text-lg' : 'text-2xl')}>{value}</p><p className={'mt-1 text-xs ' + muted}>{description}</p></div>)}</section>
+      <section className={panel} aria-label="Visit records"><div className="space-y-4 border-b border-slate-200 p-4 dark:border-slate-700 sm:p-5"><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Browse your visits</h2><span className={'text-xs ' + muted}>Newest first</span></div><div className="flex flex-col gap-3 lg:flex-row"><label className="relative min-w-0 flex-1"><span className="sr-only">Search visit history</span><Search size={16} className="absolute left-3 top-3.5 text-slate-400" aria-hidden="true" /><input type="search" value={search} onChange={event => { setSelectionDismissed(true); setSearch(event.target.value); setPage(0); }} placeholder="Search doctor, diagnosis, or care instructions" className={input + ' w-full py-3 pl-10'} /></label><div className="grid grid-cols-2 gap-3 lg:w-80"><label><span className="sr-only">Visit year</span><select value={year} onChange={event => { setSelectionDismissed(true); setYear(event.target.value); setPage(0); }} className={input + ' w-full'}><option value="">All years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label><label><span className="sr-only">Visit status</span><select value={status} onChange={event => { setSelectionDismissed(true); setStatus(event.target.value); setPage(0); }} className={input + ' w-full'}><option value="">All statuses</option><option value="finalized">Finalized</option><option value="progress">Draft / in progress</option><option value="completed">Completed (historical)</option><option value="cancelled">Cancelled</option><option value="unknown">Status not recorded</option></select></label></div></div></div>
+        {shown.length === 0 ? <div className="p-8 text-center"><h3 className="text-sm font-semibold">No matching visits</h3><p className={'mt-2 text-xs ' + muted}>Try another search, year, or status.</p><button type="button" className={button + ' mt-4'} onClick={clear}>Clear filters</button></div> : <div className="divide-y divide-slate-200 dark:divide-slate-700">{shown.map((record, index) => <Visit key={record.key + '-' + currentPage + '-' + year + '-' + status + '-' + needle} record={record} expanded={selectedKey ? record.key === selectedKey : index === 0} selected={record.key === selectedKey} selectedRef={record.key === selectedKey ? selectedVisitRef : undefined} />)}</div>}
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 dark:border-slate-700"><p role="status" className={'text-xs ' + muted}>{filtered.length ? 'Showing ' + (currentPage * 5 + 1) + '–' + Math.min(currentPage * 5 + 5, filtered.length) + ' of ' + filtered.length + ' visits' : '0 matching visits'}</p><div className="flex gap-2"><button type="button" className={button} aria-label="Previous visit page" disabled={currentPage === 0} onClick={() => { setSelectionDismissed(true); setPage(currentPage - 1); }}><ChevronLeft size={15} aria-hidden="true" />Previous</button><button type="button" className={button} aria-label="Next visit page" disabled={(currentPage + 1) * 5 >= filtered.length} onClick={() => { setSelectionDismissed(true); setPage(currentPage + 1); }}>Next<ChevronRight size={15} aria-hidden="true" /></button></div></footer>
+      </section><p className={'flex items-start gap-2 text-xs leading-relaxed ' + muted}><Activity size={15} className="shrink-0" aria-hidden="true" />Clinical notes and structured measurements are shown for finalized visits. Historical completed entries retain their recorded status.</p>
+    </>}
+  </div>;
+}
 export default function PatientHistory() {
   const { currentUser } = useAuth();
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let isMounted = true;
-    if (currentUser && currentUser.uid) {
-      FrontendAPI.getConsultations(currentUser.uid).then(res => {
-        if (isMounted) {
-          // Sort by date descending
-          res.sort((a, b) => new Date(b.date) - new Date(a.date));
-          setHistory(res);
-          setLoading(false);
-        }
-      }).catch(err => {
-        console.error("Failed to load visit history", err);
-        if (isMounted) setLoading(false);
-      });
-    } else {
-      if (isMounted) setLoading(false);
-    }
-    return () => { isMounted = false; };
-  }, [currentUser]);
-
-  if (loading) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center text-slate-400 min-h-[60vh]">
-        <Loader2 className="animate-spin mb-4" size={32} />
-        <p className="font-medium">Loading Visit History...</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-4xl mx-auto">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-3">
-          <History className="text-primary" />
-          Visit History
-        </h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">A chronological timeline of your clinic visits and consultations.</p>
-      </div>
-
-      {history.length === 0 ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 p-12 text-center">
-          <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-500 dark:text-slate-400 mb-4" />
-          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">No Visits Found</h3>
-          <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            We don't have any recorded visits for you yet.
-          </p>
-        </div>
-      ) : (
-        <div className="relative border-l-2 border-slate-200 dark:border-slate-700 ml-4 md:ml-6 space-y-8 pb-8">
-          {history.map((visit, index) => (
-            <div key={visit.id} className="relative pl-8 md:pl-10">
-              {/* Timeline dot */}
-              <div className={`absolute -left-[9px] top-1 h-4 w-4 rounded-full border-2 border-white dark:border-slate-900 ${index === 0 ? 'bg-primary ring-4 ring-primary/20' : 'bg-slate-300 dark:bg-slate-600'}`}></div>
-              
-              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/60 overflow-hidden hover:border-primary/30 dark:hover:border-primary/50 transition-colors">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 flex flex-wrap justify-between items-center gap-4">
-                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-bold">
-                    <Calendar size={16} className={index === 0 ? "text-primary" : "text-slate-400 dark:text-slate-500 dark:text-slate-400"} />
-                    {new Date(visit.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
-                  </div>
-                  {visit.time && (
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-sm font-medium">
-                      <Clock size={14} />
-                      {visit.time}
-                    </div>
-                  )}
-                </div>
-                <div className="p-5">
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-                      {visit.type || 'General Consultation'}
-                    </h3>
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize ${
-                      visit.status === 'completed' 
-                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' 
-                        : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
-                    }`}>
-                      {visit.status}
-                    </span>
-                  </div>
-                  
-                  {visit.status === 'Finalized' ? (
-                    <div className="text-slate-600 dark:text-slate-300 mt-3 space-y-3">
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Final Diagnosis</h4>
-                        <div className="font-medium bg-emerald-50 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-200 p-3 rounded-xl border border-emerald-100 dark:border-emerald-800/30">
-                          {visit.finalDiagnosis || 'Not specified'}
-                        </div>
-                      </div>
-                      
-                      {visit.soap?.plan && (
-                         <div>
-                           <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Doctor's Instructions</h4>
-                           <div className="font-medium bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 prose prose-sm prose-slate dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(visit.soap.plan) }} />
-                         </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-slate-600 dark:text-slate-300 mt-3">
-                      <p className="font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 p-3 rounded-xl border border-amber-100 dark:border-amber-800/30 text-sm">
-                        Consultation is currently in draft. Final diagnosis and instructions will appear here once finalized by the doctor.
-                      </p>
-                    </div>
-                  )}
-                  
-                  {visit.doctor && (
-                    <div className="mt-4 text-sm font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                      <ChevronRight size={14} />
-                      Attending: {formatDoctorName(visit.doctor)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <HistoryRecords key={currentUser?.uid} />;
 }

@@ -1,362 +1,129 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
-import {
-  Calendar as CalendarIcon,
-  Check,
-  Save,
-  ArrowLeft,
-  FileSignature
-} from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate, useOutletContext, useLocation } from 'react-router-dom';
+import { ArrowLeft, Calendar, Check, FileSignature, LoaderCircle, Pencil, Pill, RefreshCw, Save } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
-import Modal from '../../components/ui/Modal';
 import { FrontendAPI } from '../../services/api';
-
-import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
 import PrescribingReview from '../../components/consultations/PrescribingReview';
 import { completionPatientUpdate, proposedMedications } from '../../utils/clinicalCommands';
-import { formatClinicalAge } from '../../utils/clinicalFormatters';
+import { consultationReviewIssues, followUpDay } from '../../utils/consultationReview';
+import { appointmentDate, appointmentTime, clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
+
+const quiet = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700';
+const card = 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-slate-800';
 
 export default function WorkspaceFollowUp() {
-  const { patient, formData, setFormData, ordersMeds, setOrdersMeds, ordersLabs, draft } = useOutletContext();
-  const navigate = useNavigate();
+  const { patient, formData, setFormData, ordersMeds = [], ordersLabs = [], draft } = useOutletContext();
+  const navigate = useNavigate(), location = useLocation();
   const { addToast } = useToast();
   const { currentUser, userRole } = useAuth();
-
-  const selectedDate = formData.followUpInterval || '';
-  const setSelectedDate = value => setFormData(previous => ({ ...previous, followUpInterval: value }));
+  const [busy, setBusy] = useState(false), [saving, setSaving] = useState(false), [error, setError] = useState('');
+  const [availability, setAvailability] = useState({ key: '', state: 'idle', slots: [] });
+  const [attempt, setAttempt] = useState(0);
+  const locked = useRef(false), mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const pending = Boolean(formData.completionCommand);
+  const ready = draft.ready && !draft.recoverableDraft && !draft.conflict;
+  const canEdit = userRole === 'Doctor' && ready && !pending && !busy && !saving;
+  const selectedInterval = formData.followUpInterval || '';
   const followUpTime = formData.followUpTime || '';
-  const setFollowUpTime = value => setFormData(previous => ({ ...previous, followUpTime: value }));
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSavingNote, setIsSavingNote] = useState(false);
-  const [doctorProfile, setDoctorProfile] = useState(null);
+  const candidateDate = selectedInterval === 'custom' ? appointmentDate(formData.followUpDate) : followUpDay(selectedInterval);
+  const followDate = candidateDate && candidateDate >= clinicToday() ? candidateDate : '';
+  const availabilityKey = `${currentUser?.uid}:${followDate}:${attempt}`;
+  const slotReady = availability.key === availabilityKey && availability.state === 'ready' && availability.slots.includes(followUpTime);
+  const inputIssues = consultationReviewIssues(formData, ordersMeds, ordersLabs);
   const proposed = useMemo(() => proposedMedications(ordersMeds), [ordersMeds]);
   const patientChanges = completionPatientUpdate(patient, formData);
   const reviewKey = JSON.stringify([patient.id, proposed, patientChanges]);
   const stableChanges = useMemo(() => JSON.parse(reviewKey)[2], [reviewKey]);
-  const reviewChanged = useCallback(review => setFormData(previous => ({ ...previous, medicationReview: review })), [setFormData]);
+  const reviewChanged = useCallback(review => setFormData(previous => previous.completionCommand ? previous : ({ ...previous, medicationReview: review })), [setFormData]);
+  const back = () => navigate(`/workspace/${patient.id}/summary${location.search}`);
 
-  // Fetch doctor profile to get signatureUrl
   useEffect(() => {
-    FrontendAPI.getProfile && FrontendAPI.getProfile()
-      .then(res => setDoctorProfile(res?.profile || res))
-      .catch(() => {});
-  }, []);
+    if (!followDate || pending || userRole !== 'Doctor') return;
+    let active = true;
+    FrontendAPI.getDoctorAvailability(currentUser.uid, followDate, { durationMinutes: 30 }).then(slots => {
+      if (!Array.isArray(slots)) throw new Error('Available times could not be read. Please retry.');
+      if (active) setAvailability({ key: availabilityKey, state: 'ready', slots });
+    }).catch(failure => { if (active) setAvailability({ key: availabilityKey, state: 'error', slots: [], error: failure.message || 'Could not load available times.' }); });
+    return () => { active = false; };
+  }, [followDate, pending, userRole, currentUser?.uid, availabilityKey]);
 
-  // Modal State for adding a new prescription on the Doctor's Note
-  const [isAddMedModalOpen, setIsAddMedModalOpen] = useState(false);
-  const [newMedName, setNewMedName] = useState('');
-  const [newMedDosage, setNewMedDosage] = useState('');
-  const [newMedFrequency, setNewMedFrequency] = useState('Twice daily');
-  const [newMedDuration, setNewMedDuration] = useState('7 days');
-
-  const currentDateStr = new Date().toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  });
-
-  const rxId = formData?.id ? `RX-${formData.id}` : 'Assigned when signed';
-
-  const doctorName = currentUser?.displayName || currentUser?.email || 'Dr. Healthcare Provider';
-
-  const calculateDate = (range) => {
-    const d = new Date();
-    if (range === '1w') d.setDate(d.getDate() + 7);
-    if (range === '2w') d.setDate(d.getDate() + 14);
-    if (range === '1m') d.setMonth(d.getMonth() + 1);
-    if (range === '3m') d.setMonth(d.getMonth() + 3);
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  };
-
-  // Add a new medication directly on the Doctor's Note Rx pad
-  const handleAddMedication = (e) => {
-    e.preventDefault();
-    if (!newMedName.trim()) {
-      addToast('Medication name is required.', 'error');
-      return;
-    }
-    const newMed = {
-      id: Date.now(),
-      name: newMedName.trim(),
-      dosage: newMedDosage.trim(),
-      frequency: newMedFrequency,
-      duration: newMedDuration
-    };
-    setOrdersMeds(prev => [...(prev || []), newMed]);
-    setIsAddMedModalOpen(false);
-    setNewMedName('');
-    setNewMedDosage('');
-    setNewMedFrequency('Twice daily');
-    setNewMedDuration('7 days');
-    addToast(`${newMedName} added to Doctor's Note.`, 'success');
-  };
-
-  // Remove a medication from Doctor's Note Rx pad
-  const handleRemoveMedication = (id) => {
-    setOrdersMeds(prev => (prev || []).filter(m => m.id !== id));
-    addToast('Medication removed from Doctor\'s Note.', 'info');
-  };
-
-  // Save / Update Doctor's Note
-  const handleSaveDoctorNote = async () => {
-    if (isSavingNote) return;
-    setIsSavingNote(true);
-    addToast('Saving Doctor\'s Note...', 'info');
+  const saveDraft = async () => {
+    if (locked.current || !canEdit) return;
+    locked.current = true; setSaving(true); setError('');
     try {
-      await draft.saveDraft();
-      addToast('Private note and proposed orders saved. They will be issued when signed.', 'success');
-    } catch (e) {
-      console.error(e);
-      addToast('Failed to save Doctor\'s Note.', 'error');
-    } finally {
-      setIsSavingNote(false);
-    }
+      const result = await draft.saveDraft();
+      if (!mounted.current) return;
+      if (result?.isCurrent === false) throw new Error('The consultation changed during saving. Review and save again.');
+      addToast('Consultation draft saved. The visit remains unsigned.', 'success');
+    } catch (failure) { if (mounted.current) setError(failure.message || 'Draft save failed. Your inputs are still here.'); }
+    finally { locked.current = false; if (mounted.current) setSaving(false); }
   };
 
-  // Final session completion
   const handleComplete = async () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
+    if (locked.current || userRole !== 'Doctor' || !ready) return;
+    locked.current = true; setBusy(true); setError('');
+    let sent = false;
+    const previousCommand = formData.completionCommand;
+    let command;
     try {
-      const soap = Object.fromEntries(['subjective', 'objective', 'assessment', 'plan'].map(key => [key, formData[key] || '']));
-      const patientUpdate = patientChanges;
-      if (selectedDate && !followUpTime) throw new Error('Choose a follow-up time before signing.');
-      const command = formData.completionCommand || {
+      if (!previousCommand) {
+        if (inputIssues.length) throw new Error('Complete the missing or invalid inputs in Summary before signing.');
+        if (selectedInterval && (!followDate || !slotReady)) throw new Error('Choose an available follow-up time before signing.');
+        const approval = formData.medicationReview;
+        if (proposed.length && (!approval?.fingerprint || !approval.coverageAcknowledged || (approval.reason?.trim().length || 0) < 10)) throw new Error('Complete the prescribing review and its rationale before signing.');
+      }
+      command = previousCommand || {
         idempotencyKey: crypto.randomUUID(), patientId: patient.id,
         ...(formData.id ? { consultationId: formData.id, expectedRevision: formData.revision } : {}),
         ...(formData.appointmentId ? { appointmentId: formData.appointmentId } : {}),
-        soap, finalDiagnosis: formData.finalDiagnosis || '', patientUpdate,
+        soap: Object.fromEntries(['subjective', 'objective', 'assessment', 'plan'].map(key => [key, formData[key] || ''])),
+        finalDiagnosis: formData.finalDiagnosis || '', patientUpdate: patientChanges,
         medications: proposed,
         ...(proposed.length ? { medicationReview: formData.medicationReview } : {}),
-        labs: (ordersLabs || []).map(({ name, priority }) => ({ name, priority })),
-        ...(selectedDate ? { followUp: { date: calculateDate(selectedDate), time: followUpTime } } : {})
+        labs: ordersLabs.map(({ name, priority }) => ({ name, priority })),
+        ...(selectedInterval ? { followUp: { date: followDate, time: followUpTime, durationMinutes: 30 } } : {})
       };
-      // Preserve the exact command for ambiguous network failures and retries.
+      // Persist the exact command before sending; ambiguous retries must use it unchanged.
       setFormData(previous => ({ ...previous, completionCommand: command }));
-      await draft.saveDraft({ ...formData, completionCommand: command });
+      const saved = await draft.saveDraft({ ...formData, completionCommand: command });
+      if (!mounted.current) return;
+      if (saved?.isCurrent === false) throw new Error('The consultation changed while saving. Review it before signing.');
+      sent = true;
       const result = await FrontendAPI.completeEncounter(command, currentUser.uid);
+      if (!mounted.current) return;
       if (result.completion?.status !== 'Finalized') throw new Error('Signing was not acknowledged. Retry this completion.');
-      try { await draft.clearDraft(); } catch { addToast('Encounter signed. Private draft cleanup failed; discard the recovered draft on your next visit.', 'info'); }
+      try { await draft.clearDraft(); } catch { if (mounted.current) addToast('Encounter signed. Draft cleanup failed; discard the recovered draft on your next visit.', 'info'); }
+      if (!mounted.current) return;
       addToast(result.completion.documentStatus === 'pending' ? 'Encounter signed and records saved. Prescription PDF is pending; generate it from Orders.' : 'Encounter signed and records saved.', 'success');
       navigate('/dashboard');
-    } catch (err) {
-      if ([400, 401, 403, 404, 409, 422].includes(err.status)) setFormData(previous => ({ ...previous, completionCommand: undefined }));
-      console.error(err);
-      addToast(err.message || 'Signing failed. No completion was confirmed.', 'error');
-      setIsSubmitting(false);
-    }
+    } catch (failure) {
+      if (!mounted.current) return;
+      // A failed draft write never sent a signing request. Keep the inputs editable.
+      if (command && ((!sent && !previousCommand) || (sent && [400, 401, 403, 404, 409, 422].includes(failure.status)))) {
+        setFormData(previous => previous.completionCommand?.idempotencyKey === command.idempotencyKey ? { ...previous, completionCommand: undefined } : previous);
+      }
+      setError(failure.message || 'Signing failed. No completion was confirmed.');
+      addToast(failure.message || 'Signing failed. No completion was confirmed.', 'error');
+    } finally { locked.current = false; if (mounted.current) setBusy(false); }
   };
 
-  if (userRole !== 'Doctor') {
-    return <p role="status">A doctor must review and sign the consultation. You can prepare a private draft in Assessment & Plan.</p>;
-  }
+  if (userRole !== 'Doctor') return <p role="status">A doctor must review and sign the consultation.</p>;
+  return <div className="mx-auto max-w-5xl space-y-5 pb-4 text-slate-800 dark:text-slate-100">
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Final step</p><h1 className="text-3xl font-bold tracking-tight">Follow-up & finalization</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">Arrange the next visit, review prescriptions, and sign the consultation for {patient.name}.</p></div><button type="button" onClick={saveDraft} disabled={!canEdit} className={quiet}><Save size={16}/>{saving ? 'Saving...' : 'Save draft'}</button></header>
+    {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}</p>}
+    {!ready && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Resolve draft loading, recovery, or conflict above before saving or signing.</p>}
+    {pending && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"><p className="font-semibold">Signing status is unconfirmed</p><p className="mt-1">Inputs are locked. Retry the saved signing request to confirm its outcome without issuing duplicate orders.</p></div>}
+    <section className={card} aria-label="Final consultation check"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium text-slate-500 dark:text-slate-400">Recorded diagnosis</p><h2 className="mt-1 whitespace-pre-wrap break-words text-lg font-semibold">{formData.finalDiagnosis || 'Not entered'}</h2></div><button type="button" disabled={busy || saving} onClick={back} className={quiet}><Pencil size={15}/>Review all inputs</button></div><div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"><span>{ordersMeds.length} prescriptions</span><span>{ordersLabs.length} lab requests</span><span>{pending ? 'Saved request awaiting confirmation' : inputIssues.length ? `${inputIssues.length} incomplete or invalid inputs` : 'Required consultation inputs complete'}</span></div>{!pending && inputIssues.length > 0 && <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-amber-800 dark:text-amber-300">{inputIssues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>}</section>
 
-  return (
-    <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20 space-y-8">
+    <section className={card} aria-label="Follow-up appointment"><h2 className="flex items-center gap-2 font-semibold"><Calendar size={20} className="text-blue-600"/>Follow-up appointment</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Choose a return interval and an available 30-minute slot. All times use Asia/Manila.</p><fieldset disabled={!canEdit} className="mt-5 min-w-0 space-y-4"><label className="block text-sm font-medium">Return interval<select aria-label="Return interval" value={selectedInterval} onChange={event => { setError(''); setFormData(previous => ({ ...previous, followUpInterval: event.target.value, followUpTime: '' })); }} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"><option value="">No follow-up scheduled</option><option value="1w">In 1 week</option><option value="2w">In 2 weeks</option><option value="1m">In 1 month</option><option value="3m">In 3 months</option><option value="custom">Choose a specific date</option></select></label>
+      {selectedInterval === 'custom' && <label className="block text-sm font-medium">Follow-up date<input type="date" aria-label="Follow-up date" min={clinicToday()} value={formData.followUpDate || ''} onChange={event => setFormData(previous => ({ ...previous, followUpDate: event.target.value, followUpTime: '' }))} className="mt-2 block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"/>{!followDate && <span className="mt-2 block text-xs text-amber-800 dark:text-amber-300">Choose today or a future date.</span>}</label>}
+      {followDate && !pending && <div><p className="text-sm font-semibold">{displayAppointmentDate(followDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>{availability.key !== availabilityKey ? <p role="status" className="mt-3 flex items-center gap-2 text-sm text-slate-500"><LoaderCircle size={16} className="animate-spin"/>Checking available times...</p> : availability.state === 'error' ? <div role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300"><p>{availability.error}</p><button type="button" className={quiet+' mt-3'} onClick={() => setAttempt(value => value + 1)}><RefreshCw size={15}/>Retry availability</button></div> : !availability.slots.length ? <p role="status" className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">No available times for this date. Choose another return interval or select a specific date.</p> : <><div role="group" aria-label="Available follow-up times" className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{availability.slots.map(time => <label key={time} className="cursor-pointer"><input type="radio" name="follow-up-time" aria-label={appointmentTime(time).label} checked={followUpTime === time} onChange={() => setFormData(previous => ({ ...previous, followUpTime: time }))} className="peer sr-only"/><span className={`flex min-h-11 items-center justify-center rounded-xl border px-2 text-xs font-semibold peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-blue-500 ${followUpTime === time ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 hover:border-blue-400 dark:border-slate-600'}`}>{appointmentTime(time).label}</span></label>)}</div>{followUpTime && !slotReady && <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-300">The saved time is no longer available. Choose another time.</p>}<p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Availability is checked again when signing.</p></>}</div>}
+      {pending && formData.completionCommand.followUp && <p className="text-sm">Saved request: {displayAppointmentDate(formData.completionCommand.followUp.date)} at {appointmentTime(formData.completionCommand.followUp.time).label}</p>}
+    </fieldset></section>
 
-      {/* Top Section Header */}
-      <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <FileSignature className="text-primary" size={24} />
-            Doctor's Prescription Note & Session Finalization
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
-            Review your prescription note pad, edit medications, and complete the consultation.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleSaveDoctorNote}
-          disabled={isSavingNote}
-          className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-emerald-600/20"
-        >
-          <Save size={16} /> {isSavingNote ? 'Saving Note...' : 'Save / Update Note'}
-        </button>
-      </div>
-
-      {/* REUSABLE OFFICIAL DOCTOR'S PRESCRIPTION NOTE PAD */}
-      <PrescriptionNotePad
-        doctorName={doctorName}
-        specialty="Internal Medicine"
-        date={currentDateStr}
-        rxId={rxId}
-        patientName={patient?.name}
-        patientId={patient?.mrn || 'N/A'}
-        patientAge={formatClinicalAge(patient)}
-        patientGender={patient?.gender || 'Unknown'}
-        medications={ordersMeds}
-        isEditable={true}
-        onAddMedication={() => setIsAddMedModalOpen(true)}
-        onRemoveMedication={handleRemoveMedication}
-        onSaveNote={handleSaveDoctorNote}
-        isSaving={isSavingNote}
-        showDownloadButton={false}
-        signatureUrl={doctorProfile?.signatureUrl || null}
-      />
-
-      {proposed.length > 0 && !formData.completionCommand && <PrescribingReview key={reviewKey} patientId={patient.id} medications={proposed} patientUpdate={stableChanges} onChange={reviewChanged} />}
-      {formData.completionCommand && <p role="status">A saved signing command is pending. Retry it unchanged to resolve its status.</p>}
-
-      {/* FOLLOW-UP SCHEDULING SECTION (PLACED AT THE BOTTOM OF DOCTOR'S NOTE) */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 max-w-3xl mx-auto">
-        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-4">
-          <CalendarIcon className="text-primary" size={22} />
-          Schedule Follow-up Appointment
-        </h3>
-
-        <div className="space-y-4">
-          <label className="block">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-2">
-              Select Follow-up Date Range
-            </span>
-            <select
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm"
-            >
-              <option value="">No Follow-up Required</option>
-              <option value="1w">In 1 Week</option>
-              <option value="2w">In 2 Weeks</option>
-              <option value="1m">In 1 Month</option>
-              <option value="3m">In 3 Months</option>
-            </select>            {selectedDate && <label className="block mt-3 text-sm">Follow-up time (Asia/Manila)
-              <input type="time" value={followUpTime} onChange={e => setFollowUpTime(e.target.value)} className="block border rounded p-2 mt-1" required />
-              <span className="text-slate-500">Availability is checked when signing. Choose an available working-day slot.</span>
-            </label>}
-
-          </label>
-        </div>
-
-        {/* ACTION NAVIGATION BUTTONS */}
-        <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-700 flex gap-4">
-          <button
-            type="button"
-            onClick={() => navigate(`/workspace/${patient.id}/orders${window.location.search}`)}
-            className="px-6 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-bold flex items-center justify-center gap-2 shadow-sm w-1/3"
-          >
-            <ArrowLeft size={18} />
-            Go Back
-          </button>
-          <button
-            type="button"
-            onClick={handleComplete}
-            disabled={isSubmitting}
-            className={`flex-1 px-6 py-3 rounded-xl transition-all shadow-md font-bold text-white flex justify-center items-center gap-2 ${
-              isSubmitting
-                ? 'bg-slate-400 cursor-not-allowed shadow-none'
-                : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-            }`}
-          >
-            {isSubmitting ? (
-              <>
-                <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Finalizing Session...
-              </>
-            ) : (
-              <>
-                <Check size={20} />
-                Complete Session & Finalize
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* ADD MEDICATION MODAL */}
-      <Modal
-        isOpen={isAddMedModalOpen}
-        onClose={() => setIsAddMedModalOpen(false)}
-        title="Add Prescription to Doctor's Note"
-        width="max-w-md"
-      >
-        <form onSubmit={handleAddMedication} className="p-6 space-y-4">
-          <div>
-            <label htmlFor="WorkspaceFollowUp-newMedName" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-              Medication Name
-            </label>
-            <input
-              type="text"
-              value={newMedName} id="WorkspaceFollowUp-newMedName"
-              onChange={(e) => setNewMedName(e.target.value)}
-              placeholder="e.g. Paracetamol, Amoxicillin"
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="WorkspaceFollowUp-newMedDosage" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-              Dosage / Strength
-            </label>
-            <input
-              type="text"
-              value={newMedDosage} id="WorkspaceFollowUp-newMedDosage"
-              onChange={(e) => setNewMedDosage(e.target.value)}
-              placeholder="e.g. 500mg, 10ml"
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="WorkspaceFollowUp-newMedFrequency" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-                Frequency
-              </label>
-              <select
-                value={newMedFrequency} id="WorkspaceFollowUp-newMedFrequency"
-                onChange={(e) => setNewMedFrequency(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm"
-              >
-                <option value="Once daily">Once daily</option>
-                <option value="Twice daily">Twice daily</option>
-                <option value="Three times daily">Three times daily</option>
-                <option value="Four times daily">Four times daily</option>
-                <option value="Every 4 hours">Every 4 hours</option>
-                <option value="Every 6 hours">Every 6 hours</option>
-                <option value="As needed (PRN)">As needed (PRN)</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="WorkspaceFollowUp-newMedDuration" className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-                Duration
-              </label>
-              <select
-                value={newMedDuration} id="WorkspaceFollowUp-newMedDuration"
-                onChange={(e) => setNewMedDuration(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm"
-              >
-                <option value="3 days">3 days</option>
-                <option value="5 days">5 days</option>
-                <option value="7 days">7 days</option>
-                <option value="10 days">10 days</option>
-                <option value="14 days">14 days</option>
-                <option value="30 days">30 days</option>
-                <option value="Ongoing">Ongoing</option>
-              </select>
-            </div>
-          </div>
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-700 flex gap-3">
-            <button
-              type="button"
-              onClick={() => setIsAddMedModalOpen(false)}
-              className="w-1/2 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="w-1/2 py-2.5 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 transition-colors shadow-md shadow-primary/10"
-            >
-              Add Prescription
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-    </div>
-  );
+    {ordersMeds.length > 0 && <><section className={card} aria-label="Proposed prescriptions"><h2 className="flex items-center gap-2 font-semibold"><Pill size={20} className="text-blue-600"/>Proposed prescriptions</h2><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Unsigned orders. Use Summary to change medication instructions.</p><ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-700">{ordersMeds.map((med, index) => <li key={med.id ?? index} className="py-3 first:pt-0 last:pb-0"><p className="break-words text-sm font-semibold">{med.name} <span className="font-normal text-slate-500 dark:text-slate-400">{med.dosage}</span></p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{med.frequency} / {med.duration}</p></li>)}</ul></section>{!pending && <fieldset disabled={!canEdit} className="min-w-0"><PrescribingReview key={reviewKey} patientId={patient.id} medications={proposed} patientUpdate={stableChanges} onChange={reviewChanged}/></fieldset>}</>}
+    <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg dark:border-slate-700 dark:bg-slate-800"><button type="button" disabled={busy || saving} onClick={back} aria-label="Back to summary" className={quiet}><ArrowLeft size={16}/><span className="sm:hidden">Summary</span><span className="hidden sm:inline">Back to summary</span></button><div className="flex flex-1 flex-wrap items-center justify-end gap-3"><p className="hidden max-w-xs text-xs leading-relaxed lg:block text-slate-500 dark:text-slate-400">Signing saves the visit, issues orders, and books any selected follow-up.</p><button type="button" aria-label={pending ? 'Retry saved signing request' : 'Complete Session & Finalize'} onClick={handleComplete} disabled={busy || saving || !ready} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{busy ? <LoaderCircle size={18} className="animate-spin"/> : pending ? <RefreshCw size={18}/> : <FileSignature size={18}/>}<span className="sm:hidden">{busy ? 'Finalizing...' : pending ? 'Retry signing' : 'Sign & finalize'}</span><span className="hidden sm:inline">{busy ? 'Finalizing session...' : pending ? 'Retry saved signing request' : 'Complete Session & Finalize'}</span>{!busy && !pending && <Check size={16} className="hidden sm:block"/>}</button></div></footer>
+  </div>;
 }
