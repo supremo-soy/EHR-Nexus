@@ -104,7 +104,7 @@ class NativeJourneyAcceptanceTest {
         awaitText("Synthetic Picker Patient")
         rule.onNodeWithText("MRN MRN-123",substring=true).assertIsDisplayed()
         rule.onNodeWithText("AbCdEfGhIjKlMnOp1234",substring=true).assertDoesNotExist()
-        rule.syntheticScreenshot("patient-picker-friendly-labels")
+        rule.syntheticScreenshot("patient-picker-friendly-labels",dialog=true)
         rule.onNodeWithText("Synthetic Picker Patient").performClick()
         assertEquals("AbCdEfGhIjKlMnOp1234",selected);assertTrue(closed);assertEquals(0,server.requests.count {it.method!="GET"})
     }
