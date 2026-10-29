@@ -30,12 +30,12 @@ private val Lagoon=Color(0xFF087F87)
     }
 }
 
-@Composable fun CareWelcome(name:String) {
+@Composable fun CareWelcome(name:String,eyebrow:String="YOUR CARE SPACE",subtitle:String="A little care, every day.") {
     Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("YOUR CARE SPACE",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,letterSpacing=1.5.sp)
+            Text(eyebrow,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,letterSpacing=1.5.sp)
             Text("Hello, $name",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-            Text("A little care, every day.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.size(48.dp)) {
             Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.onSecondaryContainer)}
@@ -43,20 +43,24 @@ private val Lagoon=Color(0xFF087F87)
     }
 }
 
-@Composable fun CareVisitHero(onVisit:()->Unit) {
-    Card(onClick=onVisit,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Ocean)) {
+@Composable fun CareVisitHero(onVisit:()->Unit) = CareFeatureCard(
+    "HERE FOR YOUR NEXT STEP","Make time for\nyour health.",
+    "Plan a visit, check clinic approval and keep your care moving.","Appointments and payments",Icons.Default.Favorite,onVisit)
+
+@Composable fun CareFeatureCard(eyebrow:String,title:String,description:String,action:String,icon:ImageVector,onAction:()->Unit) {
+    Card(onClick=onAction,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Ocean)) {
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Ocean,Lagoon)))) {
             Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Surface(shape=CircleShape,color=Color.White.copy(alpha=.16f),modifier=Modifier.size(42.dp)) {
-                        Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Favorite,null,tint=Color.White)}
+                        Box(contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White)}
                     }
-                    Text("HERE FOR YOUR NEXT STEP",color=Color.White,style=MaterialTheme.typography.labelMedium,letterSpacing=1.sp)
+                    Text(eyebrow,color=Color.White,style=MaterialTheme.typography.labelMedium,letterSpacing=1.sp,modifier=Modifier.weight(1f))
                 }
-                Text("Make time for\nyour health.",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=Color.White)
-                Text("Plan a visit, check clinic approval and keep your care moving.",style=MaterialTheme.typography.bodyMedium,color=Color.White)
-                Button(onClick=onVisit,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=18.dp,vertical=12.dp)) {
-                    Text("Appointments and payments",fontWeight=FontWeight.SemiBold)
+                Text(title,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=Color.White)
+                Text(description,style=MaterialTheme.typography.bodyMedium,color=Color.White)
+                Button(onClick=onAction,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=18.dp,vertical=12.dp)) {
+                    Text(action,fontWeight=FontWeight.SemiBold)
                 }
             }
         }

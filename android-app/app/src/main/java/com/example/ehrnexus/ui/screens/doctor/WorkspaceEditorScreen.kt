@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,7 +49,8 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
     BackHandler(model.dirty || model.pending!=null){leave=true}
     val issues=runCatching {WorkspaceDraft.issuesWithContext(model.form,model.patient)}.getOrElse {listOf("Stored draft structure needs clinical review before signing.")}
     Scaffold(topBar={NativeAppBar(patientName,onBack={if(model.dirty || model.pending!=null)leave=true else onBack()})}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Consultation workspace","Care, thoughtfully recorded","Review each step before signing this encounter.",Icons.Default.MedicalServices)}
             item {
                 Text(if(appointmentId==null)"Unscheduled encounter" else "Linked scheduled encounter · $appointmentId")
                 WorkflowStatus(model.busy,model.message)
@@ -72,10 +76,13 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 DoctorChoices("Consultation step",model.step,listOf("Overview","Notes","AI support","Assessment","Rx & labs","Summary","Follow-up"),!model.busy){model.step=it}
             }
             if(model.step=="Overview")item {
+                DoctorPanel("Patient context",Icons.Default.Person) {
                 model.patient?.let {RecordFields(it,listOf("name","dob","age","ageProvenance","sexAtBirth","allergyStatus","allergies","allergyDetails","chronicConditions","activeProblems","vitals","medicalHistory"))}
                 Text("Previous-record measurements are context, not measurements for this visit. Age and demographic edits use the patient chart.")
+                }
             }
             if(model.step=="Notes")item {
+                DoctorPanel("Clinical notes and measurements",Icons.Default.EditNote) {
                 WorkspaceValue(model,"subjective","Subjective / symptoms");WorkspaceValue(model,"objective","Objective / examination")
                 Text("Current visit measurements — leave blank if unmeasured",style=MaterialTheme.typography.titleMedium)
                 listOf("bp" to "Blood pressure (mmHg)","hr" to "Heart rate (beats/min)","temp" to "Measured temperature","weight" to "Weight (kg)","height" to "Height (cm)","rr" to "Respiratory rate (breaths/min)","spo2" to "SpO2 (%)").forEach {(key,label)->WorkspaceValue(model,key,label,key!="bp",100)}
@@ -112,14 +119,18 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 TextButton(onClick={model.set("allergyDetails",JsonArray())},enabled=model.editable){Text("Propose clearing recorded allergy reactions after review")}
                 if(model.form.has("allergyDetails"))TextButton(onClick={model.set("allergyDetails",null)},enabled=model.editable){Text("Retain prior allergy reactions instead")}
                 WorkspaceValue(model,"problems","Current active problems (comma-separated)",maximum=4000)
+                }
             }
             if(model.step=="AI support")item {
+                DoctorPanel("Optional clinical support",Icons.Default.Psychology) {
                 Text("AI support is optional. Clinical notes, prescribing review and signing can proceed without AI. No suggestion is automatically a diagnosis or prescription.")
                 if(model.initializedComplete && model.pending==null)model.patient?.recordId()?.let {id->DiagnosticAnalysisPanel(id,DiagnosticWorkflow.analysisCurrent(model.form,model.patient),"workspace:${appointmentId.orEmpty()}")}
                 OutlinedButton(onClick=onDiagnostics,enabled=!model.busy){Text("Open source documents in Diagnostics with this draft retained")}
+                }
             }
-            if(model.step=="Assessment")item {WorkspaceValue(model,"finalDiagnosis","Clinician diagnosis");WorkspaceValue(model,"assessment","Assessment");WorkspaceValue(model,"plan","Care plan")}
+            if(model.step=="Assessment")item {DoctorPanel("Assessment and care plan",Icons.Default.Assignment){WorkspaceValue(model,"finalDiagnosis","Clinician diagnosis");WorkspaceValue(model,"assessment","Assessment");WorkspaceValue(model,"plan","Care plan")}}
             if(model.step=="Rx & labs")item {
+                DoctorPanel("Prescriptions and investigations",Icons.Default.Medication) {
                 Text("Proposed prescriptions",style=MaterialTheme.typography.titleLarge)
                 model.form["ordersMeds"]?.takeIf {it.isJsonArray}?.asJsonArray?.forEachIndexed {index,med->
                     Text(clinicalText(med));if(med.isJsonObject){TextButton(onClick={model.beginMedication(index)},enabled=model.editable){Text("Edit prescription ${index+1}")}}
@@ -131,15 +142,19 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 WorkflowField("Test name",model.labName,1000,model.editable){model.labName=it}
                 DoctorChoices("Priority",model.labPriority,listOf("Routine","Stat"),model.editable){model.labPriority=it}
                 Button(onClick={model.addLab()},enabled=model.editable && model.labName.trim().isNotEmpty()){Text("Add lab request")}
+                }
             }
             if(model.step=="Summary")item {
+                DoctorPanel("Review before signing",Icons.Default.FactCheck) {
                 Text("Review the exact visit before signing",style=MaterialTheme.typography.titleLarge)
                 RecordFields(model.pending?:model.form,listOf("soap","subjective","objective","assessment","plan","finalDiagnosis","patientUpdate","medications","labs","ordersMeds","ordersLabs","followUp","followUpDate","followUpTime"))
                 if(model.pending==null){Text("Current-visit changes: ${runCatching {clinicalText(WorkspaceDraft.patientUpdate(WorkspaceDraft.withPatientContext(model.form,model.patient)))}.getOrDefault("Stored structure needs review")}");issues.forEach {Text(it,color=MaterialTheme.colorScheme.error)}}
                 if(WorkspaceDraft.unsupported(model.form).isNotEmpty())Text("Unsupported content is retained. Resolve it in the web workspace before signing: ${WorkspaceDraft.unsupported(model.form).joinToString()}")
                 if(model.pending==null && runCatching {WorkspaceDraft.medications(model.form).size()>0}.getOrDefault(false))PrescribingPanel(model)
+                }
             }
             if(model.step=="Follow-up")item {
+                DoctorPanel("Follow-up and signature",Icons.Default.EventAvailable) {
                 Text("Follow-up uses the doctor's configured clinic and a 30-minute visit.")
                 DoctorChoices("Follow-up",if(WorkspaceDraft.value(model.form,"followUpInterval").isBlank())"None" else WorkspaceDraft.value(model.form,"followUpInterval"),listOf("None","custom"),model.editable){model.text("followUpInterval",if(it=="None")"" else it)}
                 if(WorkspaceDraft.value(model.form,"followUpInterval").isNotBlank()){
@@ -156,6 +171,7 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 Text("A saved profile signature is frozen into newly signed prescriptions. Existing signed documents remain unchanged.")
                 Button(onClick={confirm="sign"},enabled=model.editable && issues.isEmpty() && model.reviewReady && !model.signatureNeedsReview){Text("Review and sign encounter")}
                 Text("Signing rechecks prescribing context, visit eligibility and follow-up availability on the server.")
+                }
             }
             item {Spacer(Modifier.height(24.dp))}
         }

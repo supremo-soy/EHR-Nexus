@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,8 +25,10 @@ import com.google.gson.JsonObject
     LaunchedEffect(model){model.load()};DoctorReadLifecycle(model,{model.pause()},{model.load()})
     var confirmation by remember {mutableStateOf<Pair<String,JsonObject?>?>(null)}
     Scaffold(topBar={NativeAppBar("Clinic staff",onBack=onBack)}) {padding->
-        LazyColumn(Modifier.padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Your clinic team","Better care, together","Manage your roster and private invitations.",Icons.Default.Groups)}
             item {
+                DoctorPanel {
                 WorkflowStatus(model.busy,model.message)
                 Text("Manage invitations for your clinics. Each secretary privately sets their own password and activates their account.")
                 OutlinedButton(onClick={model.load()},enabled=!model.busy){Text("Refresh roster and invitations")}
@@ -39,8 +44,9 @@ import com.google.gson.JsonObject
                     if(model.rejected && command.text("kind")=="create")TextButton(onClick={confirmation="release" to null},enabled=!model.busy){Text("Review known rejection before correcting")}
                 }
                 model.observed?.let {RecordFields(it,listOf("email","clinic","state","revision","deliveryState","expiresAt"))}
+                }
             }
-            if(model.pending==null)item {OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(model.pending==null)item {DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("Invite a secretary",style=MaterialTheme.typography.titleMedium)
                 WorkflowField("First name",model.first,150,model.editable,valid=model.first.isBlank() || AccountInput.text(model.first,150,true)){model.first=it}
                 WorkflowField("Middle name (optional)",model.middle,150,model.editable){model.middle=it}
@@ -52,10 +58,10 @@ import com.google.gson.JsonObject
             }}}
             item {Text("Clinic roster · ${model.staff.size} loaded",style=MaterialTheme.typography.titleLarge);Text("Pending invitations and active account states are separate.")}
             if(model.ready && model.staff.isEmpty())item {Text("No clinic staff returned.")}
-            items(model.staff,key={"staff:${it.recordId()}"}) {row->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){RecordFields(row,listOf("name","email","clinic","isActive","invitationPending"))}}}
+            items(model.staff,key={"staff:${it.recordId()}"}) {row->DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){RecordFields(row,listOf("name","email","clinic","isActive","invitationPending"))}}}
             item {Text("Invitations · ${model.invitations.size} loaded",style=MaterialTheme.typography.titleLarge)}
             if(model.ready && model.invitations.isEmpty())item {Text("No invitations returned.")}
-            items(model.invitations,key={"invitation:${it.recordId()}"}) {row->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(model.invitations,key={"invitation:${it.recordId()}"}) {row->DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 RecordFields(row,listOf("name","email","clinic","state","deliveryState","expiresAt","revision"))
                 if(ClinicManagement.flag(row,"canResend"))OutlinedButton(onClick={confirmation="resend" to row},enabled=model.ready && !model.busy && model.pending==null && model.emailConfigured){Text("Review resend")}
                 if(ClinicManagement.flag(row,"canRevoke"))TextButton(onClick={confirmation="revoke" to row},enabled=model.ready && !model.busy && model.pending==null){Text("Cancel invitation")}

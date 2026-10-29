@@ -48,7 +48,7 @@ jobs:
           sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
       - name: Build installable phone debug APK and run JVM tests
         working-directory: android-app
-        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest -PEHR_VERSION_CODE=5 -PEHR_VERSION_NAME=1.2.1-care-preview --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest -PEHR_VERSION_CODE=6 -PEHR_VERSION_NAME=1.3.0-clinic-preview --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify APK and prepare download
         run: |
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose android-app/app/build/outputs/apk/debug/app-debug.apk

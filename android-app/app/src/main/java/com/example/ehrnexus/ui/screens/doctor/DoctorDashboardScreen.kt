@@ -51,28 +51,22 @@ fun DoctorDashboardScreen(
     DoctorReadLifecycle(store,{}, {load()})
     Scaffold(topBar={NativeAppBar("Today",onRefresh={load()})},
         floatingActionButton={ExtendedFloatingActionButton(onClick=onNavigateToPatients,icon={Icon(Icons.Default.Add,null)},text={Text("New visit")})}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=96.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {
-                Text("Hello, ${store.getUserName()}",style=MaterialTheme.typography.headlineSmall)
-                Text(stats?.clinicDate?.let {"$it | ${stats?.timezone?:"Asia/Manila"}"}?:"Your clinical workspace",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=96.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CareWelcome(store.getUserName(),"YOUR CLINICAL WORKSPACE",stats?.clinicDate?.let {"$it | ${stats?.timezone?:"Asia/Manila"}"}?:"Thoughtful care starts here.")}
+            item {DoctorHomeHero(onNavigateToScheduling)}
             if(busy)item {LinearProgressIndicator(Modifier.fillMaxWidth())}
             error?.let {message->item {OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(message,color=MaterialTheme.colorScheme.error);TextButton(onClick={load()}){Text("Retry")}}}}}
             stats?.let {data->
-                item {Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) {
-                    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text("At a glance",style=MaterialTheme.typography.titleMedium)
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            NativeMetric("Appointments",data.stats?.appointments?.value,onNavigateToScheduling,Modifier.weight(1f))
-                            NativeMetric("Draft visits",data.stats?.consultations?.value,onNavigateToConsultations,Modifier.weight(1f))
-                        }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            NativeMetric("To review",data.stats?.labResults?.value,onNavigateToDiagnostics,Modifier.weight(1f))
-                            NativeMetric("Active patients",data.stats?.activePatients?.value,onNavigateToPatients,Modifier.weight(1f))
-                        }
-                        data.scope?.let {Text(it,style=MaterialTheme.typography.labelMedium)}
-                    }
+                item {NativeSectionTitle("Clinic at a glance")}
+                item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    DoctorMetric("Appointments",data.stats?.appointments?.value,Icons.Default.CalendarToday,0,onNavigateToScheduling,Modifier.weight(1f))
+                    DoctorMetric("Draft visits",data.stats?.consultations?.value,Icons.Default.EditNote,1,onNavigateToConsultations,Modifier.weight(1f))
                 }}
+                item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    DoctorMetric("To review",data.stats?.labResults?.value,Icons.Default.Science,2,onNavigateToDiagnostics,Modifier.weight(1f))
+                    DoctorMetric("Active patients",data.stats?.activePatients?.value,Icons.Default.People,0,onNavigateToPatients,Modifier.weight(1f))
+                }}
+                data.scope?.let {item {Text(it,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
                 item {NativeSectionTitle("Your queue","All visits",onNavigateToConsultations)}
                 item {DoctorQueuePanel(onStart=onStartConsultation,onFullQueue=onNavigateToConsultations)}
                 if(data.alerts.isNotEmpty())item {NativeSectionTitle("Needs your review","Approvals",onNavigateToApprovals)}
@@ -93,15 +87,6 @@ fun DoctorDashboardScreen(
                     items(data.recentPatients,key={"recent:"+it.id}){patient->NativeMenuRow(patient.name,icon=Icons.Default.Person,onClick={onOpenPatientChart(patient.id)})}
                 }
             }
-        }
-    }
-}
-
-@Composable private fun NativeMetric(label:String,value:String?,onClick:()->Unit,modifier:Modifier) {
-    FilledTonalButton(onClick=onClick,modifier=modifier.heightIn(min=88.dp),shape=MaterialTheme.shapes.medium,contentPadding=PaddingValues(12.dp)) {
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(value?:"--",style=MaterialTheme.typography.headlineMedium)
-            Text(label,style=MaterialTheme.typography.labelLarge)
         }
     }
 }

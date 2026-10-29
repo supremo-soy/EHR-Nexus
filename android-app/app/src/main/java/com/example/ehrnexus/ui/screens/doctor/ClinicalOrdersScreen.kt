@@ -43,7 +43,7 @@ import com.example.ehrnexus.data.model.ClinicalOrder
 import com.example.ehrnexus.data.model.CreateOrderRequest
 import com.example.ehrnexus.data.model.Patient
 import com.example.ehrnexus.data.model.documentGuidance
-import com.example.ehrnexus.ui.components.NativeAppBar
+import com.example.ehrnexus.ui.components.*
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -190,6 +190,7 @@ fun ClinicalOrdersScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {CareIcon(Icons.Default.Assignment,tone=2);Column(Modifier.weight(1f)){Text("CLINICAL ORDERS",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary);Text("Decisions into action",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
                 // Tab Selection Bar (Pending, Completed, All)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -612,14 +613,13 @@ fun OrderCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shadowElevation = 1.dp
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(20.dp)) {
             // Top Row: ID, Priority, Status
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -639,8 +639,8 @@ fun OrderCard(
                         shape = RoundedCornerShape(6.dp),
                         color = when {
                             order.isPrescription -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                            order.isLaboratory -> Color(0xFF8B5CF6).copy(alpha = 0.1f)
-                            else -> Color(0xFF0284C7).copy(alpha = 0.1f)
+                            order.isLaboratory -> MaterialTheme.colorScheme.secondaryContainer
+                            else -> MaterialTheme.colorScheme.tertiaryContainer
                         }
                     ) {
                         Text(
@@ -649,8 +649,8 @@ fun OrderCard(
                             fontWeight = FontWeight.Bold,
                             color = when {
                                 order.isPrescription -> MaterialTheme.colorScheme.primary
-                                order.isLaboratory -> Color(0xFF8B5CF6)
-                                else -> Color(0xFF0284C7)
+                                order.isLaboratory -> MaterialTheme.colorScheme.onSecondaryContainer
+                                else -> MaterialTheme.colorScheme.onTertiaryContainer
                             },
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )

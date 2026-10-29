@@ -1,6 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import com.example.ehrnexus.ui.components.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ExpandMore
 import java.time.Instant
@@ -55,7 +56,7 @@ import com.google.gson.JsonObject
             choices.forEach {option->FilterChip(selected=value==option,onClick={change(option)},enabled=enabled,label={Text(option)})}
         }
     } else {
-        OutlinedButton(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+        OutlinedButton(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
             Text(value,modifier=Modifier.weight(1f));Icon(Icons.Default.ExpandMore,null)
         }
         if(open)ModalBottomSheet(onDismissRequest={open=false}) {
@@ -71,7 +72,7 @@ import com.google.gson.JsonObject
     val dateField=maximum==10 && label.contains("date",ignoreCase=true) && !numeric
     var calendar by remember {mutableStateOf(false)}
     OutlinedTextField(value,onValueChange={if(it.length<=maximum)change(it)},label={Text(label)},enabled=enabled,isError=!valid,
-        supportingText={if(!valid)Text("Review $label.")},keyboardOptions=KeyboardOptions(keyboardType=if(numeric)KeyboardType.Number else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),
+        supportingText={if(!valid)Text("Review $label.")},keyboardOptions=KeyboardOptions(keyboardType=if(numeric)KeyboardType.Number else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         trailingIcon=if(dateField){{IconButton(onClick={calendar=true},enabled=enabled){Icon(Icons.Default.CalendarToday,"Choose $label")}}}else null)
     if(calendar) {
         val initial=runCatching {LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()}.getOrNull()
@@ -87,16 +88,19 @@ import com.google.gson.JsonObject
 }
 @Composable internal fun RecordFields(record:JsonObject,keys:List<String>) {
     keys.forEach {key->if(record.has(key)){
-        Text(key.replace(Regex("([a-z])([A-Z])"),"$1 $2").replaceFirstChar {it.uppercase()},style=MaterialTheme.typography.titleSmall)
-        Text(clinicalText(record.get(key)))
+        Column(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(key.replace(Regex("([a-z])([A-Z])"),"$1 $2").replaceFirstChar {it.uppercase()},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(clinicalText(record.get(key)),style=MaterialTheme.typography.bodyLarge)
+        }
     }}
 }
 @Composable internal fun SavedRecord(row:JsonObject,initialExpanded:Boolean=false,documentKind:String?=null,signedVisit:Boolean=false) {
     var expanded by remember(row.recordId()){mutableStateOf(initialExpanded)}
     var open by remember(row.recordId()){mutableStateOf(false)}
-    OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(row.text("name")?:row.text("type")?:row.text("finalDiagnosis")?:"Saved record",style=MaterialTheme.typography.titleMedium)
-        Text("${row.text("status")?:"Status unavailable"} · ${row.recordId()?:"Reference unavailable"}")
+    DoctorCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {CareIcon(Icons.Default.Assignment,tone=2);Text(row.text("name")?:row.text("type")?:row.text("finalDiagnosis")?:"Saved record",style=MaterialTheme.typography.titleMedium,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,modifier=Modifier.weight(1f))}
+        CareStatus(row.text("status")?:"Status unavailable")
+        Text(row.recordId()?:"Reference unavailable",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Hide record" else "Read saved record")}
         if(expanded) {
             RecordFields(row,listOf("date","encounterDate","finalizedAt","doctorName","finalizedBy","revision","soap","finalDiagnosis","clinicalSnapshot","addenda",
@@ -109,6 +113,7 @@ import com.google.gson.JsonObject
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+
 @Composable fun PatientListScreen(onBack:()->Unit,onOpenPatient:(String)->Unit) {
     val store=doctorStore()?:return;val context=LocalContext.current
     val model=doctorModel(store,"directory"){DoctorDirectoryState(store,RetrofitClient.getInstance(context).getApiService())}
@@ -116,8 +121,10 @@ import com.google.gson.JsonObject
     val page by model.pager.pages.collectAsState();var add by remember {mutableStateOf(false)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()})
     Scaffold(topBar={NativeAppBar("Patients",onBack=onBack,actions={TextButton(onClick={add=true}){Text("Add patient")}})}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Your patient directory","People at the heart of care","Find a patient and continue their story.",Icons.Default.People)}
             item {
+                DoctorPanel {
                 WorkflowField("Name starts with",model.search,100){model.search=it}
                 DoctorChoices("Patient status",model.status,listOf("All","Active","Inactive","Archived")){model.status=it}
                 DoctorChoices("Recorded gender",model.gender,listOf("All","Male","Female","Other","Unknown")){model.gender=it}
@@ -125,14 +132,11 @@ import com.google.gson.JsonObject
                 Text("${page.loadedCount} matching records loaded${if(page.hasMore)" · more available" else ""}")
                 WorkflowStatus(page.busy,page.error)
                 if(page.started && page.items.isEmpty() && !page.hasMore)Text("No matching patients.")
+                }
             }
             items(page.items,key={requireNotNull(it.id)}) {patient->
-                OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){
-                    Text(patient.displayName,style=MaterialTheme.typography.titleMedium)
-                    Text("${patient.status?:"Status unavailable"} · Age ${patient.ageDisplay} · ${patient.ageProvenance?:"Age unverified"}")
-                    Text(patient.mrn?.let {"MRN $it"}?:"MRN not recorded")
-                    TextButton(onClick={onOpenPatient(requireNotNull(patient.id))}){Text("Open patient chart")}
-                }}
+                DoctorPatientCard(patient.displayName,patient.status?:"Status unavailable",patient.ageDisplay,patient.ageProvenance?:"Age unverified",patient.mrn?.let {"MRN $it"}?:"MRN not recorded") {onOpenPatient(requireNotNull(patient.id))}
+
             }
             if(page.hasMore || page.error!=null)item {OutlinedButton(onClick={model.more()},enabled=!page.busy){Text(if(page.error!=null)"Retry page" else "Load more")}}
         }
@@ -154,17 +158,13 @@ import com.google.gson.JsonObject
         TextButton(onClick={model.refresh()},enabled=!model.busy){Text("Refresh queue")}
         val rows=if(onFullQueue!=null)page.items.take(5) else page.items
         LazyColumn(Modifier.heightIn(max=520.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(rows,key={it.key}) {entry->
-            OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)) {
-                val appointment=entry.appointment;val draft=entry.draft
-                Text(appointment?.patientName?:draft?.patientName?:"Patient",style=MaterialTheme.typography.titleMedium)
-                if(appointment!=null) {
-                    Text("${appointment.time?:"Time not recorded"} · ${appointment.status?:"Status unavailable"}")
-                    if(appointment.needsAssignment==true)Text("Doctor assignment is required in scheduling.")
-                    if(appointment.otherDoctor==true)Text("Assigned to another doctor.")
-                } else Text(draft?.blockedReason?.takeIf {it.isNotBlank()}?:"Your private saved draft")
-                val allowed=appointment?.canStart==true || draft?.canResume==true
-                TextButton(onClick={model.open(entry,onStart)},enabled=allowed && !model.busy && !page.busy && page.error==null){Text(if(draft!=null)"Resume saved draft" else "Start scheduled visit")}
-            }}
+            val appointment=entry.appointment;val draft=entry.draft
+            val allowed=appointment?.canStart==true || draft?.canResume==true
+            val notice=listOfNotNull(if(appointment?.needsAssignment==true)"Doctor assignment is required in scheduling." else null,if(appointment?.otherDoctor==true)"Assigned to another doctor." else null).joinToString(" ").takeIf {it.isNotBlank()}
+            DoctorQueueCard(appointment?.patientName?:draft?.patientName?:"Patient",
+                if(appointment!=null)"${appointment.time?:"Time not recorded"} | ${appointment.status?:"Status unavailable"}" else draft?.blockedReason?.takeIf {it.isNotBlank()}?:"Your private saved draft",
+                notice,if(draft!=null)"Resume saved draft" else "Start scheduled visit",allowed && !model.busy && !page.busy && page.error==null) {model.open(entry,onStart)}
+
         }}
         if(page.started && page.items.isEmpty() && !page.hasMore)Text("No queue entries returned for the current clinic day.")
         if(onFullQueue!=null)TextButton(onClick=onFullQueue){Text("Open full queue and history")}

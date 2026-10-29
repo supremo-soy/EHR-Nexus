@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,7 +28,8 @@ import com.example.ehrnexus.ui.state.*
     val page by history.pager.pages.collectAsState()
     LaunchedEffect(tab){if(tab=="History")history.start()};DoctorReadLifecycle(history,{history.pause()})
     Scaffold(topBar={NativeAppBar("Consultations",onBack=onBack)}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Clinical workspace","One visit at a time","Pick up your queue or revisit signed history.",Icons.Default.MedicalServices)}
             item {DoctorChoices("Workspace",tab,listOf("Queue","History")){tab=it}}
             if(tab=="Queue")item {DoctorQueuePanel(onStartConsultation)}
             else {

@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,8 +31,10 @@ import com.google.gson.*
     var analyze by remember {mutableStateOf(false)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()})
     Scaffold(topBar={NativeAppBar("Diagnostics",onBack=onBack)}){padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Clinical evidence","A clearer picture","Review source documents and saved observations.",Icons.Default.Science)}
             item {
+                DoctorPanel {
                 Text("Original documents, extraction and verified observations have separate review states. OCR and patient uploads do not verify themselves.")
                 WorkflowField("Patient record ID filter (optional)",model.patientFilter,1500){model.patientFilter=it}
                 DoctorChoices("Saved status",model.status,listOf("all","submitted","extracted","verified")){model.status=it}
@@ -38,8 +43,9 @@ import com.google.gson.*
                 WorkflowStatus(page.busy,page.error)
                 OutlinedButton(onClick={analyze=true}){Text("Open patient analysis and evidence")}
                 if(page.started && !page.busy && page.items.isEmpty())Text("No diagnostic documents returned for the loaded scope.")
+                }
             }
-            items(page.items,key={requireNotNull(it.recordId())}) {row->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(page.items,key={requireNotNull(it.recordId())}) {row->DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(row.text("patient")?:"Patient assignment not recorded",style=MaterialTheme.typography.titleMedium)
                 RecordFields(row,listOf("test","documentCategory","state","processingState","documentReviewState","observationVerificationState","revision","reportedAt","sourceIdentityReview"))
                 Button(onClick={selected=row.recordId()}){Text("Read original / review observations")}
@@ -93,7 +99,7 @@ import com.google.gson.*
                     else Text("This category supports original-document review. It is not a laboratory observation editor.")
                 }
                 items(model.rows.size()) {index->val observation=model.rows[index]
-                    OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)) {
+                    DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)) {
                         Text("Observation ${index+1}");Text(clinicalText(observation))
                         if(observation.isJsonObject && model.laboratory)TextButton(onClick={model.editing=index},enabled=model.editable){Text("Correct observation ${index+1}")}
                         if(model.laboratory)TextButton(onClick={model.remove(index)},enabled=model.editable){Text("Remove observation ${index+1} from proposed values")}

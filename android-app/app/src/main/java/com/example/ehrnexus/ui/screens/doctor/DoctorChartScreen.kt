@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,14 +29,17 @@ import com.google.gson.JsonObject
     val row=model.patient;val pager=model.rows.value
     val page=pager?.pages?.collectAsState()?.value
     Scaffold(topBar={NativeAppBar("Patient chart",onBack=onBack)}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Patient story","Connected care history","Review context, visits and saved clinical records.",Icons.Default.FolderShared)}
             item {
+                DoctorPanel {
                 WorkflowStatus(model.busy,model.message)
                 focusId?.let {Text("Requested record reference: $it")}
                 if(model.reviewRequired)Text("Review current server values before another change. No failed change is retried automatically.")
                 OutlinedButton(onClick={reload=true},enabled=!model.busy){Text("Reload chart")}
                 if(row!=null){Text(row.text("name")?:"Patient",style=MaterialTheme.typography.headlineSmall);Text("Canonical record: ${row.recordId()}")
                     DoctorChoices("Chart section",model.tab,listOf("Overview","Visits","Medications","Orders","Documents"),!model.busy){model.select(it)} }
+                }
             }
             if(row!=null && model.tab=="Overview")item {
                 RecordFields(row,listOf("mrn","f_name","m_name","l_name","dob","age","ageProvenance","gender","sexAtBirth","status","contactNumber","email","address","emergencyContact",

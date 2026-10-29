@@ -85,6 +85,19 @@ class NativeJourneyAcceptanceTest {
         val body=JsonParser.parseString(posts.single().body).asJsonObject;assertFalse(body.has("password"));assertEquals("General Clinic",body.text("clinic"));assertTrue(body.text("idempotencyKey")!!.length>=16)
     }
 
+    @Test fun styledDoctorDirectoryOpensExactPatientWithoutWritingRecords() {
+        session("Doctor");var opened=""
+        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/patients/")200 to """{"items":[{"id":"synthetic-ui-patient","name":"Synthetic Directory Patient","status":"Active","age":null,"ageProvenance":"Age unverified","mrn":"SYN-001"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){com.example.ehrnexus.ui.theme.EhrNexusTheme {com.example.ehrnexus.ui.screens.doctor.PatientListScreen({}, {opened=it})}}}
+        awaitText("1 matching records loaded")
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Synthetic Directory Patient"))
+        rule.onNodeWithText("Synthetic Directory Patient").assertIsDisplayed()
+        rule.onNodeWithText("Open patient chart").performScrollTo().assertIsDisplayed()
+        rule.syntheticScreenshot("doctor-care-directory")
+        rule.onNodeWithText("Open patient chart").performClick();assertEquals("synthetic-ui-patient",opened)
+        assertEquals(0,server.requests.count {it.method!="GET"})
+    }
+
     @Test fun patientDocumentPreviewKeepsReviewAndVerificationDistinctAndExpandable() {
         session("Patient")
         server.respond={method,path,_->if(method=="GET" && path=="/api/v1/laboratory")200 to """{"items":[{"id":"synthetic-document","test":"Synthetic lab report","status":"verified","documentReviewState":"reviewed","observationVerificationState":"unverified","processingState":"complete"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}

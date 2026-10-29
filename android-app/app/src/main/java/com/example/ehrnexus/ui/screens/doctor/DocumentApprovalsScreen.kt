@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -27,8 +30,10 @@ import com.example.ehrnexus.ui.state.*
     val page by model.pager.pages.collectAsState();var selected by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()},{model.refresh()})
     Scaffold(topBar={NativeAppBar("Document approvals",onBack=onBack)}) {padding->
-        LazyColumn(Modifier.padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Your review desk","The next step in their care","Review the documents assigned to you.",Icons.Default.FactCheck)}
             item {
+                DoctorPanel {
                 Text("Requests assigned to you. Preparation and release remain front-desk duties.")
                 WorkflowStatus(page.busy,page.error)
                 WorkflowField("Search loaded requests",model.search,200,!page.busy){model.search=it}
@@ -36,8 +41,9 @@ import com.example.ehrnexus.ui.state.*
                 OutlinedButton(onClick={model.refresh()},enabled=!page.busy){Text("Refresh current queue")}
                 Text("${page.loadedCount} loaded requests${if(page.hasMore)"; more pages available" else ""}. Search applies to loaded records.")
                 if(page.started && page.items.isEmpty() && !page.busy)Text("No assigned requests returned.")
+                }
             }
-            items(page.items.filter {PatientRecords.matches(it,model.search)},key={requireNotNull(it.recordId())}) {row->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(page.items.filter {PatientRecords.matches(it,model.search)},key={requireNotNull(it.recordId())}) {row->DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 RecordFields(row,listOf("patient","type","status","dueDate","assignedDoctorName","reason"))
                 Button(onClick={selected=row.recordId()}){Text(if(row.text("status")=="Awaiting Doctor Approval")"Review prepared document" else "View request history")}
             }}}

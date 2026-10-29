@@ -161,6 +161,50 @@ class NativeChromeTest {
         rule.syntheticScreenshot("patient-care-dark-empty")
     }
 
+    @Test fun doctorHeroAndMetricsNavigateWithoutInventingMissingCounts() {
+        var route=""
+        rule.setContent {CarePreview {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            CareWelcome("Synthetic Doctor","YOUR CLINICAL WORKSPACE","Your clinical workspace")
+            DoctorHomeHero {route="schedule"}
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                DoctorMetric("Appointments",null,androidx.compose.material.icons.Icons.Default.CalendarToday,0,{route="schedule"},Modifier.weight(1f))
+                DoctorMetric("Draft visits","3",androidx.compose.material.icons.Icons.Default.EditNote,1,{route="consultations"},Modifier.weight(1f))
+            }
+        }}}
+        rule.syntheticScreenshot("doctor-care-home")
+        rule.onNodeWithText("Open today's schedule").performClick();assertEquals("schedule",route)
+        rule.onNodeWithText("--").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Draft visits").performScrollTo().performClick();assertEquals("consultations",route)
+        rule.onNodeWithText("0").assertDoesNotExist()
+    }
+    @Test fun doctorPatientCardSupportsDarkLargeTextAndKeepsUnknownAgeAndIdentity() {
+        var patient=""
+        rule.setContent {CarePreview(dark=true) {val d=LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density,1.3f)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    CarePageIntro("Patient directory","People at the heart of care","Find a patient and continue their story.",androidx.compose.material.icons.Icons.Default.People)
+                    DoctorPatientCard("Synthetic Patient With A Long Name","Active","N/A","Age unverified","MRN not recorded"){patient="synthetic-exact-patient"}
+                }
+            }
+        }}
+        rule.onNodeWithText("Age N/A | Age unverified").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("MRN not recorded").assertExists()
+        rule.syntheticScreenshot("doctor-care-patient-dark-large")
+        rule.onNodeWithText("Open patient chart").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals("synthetic-exact-patient",patient)
+    }
+    @Test fun doctorQueueBlockedActionCannotStartAndEligibleDraftKeepsItsAction() {
+        var opened=false;var resumed=false
+        rule.setContent {CarePreview {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            DoctorQueueCard("Synthetic Patient","09:00 AM | pending","Doctor assignment is required in scheduling.","Start scheduled visit",false){opened=true}
+            DoctorQueueCard("Synthetic Draft","Your private saved draft",null,"Resume saved draft",true){resumed=true}
+        }}}
+        rule.onNodeWithText("Start scheduled visit").assertIsNotEnabled().performTouchInput {click()}
+        assertFalse(opened)
+        rule.syntheticScreenshot("doctor-care-queue")
+        rule.onNodeWithText("Resume saved draft").performScrollTo().assertIsEnabled().performClick();assertTrue(resumed)
+    }
+
 }
 
 

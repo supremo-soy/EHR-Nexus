@@ -1,6 +1,9 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.ui.components.NativeAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+
+import com.example.ehrnexus.ui.components.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,8 +31,10 @@ import com.example.ehrnexus.ui.state.*
     val controlsEnabled=!model.busy && !model.recoveryError && model.pending==null && !model.reviewRequired
     val formEnabled=controlsEnabled && (selected==null || DoctorBookingPolicy.changeAllowed(selected))
     Scaffold(topBar={NativeAppBar("Schedule",onBack=onBack)}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            item {CarePageIntro("Your clinic day","Make room for care","Review appointments and plan the day ahead.",Icons.Default.CalendarToday)}
             item {
+                DoctorPanel {
                 Text("Clinic timezone: Asia/Manila")
                 WorkflowStatus(model.busy,model.message)
                 OutlinedButton(onClick={model.loadContext()},enabled=!model.busy){Text("Refresh doctor and clinic context")}
@@ -39,10 +44,11 @@ import com.example.ehrnexus.ui.state.*
                 OutlinedButton(onClick={model.refresh()},enabled=!model.busy && (!model.limitDate || DoctorBookingPolicy.date(model.day))){Text("Apply schedule filters / refresh")}
                 Text("${page.loadedCount} bookings loaded for the selected scope");WorkflowStatus(page.busy,page.error)
                 TextButton(onClick={onNavigate("consultations")}){Text("Open consultation queue")}
+                }
             }
             items(page.items,key={requireNotNull(it.id)}) {row->
-                OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)) {
-                    Text(row.displayPatientName,style=MaterialTheme.typography.titleMedium)
+                DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {CareIcon(Icons.Default.CalendarToday,tone=2);Text(row.displayPatientName,style=MaterialTheme.typography.titleMedium,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,modifier=Modifier.weight(1f))}
                     Text("${appointmentClinicDate(row.date)?:"Date needs review"} · ${row.time?:"Time unavailable"}")
                     Text("Booking: ${row.status?:"Unavailable"} · Payment: ${row.paymentStatus?:"Not recorded"}")
                     TextButton(onClick={model.choose(row)},enabled=!model.busy && model.pending==null){Text("Review booking")}
