@@ -48,7 +48,7 @@ class NativeJourneyAcceptanceTest {
     private fun session(role:String) {
         SessionManager(context).apply {setBaseUrl("http://127.0.0.1:${server.port}/api/v1/");saveAuthSession("synthetic-native-token","synthetic-refresh-token");saveUser("synthetic-owner","owner@example.test",role,"Synthetic Owner");activateServerSession(snapshot().generation)}
     }
-    private fun staff() {rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {StaffManagementScreen(onNavigate={},onLogout={})}}}}
+    private fun staff() {rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {StaffManagementScreen(onNavigate={},onLogout={})}}}}
     private fun awaitText(text:String){rule.waitUntil(10000){rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isNotEmpty()}}
     private fun awaitEnabled(text:String){rule.waitUntil(10000){runCatching {rule.onNodeWithText(text).assertIsEnabled();true}.getOrDefault(false)}}
     private fun field(label:String,value:String){
@@ -85,7 +85,7 @@ class NativeJourneyAcceptanceTest {
     @Test fun patientUnknownRecordRequestIsRetainedAndStatusCheckNeverReposts() {
         session("Patient")
         server.respond={method,path,_->when {method=="GET" && path=="/api/v1/requests/"->200 to """{"items":[],"hasMore":false,"nextCursor":null}""";method=="GET"->404 to "{}";else->503 to "{}"}}
-        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {PatientCareScreen("Requests",{})}}}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {PatientCareScreen("Requests",{})}}}
         rule.onNodeWithText("Request a clinic document").performScrollTo().performClick();awaitText("Reason for request")
         field("Reason for request","Synthetic native request")
         rule.onNodeWithText("Send document request").performScrollTo().performClick();awaitText("An exact request is retained and locked.")
@@ -102,7 +102,7 @@ class NativeJourneyAcceptanceTest {
             method=="GET" && path.endsWith("/doctor-review")->200 to """{"status":"success","request":$row,"signer":{"name":"Synthetic Doctor","license":"SYNTHETIC","signatureAvailable":true},"profileFingerprint":"${"b".repeat(64)}","source":null,"sourceCurrent":false,"canGenerateFinal":false}"""
             else->503 to "{}"
         }}
-        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {DocumentApprovalsScreen({})}}}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {DocumentApprovalsScreen({})}}}
         awaitText("Review prepared document");rule.onNodeWithText("Review prepared document").performClick();awaitText("Reason for returning or declining")
         field("Reason for returning or declining","Synthetic correction needed");rule.onNodeWithText("Return for corrections").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
         awaitText("Retained action: return")
@@ -118,7 +118,7 @@ class NativeJourneyAcceptanceTest {
             if(server.requests.last().target.contains("cursor=next"))200 to """{"items":[{"id":"second-order","patient":"Second page patient","type":"Imaging","details":"Second page instructions","status":"pending"}],"hasMore":false,"nextCursor":null}"""
             else 200 to """{"items":[{"id":"first-order","patient":"First page patient","type":"Imaging","details":"First page instructions","status":"pending"}],"hasMore":true,"nextCursor":"next"}"""
         }else 503 to "{}"}
-        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
         awaitText("First page patient");awaitEnabled("Next page");rule.onNodeWithText("Next page").performClick();awaitText("Second page patient")
         rule.onAllNodesWithText("First page patient").assertCountEquals(0)
         assertTrue(server.requests.none {it.path.startsWith("/api/v1/patients")})
@@ -133,7 +133,7 @@ class NativeJourneyAcceptanceTest {
             path=="/api/v1/patients/selected-record"->200 to """{"id":"selected-record","name":"Synthetic Selected Patient","status":"Active"}"""
             else->503 to "{}"
         }}
-        rule.setContent {CompositionLocalProvider(LocalContext provides context){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
         awaitText("New Order");rule.onNodeWithText("New Order").performClick();rule.onNodeWithText("Search / choose patient").performScrollTo().performClick()
         awaitText("Patient name prefix");awaitEnabled("Search active patients");field("Patient name prefix","Synthetic")
         rule.onNodeWithText("Search active patients").performClick()
