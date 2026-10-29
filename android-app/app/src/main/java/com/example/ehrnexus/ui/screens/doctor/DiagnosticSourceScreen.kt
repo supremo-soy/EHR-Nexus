@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +27,7 @@ import com.google.gson.*
     val page by model.pager.pages.collectAsState();var selected by remember {mutableStateOf<String?>(null)}
     var analyze by remember {mutableStateOf(false)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()})
-    Scaffold(topBar={TopAppBar(title={Text("Diagnostics and source review")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}){padding->
+    Scaffold(topBar={NativeAppBar("Diagnostics",onBack=onBack)}){padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Original documents, extraction and verified observations have separate review states. OCR and patient uploads do not verify themselves.")

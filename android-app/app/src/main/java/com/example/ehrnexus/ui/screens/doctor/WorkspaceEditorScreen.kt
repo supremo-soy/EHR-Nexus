@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,7 +45,7 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
     LaunchedEffect(model.busy){if(leaveAfterSave && !model.busy){leaveAfterSave=false;if(!model.dirty && model.pending==null && model.ready)onBack()}}
     BackHandler(model.dirty || model.pending!=null){leave=true}
     val issues=runCatching {WorkspaceDraft.issuesWithContext(model.form,model.patient)}.getOrElse {listOf("Stored draft structure needs clinical review before signing.")}
-    Scaffold(topBar={TopAppBar(title={Text(patientName)},navigationIcon={TextButton(onClick={if(model.dirty || model.pending!=null)leave=true else onBack()}){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar(patientName,onBack={if(model.dirty || model.pending!=null)leave=true else onBack()})}) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 Text(if(appointmentId==null)"Unscheduled encounter" else "Linked scheduled encounter · $appointmentId")

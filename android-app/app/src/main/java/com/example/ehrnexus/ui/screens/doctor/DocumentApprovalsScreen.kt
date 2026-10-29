@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -25,7 +26,7 @@ import com.example.ehrnexus.ui.state.*
     if(!model.current())return
     val page by model.pager.pages.collectAsState();var selected by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()},{model.refresh()})
-    Scaffold(topBar={TopAppBar(title={Text("Document approvals")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar("Document approvals",onBack=onBack)}) {padding->
         LazyColumn(Modifier.padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Requests assigned to you. Preparation and release remain front-desk duties.")

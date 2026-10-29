@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'android-app/app/google-services.json'
+      - 'android-app/**'
+      - 'security-tests/fixtures/android-*-contract.json'
       - '.github/workflows/android-phone-test.yml'
 
 permissions:
@@ -47,7 +48,7 @@ jobs:
           sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
       - name: Build installable phone debug APK and run JVM tests
         working-directory: android-app
-        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest -PEHR_VERSION_CODE=2 -PEHR_VERSION_NAME=1.1.0-native-preview --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify APK and prepare download
         run: |
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose android-app/app/build/outputs/apk/debug/app-debug.apk
@@ -59,7 +60,7 @@ jobs:
           import xml.etree.ElementTree as ET
           suites = [ET.parse(p).getroot() for p in Path('android-app/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
           tests = sum(int(s.get('tests', '0')) for s in suites)
-          assert tests >= 137 and all(int(s.get(k, '0')) == 0 for s in suites for k in ('failures', 'errors', 'skipped'))
+          assert tests >= 142 and all(int(s.get(k, '0')) == 0 for s in suites for k in ('failures', 'errors', 'skipped'))
           apk = Path('phone-test/EHR-Nexus-Phone-Test.apk')
           receipt = {'commit': os.environ['GITHUB_SHA'], 'firebaseProject': 'ehr-nexus-14c3b', 'package': 'com.example.ehrnexus', 'variant': 'debug-phone-test', 'jvmTestsPassed': tests, 'apkSha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'productionRelease': False}
           Path('phone-test/build-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')

@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -37,6 +42,7 @@ fun LoginScreen(
     onLoginSuccess: (role: String) -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager=LocalFocusManager.current
     val sessionManager = remember { SessionManager(context) }
     val scope = rememberCoroutineScope()
     val savedDoctorEmail = remember { sessionManager.getUserEmail().orEmpty() }
@@ -55,9 +61,10 @@ fun LoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding().navigationBarsPadding().imePadding()
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal=24.dp,vertical=16.dp),
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
@@ -65,13 +72,14 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // App Logo & Branding matching web Login.jsx
-            EhrNexusLogo(modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth())
+            Spacer(Modifier.height(32.dp))
+            // Native sign-in: one column with reachable fields and keyboard-safe scrolling.
+            EhrNexusLogo(modifier = Modifier.width(210.dp))
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Sign in to your portal",
+                text = "Welcome back",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -79,7 +87,7 @@ fun LoginScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Sign in with your EHR NEXUS credentials",
+                text = "Your care workspace, wherever you are",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -96,7 +104,7 @@ fun LoginScreen(
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
-                        text = "Doctor or Patient Sign In",
+                        text = "Sign in",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -116,7 +124,8 @@ fun LoginScreen(
                             Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email,imeAction=ImeAction.Next,autoCorrect=false,capitalization=KeyboardCapitalization.None),
+                        keyboardActions=KeyboardActions(onNext={focusManager.moveFocus(FocusDirection.Down)}),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -142,7 +151,8 @@ fun LoginScreen(
                         },
                         visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,imeAction=ImeAction.Done,autoCorrect=false),
+                        keyboardActions=KeyboardActions(onDone={focusManager.clearFocus()}),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -256,15 +266,10 @@ fun LoginScreen(
             }
 
             if (showServerConfig) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                ModalBottomSheet(onDismissRequest={showServerConfig=false}) {
+                    Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=16.dp)) {
+                        Text("Connect to your clinic",style=MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(16.dp))
                         Text("Backend API URL", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (BuildConfig.DEBUG) "Debug emulator: http://10.0.2.2:5000/api/v1/" else "Enter your clinic's HTTPS API URL.",
@@ -277,8 +282,9 @@ fun LoginScreen(
                             enabled = !isLoading,
                             onValueChange = { serverUrl = it },
                             modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,autoCorrect=false,capitalization=KeyboardCapitalization.None),
                             singleLine = true,
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(12.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(

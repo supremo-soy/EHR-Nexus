@@ -1,6 +1,8 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ExpandMore
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import androidx.lifecycle.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ehrnexus.data.api.*
@@ -38,15 +46,40 @@ import com.google.gson.JsonObject
         owner.lifecycle.addObserver(observer);onDispose {owner.lifecycle.removeObserver(observer);currentPause()}
     }
 }
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable internal fun DoctorChoices(label:String,value:String,choices:List<String>,enabled:Boolean=true,change:(String)->Unit) {
+    var open by remember {mutableStateOf(false)}
     Text(label,style=MaterialTheme.typography.titleSmall)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        choices.forEach {option->FilterChip(selected=value==option,onClick={change(option)},enabled=enabled,label={Text(option)})}
+    if(choices.size<=4) {
+        FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            choices.forEach {option->FilterChip(selected=value==option,onClick={change(option)},enabled=enabled,label={Text(option)})}
+        }
+    } else {
+        OutlinedButton(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+            Text(value,modifier=Modifier.weight(1f));Icon(Icons.Default.ExpandMore,null)
+        }
+        if(open)ModalBottomSheet(onDismissRequest={open=false}) {
+            LazyColumn(Modifier.fillMaxWidth(),contentPadding=PaddingValues(16.dp)) {
+                item {Text(label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(bottom=16.dp))}
+                items(choices,key={it}){option->ListItem(headlineContent={Text(option)},leadingContent={RadioButton(selected=value==option,onClick={change(option);open=false},enabled=enabled)},modifier=Modifier.fillMaxWidth().clickable(enabled=enabled){change(option);open=false})}
+            }
+        }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun WorkflowField(label:String,value:String,maximum:Int=2000,enabled:Boolean=true,valid:Boolean=true,numeric:Boolean=false,change:(String)->Unit) {
+    val dateField=maximum==10 && label.contains("date",ignoreCase=true) && !numeric
+    var calendar by remember {mutableStateOf(false)}
     OutlinedTextField(value,onValueChange={if(it.length<=maximum)change(it)},label={Text(label)},enabled=enabled,isError=!valid,
-        supportingText={if(!valid)Text("Review $label.")},keyboardOptions=KeyboardOptions(keyboardType=if(numeric)KeyboardType.Number else KeyboardType.Text),modifier=Modifier.fillMaxWidth())
+        supportingText={if(!valid)Text("Review $label.")},keyboardOptions=KeyboardOptions(keyboardType=if(numeric)KeyboardType.Number else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),
+        trailingIcon=if(dateField){{IconButton(onClick={calendar=true},enabled=enabled){Icon(Icons.Default.CalendarToday,"Choose $label")}}}else null)
+    if(calendar) {
+        val initial=runCatching {LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()}.getOrNull()
+        val state=rememberDatePickerState(initialSelectedDateMillis=initial)
+        DatePickerDialog(onDismissRequest={calendar=false},confirmButton={TextButton(enabled=state.selectedDateMillis!=null,onClick={
+            state.selectedDateMillis?.let {change(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())};calendar=false
+        }){Text("Choose date")}},dismissButton={TextButton(onClick={calendar=false}){Text("Cancel")}}){DatePicker(state)}
+    }
 }
 @Composable internal fun WorkflowStatus(busy:Boolean,message:String?) {
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -82,7 +115,7 @@ import com.google.gson.JsonObject
     if(!model.current())return
     val page by model.pager.pages.collectAsState();var add by remember {mutableStateOf(false)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()})
-    Scaffold(topBar={TopAppBar(title={Text("Patient directory")},navigationIcon={TextButton(onClick=onBack){Text("Back")}},actions={TextButton(onClick={add=true}){Text("Add patient")}})}) {padding->
+    Scaffold(topBar={NativeAppBar("Patients",onBack=onBack,actions={TextButton(onClick={add=true}){Text("Add patient")}})}) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 WorkflowField("Name starts with",model.search,100){model.search=it}

@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.account
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,7 +95,7 @@ import kotlinx.coroutines.*
     LaunchedEffect(tab,model.busy) { if(tab=="Security")model.startSessions() }
     val enabled=!model.busy && !model.requiresReload
     val spacing=if(NativeAppearance.preferences.collectAsState().value.density=="compact")8.dp else 16.dp
-    Scaffold(topBar={TopAppBar(title={Text("Account settings")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) { insets ->
+    Scaffold(topBar={NativeAppBar("Settings",onBack=onBack)}) { insets ->
         LazyColumn(Modifier.fillMaxSize().padding(insets).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(spacing)) {
             item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 listOf("Profile","Details","Appearance","Notifications","Security","Help").forEach { label -> FilterChip(selected=tab==label,onClick={tab=label},label={Text(label)}) }
@@ -211,7 +212,7 @@ import kotlinx.coroutines.*
         val observer=LifecycleEventObserver {_,event -> if(event==Lifecycle.Event.ON_STOP)model.pause() else if(event==Lifecycle.Event.ON_RESUME)model.refresh() }
         lifecycle.lifecycle.addObserver(observer);onDispose {lifecycle.lifecycle.removeObserver(observer);model.pause()}
     }
-    Scaffold(topBar={TopAppBar(title={Text("Notifications")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) { insets ->
+    Scaffold(topBar={NativeAppBar("Notifications",onBack=onBack)}) { insets ->
         LazyColumn(Modifier.fillMaxSize().padding(insets).padding(16.dp),verticalArrangement=Arrangement.spacedBy(spacing)) {
             item { Text("${page.items.count {!it.read}} unread in ${page.loadedCount} loaded notifications")
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {OutlinedButton(onClick={model.refresh()},enabled=!page.busy && !model.marking){Text("Refresh")};TextButton(onClick={model.mark()},enabled=!page.busy && !model.marking){Text("Mark all read")}}

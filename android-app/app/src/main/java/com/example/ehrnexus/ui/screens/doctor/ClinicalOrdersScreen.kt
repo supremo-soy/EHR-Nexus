@@ -42,7 +42,7 @@ import com.example.ehrnexus.data.model.ClinicalOrder
 import com.example.ehrnexus.data.model.CreateOrderRequest
 import com.example.ehrnexus.data.model.Patient
 import com.example.ehrnexus.data.model.documentGuidance
-import com.example.ehrnexus.ui.components.DoctorDrawerContent
+import com.example.ehrnexus.ui.components.NativeAppBar
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -87,7 +87,6 @@ fun ClinicalOrdersScreen(
     val context = LocalContext.current
     val sessionManager = doctorStore() ?: return
     val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
 
     val doctorName = remember { sessionManager.getUserName() }
@@ -176,72 +175,13 @@ fun ClinicalOrdersScreen(
     val pendingCount = remember(orders) { orders.count { it.status?.lowercase() == "pending" } }
     val completedCount = remember(orders) { orders.count { it.status?.lowercase() == "completed" } }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            DoctorDrawerContent(
-                currentRoute = "orders",
-                doctorName = doctorName,
-                doctorSpecialty = "Attending Physician",
-                onNavigate = { route ->
-                    scope.launch { drawerState.close() }
-                    onNavigate(route)
-                },
-                onLogout = {
-                    onLogout()
-                },
-                onCloseDrawer = {
-                    scope.launch { drawerState.close() }
-                }
-            )
-        }
-    ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Sidebar", tint = TextDark)
-                        }
-                    },
-                    title = {
-                        Column {
-                            Text(
-                                text = "Clinical Orders",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextDark
-                            )
-                            Text(
-                                text = "Active prescriptions & lab orders",
-                                fontSize = 11.sp,
-                                color = TextMuted
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            loadData()
-                        }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PrimaryBlue)
-                        }
-                        Button(
-                            onClick = { showNewOrderDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("New Order", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
-                )
+            topBar = {NativeAppBar("Orders",onBack=onBack,onRefresh={loadData()})},
+            floatingActionButton = {
+                ExtendedFloatingActionButton(onClick={showNewOrderDialog=true},icon={Icon(Icons.Default.Add,null)},text={Text("New Order")})
             },
-            containerColor = BackgroundLight
+            containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -251,8 +191,8 @@ fun ClinicalOrdersScreen(
                 // Tab Selection Bar (Pending, Completed, All)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = SurfaceWhite,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         modifier = Modifier
@@ -280,7 +220,7 @@ fun ClinicalOrdersScreen(
                             label = "All Orders",
                             count = orders.size,
                             isSelected = activeTab == "all",
-                            selectedColor = PrimaryBlue,
+                            selectedColor = MaterialTheme.colorScheme.primary,
                             onClick = { activeTab = "all";queue.refresh(activeTab) },
                             modifier = Modifier.weight(1f)
                         )
@@ -300,7 +240,7 @@ fun ClinicalOrdersScreen(
                         onValueChange = { searchQuery = it },
                         placeholder = { Text("Search by patient or details...", fontSize = 13.sp) },
                         leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                         },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -312,10 +252,10 @@ fun ClinicalOrdersScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = SurfaceWhite,
-                            unfocusedContainerColor = SurfaceWhite,
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = BorderSlate
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                         ),
                         modifier = Modifier.weight(1f)
                     )
@@ -324,10 +264,10 @@ fun ClinicalOrdersScreen(
                     Box {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (priorityFilter != "All" || typeFilter != "All") PrimaryBlue.copy(alpha = 0.1f) else SurfaceWhite,
+                            color = if (priorityFilter != "All" || typeFilter != "All") MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface,
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (priorityFilter != "All" || typeFilter != "All") PrimaryBlue else BorderSlate
+                                if (priorityFilter != "All" || typeFilter != "All") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -338,7 +278,7 @@ fun ClinicalOrdersScreen(
                                 Icon(
                                     Icons.Default.FilterList,
                                     contentDescription = "Filter",
-                                    tint = if (priorityFilter != "All" || typeFilter != "All") PrimaryBlue else TextDark
+                                    tint = if (priorityFilter != "All" || typeFilter != "All") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (priorityFilter != "All" || typeFilter != "All") {
                                     Box(
@@ -347,7 +287,7 @@ fun ClinicalOrdersScreen(
                                             .padding(6.dp)
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(PrimaryBlue)
+                                            .background(MaterialTheme.colorScheme.primary)
                                     )
                                 }
                             }
@@ -367,7 +307,7 @@ fun ClinicalOrdersScreen(
                         text = "Sort:",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     listOf(
@@ -388,17 +328,17 @@ fun ClinicalOrdersScreen(
                                 }
                             },
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) PrimaryBlue.copy(alpha = 0.12f) else SurfaceWhite,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (isSelected) PrimaryBlue else BorderSlate
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                             )
                         ) {
                             Text(
                                 text = "$label$arrow",
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) PrimaryBlue else TextDark,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                             )
                         }
@@ -414,7 +354,7 @@ fun ClinicalOrdersScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Active:", fontSize = 11.sp, color = TextMuted, fontWeight = FontWeight.Bold)
+                        Text("Active:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         if (priorityFilter != "All") {
                             FilterTag(text = "Priority: $priorityFilter", onRemove = { priorityFilter = "All" })
                         }
@@ -469,7 +409,7 @@ fun ClinicalOrdersScreen(
                 // Content list or Loading / Empty States
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = PrimaryBlue)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 } else if (filteredOrders.isEmpty()) {
                     Box(
@@ -483,13 +423,13 @@ fun ClinicalOrdersScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(BorderSlate.copy(alpha = 0.5f)),
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.Assignment,
                                     contentDescription = null,
-                                    tint = TextMuted,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -498,7 +438,7 @@ fun ClinicalOrdersScreen(
                                 text = "No Orders Found",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextDark
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -507,7 +447,7 @@ fun ClinicalOrdersScreen(
                                 else
                                     "No matching orders on this page. Continue to the next page when available.",
                                 fontSize = 13.sp,
-                                color = TextMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             if (searchQuery.isNotBlank() || priorityFilter != "All" || typeFilter != "All" || sortField != "date" || sortDirection != "desc") {
@@ -519,7 +459,7 @@ fun ClinicalOrdersScreen(
                                     sortField = "date"
                                     sortDirection = "desc"
                                 }) {
-                                    Text("Clear All Filters", color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                                    Text("Clear All Filters", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -527,7 +467,7 @@ fun ClinicalOrdersScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start=16.dp,end=16.dp,top=8.dp,bottom=96.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(filteredOrders, key = { it.id ?: it.hashCode().toString() }) { order ->
@@ -542,7 +482,6 @@ fun ClinicalOrdersScreen(
                 }
             }
         }
-    }
 
     // Filter Dialog
     if (showFilterDialog) {
@@ -595,10 +534,10 @@ fun TabChip(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) selectedColor.copy(alpha = 0.12f) else BackgroundLight,
+        color = if (isSelected) selectedColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (isSelected) selectedColor else BorderSlate
+            if (isSelected) selectedColor else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -613,20 +552,20 @@ fun TabChip(
                 text = label,
                 fontSize = 12.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) selectedColor else TextDark
+                color = if (isSelected) selectedColor else MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (isSelected) selectedColor else BorderSlate)
+                    .background(if (isSelected) selectedColor else MaterialTheme.colorScheme.outlineVariant)
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = count.toString(),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = SurfaceWhite
+                    color = MaterialTheme.colorScheme.surface
                 )
             }
         }
@@ -637,19 +576,19 @@ fun TabChip(
 fun FilterTag(text: String, onRemove: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = PrimaryBlue.copy(alpha = 0.1f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.3f))
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text, fontSize = 11.sp, color = PrimaryBlue, fontWeight = FontWeight.SemiBold)
+            Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 Icons.Default.Close,
                 contentDescription = "Remove",
-                tint = PrimaryBlue,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .size(12.dp)
                     .clickable { onRemove() }
@@ -674,9 +613,9 @@ fun OrderCard(
             .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
-        color = SurfaceWhite,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 2.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Top Row: ID, Priority, Status
@@ -690,14 +629,14 @@ fun OrderCard(
                         text = "Clinical order",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     // Type Badge
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = when {
-                            order.isPrescription -> PrimaryBlue.copy(alpha = 0.1f)
+                            order.isPrescription -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                             order.isLaboratory -> Color(0xFF8B5CF6).copy(alpha = 0.1f)
                             else -> Color(0xFF0284C7).copy(alpha = 0.1f)
                         }
@@ -707,7 +646,7 @@ fun OrderCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
-                                order.isPrescription -> PrimaryBlue
+                                order.isPrescription -> MaterialTheme.colorScheme.primary
                                 order.isLaboratory -> Color(0xFF8B5CF6)
                                 else -> Color(0xFF0284C7)
                             },
@@ -720,10 +659,10 @@ fun OrderCard(
                     // Priority Badge
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isUrgent) DangerRed.copy(alpha = 0.1f) else BackgroundLight,
+                        color = if (isUrgent) DangerRed.copy(alpha = 0.1f) else MaterialTheme.colorScheme.background,
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isUrgent) DangerRed.copy(alpha = 0.3f) else BorderSlate
+                            if (isUrgent) DangerRed.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
                         )
                     ) {
                         Row(
@@ -738,7 +677,7 @@ fun OrderCard(
                                 text = order.priority ?: "Routine",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isUrgent) DangerRed else TextMuted
+                                color = if (isUrgent) DangerRed else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -777,7 +716,7 @@ fun OrderCard(
                 text = order.displayPatient,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextDark
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             // Order Details / Medication text
@@ -785,13 +724,13 @@ fun OrderCard(
             Text(
                 text = detailsText,
                 fontSize = 13.sp,
-                color = TextDark.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
 
-            HorizontalDivider(color = BorderSlate.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
 
             // Bottom row: Date, Doctor, Action
             Row(
@@ -803,13 +742,13 @@ fun OrderCard(
                     Text(
                         text = "Date: ${order.displayDate}",
                         fontSize = 11.sp,
-                        color = TextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!order.doctorName.isNullOrBlank()) {
                         Text(
                             text = "By: ${order.doctorName}",
                             fontSize = 11.sp,
-                            color = TextMuted
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -820,14 +759,14 @@ fun OrderCard(
                     Button(
                         onClick = onSign,
                         enabled = !isSigning,
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         if (isSigning) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
-                                color = SurfaceWhite,
+                                color = MaterialTheme.colorScheme.surface,
                                 strokeWidth = 2.dp
                             )
                         } else {
@@ -843,7 +782,7 @@ fun OrderCard(
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (order.isPrescription) "PDF: ${order.documentStatus ?: "unavailable"}" else order.status ?: "Unknown", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                        Text(if (order.isPrescription) "PDF: ${order.documentStatus ?: "unavailable"}" else order.status ?: "Unknown", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -872,7 +811,7 @@ fun FilterOrdersDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = SurfaceWhite,
+            color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -881,16 +820,16 @@ fun FilterOrdersDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Filter & Sort Orders", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                    Text("Filter & Sort Orders", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Sort By Section
-                Text("SORT BY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted, letterSpacing = 0.5.sp)
+                Text("SORT BY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -900,8 +839,8 @@ fun FilterOrdersDialog(
                         val selected = selectedSortField == field
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (selected) PrimaryBlue else BackgroundLight,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) PrimaryBlue else BorderSlate),
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
@@ -911,7 +850,7 @@ fun FilterOrdersDialog(
                                 text = label,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) SurfaceWhite else TextDark,
+                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
@@ -922,7 +861,7 @@ fun FilterOrdersDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Sort Direction
-                Text("ORDER / DIRECTION", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted, letterSpacing = 0.5.sp)
+                Text("ORDER / DIRECTION", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -931,8 +870,8 @@ fun FilterOrdersDialog(
                     val isDesc = selectedSortDirection == "desc"
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isDesc) PrimaryBlue else BackgroundLight,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isDesc) PrimaryBlue else BorderSlate),
+                        color = if (isDesc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isDesc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
@@ -942,7 +881,7 @@ fun FilterOrdersDialog(
                             text = "Descending (↓)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDesc) SurfaceWhite else TextDark,
+                            color = if (isDesc) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
@@ -951,8 +890,8 @@ fun FilterOrdersDialog(
                     val isAsc = selectedSortDirection == "asc"
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isAsc) PrimaryBlue else BackgroundLight,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isAsc) PrimaryBlue else BorderSlate),
+                        color = if (isAsc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isAsc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
@@ -962,7 +901,7 @@ fun FilterOrdersDialog(
                             text = "Ascending (↑)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isAsc) SurfaceWhite else TextDark,
+                            color = if (isAsc) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
@@ -972,7 +911,7 @@ fun FilterOrdersDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Priority Options
-                Text("PRIORITY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted, letterSpacing = 0.5.sp)
+                Text("PRIORITY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -982,8 +921,8 @@ fun FilterOrdersDialog(
                         val selected = selectedPriority == prio
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (selected) PrimaryBlue else BackgroundLight,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) PrimaryBlue else BorderSlate),
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
@@ -993,7 +932,7 @@ fun FilterOrdersDialog(
                                 text = prio,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) SurfaceWhite else TextDark,
+                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
@@ -1004,15 +943,15 @@ fun FilterOrdersDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Type Options
-                Text("ORDER TYPE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted, letterSpacing = 0.5.sp)
+                Text("ORDER TYPE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     types.forEach { typ ->
                         val selected = selectedType == typ
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (selected) PrimaryBlue.copy(alpha = 0.1f) else BackgroundLight,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) PrimaryBlue else BorderSlate),
+                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
@@ -1027,10 +966,10 @@ fun FilterOrdersDialog(
                                     text = typ,
                                     fontSize = 13.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (selected) PrimaryBlue else TextDark
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (selected) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -1053,12 +992,12 @@ fun FilterOrdersDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Reset", color = TextDark)
+                        Text("Reset", color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Button(
                         onClick = { onApply(selectedPriority, selectedType, selectedSortField, selectedSortDirection) },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1109,7 +1048,7 @@ fun NewOrderDialog(
     Dialog(onDismissRequest = { if (!isSubmitting && !commandInFlight) onDismiss() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = SurfaceWhite,
+            color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -1121,12 +1060,12 @@ fun NewOrderDialog(
                     text = "Create Clinical Order",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextDark
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Request a laboratory test, imaging or referral",
                     fontSize = 12.sp,
-                    color = TextMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -1146,7 +1085,7 @@ fun NewOrderDialog(
                 ) {
                     // Type
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("ORDER TYPE *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                        Text("ORDER TYPE *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(4.dp))
                         ExposedDropdownMenuBox(
                             expanded = expandedTypeDropdown,
@@ -1183,7 +1122,7 @@ fun NewOrderDialog(
 
                     // Priority
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("PRIORITY *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                        Text("PRIORITY *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(4.dp))
                         ExposedDropdownMenuBox(
                             expanded = expandedPriorityDropdown,
@@ -1222,7 +1161,7 @@ fun NewOrderDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Details / Instructions
-                Text("ORDER DETAILS / INSTRUCTIONS *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                Text("ORDER DETAILS / INSTRUCTIONS *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
@@ -1253,7 +1192,7 @@ fun NewOrderDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cancel", color = TextDark)
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Button(
@@ -1301,12 +1240,12 @@ fun NewOrderDialog(
                             }
                         },
                         enabled = !isSubmitting && !commandInFlight && !recoveryBlocked && (uncertain || selectedPatient!=null),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         if (isSubmitting || commandInFlight) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SurfaceWhite, strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
                         } else {
                             Text(if (uncertain) "Check saved order" else "Submit Order")
                         }
@@ -1351,7 +1290,7 @@ fun OrderDetailsDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = SurfaceWhite,
+            color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -1361,15 +1300,15 @@ fun OrderDetailsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Order Details", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextDark)
-                        Text("Clinical order", fontSize = 12.sp, color = TextMuted)
+                        Text("Order Details", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Clinical order", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
-                HorizontalDivider(color = BorderSlate, modifier = Modifier.padding(vertical = 12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 12.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailRow(label = "Patient", value = order.displayPatient)
@@ -1378,7 +1317,7 @@ fun OrderDetailsDialog(
                     DetailRow(label = "Status", value = order.status?.replaceFirstChar { it.uppercase() } ?: "Pending")
                     if (order.isPrescription) {
                         DetailRow(label = "Document", value = order.documentStatus ?: "Unavailable")
-                        Text(order.documentGuidance(), fontSize = 12.sp, color = if (order.documentStatus == "requires-review") MaterialTheme.colorScheme.error else TextMuted)
+                        Text(order.documentGuidance(), fontSize = 12.sp, color = if (order.documentStatus == "requires-review") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DetailRow(label = "Date", value = order.displayDate)
                     if (!order.doctorName.isNullOrBlank()) {
@@ -1388,11 +1327,11 @@ fun OrderDetailsDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text("INSTRUCTIONS & DETAILS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                Text("INSTRUCTIONS & DETAILS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = BackgroundLight,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
+                    color = MaterialTheme.colorScheme.background,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp)
@@ -1400,19 +1339,19 @@ fun OrderDetailsDialog(
                     Text(
                         text = order.details ?: "No instructions specified.",
                         fontSize = 13.sp,
-                        color = TextDark,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
 
                 if (!order.medications.isNullOrEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("MEDICATIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                    Text("MEDICATIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(4.dp))
                     order.medications.forEach { med ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = PrimaryBlue.copy(alpha = 0.06f),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp)
@@ -1420,7 +1359,7 @@ fun OrderDetailsDialog(
                             Text(
                                 text = "• ${med.displaySummary}",
                                 fontSize = 12.sp,
-                                color = TextDark,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(8.dp)
                             )
                         }
@@ -1438,19 +1377,19 @@ fun OrderDetailsDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Close", color = TextDark)
+                        Text("Close", color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     if (order.needsDocumentGeneration) {
                         Button(
                             onClick = onSign,
                             enabled = !isSigning,
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             if (isSigning) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SurfaceWhite, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
                             } else {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -1470,7 +1409,7 @@ fun DetailRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, fontSize = 12.sp, color = TextMuted)
-        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+        Text(text = label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     }
 }

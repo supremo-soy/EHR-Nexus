@@ -15,26 +15,38 @@ import com.example.ehrnexus.data.model.AccountPreferences
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryBlue,
     onPrimary = SurfaceWhite,
     primaryContainer = PrimaryLight,
+    onPrimaryContainer = Color(0xFF102A56),
     secondary = SecondarySlate,
     background = BackgroundSlate,
     surface = SurfaceWhite,
     onBackground = TextDark,
-    onSurface = TextDark
+    onSurface = TextDark,
+    surfaceVariant = Color(0xFFEDF2F8),
+    onSurfaceVariant = Color(0xFF46576C),
+    outlineVariant = Color(0xFFDCE3ED)
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PrimaryBlue,
-    onPrimary = SurfaceWhite,
+    primary = Color(0xFFA7C7FF),
+    onPrimary = Color(0xFF092C62),
+    primaryContainer = Color(0xFF183D70),
+    onPrimaryContainer = Color(0xFFD9E7FF),
     secondary = SecondarySlate,
     background = Color(0xFF0F172A),
     surface = Color(0xFF1E293B),
     onBackground = BackgroundSlate,
-    onSurface = BackgroundSlate
+    onSurface = BackgroundSlate,
+    surfaceVariant = Color(0xFF29384C),
+    onSurfaceVariant = Color(0xFFC2CDDC),
+    outlineVariant = Color(0xFF405167)
 )
 
 @Composable
@@ -49,7 +61,9 @@ fun EhrNexusTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = colorScheme.surface.toArgb()
+            window.navigationBarColor = colorScheme.surface.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
@@ -58,6 +72,7 @@ fun EhrNexusTheme(
     CompositionLocalProvider(LocalDensity provides Density(density.density,density.fontScale*factor)) {
     MaterialTheme(
         colorScheme = colorScheme,
+        shapes = Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp)),
         content = content
     )
     }

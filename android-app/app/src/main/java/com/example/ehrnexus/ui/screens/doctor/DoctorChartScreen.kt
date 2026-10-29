@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,7 +25,7 @@ import com.google.gson.JsonObject
     LaunchedEffect(model.patient,model.busy){model.applyInitialSection(initialSection)}
     val row=model.patient;val pager=model.rows.value
     val page=pager?.pages?.collectAsState()?.value
-    Scaffold(topBar={TopAppBar(title={Text("Patient chart")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar("Patient chart",onBack=onBack)}) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 WorkflowStatus(model.busy,model.message)

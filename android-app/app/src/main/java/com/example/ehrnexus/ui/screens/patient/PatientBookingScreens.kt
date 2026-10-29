@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,7 +41,7 @@ import com.google.gson.*
 }
 @Composable internal fun PatientPanel(title:String,busy:Boolean,close:()->Unit,body:@Composable ColumnScope.()->Unit) {
     Dialog(onDismissRequest={if(!busy)close()},properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surface){Column(Modifier.padding(16.dp)) {
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surface){Column(Modifier.imePadding().navigationBarsPadding().padding(16.dp)) {
             Text(title,style=MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp),content=body)
             TextButton(onClick=close,enabled=!busy){Text("Close; retain submitted requests")}
@@ -55,7 +56,7 @@ import com.google.gson.*
     if(!model.current())return
     val page by model.pager.pages.collectAsState();var request by remember {mutableStateOf(false)};var selected by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(model){model.start()};PatientResume(model,{model.refresh()},{model.pause()})
-    Scaffold(topBar={TopAppBar(title={Text("My appointments and payments")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}){padding->
+    Scaffold(topBar={NativeAppBar("Appointments",onBack=onBack)}){padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {Text("Request a consultation, review clinic approval, and pay through hosted sandbox checkout. No real charges are enabled.");Button(onClick={request=true}){Text("Request a visit / recover request")};TextButton(onClick={model.refresh()},enabled=!page.busy){Text("Refresh")};WorkflowStatus(page.busy,page.error);Text("${page.loadedCount} appointments loaded${if(page.hasMore)"; more available" else ""}");if(page.started && page.items.isEmpty() && !page.hasMore)Text("No appointments returned for your account.")}
             items(page.items,key={requireNotNull(it.id)}) {row->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

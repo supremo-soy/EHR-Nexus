@@ -1,5 +1,10 @@
 package com.example.ehrnexus.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ehrnexus.data.model.NativeNavigation
+import com.example.ehrnexus.ui.components.NativeBottomBar
+import com.example.ehrnexus.ui.components.NativeMoreScreen
+import com.example.ehrnexus.ui.components.LocalNativeTab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.*
@@ -185,18 +190,22 @@ fun EhrNexusApp() {
             Text("Your application session needs a new sign-in. Keep this screen open to retain unsaved inputs. The failed action has not been repeated.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
             TextButton(onClick={reauthenticate=true}) { Text("Confirm sign-in in this app") }
         }
-        // The legacy consultation editor's full navigation recovery is Phase 5.
-        // Reauthentication overlays it; do not introduce new navigation away from its unsaved form.
-        if(currentRoute!="login" && currentRoute!=null && !currentRoute.startsWith("consultation/") && sessionManager.isLoggedIn()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            TextButton(onClick={navController.navigate("account"){launchSingleTop=true}}){Text("Settings")}
-            TextButton(onClick={navController.navigate("notifications"){launchSingleTop=true}}){Text("Notifications${unread?.let { " · $it unread in latest page" }?:""}")}
+        // Editors and account forms keep their own guarded Back; tabs are only browsing destinations.
+        val role=sessionManager.getUserRole()
+        val browsing=currentRoute in NativeNavigation.browsing(role) && sessionManager.isLoggedIn()
+        fun primaryNavigate(route:String) {
+            val home=NativeNavigation.home(role)?:return
+            if(route==currentRoute)return
+            navController.navigate(route) {popUpTo(home){inclusive=false};launchSingleTop=true}
         }
         if(readFailed) Text("Some records could not load. This screen may contain previous information. Refresh before acting.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
+        CompositionLocalProvider(LocalNativeTab provides (browsing && NativeNavigation.tabs(role).any {it.route==currentRoute})) {
         NavHost(
             modifier=Modifier.weight(1f),
             navController = navController,
             startDestination = startDestination
         ) {
+            composable("more") {NativeMoreScreen(role,sessionManager.getUserName(),unread,onNavigate={route->navController.navigate(route){launchSingleTop=true}},onLogout={handleLogout()})}
             composable("account") { AccountScreen(onBack={navController.popBackStack()},onLogout={handleLogout()},onReauthenticate={reauthenticate=true}) }
             composable("notifications") { NotificationsScreen(onBack={navController.popBackStack()},onUnreadChanged={unread=it},onNavigate={route ->
                 val allowed=if(sessionManager.getUserRole()=="Doctor")setOf("scheduling","consultations","orders","diagnostics","staff","document_approvals") else setOf("patient_appointments","patient_medications","patient_history","patient_orders","patient_diagnoses","patient_documents","patient_records")
@@ -366,6 +375,8 @@ fun EhrNexusApp() {
                 )
             }
         }
+        }
+        if(browsing)NativeBottomBar(role,currentRoute,unread,onNavigate={primaryNavigate(it)})
         }
         if(reauthenticate)ReauthenticationDialog(onDismiss={reauthenticate=false},onLogout={reauthenticate=false;handleLogout()})
     }

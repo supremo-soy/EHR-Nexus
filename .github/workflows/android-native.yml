@@ -88,7 +88,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -camera-back none
           disable-animations: true
-          script: cd android-app && bash ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+          script: cd android-app && bash -c 'bash ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process; result=$?; mkdir -p ../.cache/native-ui; adb -s emulator-${EMULATOR_PORT:-5554} pull /sdcard/Android/data/com.example.ehrnexus/files/native-ui/. ../.cache/native-ui/ || true; exit "$result"'
       - name: Verify test results and record actual counts
         if: always()
         env:
@@ -105,8 +105,8 @@ jobs:
               counts = {key: sum(int(s.get(key, '0')) for s in suites) for key in ('tests', 'failures', 'errors', 'skipped')}
               counts['passed'] = bool(files) and counts['tests'] >= minimum and all(counts[key] == 0 for key in ('failures', 'errors', 'skipped'))
               return counts
-          jvm = results('android-app/app/build/test-results/testDebugUnitTest', 137)
-          emulator = results('android-app/app/build/outputs/androidTest-results/connected', 36)
+          jvm = results('android-app/app/build/test-results/testDebugUnitTest', 142)
+          emulator = results('android-app/app/build/outputs/androidTest-results/connected', 40)
           apks = list(Path('android-app/app/build/outputs/apk').rglob('*.apk'))
           report = {
               'scope': 'Cloud debug build and synthetic JVM/API36 emulator tests; not signed-release, physical-device or clinical acceptance',
@@ -129,6 +129,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
           path: |
+            .cache/native-ui/
             android-native-results.json
             android-app/app/build/outputs/apk/debug/*.apk
             android-app/app/build/outputs/apk/androidTest/debug/*.apk

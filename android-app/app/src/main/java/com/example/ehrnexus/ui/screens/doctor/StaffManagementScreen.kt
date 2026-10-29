@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,7 +21,7 @@ import com.google.gson.JsonObject
     if(!model.current())return
     LaunchedEffect(model){model.load()};DoctorReadLifecycle(model,{model.pause()},{model.load()})
     var confirmation by remember {mutableStateOf<Pair<String,JsonObject?>?>(null)}
-    Scaffold(topBar={TopAppBar(title={Text("Your clinic staff")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar("Clinic staff",onBack=onBack)}) {padding->
         LazyColumn(Modifier.padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 WorkflowStatus(model.busy,model.message)

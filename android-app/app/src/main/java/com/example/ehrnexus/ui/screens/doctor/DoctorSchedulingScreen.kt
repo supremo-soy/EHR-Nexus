@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +27,7 @@ import com.example.ehrnexus.ui.state.*
     val selected=model.selected
     val controlsEnabled=!model.busy && !model.recoveryError && model.pending==null && !model.reviewRequired
     val formEnabled=controlsEnabled && (selected==null || DoctorBookingPolicy.changeAllowed(selected))
-    Scaffold(topBar={TopAppBar(title={Text("Scheduling")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar("Schedule",onBack=onBack)}) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Clinic timezone: Asia/Manila")

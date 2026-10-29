@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -12,7 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.ehrnexus.data.api.*
 import com.example.ehrnexus.data.model.*
-import com.example.ehrnexus.ui.components.PatientNavigationDrawer
+import com.example.ehrnexus.ui.components.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.Alignment
 import com.example.ehrnexus.ui.screens.doctor.*
 import com.example.ehrnexus.ui.state.*
 import com.google.gson.*
@@ -20,27 +24,29 @@ import kotlinx.coroutines.launch
 
 internal val patientCareRoutes=mapOf("Orders" to "patient_orders","Diagnoses" to "patient_diagnoses","Visits" to "patient_history","Medications" to "patient_medications","Documents" to "patient_documents","Requests" to "patient_records")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun PatientDashboardScreen(onNavigate:(String)->Unit,onLogout:()->Unit) {
     val store=patientStore()?:return;val context=LocalContext.current
-    val drawer=rememberDrawerState(DrawerValue.Closed);val scope=rememberCoroutineScope()
-    ModalNavigationDrawer(drawerState=drawer,drawerContent={PatientNavigationDrawer("patient_dashboard",store.getUserName(),onNavigate,onLogout){scope.launch {drawer.close()}}}) {
-        Scaffold(topBar={TopAppBar(title={Text("Your care overview")},navigationIcon={TextButton(onClick={scope.launch {drawer.open()}}){Text("Menu")}})}) {padding->
-            LazyColumn(Modifier.padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                item {Text("Welcome, ${store.getUserName()}",style=MaterialTheme.typography.headlineSmall);Text("Your clinic records and requests. Counts describe loaded records; open a module to load the remaining pages.")}
-                item {Button(onClick={onNavigate("patient_appointments")}){Text("Appointments and payments")}}
-                items(PatientRecords.sections,key={it}) {section->
-                    val model=patientModel(store,"patient-overview:$section"){PatientRecordsState(store,RetrofitClient.getInstance(context).getApiService(),section)}
-                    val page by model.pager.pages.collectAsState();LaunchedEffect(model){model.start()};PatientResume(model,{model.refresh()},{model.pause()})
-                    val count=when(section){"Diagnoses"->page.items.count {PatientRecords.diagnosis(it)!=null};"Visits"->page.items.count {it.text("status")=="Finalized"};"Orders"->page.items.count {PatientRecords.visibleOrder(it)};else->page.loadedCount}
-                    OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text(section,style=MaterialTheme.typography.titleMedium)
-                        Text(if(!page.started)"Not confirmed" else "$count ${if(page.hasMore)"loaded; more pages available" else "records"}")
-                        page.error?.let {Text(it)}
-                        TextButton(onClick={onNavigate(requireNotNull(patientCareRoutes[section]))}){Text("Open $section")}
-                    }}
+    Scaffold(topBar={NativeAppBar("My health")}) {padding->
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            item {Text("Hello, ${store.getUserName()}",style=MaterialTheme.typography.headlineSmall);Text("Your care, in one place",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            item {Card(onClick={onNavigate("patient_appointments")},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Default.CalendarToday,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Plan your next visit",style=MaterialTheme.typography.titleLarge)
+                    Text("Request an appointment, check clinic approval or review a payment.")
+                    FilledTonalButton(onClick={onNavigate("patient_appointments")}){Text("Appointments and payments")}
                 }
+            }}
+            item {NativeSectionTitle("Health records")}
+            items(PatientRecords.sections,key={it}) {section->
+                val model=patientModel(store,"patient-overview:$section"){PatientRecordsState(store,RetrofitClient.getInstance(context).getApiService(),section)}
+                val page by model.pager.pages.collectAsState();LaunchedEffect(model){model.start()};PatientResume(model,{model.refresh()},{model.pause()})
+                val count=when(section){"Diagnoses"->page.items.count {PatientRecords.diagnosis(it)!=null};"Visits"->page.items.count {it.text("status")=="Finalized"};"Orders"->page.items.count {PatientRecords.visibleOrder(it)};else->page.loadedCount}
+                val icon=when(section){"Medications"->Icons.Default.Medication;"Visits"->Icons.Default.History;"Documents","Requests"->Icons.Default.FolderOpen;"Diagnoses"->Icons.Default.Favorite;else->Icons.Default.Assignment}
+                val detail=page.error?:if(page.busy && !page.started)"Loading records?" else if(!page.started)"Records not yet confirmed" else "$count ${if(page.hasMore)"loaded ? more available" else "records"}"
+                NativeMenuRow(section,detail,icon,{onNavigate(requireNotNull(patientCareRoutes[section]))})
             }
+            item {Text("Counts describe loaded records. Open a section for more pages.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         }
     }
 }
@@ -61,7 +67,7 @@ internal val patientCareRoutes=mapOf("Orders" to "patient_orders","Diagnoses" to
     var replacement by remember {mutableStateOf<String?>(null)}
     var document by remember {mutableStateOf<Pair<String,String>?>(null)}
     val visible=page.items.filter {PatientRecords.matches(it,model.search) && (section!="Orders" || PatientRecords.visibleOrder(it)) && (section!="Diagnoses" || PatientRecords.diagnosis(it)!=null) && (section!="Visits" || it.text("status")=="Finalized") && (section!="Medications" || PatientRecords.medicationMatches(it,model.filter))}
-    Scaffold(topBar={TopAppBar(title={Text(section)},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar(section,onBack=onBack)}) {padding->
         LazyColumn(Modifier.padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 WorkflowStatus(page.busy || model.busy,model.message?:page.error)

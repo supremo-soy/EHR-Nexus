@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.components.NativeAppBar
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +24,7 @@ import com.example.ehrnexus.ui.state.*
     var tab by rememberSaveable {mutableStateOf("Queue")}
     val page by history.pager.pages.collectAsState()
     LaunchedEffect(tab){if(tab=="History")history.start()};DoctorReadLifecycle(history,{history.pause()})
-    Scaffold(topBar={TopAppBar(title={Text("Consultations")},navigationIcon={TextButton(onClick=onBack){Text("Back")}})}) {padding->
+    Scaffold(topBar={NativeAppBar("Consultations",onBack=onBack)}) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {DoctorChoices("Workspace",tab,listOf("Queue","History")){tab=it}}
             if(tab=="Queue")item {DoctorQueuePanel(onStartConsultation)}
