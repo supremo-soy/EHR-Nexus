@@ -14,6 +14,21 @@ This workflow builds debug/test APKs and runs automated native tests. Passing it
 
 ## Current status (29 October 2026)
 
-The local native test attempt exposed and repaired Kotlin compilation errors in the protected document provider, ViewModel factory helpers and diagnostic notes updater. A subsequent attempt assembled the debug app APK, then exposed an older Gson selection in the instrumentation classpath. Gson 2.10.1 is now explicitly declared to align the app and tests; that fix still requires a completed build.
+The current source, fixtures, fixes and workflow are pushed to the private repository on `codex/android-cloud-validation`. Existing Git Credential Manager authentication was used without printing or storing credentials. [Cloud run 40802530505](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40802530505) passed on native code/test commit `5c5971d2d3f73340597e478250286715306a9a35`:
 
-At the owner's request, the fourth local attempt was stopped to release CPU and memory. JVM and emulator acceptance did not complete and must not be reported as passing. The cloud workflow has been prepared and statically checked locally. It has not yet been uploaded or executed; authenticated repository/Actions access and a synced current branch are needed before a cloud result exists. Existing `.cache/android-native-acceptance-20261029-attempt*` logs are local diagnostic history, not passing evidence.
+- Both debug app and instrumentation APKs built successfully.
+- All **137 JVM tests passed**, with zero failures, errors or skips.
+- All **36 instrumentation tests passed** on the fresh API 36 emulator, with zero failures, errors or skips.
+- The cloud emulator was shut down after testing.
+
+The downloaded artifact's XML counts, APK SHA-256 values and local native-source match were independently checked. Evidence: `.cache/android-cloud-final/report.json`, `.cache/android-cloud-artifact-12867171728.zip` and the [GitHub artifact](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40802530505/artifacts/12867171728). These are synthetic debug test artifacts, not deployment APKs. They contain synthetic Firebase configuration. Documentation-only commits after the tested commit do not change native source or fixtures.
+
+The runs found and repaired a nullable FileProvider return, non-reified ViewModel factory helpers, a diagnostic notes setter JVM-signature clash, mismatched transitive Gson selection and cancellation propagation from invalidated Doctor Orders reads. An obsolete web-only reauthentication assertion was aligned with native confirmation. Emulator harness fixes preserve the real test activity registry under the synthetic context wrapper and scroll fields only when required, while keeping visibility assertions and the full test suite.
+
+Cloud infrastructure repairs explicitly select `platform-tools` instead of Google's retired `tools` package, enable branch-local Gradle/build caching and reclaim unused preinstalled .NET/NDK toolchains on the disposable Linux runner. A 15 GB preflight prevents repeating the observed emulator userdata disk-space failure. No tests were excluded to make the run pass.
+
+## Guarded local emulator attempt
+
+At the owner's request, one local emulator was tried without a local Gradle build. It used checksum-verified matching cloud APKs, a dedicated fresh AVD/port, below-normal process priority and one virtual CPU. A watchdog required at least 768 MB physical/2 GB commit headroom and stopped the owned emulator after free physical RAM fell to 642 MB. Android did not finish booting, so no local instrumentation pass was recorded. The emulator stopped, physical RAM recovered to about 3 GB and its disposable AVD disk files were removed. The report remains in `.cache/android-guarded-20261029-094051/report.json`. More local emulator attempts need additional memory headroom; the completed cloud run supplies the automated runtime result.
+
+These results supersede earlier native-test deferrals. Physical-device, full feature-by-feature/provider/clinician acceptance and signed-release verification remain separate requirements. The existing historical Firebase credential finding remains documented in `SECURITY_PHASE_1_CREDENTIAL_PROTECTION.md`; the current staged source credential scan passed, but history was not rewritten and cloud key revocation was not certified by this task.
