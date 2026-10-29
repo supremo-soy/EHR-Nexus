@@ -30,6 +30,15 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
+      - name: Reserve disk space for the Android image and user-data partition
+        run: |
+          df -h "$GITHUB_WORKSPACE"
+          # Only unused preinstalled toolchains on this disposable hosted Linux VM.
+          # This application has no .NET or Android NDK build inputs.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk
+          df -h "$GITHUB_WORKSPACE"
+          available_kb=$(df -Pk "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
+          test "$available_kb" -ge 15728640
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
@@ -59,7 +68,7 @@ jobs:
       - name: Build debug APKs and run all JVM tests
         id: build
         working-directory: android-app
-        run: bash ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+        run: bash ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Enable cloud runner hardware acceleration
         run: |
           test -e /dev/kvm
@@ -79,7 +88,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -camera-back none
           disable-animations: true
-          script: cd android-app && bash ./gradlew :app:connectedDebugAndroidTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+          script: cd android-app && bash ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify test results and record actual counts
         if: always()
         env:
