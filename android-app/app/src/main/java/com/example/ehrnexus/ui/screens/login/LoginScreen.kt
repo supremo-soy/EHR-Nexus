@@ -178,6 +178,7 @@ fun LoginScreen(
                                 return@Button
                             }
 
+                            focusManager.clearFocus()
                             isLoading = true
                             errorMessage = null
 

@@ -43,9 +43,9 @@ fun nativeIcon(key:String):ImageVector=when(key) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun NativeAppBar(title:String,onBack:(()->Unit)?=null,onRefresh:(()->Unit)?=null,
     actions:@Composable RowScope.()->Unit={}) {
-    TopAppBar(title={Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge)},
-        navigationIcon={if(onBack!=null && !LocalNativeTab.current)IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}},
-        actions={if(onRefresh!=null)IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,"Refresh")};actions()},
+    TopAppBar(title={Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics {heading()})},
+        navigationIcon={if(onBack!=null && !LocalNativeTab.current)IconButton(onClick=onBack,modifier=Modifier.size(48.dp)){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}},
+        actions={if(onRefresh!=null)IconButton(onClick=onRefresh,modifier=Modifier.size(48.dp)){Icon(Icons.Default.Refresh,"Refresh")};actions()},
         colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))
 }
 

@@ -43,7 +43,7 @@ internal val patientCareRoutes=mapOf("Orders" to "patient_orders","Diagnoses" to
                 val page by model.pager.pages.collectAsState();LaunchedEffect(model){model.start()};PatientResume(model,{model.refresh()},{model.pause()})
                 val count=when(section){"Diagnoses"->page.items.count {PatientRecords.diagnosis(it)!=null};"Visits"->page.items.count {it.text("status")=="Finalized"};"Orders"->page.items.count {PatientRecords.visibleOrder(it)};else->page.loadedCount}
                 val icon=when(section){"Medications"->Icons.Default.Medication;"Visits"->Icons.Default.History;"Documents","Requests"->Icons.Default.FolderOpen;"Diagnoses"->Icons.Default.Favorite;else->Icons.Default.Assignment}
-                val detail=page.error?:if(page.busy && !page.started)"Loading records?" else if(!page.started)"Records not yet confirmed" else "$count ${if(page.hasMore)"loaded ? more available" else "records"}"
+                val detail=page.error?:if(page.busy && !page.started)"Loading records..." else if(!page.started)"Records not yet confirmed" else "$count ${if(page.hasMore)"loaded; more available" else "records"}"
                 NativeMenuRow(section,detail,icon,{onNavigate(requireNotNull(patientCareRoutes[section]))})
             }
             item {Text("Counts describe loaded records. Open a section for more pages.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}

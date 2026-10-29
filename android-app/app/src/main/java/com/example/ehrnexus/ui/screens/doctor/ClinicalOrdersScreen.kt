@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,10 +177,11 @@ fun ClinicalOrdersScreen(
     val completedCount = remember(orders) { orders.count { it.status?.lowercase() == "completed" } }
 
         Scaffold(
+            modifier=Modifier.fillMaxSize(),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {NativeAppBar("Orders",onBack=onBack,onRefresh={loadData()})},
             floatingActionButton = {
-                ExtendedFloatingActionButton(onClick={showNewOrderDialog=true},icon={Icon(Icons.Default.Add,null)},text={Text("New Order")})
+                ExtendedFloatingActionButton(onClick={showNewOrderDialog=true},modifier=Modifier.sizeIn(minWidth=144.dp,minHeight=56.dp).testTag("new-order-action"),icon={Icon(Icons.Default.Add,null)},text={Text("New Order")})
             },
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->

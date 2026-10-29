@@ -201,7 +201,7 @@ fun EhrNexusApp() {
         if(readFailed) Text("Some records could not load. This screen may contain previous information. Refresh before acting.",color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(12.dp))
         CompositionLocalProvider(LocalNativeTab provides (browsing && NativeNavigation.tabs(role).any {it.route==currentRoute})) {
         NavHost(
-            modifier=Modifier.weight(1f),
+            modifier=Modifier.weight(1f).then(if(browsing)Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))else Modifier),
             navController = navController,
             startDestination = startDestination
         ) {

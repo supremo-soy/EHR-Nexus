@@ -35,13 +35,15 @@ fun DoctorDashboardScreen(
     fun load() {
         if(busy)return
         busy=true
-        val owner=store.snapshot()
+        val owner=store.getUserId()
+        val server=store.serverSnapshot()
+        fun current()=store.isLoggedIn() && store.getUserId()==owner && store.serverSnapshot()==server
         scope.launch {
             try {
                 val result=RetrofitClient.getInstance(context).getApiService().getDashboardStats().requiredBody()
-                if(store.snapshot()==owner){stats=result;error=null}
+                if(current()){stats=result;error=null}
             }catch(cancel:CancellationException){throw cancel}
-            catch(failure:Exception){if(store.snapshot()==owner)error=safeFailureMessage(failure,"Your overview could not load. Refresh to try again.")}
+            catch(failure:Exception){if(current())error=safeFailureMessage(failure,"Your overview could not load. Refresh to try again.")}
             finally {busy=false}
         }
     }
@@ -52,7 +54,7 @@ fun DoctorDashboardScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=96.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Hello, ${store.getUserName()}",style=MaterialTheme.typography.headlineSmall)
-                Text(stats?.clinicDate?.let {"$it ? ${stats?.timezone?:"Asia/Manila"}"}?:"Your clinical workspace",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stats?.clinicDate?.let {"$it | ${stats?.timezone?:"Asia/Manila"}"}?:"Your clinical workspace",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(busy)item {LinearProgressIndicator(Modifier.fillMaxWidth())}
             error?.let {message->item {OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(message,color=MaterialTheme.colorScheme.error);TextButton(onClick={load()}){Text("Retry")}}}}}
@@ -79,7 +81,7 @@ fun DoctorDashboardScreen(
                     Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(critical)MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(if(critical)Icons.Default.Warning else Icons.Default.Info,null);Text(alert.title?:"Review item",style=MaterialTheme.typography.titleMedium)}
-                            Text(listOfNotNull(alert.patient,alert.message).joinToString(" ? "))
+                            Text(listOfNotNull(alert.patient,alert.message).joinToString(" | "))
                             alert.time?.let {Text(it,style=MaterialTheme.typography.labelMedium)}
                             val patient=alert.patientId;val record=alert.resourceId;val kind=alert.resourceKind
                             if(!patient.isNullOrBlank() && !record.isNullOrBlank() && kind in listOf("document","order"))TextButton(onClick={onOpenWorklistRecord(patient,requireNotNull(kind),record)}){Text("Review record")}
@@ -98,7 +100,7 @@ fun DoctorDashboardScreen(
 @Composable private fun NativeMetric(label:String,value:String?,onClick:()->Unit,modifier:Modifier) {
     FilledTonalButton(onClick=onClick,modifier=modifier.heightIn(min=88.dp),shape=MaterialTheme.shapes.medium,contentPadding=PaddingValues(12.dp)) {
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(value?:"?",style=MaterialTheme.typography.headlineMedium)
+            Text(value?:"--",style=MaterialTheme.typography.headlineMedium)
             Text(label,style=MaterialTheme.typography.labelLarge)
         }
     }

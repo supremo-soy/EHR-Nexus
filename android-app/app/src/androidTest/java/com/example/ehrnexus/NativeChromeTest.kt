@@ -2,7 +2,9 @@ package com.example.ehrnexus
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.*
+import com.example.ehrnexus.ui.screens.doctor.WorkflowField
+import com.example.ehrnexus.ui.screens.doctor.DoctorChoices
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.ehrnexus.ui.components.*
+import com.example.ehrnexus.ui.theme.EhrNexusTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -24,14 +27,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NativeChromeTest {
     @get:Rule val rule=createComposeRule()
-    private fun snapshot(name:String) {
-        val context=ApplicationProvider.getApplicationContext<Context>()
-        val folder=File(context.getExternalFilesDir(null),"native-ui").apply {mkdirs()}
-        File(folder,"$name.png").outputStream().use {rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
-    }
     @Test fun doctorTabsAreTouchSizedAndNavigateOnceWithoutReopeningCurrentTab() {
         val routes=mutableListOf<String>()
-        rule.setContent {MaterialTheme {NativeBottomBar("Doctor","doctor_dashboard",2){routes.add(it)}}}
+        rule.setContent {EhrNexusTheme {NativeBottomBar("Doctor","doctor_dashboard",2){routes.add(it)}}}
         rule.onNodeWithText("Home").performClick();assertTrue(routes.isEmpty())
         rule.onNodeWithText("Patients").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf("patient_list"),routes)
@@ -39,32 +37,53 @@ class NativeChromeTest {
     }
     @Test fun patientTabsRemainVisibleWithLargeTextAndNoDoctorNavigation() {
         var route=""
-        rule.setContent {MaterialTheme(colorScheme=darkColorScheme()) {val d=LocalDensity.current
+        rule.setContent {EhrNexusTheme(darkTheme=true) {val d=LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density,1.3f)){NativeBottomBar("Patient","patient_dashboard",null){route=it}}
         }}
         rule.onNodeWithText("Visits").assertIsDisplayed().performClick();assertEquals("patient_appointments",route)
         rule.onNodeWithText("Records").assertIsDisplayed()
         rule.onNodeWithText("Patients").assertDoesNotExist()
-        snapshot("patient-tabs-dark-large")
+        rule.syntheticScreenshot("patient-tabs-dark-large")
     }
     @Test fun morePreservesRoleScopedToolsAndConfirmsSignOut() {
         var signedOut=false
-        rule.setContent {MaterialTheme {NativeMoreScreen("Doctor","Synthetic Doctor",3,{}, {signedOut=true})}}
-        snapshot("doctor-more-light")
+        rule.setContent {EhrNexusTheme {NativeMoreScreen("Doctor","Synthetic Doctor",3,{}, {signedOut=true})}}
+        rule.syntheticScreenshot("doctor-more-light")
         rule.onNodeWithText("Clinic staff").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Sign out").performScrollTo().performClick()
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Sign out"))
+        rule.onNodeWithText("Sign out").performClick()
         assertFalse(signedOut)
         rule.onNodeWithText("Cancel").performClick();assertFalse(signedOut)
-        rule.onNodeWithText("Sign out").performScrollTo().performClick()
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Sign out"))
+        rule.onNodeWithText("Sign out").performClick()
         rule.onNode(hasText("Sign out") and hasAnyAncestor(isDialog())).performClick();assertTrue(signedOut)
     }
     @Test fun primaryAppBarHasNoDuplicateBackButEditorsKeepTheirGuardedBack() {
         var back=0
-        rule.setContent {MaterialTheme {Column {
+        rule.setContent {EhrNexusTheme {Column {
             CompositionLocalProvider(LocalNativeTab provides true){NativeAppBar("Home",onBack={back++})}
             CompositionLocalProvider(LocalNativeTab provides false){NativeAppBar("Private editor",onBack={back++})}
         }}}
         rule.onAllNodesWithContentDescription("Back").assertCountEquals(1)
         rule.onNodeWithContentDescription("Back").assertHeightIsAtLeast(48.dp).performClick();assertEquals(1,back)
     }
+    @Test fun datePickerPreservesDateOnlyValueAndCancelKeepsTheExistingInput() {
+        var value="2030-01-07"
+        rule.setContent {EhrNexusTheme {var date by remember {mutableStateOf(value)}
+            WorkflowField("Schedule date",date,10){date=it;value=it}
+        }}
+        rule.onNodeWithContentDescription("Choose Schedule date").performClick()
+        rule.onNodeWithText("Cancel").performClick();assertEquals("2030-01-07",value)
+        rule.onNodeWithContentDescription("Choose Schedule date").performClick()
+        rule.onNodeWithText("Choose date").performClick();assertEquals("2030-01-07",value)
+    }
+    @Test fun longChoiceListUsesNativeSheetAndReturnsOneExactSelection() {
+        val changes=mutableListOf<String>()
+        rule.setContent {EhrNexusTheme {DoctorChoices("Booking status","pending",listOf("all","pending","confirmed","completed","cancelled")){changes.add(it)}}}
+        rule.onNodeWithText("pending").performClick()
+        rule.onNodeWithText("confirmed").performClick()
+        assertEquals(listOf("confirmed"),changes)
+        rule.onNodeWithText("confirmed").assertDoesNotExist()
+    }
+
 }

@@ -134,7 +134,13 @@ class NativeJourneyAcceptanceTest {
             else->503 to "{}"
         }}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
-        awaitText("New Order");rule.onNodeWithText("New Order").performClick();rule.onNodeWithText("Search / choose patient").performScrollTo().performClick()
+        try {
+            rule.waitUntil(10000){rule.onAllNodesWithTag("new-order-action").fetchSemanticsNodes().isNotEmpty()}
+            rule.onNodeWithTag("new-order-action").assertIsDisplayed().performClick()
+        }catch(failure:Throwable){
+            println(rule.onRoot().printToString());rule.syntheticScreenshot("orders-action-failure");throw failure
+        }
+        rule.onNodeWithText("Search / choose patient").performScrollTo().performClick()
         awaitText("Patient name prefix");awaitEnabled("Search active patients");field("Patient name prefix","Synthetic")
         rule.onNodeWithText("Search active patients").performClick()
         rule.waitUntil(10000){server.requests.any {it.path=="/api/v1/patients/" && it.target.contains("search=Synthetic")}}
