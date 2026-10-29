@@ -95,6 +95,20 @@ class NativeJourneyAcceptanceTest {
         val body=JsonParser.parseString(posts.single().body).asJsonObject;assertFalse(body.has("password"));assertEquals("General Clinic",body.text("clinic"));assertTrue(body.text("idempotencyKey")!!.length>=16)
     }
 
+    @Test fun patientPickerShowsNamesAndMrnButReturnsOnlyTheExactInternalIdentity() {
+        session("Doctor");var selected="";var closed=false
+        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/patients/")200 to """{"patients":[{"id":"AbCdEfGhIjKlMnOp1234","name":"Synthetic Picker Patient","mrn":"MRN-123","dob":"2000-01-01"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
+        rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){com.example.ehrnexus.ui.theme.EhrNexusTheme {
+            com.example.ehrnexus.ui.screens.doctor.DoctorPatientPicker("id-free-picker",{selected=it.id},{closed=true})
+        }}}
+        awaitText("Synthetic Picker Patient")
+        rule.onNodeWithText("MRN MRN-123",substring=true).assertIsDisplayed()
+        rule.onNodeWithText("AbCdEfGhIjKlMnOp1234",substring=true).assertDoesNotExist()
+        rule.syntheticScreenshot("patient-picker-friendly-labels")
+        rule.onNodeWithText("Synthetic Picker Patient").performClick()
+        assertEquals("AbCdEfGhIjKlMnOp1234",selected);assertTrue(closed);assertEquals(0,server.requests.count {it.method!="GET"})
+    }
+
     @Test fun styledDoctorDirectoryOpensExactPatientWithoutWritingRecords() {
         session("Doctor");var opened=""
         server.respond={method,path,_->if(method=="GET" && path=="/api/v1/patients/")200 to """{"patients":[{"id":"synthetic-ui-patient","name":"Synthetic Directory Patient","status":"Active","age":null,"ageProvenance":"Age unverified","mrn":"SYN-001"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}

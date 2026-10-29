@@ -94,7 +94,7 @@ internal fun careSectionIcon(section:String)=when(section){"Medications"->Icons.
             }
             val groups=if(section=="Orders")visible.groupBy {PatientRecords.visitGroup(it)} else mapOf("" to visible)
             groups.forEach {(group,rows)->
-                if(group.isNotEmpty())item(key="group:$group"){Text(group,style=MaterialTheme.typography.titleMedium)}
+                if(group.isNotEmpty())item(key="group:$group"){Text(if(rows.firstOrNull()?.text("consultationId").isNullOrBlank())"Standalone order" else "Orders from a linked visit",style=MaterialTheme.typography.titleMedium)}
                 items(rows,key={requireNotNull(it.recordId())}) {row->ElevatedCard(Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(24.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp)){Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         CareIcon(careSectionIcon(section),tone=if(section=="Documents")1 else 0)
@@ -135,7 +135,7 @@ internal fun careSectionIcon(section:String)=when(section){"Medications"->Icons.
     model.detail?.let {body->
         val kind=model.detailKind
         val row=body.getAsJsonObject(when(kind){"Orders"->"order";"Documents"->"lab";"Requests"->"request";else->"consultation"})
-        PatientPanel("$kind · ${row.recordId()}",model.busy,{model.close()}) {
+        PatientPanel("$kind details",model.busy,{model.close()}) {
             // Explicit presentation allowlist: never render arbitrary internal backend metadata.
             RecordFields(row,listOf("type","status","date","encounterDate","doctorName","finalDiagnosis","soap","finalizedAt","revision","clinicalSnapshot","encounterAge","ageProvenance","vitalSnapshotSource","addenda","medications","prescriptions","instructions","details","test","tests","notes","reason","history","approval","dueDate","declineReason","releaseAt","releasedAt","documentCategory","documentReviewState","replacementReason","verificationStatus","observationVerificationState","processingState","biomarkers","reportedAt","orderId","consultationId","documentStatus"))
             if(kind=="Orders") {
@@ -152,7 +152,7 @@ internal fun careSectionIcon(section:String)=when(section){"Medications"->Icons.
                 Text("Clinic staff prepare and release the requested record. Contact the clinic for corrections or cancellation.")
                 if(row.text("status")=="Released")Button(onClick={document="request" to requireNotNull(row.recordId())}){Text("Open exact released document")}
             }
-            body.getAsJsonArray("orders")?.forEach {entry->val order=entry.asJsonObject;RecordFields(order,listOf("type","status","medications","instructions","details"));order.recordId()?.let {id->TextButton(onClick={model.open("Orders",id)}){Text("Open linked order $id")}}}
+            body.getAsJsonArray("orders")?.forEach {entry->val order=entry.asJsonObject;RecordFields(order,listOf("type","status","medications","instructions","details"));order.recordId()?.let {id->TextButton(onClick={model.open("Orders",id)}){Text("Open linked order")}}}
         }
     }
     if(request)PatientRecordRequestDialog {request=false;model.refresh()}
@@ -193,8 +193,8 @@ internal fun careSectionIcon(section:String)=when(section){"Medications"->Icons.
         if(!model.ready || !model.targetReady && model.command==null)OutlinedButton(onClick={model.load(order,replacement)},enabled=!model.busy){Text("Reload account and target")}
         if(model.submitted!=null){RecordFields(requireNotNull(model.submitted),listOf("id","test","status","state","documentReviewState","observationVerificationState"));TextButton(onClick={model.another()},enabled=!model.busy){Text("Start another standalone upload")}}
         else if(model.command==null) {
-            model.replacement?.let {Text("Replacement for ${it.recordId()}; original order, category and revision stay bound.")}
-            if(model.orderId.isNotBlank())Text("Linked order: ${model.orderId}")
+            model.replacement?.let {Text("Replacement document selected; the original order, category and revision stay linked.")}
+            if(model.orderId.isNotBlank())Text("This upload is linked to the selected clinical order.")
             Button(onClick={picker.launch(arrayOf("application/pdf","image/png","image/jpeg","image/webp","image/bmp"))},enabled=model.ready && model.targetReady && !model.busy){Text("Choose original with device file picker")}
         }else {
             Text("One original is retained. A failed response does not authorize creating another upload.")

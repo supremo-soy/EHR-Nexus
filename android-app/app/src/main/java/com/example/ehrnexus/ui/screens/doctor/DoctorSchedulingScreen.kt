@@ -58,7 +58,7 @@ import com.example.ehrnexus.ui.state.*
             item {
                 HorizontalDivider();Text(if(selected==null)"Create a clinic booking" else "Review selected booking",style=MaterialTheme.typography.titleLarge)
                 if(model.pending!=null){
-                    Text("A submitted command is retained securely. Its outcome must be checked before creating a replacement. Patient reference: ${model.pending?.patientId}")
+                    Text("A submitted command is retained securely. Its outcome must be checked before creating a replacement.")
                     OutlinedButton(onClick={model.checkPending()},enabled=!model.busy){Text("Check saved booking")}
                     TextButton(onClick={model.create()},enabled=!model.busy && !model.recoveryError){Text("Retry the same booking command")}
                     if(model.knownRejected)TextButton(onClick={model.releaseRejected()},enabled=!model.busy){Text("Verify rejected command before editing")}
@@ -66,7 +66,7 @@ import com.example.ehrnexus.ui.state.*
                     Text(model.selectedPatient?.displayName?:"Choose a registered active patient.")
                     OutlinedButton(onClick={directory.start();picker=true},enabled=formEnabled){Text("Choose patient")}
                 } else {
-                    Text(selected.displayPatientName);Text("Booking reference: ${selected.id}")
+                    Text(selected.displayPatientName);Text("Selected booking: ${appointmentClinicDate(selected.date)?:"Date needs review"} at ${selected.time?:"Time unavailable"}")
                     Text("Current status: ${selected.status} · revision ${selected.revision}")
                     Text("Payment: ${selected.paymentStatus?:"Not recorded"}; due ${selected.paymentDueAt?:"Not set"}")
                     Text(DoctorBookingPolicy.preview(selected,"reschedule"))

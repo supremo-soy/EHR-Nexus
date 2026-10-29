@@ -87,10 +87,10 @@ import com.google.gson.JsonObject
     message?.let {Text(it,color=MaterialTheme.colorScheme.onSurface)}
 }
 @Composable internal fun RecordFields(record:JsonObject,keys:List<String>) {
-    keys.forEach {key->if(record.has(key)){
+    keys.forEach {key->if(record.has(key) && RecordPresentation.visible(key,record.get(key))){
         Column(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(key.replace(Regex("([a-z])([A-Z])"),"$1 $2").replaceFirstChar {it.uppercase()},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(clinicalText(record.get(key)),style=MaterialTheme.typography.bodyLarge)
+            Text(recordDisplayText(record.get(key)),style=MaterialTheme.typography.bodyLarge)
         }
     }}
 }
@@ -100,7 +100,6 @@ import com.google.gson.JsonObject
     DoctorCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {CareIcon(Icons.Default.Assignment,tone=2);Text(row.text("name")?:row.text("type")?:row.text("finalDiagnosis")?:"Saved record",style=MaterialTheme.typography.titleMedium,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,modifier=Modifier.weight(1f))}
         CareStatus(row.text("status")?:"Status unavailable")
-        Text(row.recordId()?:"Reference unavailable",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Hide record" else "Read saved record")}
         if(expanded) {
             RecordFields(row,listOf("date","encounterDate","finalizedAt","doctorName","finalizedBy","revision","soap","finalDiagnosis","clinicalSnapshot","addenda",

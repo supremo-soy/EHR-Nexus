@@ -1271,7 +1271,7 @@ fun NewOrderDialog(
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(patientPage.started && patientPage.items.isEmpty())item {Text("No matches on this page.")}
                 items(patientPage.items,key={it.id}) {patient->OutlinedButton(onClick={selectedPatientId=patient.id;showPatients=false},enabled=!isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,modifier=Modifier.fillMaxWidth()) {
-                    Column {Text(patient.displayName);Text("MRN: ${patient.mrn ?: "Not recorded"} ? Record ${patient.id}",style=MaterialTheme.typography.bodySmall)}
+                    Column {Text(patient.displayName);Text("MRN: ${patient.mrn ?: "Not recorded"}",style=MaterialTheme.typography.bodySmall)}
                 }}
             }
             TextButton(onClick={showPatients=false}){Text("Back to order")}

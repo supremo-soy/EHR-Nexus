@@ -205,6 +205,18 @@ class NativeChromeTest {
         rule.onNodeWithText("Resume saved draft").performScrollTo().assertIsEnabled().performClick();assertTrue(resumed)
     }
 
+    @Test fun savedClinicalRecordDoesNotShowDatabaseIdsEvenWhenExpanded() {
+        val token="AbCdEfGhIjKlMnOp1234"
+        val row=com.google.gson.JsonParser.parseString("""{"id":"AbCdEfGhIjKlMnOp1234","name":"Synthetic record","status":"reviewed","details":{"orderId":"HiddenOrderToken12345","instructions":"Keep the saved clinical instruction"}}""").asJsonObject
+        rule.setContent {CarePreview {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            com.example.ehrnexus.ui.screens.doctor.SavedRecord(row,initialExpanded=true)
+        }}}
+        rule.onNodeWithText(token,substring=true).assertDoesNotExist()
+        rule.onNodeWithText("HiddenOrderToken12345",substring=true).assertDoesNotExist()
+        rule.onNodeWithText("Keep the saved clinical instruction",substring=true).assertIsDisplayed()
+        assertEquals(token,row.get("id").asString)
+    }
+
 }
 
 

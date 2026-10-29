@@ -62,7 +62,7 @@ def main():
         code = run(command, output/'build.log', env, ROOT/'android-app', timeout=1800)
         suites = [ET.parse(p).getroot() for p in (ROOT/'android-app/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml') if code==0 or p.stat().st_mtime>=build_started]
         jvm = {'tests': sum(int(s.get('tests','0')) for s in suites), 'failed': sum(int(s.get('failures','0'))+int(s.get('errors','0')) for s in suites), 'skipped': sum(int(s.get('skipped','0')) for s in suites), 'exitCode': code}
-        jvm['passed'] = code == 0 and jvm['tests'] >= 142 and jvm['failed'] == 0 and jvm['skipped'] == 0
+        jvm['passed'] = code == 0 and jvm['tests'] >= 146 and jvm['failed'] == 0 and jvm['skipped'] == 0
         record['stages']['buildJvm'] = jvm;save()
         if not jvm['passed']:
             raise RuntimeError('Native build/JVM acceptance failed')
@@ -140,7 +140,7 @@ def main():
             text = (output/'instrumentation.log').read_text(encoding='utf-8', errors='replace')
             count = re.search(r'OK \((\d+) tests?\)', text)
             record['stages']['instrumentation'] = {'tests': int(count.group(1)) if count else 0,
-                'passed': code == 0 and count is not None and int(count.group(1)) >= 54,
+                'passed': code == 0 and count is not None and int(count.group(1)) >= 56,
                 'device': 'owned-headless-API36-demo-emulator', 'physicalDevice': False}
             record['artifactSha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (apk, tests)}
     except Exception as error:

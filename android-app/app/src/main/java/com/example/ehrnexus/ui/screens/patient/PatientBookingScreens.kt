@@ -97,7 +97,7 @@ import com.google.gson.*
             OutlinedButton(onClick={model.check()},enabled=!model.busy && model.ready){Text("Check saved request")};Button(onClick={confirm="submit"},enabled=!model.busy && model.ready){Text("Retry unchanged request")}
             if(model.rejected)TextButton(onClick={confirm="release"},enabled=!model.busy){Text("Review known rejection before correcting")}
         } else if(model.saved==null){
-            Text("Doctor selection");model.doctors.forEach {doctor->FilterChip(selected=model.doctor==doctor.id,onClick={model.field("doctor",requireNotNull(doctor.id))},enabled=model.editable,label={Text(doctor.name?:"Doctor ${doctor.id}")})}
+            Text("Doctor selection");model.doctors.forEach {doctor->FilterChip(selected=model.doctor==doctor.id,onClick={model.field("doctor",requireNotNull(doctor.id))},enabled=model.editable,label={Text(doctor.name?:"Clinic doctor")})}
             model.doctors.firstOrNull {it.id==model.doctor}?.let {DoctorChoices("Clinic",model.clinic,it.clinics(),model.editable){model.field("clinic",it)}}
             Text("Service: General consultation (currently supported service).")
             WorkflowField("Date (YYYY-MM-DD, clinic time)",model.date,10,model.editable,valid=model.date.isBlank() || DoctorBookingPolicy.date(model.date)){model.field("date",it)}

@@ -27,10 +27,10 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
     val store=doctorStore()?:return;val context=LocalContext.current
     val model=doctorModel(store,"diagnostic-patient-input"){DiagnosticPatientInputState(store,RetrofitClient.getInstance(context).getApiService())}
     if(!model.current())return
-    var switch by remember {mutableStateOf(false)}
+    var switch by remember {mutableStateOf(false)};var choose by remember {mutableStateOf(false)};var chosenName by remember {mutableStateOf<String?>(null)}
     AlertDialog(onDismissRequest=onDismiss,title={Text("Patient analysis and evidence")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         WorkflowStatus(model.busy,model.message)
-        WorkflowField("Exact patient record ID",model.patientId,1500,!model.busy){model.patientId=it}
+        OutlinedButton(onClick={choose=true},enabled=!model.busy){Text("Choose patient")};Text(chosenName?:model.patient?.text("name")?:"No patient selected")
         OutlinedButton(onClick={if(model.patient!=null)switch=true else model.load()},enabled=!model.busy && model.patientId.trim().isNotEmpty()){Text("Load authorized patient")}
         model.patient?.let {patient->
             RecordFields(patient,listOf("id","name","mrn","dob","ageProvenance","sexAtBirth","isPregnant","cardiovascularInputs"))
@@ -39,6 +39,7 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
             DiagnosticAnalysisPanel(requireNotNull(patient.recordId()),DiagnosticWorkflow.analysisCurrent(model.form,patient),"standalone")
         }
     }},confirmButton={TextButton(onClick=onDismiss){Text("Close; retain submitted request")}})
+    if(choose)DoctorPatientPicker("analysis",{patient->model.patientId=patient.id;chosenName=listOfNotNull(patient.displayName,patient.mrn?.let {"MRN $it"}).joinToString(" | ")},{choose=false})
     if(switch)AlertDialog(onDismissRequest={switch=false},title={Text("Load this patient and replace analysis inputs?")},text={Text("Unsubmitted standalone text will be replaced. Submitted requests remain encrypted under their original patient and can be checked by loading that patient again.")},confirmButton={TextButton(onClick={switch=false;model.load()}){Text("Load patient")}},dismissButton={TextButton(onClick={switch=false}){Text("Cancel")}})
 }
 
@@ -56,7 +57,7 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
         Text("Rankings are decision support, not probabilities or diagnoses. Missing findings stay unknown; accepted feedback does not prescribe treatment or update a model.")
         WorkflowStatus(model.busy,model.message)
         if(model.recoveryBlocked)Text("Recovery is blocked. No replacement analysis will be submitted from this editor.",color=MaterialTheme.colorScheme.error)
-        Text("Task reference: ${model.taskId?:"Not confirmed"}")
+        Text(if(model.taskId==null)"Analysis task not yet confirmed" else "Analysis task saved")
         Text("Task state: ${model.task?.text("status")?:if(model.command!=null)"Acceptance/status unconfirmed" else "Not requested"}")
         if(model.command!=null && !model.inputsMatch)Text("The retained task uses earlier inputs. Its evidence is historical and review controls are disabled.",color=MaterialTheme.colorScheme.error)
         Button(onClick={confirm="new"},enabled=model.mayStart){Text(if(model.command==null)"Review inputs and request analysis" else "Explicitly request fresh analysis")}
@@ -67,7 +68,7 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
         }
         model.context?.let {RecordFields(it,listOf("contextCurrent","engineCurrent","inputFingerprint","policy"))}
         if(model.rejectedOperation!=null)TextButton(onClick={confirm="release"},enabled=!model.busy){Text("Release known rejected request for correction")}
-        if(model.reviewIds.size()>0)Text("Saved interpretation review IDs for the next explicit analysis: ${clinicalText(model.reviewIds)}")
+        if(model.reviewIds.size()>0)Text("${model.reviewIds.size()} saved interpretation reviews are available for the next explicit analysis.")
         if(model.pendingReview!=null){Text("Finding correction is unconfirmed; exact correction and request key are retained.");TextButton(onClick={confirm="finding"},enabled=!model.busy){Text("Retry exact finding correction")}}
         if(model.pendingFeedback!=null){Text("Feedback is unconfirmed; exact prediction-linked request is retained.");TextButton(onClick={confirm="feedback"},enabled=!model.busy){Text("Retry exact feedback")}}
         model.results?.let {results->
@@ -79,9 +80,9 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
                     RecordFields(prediction,listOf("predictionId","contextHash","taskId","notesHash","summary","rankingScore","source","coverage","evidence","historicalFindingEvidence","reviewedLabContext","labCorrelations","laboratoryProvenance","news2Risk","qsofaRisk","ascvdRisk","riskScores","riskAssessment","limitations","provenance","findingReviews"))
                     var full by remember(model.taskId,index){mutableStateOf(false)}
                     TextButton(onClick={full=!full}){Text(if(full)"Hide full stored result" else "Read full stored result and provenance")}
-                    if(full)Text(clinicalText(prediction))
+                    if(full)Text(recordDisplayText(prediction))
                     if(index==0)prediction["findingEvidence"]?.takeIf {it.isJsonArray}?.asJsonArray?.forEach {item->if(item.isJsonObject){val finding=item.asJsonObject
-                        Text(clinicalText(finding))
+                        Text(recordDisplayText(finding))
                         TextButton(onClick={model.chooseFinding(finding)},enabled=model.resultCurrent && !model.busy && model.pendingReview==null && !finding.text("findingId").isNullOrBlank()){Text("Correct this source interpretation")}
                     }}
                     TextButton(onClick={model.choosePrediction(prediction)},enabled=model.resultCurrent && !model.busy && model.pendingFeedback==null && DiagnosticWorkflow.reviewable(prediction)){Text("Record prediction-linked clinician feedback")}
@@ -98,7 +99,7 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
         }}
     }
     model.finding?.let {finding->AlertDialog(onDismissRequest={if(!model.busy && model.pendingReview==null)model.dismissFinding()},title={Text("Correct source interpretation")},text={Column(Modifier.verticalScroll(rememberScrollState())) {
-        Text(clinicalText(finding));DiagnosticWorkflow.interpretations.forEach {(key,values)->DoctorChoices(key,model.corrected.text(key).orEmpty(),values,!model.busy && model.pendingReview==null){model.interpretation(key,it)}}
+        Text(recordDisplayText(finding));DiagnosticWorkflow.interpretations.forEach {(key,values)->DoctorChoices(key,model.corrected.text(key).orEmpty(),values,!model.busy && model.pendingReview==null){model.interpretation(key,it)}}
         WorkflowField("Correction rationale (10-1000 characters)",model.reason,1000,!model.busy && model.pendingReview==null){model.reason=it}
         WorkflowStatus(model.busy,model.message);Text("This appends a traceable interpretation review. It does not edit the original notes or automatically run another analysis.")
     }},confirmButton={TextButton(onClick={confirm="finding"},enabled=!model.busy && (model.pendingReview!=null || model.resultCurrent && model.reason.trim().length>=10)){Text("Review correction")}},dismissButton={TextButton(onClick={model.dismissFinding()},enabled=!model.busy){Text("Close; retain submitted request")}}) }

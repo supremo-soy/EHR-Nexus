@@ -28,7 +28,7 @@ import com.google.gson.*
     val model=doctorModel(store,"diagnostic-directory"){DiagnosticDirectoryState(store,RetrofitClient.getInstance(context).getApiService())}
     if(!model.current())return
     val page by model.pager.pages.collectAsState();var selected by remember {mutableStateOf<String?>(null)}
-    var analyze by remember {mutableStateOf(false)}
+    var analyze by remember {mutableStateOf(false)};var pickFilter by remember {mutableStateOf(false)};var filterName by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(model){model.start()};DoctorReadLifecycle(model,{model.pause()})
     Scaffold(topBar={NativeAppBar("Diagnostics",onBack=onBack)}){padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -36,7 +36,7 @@ import com.google.gson.*
             item {
                 DoctorPanel {
                 Text("Original documents, extraction and verified observations have separate review states. OCR and patient uploads do not verify themselves.")
-                WorkflowField("Patient record ID filter (optional)",model.patientFilter,1500){model.patientFilter=it}
+                OutlinedButton(onClick={pickFilter=true},enabled=!page.busy){Text("Filter by patient")};Text(filterName?:if(model.patientFilter.isBlank())"All authorized patients" else "Selected patient");if(model.patientFilter.isNotBlank())TextButton(onClick={model.patientFilter="";filterName=null},enabled=!page.busy){Text("Clear patient filter")}
                 DoctorChoices("Saved status",model.status,listOf("all","submitted","extracted","verified")){model.status=it}
                 Button(onClick={model.apply()}){Text("Apply filter / refresh")}
                 Text("${page.loadedCount} records loaded${if(page.hasMore)"; more available" else ""}")
@@ -54,11 +54,13 @@ import com.google.gson.*
         }
     }
     selected?.let {id->DiagnosticSourceDialog(id){selected=null}}
+    if(pickFilter)DoctorPatientPicker("diagnostic-filter",{patient->model.patientFilter=patient.id;filterName=listOfNotNull(patient.displayName,patient.mrn?.let {"MRN $it"}).joinToString(" | ")},{pickFilter=false})
     if(analyze)DiagnosticPatientAnalysisDialog{analyze=false}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun DiagnosticSourceDialog(id:String,onDismiss:()->Unit) {
+    var pickAssignment by remember {mutableStateOf(false)};var assignmentName by remember {mutableStateOf<String?>(null)}
     val store=doctorStore()?:return;val context=LocalContext.current
     val model=doctorModel(store,"diagnostic-source:$id"){DiagnosticSourceState(store,RetrofitClient.getInstance(context).getApiService(),id)}
     if(!model.current())return
@@ -83,7 +85,7 @@ import com.google.gson.*
                         if(model.reading)Text("Reading is still queued or running. Verification is blocked until it finishes.")
                         if(model.multiplePatients)Text("Multiple patient labels were detected. Request separate patient documents before verification.",color=MaterialTheme.colorScheme.error)
                         if(row.text("patientId").isNullOrBlank() && !model.legacy && model.laboratory){
-                            WorkflowField("Assign to exact patient record ID",model.patientId,1500,model.editable){model.assignInput(it)}
+                            OutlinedButton(onClick={pickAssignment=true},enabled=model.editable){Text("Choose patient for this source")};Text(assignmentName?:if(model.patientId.isBlank())"No patient selected" else "Patient selected; confirm identity before verification")
                             TextButton(onClick={model.checkPatient()},enabled=model.editable && model.patientId.trim().isNotEmpty()){Text("Check patient identity")}
                             model.assigned?.let {RecordFields(it,listOf("id","name","mrn","dob","ageProvenance"))}
                         }
@@ -93,14 +95,14 @@ import com.google.gson.*
                 item {
                     Text("Source observations",style=MaterialTheme.typography.titleMedium)
                     Text("Missing units, source ranges and flags stay missing. Confirm the report patient and date against the original before verification.")
-                    if(model.changed)model.row?.let {Text("Latest saved observations: ${clinicalText(it["biomarkers"])}")}
+                    if(model.changed)model.row?.let {Text("Latest saved observations: ${recordDisplayText(it["biomarkers"])}")}
                     DiagnosticWorkflow.issues(model.rows).forEach {Text(it,color=MaterialTheme.colorScheme.error)}
                     if(model.laboratory)OutlinedButton(onClick={model.add()},enabled=model.editable && model.rows.size()<300){Text("Add observation from original")}
                     else Text("This category supports original-document review. It is not a laboratory observation editor.")
                 }
                 items(model.rows.size()) {index->val observation=model.rows[index]
                     DoctorCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)) {
-                        Text("Observation ${index+1}");Text(clinicalText(observation))
+                        Text("Observation ${index+1}");Text(recordDisplayText(observation))
                         if(observation.isJsonObject && model.laboratory)TextButton(onClick={model.editing=index},enabled=model.editable){Text("Correct observation ${index+1}")}
                         if(model.laboratory)TextButton(onClick={model.remove(index)},enabled=model.editable){Text("Remove observation ${index+1} from proposed values")}
                     }}
@@ -126,11 +128,12 @@ import com.google.gson.*
         AlertDialog(onDismissRequest={model.editing=null},title={Text("Correct source observation ${index+1}")},text={Column(Modifier.verticalScroll(rememberScrollState())) {
             listOf("name" to "Test name","value" to "Source result","unit" to "Unit as printed","referenceRange" to "Source reference interval","status" to "Source flag").forEach {(key,label)->
                 val item=observation[key]
-                if(item!=null && !item.isJsonNull && !item.isJsonPrimitive){Text("$label: ${clinicalText(item)}");TextButton(onClick={model.edit(index,key,null)},enabled=model.editable){Text("Deliberately replace structured $label")}}
+                if(item!=null && !item.isJsonNull && !item.isJsonPrimitive){Text("$label: ${recordDisplayText(item)}");TextButton(onClick={model.edit(index,key,null)},enabled=model.editable){Text("Deliberately replace structured $label")}}
                 else WorkflowField(label,item?.takeIf {it.isJsonPrimitive}?.asString.orEmpty(),20000,model.editable){model.edit(index,key,if(it.isEmpty() && key !in listOf("name","value"))JsonNull.INSTANCE else JsonPrimitive(it));if(key=="unit")model.edit(index,"units",null);if(key=="referenceRange")model.edit(index,"ref",null)}
             }
             Text("Original method/source text and other supported metadata are retained.")
         }},confirmButton={TextButton(onClick={model.editing=null}){Text("Done reviewing proposed changes")}})
     }}
+    if(pickAssignment)DoctorPatientPicker("source-assignment:$id",{patient->model.assignInput(patient.id);assignmentName=listOfNotNull(patient.displayName,patient.mrn?.let {"MRN $it"}).joinToString(" | ")},{pickAssignment=false})
     confirm?.let {action->AlertDialog(onDismissRequest={confirm=null},title={Text(when(action){"verify"->"Verify these source observations?";"save"->"Save unverified corrections?";"replace"->"Replace open edits with saved observations?";"leave"->"Leave without saving open source edits?";"retry"->"Queue reading of this same source?";"replacement"->"Request a replacement?";else->"Mark original reviewed?"})},text={Text(if(action=="verify")"This makes the reviewed observations available to clinical calculations. The server rechecks version, patient identity and original source." else "Review the displayed source and current server state. No failed write is replayed automatically.")},confirmButton={TextButton(onClick={confirm=null;when(action){"verify"->model.review(true);"save"->model.review(false);"replace"->model.useLatest();"leave"->onDismiss();"retry"->model.retryReading();"replacement"->model.document("replacement-requested");else->model.document("reviewed")}},enabled=!model.busy){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
 }

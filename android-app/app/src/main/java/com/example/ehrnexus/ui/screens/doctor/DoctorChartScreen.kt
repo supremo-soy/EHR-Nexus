@@ -34,10 +34,10 @@ import com.google.gson.JsonObject
             item {
                 DoctorPanel {
                 WorkflowStatus(model.busy,model.message)
-                focusId?.let {Text("Requested record reference: $it")}
+                focusId?.let {Text("Opened from a linked clinical record.")}
                 if(model.reviewRequired)Text("Review current server values before another change. No failed change is retried automatically.")
                 OutlinedButton(onClick={reload=true},enabled=!model.busy){Text("Reload chart")}
-                if(row!=null){Text(row.text("name")?:"Patient",style=MaterialTheme.typography.headlineSmall);Text("Canonical record: ${row.recordId()}")
+                if(row!=null){Text(row.text("name")?:"Patient",style=MaterialTheme.typography.headlineSmall);row.text("mrn")?.let {Text("Medical record number: $it")}
                     DoctorChoices("Chart section",model.tab,listOf("Overview","Visits","Medications","Orders","Documents"),!model.busy){model.select(it)} }
                 }
             }

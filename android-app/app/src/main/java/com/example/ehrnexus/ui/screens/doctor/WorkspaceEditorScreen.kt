@@ -23,10 +23,10 @@ import com.google.gson.*
 @Composable private fun WorkspaceValue(model:WorkspaceEditorState,key:String,label:String,numeric:Boolean=false,maximum:Int=20000) {
     val item=model.form[key]
     if(item?.isJsonPrimitive==true && item.asJsonPrimitive.isString && key in WorkspaceDraft.notes && Regex("<[^>]*>").containsMatchIn(item.asString)){
-        Text("$label (saved formatted text)");Text(clinicalText(item))
+        Text("$label (saved formatted text)");Text(recordDisplayText(item))
         TextButton(onClick={model.text(key,clinicalText(item))},enabled=model.editable){Text("Convert formatting to editable plain text")}
     } else if(item!=null && !item.isJsonPrimitive && !item.isJsonNull){
-        Text("$label: ${clinicalText(item)}");Text("Stored structured value retained unchanged. Replace it deliberately if remeasured.")
+        Text("$label: ${recordDisplayText(item)}");Text("Stored structured value retained unchanged. Replace it deliberately if remeasured.")
         TextButton(onClick={model.set(key,null)},enabled=model.editable){Text("Replace $label with a new entry")}
     } else WorkflowField(label,WorkspaceDraft.value(model.form,key),maximum,model.editable,numeric=numeric){model.text(key,it)}
 }
@@ -52,7 +52,7 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
         LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             item {CarePageIntro("Consultation workspace","Care, thoughtfully recorded","Review each step before signing this encounter.",Icons.Default.MedicalServices)}
             item {
-                Text(if(appointmentId==null)"Unscheduled encounter" else "Linked scheduled encounter · $appointmentId")
+                Text(if(appointmentId==null)"Unscheduled encounter" else "Linked scheduled encounter")
                 WorkflowStatus(model.busy,model.message)
                 if(!model.initializedComplete)OutlinedButton(onClick={model.load()},enabled=!model.busy){Text("Retry loading patient and signing recovery")}
                 Text("Private draft revision: ${model.revision?.toString()?:"Not confirmed"}${if(model.dirty)" · unsaved edits" else ""}")
@@ -108,10 +108,10 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 Text("PCE is historical context. PREVENT-ASCVD is not implemented. No risk model is enabled by these controls.")
                 WorkspaceValue(model,"allergies","Allergy substances (comma-separated; omit to retain prior history)",maximum=4000)
                 WorkspaceChoice(model,"allergyStatus","Allergy history",listOf("Unchanged" to null)+listOf("unknown","known","none-known").map {it to JsonPrimitive(it)})
-                model.form["allergyDetails"]?.let {Text("Stored allergy reactions / severity: ${clinicalText(it)}. Retained unchanged unless reviewed in the patient chart.")}
-                Text("Existing allergy reactions: ${clinicalText(model.patient?.get("allergyDetails"))}")
+                model.form["allergyDetails"]?.let {Text("Stored allergy reactions / severity: ${recordDisplayText(it)}. Retained unchanged unless reviewed in the patient chart.")}
+                Text("Existing allergy reactions: ${recordDisplayText(model.patient?.get("allergyDetails"))}")
                 val reactions=if(model.form.has("allergyDetails"))model.form["allergyDetails"] else model.patient?.get("allergyDetails")
-                reactions?.takeIf {it.isJsonArray}?.asJsonArray?.forEachIndexed {index,reaction->Text(clinicalText(reaction));TextButton(onClick={model.removeAllergy(index)},enabled=model.editable){Text("Remove reaction ${index+1} from proposed history")}}
+                reactions?.takeIf {it.isJsonArray}?.asJsonArray?.forEachIndexed {index,reaction->Text(recordDisplayText(reaction));TextButton(onClick={model.removeAllergy(index)},enabled=model.editable){Text("Remove reaction ${index+1} from proposed history")}}
                 WorkflowField("Allergy substance",model.allergySubstance,2000,model.editable){model.allergySubstance=it}
                 WorkflowField("Observed allergy reaction",model.allergyReaction,2000,model.editable){model.allergyReaction=it}
                 DoctorChoices("Recorded reaction severity",model.allergySeverity,listOf("unknown","mild","moderate","severe"),model.editable){model.allergySeverity=it}
@@ -133,12 +133,12 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 DoctorPanel("Prescriptions and investigations",Icons.Default.Medication) {
                 Text("Proposed prescriptions",style=MaterialTheme.typography.titleLarge)
                 model.form["ordersMeds"]?.takeIf {it.isJsonArray}?.asJsonArray?.forEachIndexed {index,med->
-                    Text(clinicalText(med));if(med.isJsonObject){TextButton(onClick={model.beginMedication(index)},enabled=model.editable){Text("Edit prescription ${index+1}")}}
+                    Text(recordDisplayText(med));if(med.isJsonObject){TextButton(onClick={model.beginMedication(index)},enabled=model.editable){Text("Edit prescription ${index+1}")}}
                     TextButton(onClick={model.removeProposal("ordersMeds",index)},enabled=model.editable){Text("Remove prescription ${index+1}")}
                 }
                 OutlinedButton(onClick={model.beginMedication()},enabled=model.editable){Text("Add prescription")}
                 Text("Lab requests",style=MaterialTheme.typography.titleLarge)
-                model.form["ordersLabs"]?.takeIf {it.isJsonArray}?.asJsonArray?.forEachIndexed {index,lab->Text(clinicalText(lab));TextButton(onClick={model.removeProposal("ordersLabs",index)},enabled=model.editable){Text("Remove lab ${index+1}")}}
+                model.form["ordersLabs"]?.takeIf {it.isJsonArray}?.asJsonArray?.forEachIndexed {index,lab->Text(recordDisplayText(lab));TextButton(onClick={model.removeProposal("ordersLabs",index)},enabled=model.editable){Text("Remove lab ${index+1}")}}
                 WorkflowField("Test name",model.labName,1000,model.editable){model.labName=it}
                 DoctorChoices("Priority",model.labPriority,listOf("Routine","Stat"),model.editable){model.labPriority=it}
                 Button(onClick={model.addLab()},enabled=model.editable && model.labName.trim().isNotEmpty()){Text("Add lab request")}
@@ -148,7 +148,7 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
                 DoctorPanel("Review before signing",Icons.Default.FactCheck) {
                 Text("Review the exact visit before signing",style=MaterialTheme.typography.titleLarge)
                 RecordFields(model.pending?:model.form,listOf("soap","subjective","objective","assessment","plan","finalDiagnosis","patientUpdate","medications","labs","ordersMeds","ordersLabs","followUp","followUpDate","followUpTime"))
-                if(model.pending==null){Text("Current-visit changes: ${runCatching {clinicalText(WorkspaceDraft.patientUpdate(WorkspaceDraft.withPatientContext(model.form,model.patient)))}.getOrDefault("Stored structure needs review")}");issues.forEach {Text(it,color=MaterialTheme.colorScheme.error)}}
+                if(model.pending==null){Text("Current-visit changes: ${runCatching {recordDisplayText(WorkspaceDraft.patientUpdate(WorkspaceDraft.withPatientContext(model.form,model.patient)))}.getOrDefault("Stored structure needs review")}");issues.forEach {Text(it,color=MaterialTheme.colorScheme.error)}}
                 if(WorkspaceDraft.unsupported(model.form).isNotEmpty())Text("Unsupported content is retained. Resolve it in the web workspace before signing: ${WorkspaceDraft.unsupported(model.form).joinToString()}")
                 if(model.pending==null && runCatching {WorkspaceDraft.medications(model.form).size()>0}.getOrDefault(false))PrescribingPanel(model)
                 }
@@ -179,13 +179,13 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
     if(signature)SignatureDialog(onDismiss={signature=false},onSignatureConfirmed={signature=false;model.saveSignature(it)})
     model.editingMedication?.let {med->AlertDialog(onDismissRequest={if(!model.busy)model.editingMedication=null},title={Text("Prescription regimen")},text={Column(Modifier.verticalScroll(rememberScrollState())) {
         listOf("name" to "Medication name","dosage" to "Dose / strength","frequency" to "Frequency","duration" to "Duration","sig" to "Additional instructions","genericName" to "Generic name").forEach {(key,label)->WorkflowField(label,WorkspaceDraft.value(med,key),2000,model.editable){model.medicationField(key,if(it.isEmpty())null else JsonPrimitive(it))}}
-        val ingredients=med["ingredients"]?.takeIf {it.isJsonArray}?.asJsonArray?.joinToString(", "){clinicalText(it)}.orEmpty()
+        val ingredients=med["ingredients"]?.takeIf {it.isJsonArray}?.asJsonArray?.joinToString(", "){recordDisplayText(it)}.orEmpty()
         WorkflowField("Ingredients (comma-separated)",ingredients,2000,model.editable){model.medicationField("ingredients",if(it.isEmpty())null else JsonArray().apply {it.split(',').map {it.trim()}.filter {it.isNotEmpty()}.forEach {add(it)}})}
         val quantity=WorkspaceDraft.value(med,"quantity")
         WorkflowField("Quantity (optional, positive number)",quantity,20,model.editable,valid=quantity.isBlank() || quantity.toDoubleOrNull()?.let {it.isFinite() && it>0}==true,numeric=true){model.medicationField("quantity",if(it.isEmpty())null else JsonPrimitive(it))}
         Text("These same fields are used for prescribing review, signing and the prescription document.")
     }},confirmButton={TextButton(onClick={model.acceptMedication()},enabled=model.editable && listOf("name","dosage","frequency","duration").all {WorkspaceDraft.value(med,it).isNotBlank()} && WorkspaceDraft.value(med,"quantity").let {it.isBlank() || it.toDoubleOrNull()?.let {it.isFinite() && it>0}==true}){Text("Save proposal")}},dismissButton={TextButton(onClick={model.editingMedication=null}){Text("Cancel")}})}
-    if(showServer)AlertDialog(onDismissRequest={showServer=false},title={Text("Private server draft · review only")},text={Text(clinicalText(model.recoverable),Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton(onClick={showServer=false}){Text("Close")}})
+    if(showServer)AlertDialog(onDismissRequest={showServer=false},title={Text("Private server draft · review only")},text={Text(recordDisplayText(model.recoverable),Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton(onClick={showServer=false}){Text("Close")}})
     confirm?.let {action->AlertDialog(onDismissRequest={confirm=null},title={Text(when(action){"restore"->"Replace open inputs with the server draft?";"discard"->"Discard this unsigned private draft?";"revise"->"Review receipt before revising?";else->"Sign this reviewed encounter?"})},text={Text(when(action){"restore"->"Open edits will be replaced. No notes will be merged.";"discard"->"The unsigned server draft and open inputs will be cleared using its current revision. Signed encounters are not deleted.";"revise"->"The request must have a known rejection and no confirmed receipt. A fresh prescribing review will be required.";else->"The displayed notes, current-visit facts, prescriptions and selected follow-up will be submitted as one immutable command. Confirm them in Summary first."})},confirmButton={TextButton(onClick={confirm=null;when(action){"restore"->model.restore();"discard"->model.discard();"revise"->model.reviseRejected();else->model.sign()}},enabled=!model.busy){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
     if(leave)AlertDialog(onDismissRequest={leave=false},title={Text(if(model.pending!=null)"Leave with signing unconfirmed?" else "Unsaved encounter changes")},text={Text(if(model.pending!=null)"The exact signing request stays retained for recovery. Do not create another request for this visit." else "Save the private draft before leaving, or deliberately leave without saving open edits.")},confirmButton={TextButton(onClick={leave=false;if(model.pending!=null)onBack() else {leaveAfterSave=true;model.save()}},enabled=!model.busy && (model.pending!=null || model.editable)){Text(if(model.pending!=null)"Leave and retain request" else "Save draft and leave")}},dismissButton={TextButton(onClick={leave=false;onBack()},enabled=!model.busy){Text(if(model.pending!=null)"Leave" else "Leave without saving")}})
 }
@@ -198,7 +198,7 @@ private val booleanOptions=listOf("Unchanged" to null,"Unknown" to JsonNull.INST
         Row {Checkbox(model.coverage,{model.coverage=it},enabled=model.editable);Text("I acknowledge limited screening coverage and reviewed a current drug reference.")}
         if(report["allergyHistoryProvided"]?.asBoolean!=true)Row {Checkbox(model.unknownAllergy,{model.unknownAllergy=it},enabled=model.editable);Text("Allergy history remains unknown. I reviewed and documented this uncertainty.")}
         report.getAsJsonArray("conflicts").forEach {conflict->
-            Text(clinicalText(conflict));val id=conflict.asJsonObject.text("id")
+            Text(recordDisplayText(conflict));val id=conflict.asJsonObject.text("id")
             if(id!=null)Row {Checkbox(id in model.overrides,{model.overrides=if(it)model.overrides+id else model.overrides-id},enabled=model.editable);Text("I explicitly override this conflict for the documented clinical reason.")}
         }
         WorkflowField("Clinical review rationale (at least 10 characters)",model.rationale,20000,model.editable,valid=model.rationale.trim().length>=10){model.rationale=it}
