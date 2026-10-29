@@ -549,3 +549,6 @@ Doctor Orders repair final verification: **857 backend tests, 43 focused web tes
 ### Android cloud build and emulator tests
 
 For PCs with limited memory, use the dedicated GitHub workflow described in [Android cloud testing](MD%20FILES/ANDROID_CLOUD_TESTING.md). [Run 40802530505](https://github.com/PaulBrad-Leigh/EHR-Nexus/actions/runs/40802530505) built both debug APKs and passed all **137 JVM / 36 API 36 emulator tests**, with no failures or skips. These synthetic debug checks supersede earlier native-test deferrals; physical-device, provider/clinician and signed-release acceptance remain separate. Test APKs use synthetic Firebase configuration and are not deployment builds.
+
+
+For an installable debug APK using the **real shared Firebase project**, see [Android phone testing](MD%20FILES/ANDROID_PHONE_TESTING.md). The separate **Android phone-test APK** cloud workflow retains the real public client settings. The automated emulator workflow continues to replace them with synthetic settings; use the phone artifact for real-account integration testing. The backend/ngrok must be running and the app's Server Settings must point to its HTTPS `/api/v1/` URL.
