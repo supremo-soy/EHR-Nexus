@@ -73,6 +73,70 @@ fun DiagnosticsScreen(
     var pageSize by remember { mutableStateOf(10) }
     var showFilterDialog by remember { mutableStateOf(false) }
 
+    // Lab Report Reader / Parser states
+    var addReportExpanded by remember { mutableStateOf(false) }
+    var reportPatientId by remember { mutableStateOf("") }
+    var reportPatientSearch by remember { mutableStateOf("") }
+    var parserDialogOpen by remember { mutableStateOf(false) }
+    var allLoadedPatients by remember { mutableStateOf<List<Patient>>(emptyList()) }
+    var patientChoices by remember { mutableStateOf<List<Patient>>(emptyList()) }
+    var patientChoicesLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(reportPatientSearch) {
+        val query = reportPatientSearch.trim()
+        if (query.isNotEmpty()) {
+            kotlinx.coroutines.delay(250)
+        }
+        patientChoicesLoading = true
+        runCatching {
+            val api = RetrofitClient.getInstance(context).getApiService()
+            val res = api.getPatients(search = query.takeIf { it.isNotBlank() })
+            if (res.isSuccessful) {
+                val fetched = res.body().orEmpty()
+                if (query.isBlank()) {
+                    allLoadedPatients = fetched
+                    patientChoices = fetched
+                } else {
+                    val localMatches = allLoadedPatients.filter {
+                        it.displayName.contains(query, ignoreCase = true) ||
+                        (it.mrn?.contains(query, ignoreCase = true) == true)
+                    }
+                    patientChoices = (fetched + localMatches).distinctBy { it.id }
+                }
+            }
+        }
+        patientChoicesLoading = false
+    }
+
+    val filteredPatientChoices = remember(patientChoices, allLoadedPatients, reportPatientSearch) {
+        val query = reportPatientSearch.trim()
+        if (query.isBlank()) {
+            if (patientChoices.isNotEmpty()) patientChoices else allLoadedPatients
+        } else {
+            val source = if (patientChoices.isNotEmpty()) patientChoices else allLoadedPatients
+            source.filter {
+                it.displayName.contains(query, ignoreCase = true) ||
+                (it.mrn?.contains(query, ignoreCase = true) == true)
+            }
+        }
+    }
+
+    val selectedReportPatient = remember(allLoadedPatients, patientChoices, reportPatientId) {
+        patientChoices.firstOrNull { it.id == reportPatientId }
+            ?: allLoadedPatients.firstOrNull { it.id == reportPatientId }
+    }
+
+    // Auto-update selection when searching if current selection does not match
+    LaunchedEffect(filteredPatientChoices, reportPatientSearch) {
+        val query = reportPatientSearch.trim()
+        if (query.isNotBlank() && filteredPatientChoices.isNotEmpty()) {
+            val currentMatches = filteredPatientChoices.any { it.id == reportPatientId }
+            if (!currentMatches) {
+                reportPatientId = filteredPatientChoices.first().id
+            }
+        }
+    }
+
     LaunchedEffect(model) { model.start() }
     DoctorReadLifecycle(model, { model.pause() })
 
@@ -148,13 +212,6 @@ fun DiagnosticsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { analyze = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Science,
-                            contentDescription = "Patient analysis and evidence",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
                     IconButton(
                         onClick = { model.apply() },
                         enabled = !page.busy
@@ -177,6 +234,245 @@ fun DiagnosticsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            // "Add or read a lab report" Expandable Card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { addReportExpanded = !addReportExpanded },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DocumentScanner,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                "Add or read a lab report",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            if (addReportExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (addReportExpanded) "Collapse" else "Expand",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = addReportExpanded) {
+                        Column(
+                            modifier = Modifier.padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Subheading row with Read lab document button
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Upload,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            "Add a report",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Text(
+                                        "Choose the patient, then read a document and review the extracted values.",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = { parserDialogOpen = true },
+                                    enabled = selectedReportPatient != null,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.DocumentScanner,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Read lab document", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+
+                            // Form Inputs: Find patient by name
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "Find patient by name",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedTextField(
+                                    value = reportPatientSearch,
+                                    onValueChange = { reportPatientSearch = it },
+                                    placeholder = { Text("Type the beginning of a patient's name...", fontSize = 11.sp) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Search,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (patientChoicesLoading) {
+                                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        } else if (reportPatientSearch.isNotBlank()) {
+                                            IconButton(
+                                                onClick = { reportPatientSearch = "" },
+                                                modifier = Modifier.size(16.dp)
+                                            ) {
+                                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                // Live search suggestions
+                                if (reportPatientSearch.isNotBlank()) {
+                                    if (filteredPatientChoices.isNotEmpty()) {
+                                        androidx.compose.foundation.lazy.LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 2.dp)
+                                        ) {
+                                            items(filteredPatientChoices.take(6)) { p ->
+                                                val isSelected = p.id == reportPatientId
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
+                                                    modifier = Modifier.clickable {
+                                                        reportPatientId = p.id
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        p.displayName,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } else if (!patientChoicesLoading) {
+                                        Text(
+                                            "No patients match this name.",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Patient for this report scrollable dropdown
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "Patient for this report",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                var patientDropdownExpanded by remember { mutableStateOf(false) }
+                                ExposedDropdownMenuBox(
+                                    expanded = patientDropdownExpanded,
+                                    onExpandedChange = { patientDropdownExpanded = it },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    OutlinedTextField(
+                                        value = selectedReportPatient?.displayName ?: "Choose a patient",
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = {
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = patientDropdownExpanded)
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .menuAnchor()
+                                            .fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = patientDropdownExpanded,
+                                        onDismissRequest = { patientDropdownExpanded = false },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 240.dp)
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Choose a patient", fontSize = 12.sp) },
+                                            onClick = {
+                                                reportPatientId = ""
+                                                patientDropdownExpanded = false
+                                            }
+                                        )
+                                        filteredPatientChoices.forEach { p ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        p.displayName + (p.mrn?.let { " / MRN: $it" } ?: ""),
+                                                        fontSize = 12.sp
+                                                    )
+                                                },
+                                                onClick = {
+                                                    reportPatientId = p.id
+                                                    patientDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Subtext: "Report recipient: <Name>"
+                            Text(
+                                text = if (selectedReportPatient != null) "Report recipient: ${selectedReportPatient.displayName}"
+                                else "Select a patient to enable document reading.",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             // Worklists Tabs Row
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -442,9 +738,7 @@ fun DiagnosticsScreen(
                     items(pagedReports, key = { it.id }) { report ->
                         DiagnosticReportCard(
                             report = report,
-                            onOpenOriginal = {
-                                documentToView = report.id
-                            },
+                            isVerification = activeWorklist == "needsVerification",
                             onReview = {
                                 selectedId = report.id
                             },
@@ -500,7 +794,9 @@ fun DiagnosticsScreen(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp,
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
                 ) {
                     Row(
                         modifier = Modifier
@@ -546,6 +842,19 @@ fun DiagnosticsScreen(
             selectedId = null
             model.apply()
         }
+    }
+
+    // Smart Lab Parser Dialog
+    if (parserDialogOpen) {
+        SmartLabParserDialog(
+            isOpen = parserDialogOpen,
+            onClose = { parserDialogOpen = false },
+            patients = if (allLoadedPatients.isNotEmpty()) allLoadedPatients else patientChoices,
+            initialPatientId = reportPatientId,
+            onSaved = {
+                model.apply()
+            }
+        )
     }
 
     // Protected Document Reader Dialog
@@ -612,7 +921,7 @@ fun DiagnosticsScreen(
 @Composable
 fun DiagnosticReportCard(
     report: PresentedDiagnosticReport,
-    onOpenOriginal: () -> Unit,
+    isVerification: Boolean = false,
     onReview: () -> Unit,
     onChart: () -> Unit
 ) {
@@ -686,7 +995,7 @@ fun DiagnosticReportCard(
                     )
                 }
                 Text(
-                    text = report.day,
+                    text = report.displayDay,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -789,24 +1098,8 @@ fun DiagnosticReportCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.End
             ) {
-                // Left: Open Original Button
-                if (report.hasOriginal) {
-                    OutlinedButton(
-                        onClick = onOpenOriginal,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Open original", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
-                }
-
-                // Right: Review Report & Chart
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = onReview,
@@ -815,7 +1108,7 @@ fun DiagnosticReportCard(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Text(
-                            text = if (report.state == "verified") "View report" else if (!report.assigned) "Assign patient" else if (report.work.needsVerification) "Review results" else "Review document",
+                            text = if (!report.assigned) "Assign patient" else if (report.state == "verified") "View report" else if (isVerification) "Review results" else "Open document",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )

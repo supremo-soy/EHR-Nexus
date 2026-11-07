@@ -48,6 +48,8 @@ interface EhrApiService {
     suspend fun getPatientMedicationPage(@Path("id") id:String,@Query("cursor") cursor:String?=null,@Query("paging") paging:String="cursor",@Query("pageSize") size:Int=50):Response<RecordPage<com.google.gson.JsonObject>>
     @Multipart @POST("upload/")
     suspend fun uploadPatientOriginal(@Header("X-Upload-Request-ID") requestId:String,@Part file:okhttp3.MultipartBody.Part):Response<com.google.gson.JsonObject>
+    @Multipart @POST("upload/")
+    suspend fun uploadFile(@Part file:okhttp3.MultipartBody.Part):Response<com.google.gson.JsonObject>
     @POST("upload/request-status")
     suspend fun getPatientUploadReceipt(@Body body:okhttp3.RequestBody):Response<com.google.gson.JsonObject>
     @POST("upload/{filename}/scan")
@@ -322,6 +324,12 @@ interface EhrApiService {
 
     @POST("laboratory")
     suspend fun uploadLabResult(@Body lab: CreateLabRequest): Response<CreateLabResponse>
+
+    @POST("laboratory")
+    suspend fun submitLaboratoryResult(@Body body: okhttp3.RequestBody): Response<com.google.gson.JsonObject>
+
+    @POST("upload/extract-labs")
+    suspend fun extractLabs(@Body body: okhttp3.RequestBody): Response<com.google.gson.JsonObject>
 
     // --- AI Engine & CDS Hooks ---
     @POST("ai/correlate")

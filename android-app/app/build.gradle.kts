@@ -173,6 +173,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
 
+    // ML Kit Text Recognition (Bundled on-device OCR - works offline on all emulators and devices)
+    implementation("com.google.mlkit:text-recognition:16.0.0")
+
     // Testing & Debug
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

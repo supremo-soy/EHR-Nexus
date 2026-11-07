@@ -4,6 +4,13 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class PresentedDiagnosticObservation(
     val name: String,
@@ -63,6 +70,8 @@ data class PresentedDiagnosticReport(
     val laboratory: Boolean,
     val raw: JsonObject
 ) {
+    val displayDay: String get() = DiagnosticPresentation.displayDate(day)
+
     val searchTokens: String by lazy {
         listOf(
             patient,
@@ -73,12 +82,113 @@ data class PresentedDiagnosticReport(
             work.processingLabel,
             work.category,
             work.source,
+            day,
+            displayDay,
             observations.joinToString(" ") { "${it.name} ${it.value} ${it.unit.orEmpty()} ${it.referenceRange.orEmpty()}" }
         ).joinToString(" ").lowercase()
     }
 }
 
 object DiagnosticPresentation {
+
+    private val MANILA_ZONE: ZoneId = ZoneId.of("Asia/Manila")
+
+    private val MONTH_NAMES = listOf(
+        "january", "february", "march", "april", "may", "june",
+        "july", "august", "september", "october", "november", "december"
+    )
+
+    private val MONTH_ABBR = listOf(
+        "jan", "feb", "mar", "apr", "may", "jun",
+        "jul", "aug", "sep", "oct", "nov", "dec"
+    )
+
+    fun recordDay(element: JsonElement?): String {
+        if (element == null || element.isJsonNull) return ""
+        if (element.isJsonObject) {
+            val obj = element.asJsonObject
+            val sec = (obj.get("_seconds") ?: obj.get("seconds"))?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong
+            if (sec != null && sec > 0) {
+                return runCatching {
+                    Instant.ofEpochSecond(sec).atZone(MANILA_ZONE).toLocalDate().toString()
+                }.getOrDefault("")
+            }
+            return ""
+        }
+        if (!element.isJsonPrimitive) return ""
+        val prim = element.asJsonPrimitive
+        if (prim.isNumber) {
+            val sec = prim.asLong
+            if (sec > 0) {
+                return runCatching {
+                    Instant.ofEpochSecond(sec).atZone(MANILA_ZONE).toLocalDate().toString()
+                }.getOrDefault("")
+            }
+            return ""
+        }
+        val raw = prim.asString.trim()
+        if (raw.isBlank() || raw.equals("Date not recorded", ignoreCase = true)) return ""
+
+        return runCatching {
+            val isoDatePrefix = Regex("^(\\d{4})-(\\d{2})-(\\d{2})").find(raw)
+            if (isoDatePrefix != null) {
+                val dateStr = isoDatePrefix.value
+                if (raw.contains("T") || raw.contains(" ") && (raw.contains("+") || raw.contains("-") || raw.endsWith("Z", ignoreCase = true))) {
+                    val cleanOffset = raw.replace(' ', 'T').replace(Regex("([+-][0-9]{2})([0-9]{2})$"), "$1:$2")
+                    runCatching {
+                        OffsetDateTime.parse(cleanOffset).atZoneSameInstant(MANILA_ZONE).toLocalDate().toString()
+                    }.getOrNull() ?: runCatching {
+                        Instant.parse(cleanOffset).atZone(MANILA_ZONE).toLocalDate().toString()
+                    }.getOrNull() ?: dateStr
+                } else {
+                    dateStr
+                }
+            } else if (Regex("^[A-Za-z]{3},", RegexOption.IGNORE_CASE).containsMatchIn(raw)) {
+                ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).withZoneSameInstant(MANILA_ZONE).toLocalDate().toString()
+            } else {
+                val legacyMatch = Regex("^([A-Za-z]+)\\s+(\\d{1,2}),?\\s+(\\d{4})").find(raw)
+                if (legacyMatch != null) {
+                    val mRaw = legacyMatch.groupValues[1].lowercase(Locale.ENGLISH)
+                    var mIdx = MONTH_NAMES.indexOf(mRaw)
+                    if (mIdx < 0) mIdx = MONTH_ABBR.indexOf(mRaw)
+                    if (mIdx < 0) mIdx = MONTH_NAMES.indexOfFirst { it.startsWith(mRaw) }
+                    if (mIdx >= 0) {
+                        val y = legacyMatch.groupValues[3]
+                        val m = (mIdx + 1).toString().padStart(2, '0')
+                        val d = legacyMatch.groupValues[2].padStart(2, '0')
+                        val candidate = "$y-$m-$d"
+                        if (runCatching { LocalDate.parse(candidate).toString() == candidate }.getOrDefault(false)) candidate else ""
+                    } else ""
+                } else {
+                    val slashMatch = Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{4})").find(raw)
+                    if (slashMatch != null) {
+                        val y = slashMatch.groupValues[3]
+                        val m = slashMatch.groupValues[1].padStart(2, '0')
+                        val d = slashMatch.groupValues[2].padStart(2, '0')
+                        val candidate = "$y-$m-$d"
+                        if (runCatching { LocalDate.parse(candidate).toString() == candidate }.getOrDefault(false)) candidate else ""
+                    } else ""
+                }
+            }
+        }.getOrDefault("")
+    }
+
+    fun displayDate(key: String): String {
+        if (key.isBlank() || key.equals("Date not recorded", ignoreCase = true)) return "Date not recorded"
+        return runCatching {
+            val date = LocalDate.parse(key)
+            date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH))
+        }.getOrElse {
+            val parsed = recordDay(JsonPrimitive(key))
+            if (parsed.isNotBlank()) {
+                runCatching {
+                    LocalDate.parse(parsed).format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH))
+                }.getOrDefault(key)
+            } else {
+                key
+            }
+        }
+    }
 
     val standardCategories = listOf(
         "Complete Blood Count", "Urinalysis", "Fecalysis", "Blood Chemistry",
@@ -226,7 +336,7 @@ object DiagnosticPresentation {
 
     fun presentReport(row: JsonObject): PresentedDiagnosticReport {
         val id = requireNotNull(row.recordId() ?: row.text("id")) { "Diagnostic report must have an ID" }
-        val patientId = row.text("patientId")
+        val patientId = row.text("patientId") ?: row.text("patient_id")
         val rawPatient = row.text("patient")
         val assigned = !patientId.isNullOrBlank()
         val patient = if (assigned) {
@@ -236,7 +346,13 @@ object DiagnosticPresentation {
         }
 
         val test = row.text("test")?.takeIf { it.isNotBlank() } ?: "Test type not recorded"
-        val day = row.text("reportedAt") ?: row.text("collectedAt") ?: row.text("date") ?: row.text("created_at") ?: "Date not recorded"
+        val day = recordDay(row.get("reportedAt")).ifBlank {
+            recordDay(row.get("collectedAt")).ifBlank {
+                recordDay(row.get("date")).ifBlank {
+                    recordDay(row.get("created_at"))
+                }
+            }
+        }
         val state = row.text("state")?.lowercase() ?: "unreviewed-legacy"
         val statusLabel = stateLabel(state)
         val work = doctorReportWork(row)
