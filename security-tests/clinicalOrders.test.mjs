@@ -13,7 +13,7 @@ import Orders from '../frontend-web/src/pages/Orders.jsx';
 import {clinicalOrder,sortClinicalOrders} from '../frontend-web/src/utils/clinicalOrders';
 const order=(extra={})=>({id:'lab-a',patient:'Alex Rivera',patientId:'patient-a',doctorId:'doctor-a',type:'Laboratory',details:'Synthetic CBC',status:'pending',date:'2026-10-14',priority:'Routine',...extra});
 let host,root;
-function Path(){return React.createElement('p',{id:'path'},useLocation().pathname);}
+function Path(){const location=useLocation();return React.createElement('p',{id:'path','data-patient':location.state?.patientRecordId},location.pathname);}
 beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.user={uid:'doctor-a'};mocks.role='Doctor';mocks.read.mockResolvedValue([order()]);mocks.update.mockImplementation(async(id,data)=>({status:'success',order:order({id,status:data.status,revision:(data.expectedRevision??0)+1})}));mocks.pdf.mockResolvedValue({document:{url:'/synthetic.pdf'}});mocks.view.mockResolvedValue();mocks.result.mockResolvedValue({lab:{id:'result-a',orderId:'lab-a',state:'submitted'}});host=document.createElement('div');document.body.append(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 const render=(strict=false)=>act(async()=>root.render(React.createElement(MemoryRouter,null,strict?React.createElement(React.StrictMode,null,React.createElement(Orders)):React.createElement(Orders),React.createElement(Path))));
@@ -43,7 +43,8 @@ test('pagination limits the queue and sorting resets its page',async()=>{
 test('long notes are readable in details without rendering source HTML',async()=>{
  mocks.read.mockResolvedValue([order({details:'<p>'+('Long recorded instructions. '.repeat(70))+'</p><script>unsafe()</script>'})]);await render();await click('Open order details for Alex Rivera: Laboratory request');
  const dialog=document.querySelector('[role="dialog"]');expect(dialog.textContent).toContain('Long recorded instructions. '.repeat(20));expect(dialog.querySelector('script')).toBeNull();expect(dialog.textContent).not.toContain('unsafe()');
- await click('Open patient chart');expect(host.querySelector('#path').textContent).toBe('/workspace/patient-a');
+ await click('Open patient chart');expect(host.querySelector('#path').textContent).toBe('/dashboard/patients');
+ expect(host.querySelector('#path').dataset.patient).toBe('patient-a');
 });
 test('initial errors retry and failed refresh retains loaded orders',async()=>{
  mocks.read.mockRejectedValueOnce(new Error('Synthetic offline'));await render();expect(host.textContent).toContain('Orders could not be loaded');expect(host.textContent).not.toContain('No clinical orders yet');await click('Retry orders');
@@ -54,17 +55,18 @@ test('StrictMode loading settles and account changes ignore stale reads',async()
  let old;mocks.read.mockImplementationOnce(()=>new Promise(resolve=>{old=resolve;}));await click('Refresh orders');mocks.user={uid:'doctor-b'};mocks.read.mockResolvedValue([order({patient:'Second account'})]);await render(true);await act(async()=>old([order({patient:'Stale patient'})]));expect(host.textContent).toContain('Second account');expect(host.textContent).not.toContain('Stale patient');
 });
 test('signed PDF retries lock duplicates, retain failures, and use the authenticated viewer',async()=>{
- mocks.read.mockResolvedValue([order({type:'Prescription',documentStatus:'failed'})]);await render();let finish;mocks.pdf.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));await click('Retry PDF');await click('Preparing PDF...');expect(mocks.pdf).toHaveBeenCalledTimes(1);await act(async()=>finish({document:{url:'/signed.pdf'}}));await click('View PDF');expect(mocks.view).toHaveBeenCalledWith('/signed.pdf');
+ mocks.read.mockResolvedValue([order({type:'Prescription',documentStatus:'failed'})]);await render();let finish;mocks.pdf.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));await click('Retry PDF');await click('Preparing PDF...');expect(mocks.pdf).toHaveBeenCalledTimes(1);await act(async()=>finish({document:{url:'/signed.pdf'}}));await click('View PDF');expect(mocks.view).toHaveBeenCalledWith('/orders/lab-a/prescription-preview.pdf');
 });
 
 test('a missing signed PDF offers explicit recovery and then opens the replacement',async()=>{
  mocks.read.mockResolvedValue([order({type:'Prescription',documentStatus:'ready',pdfUrl:'/old.pdf'})]);await render();
+ await click('Open order details for Alex Rivera: Prescription');
  mocks.view.mockRejectedValueOnce(Object.assign(new Error('Cleared file is unavailable'),{status:423}));
- await click('View PDF');
+ await click('Original issued PDF');
  expect(host.textContent).toContain('Use Retry PDF');expect(buttons('Retry PDF').length).toBeGreaterThan(0);
  expect(mocks.pdf).not.toHaveBeenCalled();
  mocks.pdf.mockResolvedValueOnce({document:{url:'/recovered.pdf'}});await click('Retry PDF');
- expect(mocks.pdf).toHaveBeenCalledTimes(1);await click('View PDF');
+ expect(mocks.pdf).toHaveBeenCalledTimes(1);await click('Original issued PDF');
  expect(mocks.view).toHaveBeenLastCalledWith('/recovered.pdf');
 });
 

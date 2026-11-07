@@ -1,0 +1,23 @@
+{
+  "request": {"type":"Medical Records","reason":"Synthetic follow-up copy","idempotencyKey":"native-record-request"},
+  "visits": [
+    {"id":"signed","status":"Finalized","finalDiagnosis":"Clinician diagnosis","soap":{"assessment":"Signed assessment"}},
+    {"id":"unsigned","status":"Draft","finalDiagnosis":"Unfinished diagnosis"},
+    {"id":"ai-only","status":"Finalized","aiData":{"diagnosis":"AI suggestion"}},
+    {"id":"assessment-only","status":"Finalized","soap":{"assessment":"Assessment without recorded final diagnosis"}}
+  ],
+  "orders": [
+    {"id":"rx","type":"Prescription","status":"Active","consultationId":"signed","medications":[{"name":"Synthetic medicine","sig":"Recorded directions","duration":"Recorded duration"}]},
+    {"id":"independent-one","type":"Laboratory Request","status":"pending","date":"2026-10-28"},
+    {"id":"independent-two","type":"Laboratory Request","status":"pending","date":"2026-10-28"},
+    {"id":"draft","type":"Prescription","status":"unsigned","consultationId":"signed"}
+  ],
+  "medications": [
+    {"id":"active","name":"Synthetic active","status":"Active","sig":"Recorded directions","duration":"Recorded duration","quantity":0,"consultationId":"signed"},
+    {"id":"completed","name":"Synthetic completed","status":"Completed"},
+    {"id":"stopped","name":"Synthetic stopped","status":"Discontinued"},
+    {"id":"unknown","name":"Synthetic unknown","status":"not-confirmed"}
+  ],
+  "upload": {"requestId":"native-original-one","extension":"pdf","maxBytes":15728640},
+  "requestTypes": ["Medical Certificate","Lab Report","Referral Letter","Medical Records"]
+}

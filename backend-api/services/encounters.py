@@ -75,6 +75,7 @@ def complete_encounter(db, user, payload, consultation_id=None):
             raise ClinicalError('Encounter patientUpdate accepts clinical findings only')
         appointment_id = payload.get('appointmentId', old.get('appointmentId'))
         appointment_ref = None
+        appointment_clinic = ''
         appointment_locks = []
         if old.get('appointmentId') and appointment_id != old['appointmentId']:
             raise ClinicalError('Encounter appointment cannot be changed')
@@ -88,6 +89,7 @@ def complete_encounter(db, user, payload, consultation_id=None):
                 raise ClinicalError('Appointment is not open for this encounter', 409)
             if row.get('paymentVersion') == 1 and row.get('paymentStatus') != 'paid':
                 raise ClinicalError('The appointment payment has not been verified', 409)
+            appointment_clinic = (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName') or ''
             # Completion retains the reservation; no scheduling query is needed.
         rows = order_rows(pid, patient, user, ref.id, payload.get('medications', []), payload.get('labs', []))
         reviewed = None
@@ -114,6 +116,10 @@ def complete_encounter(db, user, payload, consultation_id=None):
         snapshot['vitals'] = dict(update.get('vitals') or {})
         from flask import current_app
         clinic_snapshot = dict(current_app.config.get('CLINIC_DOCUMENT_INFO') or {'name': 'Clinic details not recorded', 'address': '', 'contact': ''})
+        if isinstance(appointment_clinic, str) and appointment_clinic.strip():
+            name = appointment_clinic.strip()
+            if str(clinic_snapshot.get('name') or '').strip().casefold() != name.casefold():
+                clinic_snapshot = {'name': name, 'address': '', 'contact': ''}
         prescription_snapshot = {'doctor': {field: doctor_snapshot.get(field, '') for field in
                                  ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
                                  'patient': {field: patient_view(snapshot, pid).get(field) for field in ('name', 'age', 'ageProvenance', 'gender', 'mrn')}, 'clinic': clinic_snapshot}

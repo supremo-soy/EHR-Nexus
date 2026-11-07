@@ -1,0 +1,29 @@
+{
+  "draft": {
+    "draftSchemaVersion": 2,
+    "draftOrigin": "web",
+    "subjective": "Synthetic symptoms for interoperability testing",
+    "objective": "Synthetic examination findings",
+    "assessment": "Synthetic clinician assessment",
+    "plan": "Synthetic care plan",
+    "finalDiagnosis": "Synthetic diagnosis",
+    "bp": "120/80 mmHg", "hr": "72 bpm", "temp": 98.6, "temperatureUnit": "F",
+    "weight": 65, "height": {"value": 170, "unit": "cm"}, "rr": 16, "spo2": 98,
+    "supplementalOxygen": false, "consciousness": "A", "spo2Scale": 1,
+    "scale2Authorized": false, "hypercapnicRespiratoryFailure": null,
+    "isPregnant": null, "sexAtBirth": "unknown",
+    "cardiovascularInputs": {"isSmoker": false, "hasDiabetes": null, "onBpMeds": false, "hasASCVD": false, "pceCohort": "not-applicable"},
+    "allergies": "", "allergyDetails": [], "allergyStatus": "none-known", "problems": "Synthetic problem",
+    "ordersMeds": [{"id": "proposal-1", "name": "Synthetic medication", "genericName": "Synthetic ingredient", "ingredients": ["Synthetic ingredient"], "dosage": "1 mg", "frequency": "daily", "duration": "1 day", "sig": "Synthetic recorded instructions", "quantity": 0.5}],
+    "ordersLabs": [{"id": "proposal-2", "name": "Synthetic panel", "priority": "Routine"}],
+    "followUpInterval": "custom", "followUpDate": "2030-01-07", "followUpTime": "09:00"
+  },
+  "patientUpdate": {
+    "vitals": {"bp": "120/80 mmHg", "hr": "72 bpm", "temp": 98.6, "temperatureUnit": "F", "weight": 65, "height": {"value": 170, "unit": "cm"}, "rr": 16, "spo2": 98, "supplementalOxygen": false, "consciousness": "A", "spo2Scale": 1, "scale2Authorized": false, "hypercapnicRespiratoryFailure": null},
+    "allergies": [], "allergyDetails": [], "allergyStatus": "none-known", "activeProblems": ["Synthetic problem"],
+    "isPregnant": null, "sexAtBirth": "unknown",
+    "cardiovascularInputs": {"isSmoker": false, "hasDiabetes": null, "onBpMeds": false, "hasASCVD": false, "pceCohort": "not-applicable"}
+  },
+  "medications": [{"name": "Synthetic medication", "genericName": "Synthetic ingredient", "ingredients": ["Synthetic ingredient"], "dosage": "1 mg", "frequency": "daily", "duration": "1 day", "sig": "Synthetic recorded instructions", "quantity": 0.5}],
+  "labs": [{"name": "Synthetic panel", "priority": "Routine"}]
+}

@@ -1,3 +1,5 @@
+import PaymentHistory from '../frontend-web/src/components/appointments/PaymentHistory.jsx';
+import { financialTimestamp, sortFinancialHistory } from '../frontend-web/src/utils/financialDates.js';
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
@@ -63,4 +65,23 @@ test('ambiguous provider refund needs a matching reference, never a blind retry'
 });
 test('failed refund retry needs a separate review confirmation',async()=>{
   mocks.list.mockResolvedValue(list([{...row,refunds:[{id:'failed',amountMinor:25000,state:'failed'}]}]));mocks.retry.mockResolvedValue({id:'retry'});await render(React.createElement(SecretaryPayments));await click('Manage payment');await click('Review retry');expect(mocks.retry).not.toHaveBeenCalled();await click('Confirm refund retry');expect(mocks.retry).toHaveBeenCalledWith('failed');
+});
+
+
+test('payment and refund histories show newest original event dates first and unknown dates last',async()=>{
+ const payments=[{reference:'old',paidAt:'2026-01-01T00:00:00Z',verifiedAt:'2099-01-01T00:00:00Z'},{reference:'unknown',paidAt:'not a date',updatedAt:'2099-01-01T00:00:00Z'},{reference:'tie',createdAt:'2026-02-01T00:00:00Z'},{reference:'new',paidAt:'2026-02-01T00:00:00Z'}].map(item=>({...item,amountMinor:100}));
+ const refunds=[{id:'old',createdAt:'2026-01-01T00:00:00Z',availableAt:'2099-01-01T00:00:00Z'},{id:'unknown',updatedAt:'2099-01-01T00:00:00Z'},{id:'tie',createdAt:'2026-02-01T00:00:00Z'},{id:'new',createdAt:'2026-02-01T00:00:00Z'}].map(item=>({...item,providerReference:item.id,amountMinor:100,state:'queued'}));
+ await render(React.createElement(PaymentHistory,{details:{paymentReferences:payments,refunds}}));
+ const lists=document.querySelectorAll('ul');
+ expect([...lists[0].querySelectorAll('li code')].map(node=>node.textContent)).toEqual(['new','tie','old','unknown']);
+ expect([...lists[1].querySelectorAll('li code')].map(node=>node.textContent)).toEqual(['new','tie','old','unknown']);
+ expect(document.body.textContent).toContain('Transaction:');expect(document.body.textContent).toContain('Requested:');expect(document.body.textContent).toContain('Date not recorded');
+ expect(payments[0].reference).toBe('old');expect(refunds[0].id).toBe('old');
+});
+
+test('financial timestamp normalization does not use the host timezone or invent dates',()=>{
+ const expected=Date.parse('2026-10-30T16:00:00Z');
+ for(const value of ['2026-10-31T00:00:00+08:00','2026-10-30T16:00:00Z','2026-10-30T16:00:00'])expect(financialTimestamp(value)).toBe(expected);
+ for(const value of [undefined,null,false,'bad','2026-02-30T00:00:00Z','2026-10-31T24:00:00Z'])expect(financialTimestamp(value)).toBeNull();
+ expect(sortFinancialHistory([{id:'unknown',availableAt:'2099-01-01'},{id:'known',createdAt:'2026-01-01'}],'refund').map(row=>row.id)).toEqual(['known','unknown']);
 });

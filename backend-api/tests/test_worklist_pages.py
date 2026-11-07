@@ -140,6 +140,24 @@ class WorklistPageTests(unittest.TestCase):
             with self.assertRaises(ClinicalError):
                 page(self.db, [('orders', self.db.collection('orders'), lambda row: True)], {'cursor': cursor}, ['scope'])
 
+    def test_history_completion_and_save_times_in_both_list_contracts(self):
+        stamp = datetime(2026, 11, 6, 13, 35, tzinfo=timezone.utc)
+        base = {'doctorId': 'doctor-a', 'patientId': 'record-a', 'date': '2026-11-06'}
+        self.db.data['consultations'] = {
+            'signed': {**base, 'status': 'Finalized', 'finalizedAt': stamp, 'updated_at': stamp + timedelta(hours=1)},
+            'draft': {**base, 'status': 'Draft', 'updated_at': stamp},
+            'legacy': {**base, 'status': 'Finalized', 'finalizedAt': '2026-11-06'},
+        }
+        for suffix, field in (('?paging=cursor&pageSize=50', 'items'), ('?pageSize=50', 'consultations')):
+            response = self.fixture.call('doctor-a', 'get', '/consultations/history' + suffix)
+            self.assertEqual(response.status_code, 200, response.json)
+            rows = {row['id']: row for row in response.json[field]}
+            self.assertEqual(rows['signed']['finalizedAt'], '2026-11-06T21:35:00+08:00')
+            self.assertIsNone(rows['signed']['savedAt'])
+            self.assertEqual(rows['draft']['savedAt'], '2026-11-06T21:35:00+08:00')
+            self.assertIsNone(rows['draft']['finalizedAt'])
+            self.assertIsNone(rows['legacy']['finalizedAt'])
+
 
 if __name__ == '__main__':
     unittest.main()

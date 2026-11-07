@@ -13,7 +13,7 @@ const muted = 'text-sm text-slate-500 dark:text-slate-400';
 const errorStyle = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200';
 
 export default function RequestAppointmentModal({ doctors, doctorError, onRetryDoctors, patientId, onClose, onCreated }) {
-  const [form, setForm] = useState({ clinic: '', doctorId: '', date: '', time: '', reason: '' });
+  const [form, setForm] = useState(() => ({ clinic: '', doctorId: '', date: clinicToday(), time: '', reason: '' }));
   const [step, setStep] = useState(0);
   const [touched, setTouched] = useState(false);
   const [accepted, setAccepted] = useState(false);

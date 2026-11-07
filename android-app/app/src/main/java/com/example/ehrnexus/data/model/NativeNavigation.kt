@@ -14,7 +14,7 @@ object NativeNavigation {
     fun home(role:String)=tabs(role).firstOrNull()?.route
     fun more(role:String):List<NativeDestination> = when(role) {
         "Doctor"->listOf(NativeDestination("consultations","Consultations","visits"),NativeDestination("diagnostics","Diagnostics","labs"),
-            NativeDestination("document_approvals","Document approvals","records"),NativeDestination("staff","Clinic staff","people"))
+            NativeDestination("document_approvals","Document approvals","records"))
         "Patient"->listOf(NativeDestination("patient_orders","Care orders","orders"),NativeDestination("patient_diagnoses","Diagnoses","care"),
             NativeDestination("patient_history","Visit history","visits"),NativeDestination("patient_records","Document requests","records"))
         else->emptyList()

@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Search, UserPlus, FileText, Phone, Mail, Users, RefreshCw, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/ToastProvider';
 import NewPatientModal from '../components/patients/NewPatientModal';
 import MedicalRecordDrawer from '../components/patients/MedicalRecordDrawer';
+import Modal from '../components/ui/Modal';
 import { FrontendAPI } from '../services/api';
 import { formatClinicalAge } from '../utils/clinicalFormatters';
 import { patientName, patientDate, patientVisit } from '../utils/patientDirectory';
@@ -44,9 +46,42 @@ function RecordAction({ patient, onOpen }) {
   return <button type="button" aria-label={'Open record for ' + patientName(patient)} onClick={() => onOpen({ ...patient, name: patientName(patient) })} className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-blue-600 hover:bg-blue-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:bg-slate-700"><FileText size={15} aria-hidden="true" />Open record</button>;
 }
 
+function LinkedPatientRecord({ patientId, onClose }) {
+  const [patient, setPatient] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const record = await FrontendAPI.getPatient(patientId);
+        // The server may resolve a merged patient ID to its canonical record.
+        if (typeof record?.id !== 'string' || !record.id) throw new Error('Patient record unavailable');
+        if (active) setPatient({ ...record, name: patientName(record) });
+      } catch {
+        if (active) setError(true);
+      }
+    };
+    load();
+    return () => { active = false; };
+  }, [patientId, attempt]);
+  if (patient) return <MedicalRecordDrawer isOpen onClose={onClose} patient={patient} />;
+  return <Modal isOpen title="Patient record" onClose={onClose}>
+    <div className="space-y-3 p-5">
+      {error ? <>
+        <p role="alert">The linked patient record could not be opened.</p>
+        <button type="button" className={quiet} onClick={() => { setError(false); setAttempt(value => value + 1); }}>Retry patient record</button>
+      </> : <p role="status">Loading patient record…</p>}
+    </div>
+  </Modal>;
+}
+
 function Directory() {
   const { currentUser } = useAuth();
   const { addToast } = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const linkedId = location.state?.patientRecordId;
   const uid = currentUser?.uid;
   const [search, setSearch] = useState(''), [status, setStatus] = useState('All'), [gender, setGender] = useState('All');
   const [pageSize, setPageSize] = useState(20), [cursors, setCursors] = useState([null]), [refresh, setRefresh] = useState(0);
@@ -106,6 +141,8 @@ function Directory() {
     </section>
     <NewPatientModal isOpen={isNewPatientOpen} onClose={() => setIsNewPatientOpen(false)} onPatientCreated={reload} />
     {selected && <MedicalRecordDrawer key={selected.id} isOpen onClose={() => setSelected(null)} patient={selected} />}
+    {typeof linkedId === 'string' && linkedId && <LinkedPatientRecord key={location.key} patientId={linkedId}
+      onClose={() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null })} />}
   </div>;
 }
 export default function PatientRecord() {

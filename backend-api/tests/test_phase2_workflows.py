@@ -320,7 +320,9 @@ class Phase2WorkflowTests(unittest.TestCase):
     def test_signing_freezes_prescription_details_for_later_preview_and_generation(self):
         from unittest.mock import patch
         from test_phase1_access import server
-        self.db.data['users']['doctor-a'].update(name='Signing Doctor',specialty='Recorded specialty',prcNumber='PRC-1')
+        profile = self.db.data['users']['doctor-a']
+        profile.update(name='Signing Doctor', specialty='Recorded specialty', prcNumber='PRC-1', signatureUrl='original-signature')
+        profile['signatureUrl'] = 'updated-before-signing'
         clinic={'name':'Signing Clinic','address':'Recorded address','contact':'Recorded phone'}
         with patch.dict(server.app.config,CLINIC_DOCUMENT_INFO=clinic):
             response=self.call('doctor-a','post','/consultations/complete',json=self.command)
@@ -329,5 +331,21 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(order['prescriptionSnapshot']['doctor']['prcNumber'],'PRC-1')
         self.assertEqual(order['prescriptionSnapshot']['clinic'],clinic)
         job=next(iter(self.db.data['document_jobs'].values()))
+        profile['signatureUrl'] = 'updated-after-signing'
+        self.assertEqual(order['prescriptionSnapshot']['doctor']['signatureUrl'], 'updated-before-signing')
+        self.assertEqual(job['doctor']['signatureUrl'], 'updated-before-signing')
         self.assertEqual(job['clinic'],clinic)
         self.assertEqual(job['patient'],order['prescriptionSnapshot']['patient'])
+
+    def test_prescription_uses_the_booked_clinic_without_borrowing_another_address(self):
+        from unittest.mock import patch
+        from test_phase1_access import server
+        self.db.data['appointments'][self.command['appointmentId']]['clinicName'] = 'Booked Clinic'
+        other_clinic = {'name': 'Other Clinic', 'address': 'Other address', 'contact': 'Other phone'}
+        with patch.dict(server.app.config, CLINIC_DOCUMENT_INFO=other_clinic):
+            response = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(response.status_code, 200, response.json)
+        order = next(row for row in self.db.data['orders'].values() if row['type'] == 'Prescription')
+        expected = {'name': 'Booked Clinic', 'address': '', 'contact': ''}
+        self.assertEqual(order['prescriptionSnapshot']['clinic'], expected)
+        self.assertEqual(next(iter(self.db.data['document_jobs'].values()))['clinic'], expected)

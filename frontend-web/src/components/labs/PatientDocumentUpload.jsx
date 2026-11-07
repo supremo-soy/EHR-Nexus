@@ -2,12 +2,13 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {Upload, FileText, Loader2} from 'lucide-react';
 import Modal from '../ui/Modal';
 import {FrontendAPI} from '../../services/api';
+import {clinicToday, appointmentDate} from '../../utils/appointmentPresentation';
 import {documentCategories, validatePatientDocument} from '../../utils/patientDocuments';
 
 const input='mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
 export default function PatientDocumentUpload({onClose,onSuccess,order=null,replacement=null,patient=null,resumeUpload=null}) {
   const [file,setFile]=useState(resumeUpload?{name:resumeUpload.originalFilename}:null),[category,setCategory]=useState(replacement?.documentCategory||'laboratory');
-  const [reportDate,setReportDate]=useState(''),[notes,setNotes]=useState(''),[orderId,setOrderId]=useState(order?.id||replacement?.orderId||'');
+  const [reportDate,setReportDate]=useState(() => appointmentDate(resumeUpload?.reportedAt || replacement?.reportedAt) || clinicToday()),[notes,setNotes]=useState(''),[orderId,setOrderId]=useState(order?.id||replacement?.orderId||'');
   const [orders,setOrders]=useState([]),[orderError,setOrderError]=useState(''),[orderLoading,setOrderLoading]=useState(false);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState(null);
   const active=useRef(false),locked=useRef(false),attachment=useRef(resumeUpload),picker=useRef(null),url=useRef(null);

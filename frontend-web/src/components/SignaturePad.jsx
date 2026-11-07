@@ -85,10 +85,22 @@ export default function SignaturePad({ onSave, existingUrl, onCancel, saveLabel 
     getCtx().putImageData(history.current.pop(), 0, 0);
   };
 
-  const isCanvasBlank = () => {
+  const validateDrawing = () => {
     const canvas = getCanvas();
-    if (!canvas) return true;
-    return !getCtx().getImageData(0, 0, canvas.width, canvas.height).data.some(v => v !== 0);
+    if (!canvas) return 'Please draw your signature first.';
+    const { width, height } = canvas;
+    const { data } = getCtx().getImageData(0, 0, width, height);
+    let hasInk = false;
+    for (let pixel = 0; pixel < width * height; pixel++) {
+      if (!data[pixel * 4 + 3]) continue;
+      hasInk = true;
+      const x = pixel % width;
+      const y = Math.floor(pixel / width);
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+        return 'The signature touches the edge and may be cut off. Draw it again with space on all sides.';
+      }
+    }
+    return hasInk ? '' : 'Please draw your signature first.';
   };
 
   const removeBackgroundFromImage = (imageSrc, callback) => {
@@ -166,7 +178,8 @@ export default function SignaturePad({ onSave, existingUrl, onCancel, saveLabel 
   const handleSave = () => {
     setError('');
     if (activeTab === 'draw') {
-      if (isCanvasBlank()) { setError('Please draw your signature first.'); return; }
+      const drawingError = validateDrawing();
+      if (drawingError) { setError(drawingError); return; }
       onSave(getCanvas().toDataURL('image/png'), null);
     } else {
       if (!uploadFile || !uploadPreview) { setError('Please select a new signature image first.'); return; }
@@ -190,7 +203,7 @@ export default function SignaturePad({ onSave, existingUrl, onCancel, saveLabel 
       {/* Draw Tab */}
       {activeTab === 'draw' && (
         <div className="p-4">
-          <p className="text-xs text-slate-500 mb-3 text-center">Draw your signature in the box below using your mouse or touchpad.</p>
+          <p className="text-xs text-slate-500 mb-3 text-center">Draw your full signature and leave space on all sides.</p>
           <div className="relative rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/50 overflow-hidden" style={{ cursor: 'crosshair' }}>
             <canvas
               ref={canvasRef}

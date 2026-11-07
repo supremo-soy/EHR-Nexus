@@ -128,3 +128,22 @@ test('clinic dates support HTTP dates, timezone rollover and unknown values', ()
   expect(recordDay('2026-10-12')).toBe('2026-10-12');
   expect(recordDay('not a date')).toBe('');
 });
+
+test('diagnosis records show completion time beneath the visit date in Manila', async () => {
+  mocks.read.mockResolvedValue([record({finalizedAt:'2026-11-06T13:35:00Z'}),
+    record({id:'http-date',finalizedAt:'Fri, 06 Nov 2026 13:35:00 GMT'})]);
+  await render();
+  for (const article of articles()) {
+    const date = article.querySelector('p');
+    expect(date.nextElementSibling.textContent).toBe('Completed and saved: Nov 6, 2026, 9:35 PM (Asia/Manila)');
+  }
+});
+
+test('missing or date-only completion timestamps are not inferred from visit or update dates', async () => {
+  mocks.read.mockResolvedValue([record({finalizedAt:null,updated_at:'2026-11-06T13:35:00Z'}),
+    record({id:'date-only',finalizedAt:'2026-11-06'})]);
+  await render();
+  expect(articles()).toHaveLength(2);
+  for (const article of articles()) expect(article.textContent).toContain('Completion time not recorded');
+  expect(host.textContent).not.toContain('Completed and saved:');
+});

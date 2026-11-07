@@ -50,6 +50,10 @@ def save_account():
         snap = read(ref, tx)
         if not snap.exists: raise ClinicalError('Account not found', 404)
         row = snap.to_dict(); revision(data, row)
+        if row.get('isActive', True) is not True or row.get('pendingInvitationId'):
+            raise ClinicalError('Account access changed. Sign in again.', 403)
+        from services.application_sessions import validate
+        validate(db, request.user['uid'], request.user, row, request.headers.get('X-Web-Session'), transaction=tx)
         patient_ref = None; patient_changes = {}
         if request.user['role'] == 'Patient' and 'phone' in changes:
             pid = row.get('patientId')
@@ -63,10 +67,20 @@ def save_account():
                 patient_ref = db.collection('patients').document(pid)
         updated = {**changes, 'settingsRevision': row.get('settingsRevision', 0) + 1, 'updated_at': firestore.SERVER_TIMESTAMP}
         if request.user['role'] == 'Patient' and 'phone' in changes: updated.update(contactNumber=changes['phone'], mobileNumber=changes['phone'])
+        from services.application_sessions import prepare_timeout_change, session_policy
+        session_writes = []
+        if 'preferences' in changes:
+            active, session_writes = prepare_timeout_change(db, tx, request.user['uid'], row, changes['preferences'])
+            if active is not None: updated['activeWebSessions'] = active
+        current_key = session_digest(request.user['uid'], request.headers.get('X-Web-Session'))
+        current_session = read(db.collection('accountSessions').document(current_key), tx).to_dict() or {}
+        for session_ref, fields in session_writes:
+            if session_ref.id == current_key: current_session = {**current_session, **fields}
+        for session_ref, fields in session_writes: tx.update(session_ref, fields)
         tx.update(ref, updated)
         if patient_ref: tx.update(patient_ref, {**patient_changes, 'updated_at': firestore.SERVER_TIMESTAMP})
-        return account_view({**row, **updated})
-    return jsonify(account=atomic(db, update)), 200
+        return {'account': account_view({**row, **updated}), 'sessionPolicy': session_policy(current_session, updated['settingsRevision'])}
+    return jsonify(atomic(db, update)), 200
 
 @account_bp.route('/photo', methods=['POST'])
 @requires_auth
@@ -112,13 +126,16 @@ def register_session():
 def get_sessions():
     uid = request.user['uid']; now = datetime.now(timezone.utc).timestamp()
     current = session_digest(uid, request.headers.get('X-Web-Session')) if request.headers.get('X-Web-Session') else None
-    keys = [key for key, expiry in request.account_profile.get('activeWebSessions', {}).items() if isinstance(expiry, (int, float)) and expiry > now][:20]
+    from services.application_sessions import timeouts_disabled, active_lease, future, live_session_identity
+    active = request.account_profile.get('activeWebSessions', {})
+    disabled = timeouts_disabled(request.account_profile)
+    keys = [key for key, expiry in active.items() if future(expiry, now) or disabled and expiry is None][:20]
     db = firestore.client()
     docs = db.get_all([db.collection('accountSessions').document(key) for key in keys]) if keys else []
     sessions = []
     for doc in docs:
         row = doc.to_dict() if doc.exists else {}
-        if row.get('ownerId') == uid and not row.get('revoked') and row.get('authTime') not in request.account_profile.get('revokedWebAuthTimes', []) and row.get('expiresAt', 0) > now:
+        if live_session_identity(uid, request.account_profile, row) and active_lease(row, active.get(doc.id), now, disabled):
             sessions.append({'id': doc.id, 'label': row.get('label', 'Browser'), 'current': doc.id == current, 'lastSeenAt': datetime.fromtimestamp(row['lastSeenAt'], timezone.utc).isoformat()})
     return jsonify(sessions=sorted(sessions, key=lambda item: (not item['current'], item['lastSeenAt']), reverse=False)), 200
 

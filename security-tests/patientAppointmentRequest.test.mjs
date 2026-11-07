@@ -44,7 +44,7 @@ beforeEach(() => {
   mocks.slots.mockResolvedValue(['10:00', '09:00']); mocks.create.mockResolvedValue({ appointment: { id: 'synthetic-booking', status: 'pending' } });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.useRealTimers(); });
 
 test('server amount, wallet priority and sandbox limitation are explicit', async () => {
   await render(); expect(text()).not.toContain('500.00'); await selectDoctor();
@@ -71,13 +71,14 @@ test('request contains supported fields and never client fee or paid status', as
   expect(mocks.create).toHaveBeenCalledWith({ patientId: 'synthetic-patient', doctorId: 'doctor-a', date: '2099-11-03', time: '09:00', type: 'Consultation', reason: 'Synthetic follow-up', status: 'pending', quoteId:'synthetic-quote',acceptedPolicyVersion:'synthetic-policy-v1' });
   expect(mocks.created).toHaveBeenCalledWith({ id: 'synthetic-booking', status: 'pending' });
 });
+
 test('fee failure is retryable and has no hardcoded fallback', async () => {
   mocks.preview.mockRejectedValueOnce(new Error('offline')); await render(); await selectDoctor();
   expect(text()).toContain('fee could not be loaded'); expect(text()).not.toContain('500.00');
   await click('Retry fee'); expect(text()).toContain('650.00');
 });
 test('availability failure is distinct from genuinely empty days', async () => {
-  mocks.slots.mockRejectedValueOnce(new Error('offline')); await render(); await selectDoctor(); await change('#request-date', '2099-11-03');
+  await render(); await selectDoctor(); mocks.slots.mockRejectedValueOnce(new Error('offline')); await change('#request-date', '2099-11-03');
   expect(text()).toContain('times could not be loaded'); expect(text()).not.toContain('No available times on this date');
   mocks.slots.mockResolvedValueOnce([]); await click('Retry times'); expect(text()).toContain('No available times on this date');
 });
@@ -98,7 +99,7 @@ test('conflict returns to details with reason retained and fresh available times
   mocks.create.mockRejectedValueOnce({ status: 409, message: 'Time reserved' });
   await review(); await click('Request Appointment');
   expect(text()).toContain('Time reserved'); expect(document.querySelector('#request-reason').value).toBe('Synthetic follow-up');
-  expect(document.querySelector('input[type="radio"]:checked')).toBeNull(); expect(mocks.slots).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('input[type="radio"]:checked')).toBeNull(); expect(mocks.slots.mock.calls.filter(call=>call[1]==='2099-11-03')).toHaveLength(2);
 });
 test('unconfirmed responses block blind retries and do not claim success', async () => {
   mocks.create.mockResolvedValue({}); await review(); await click('Request Appointment');
@@ -132,4 +133,27 @@ test('quote creation failure keeps details and can be retried safely before book
   expect(document.querySelector('#request-reason').value).toBe('Synthetic follow-up');
   expect(mocks.create).not.toHaveBeenCalled();
   await click('Review request'); expect(document.body.textContent).toContain('Check your visit details');
+});
+
+
+test('appointment defaults to today in Manila and loads its availability without selecting another day',async()=>{
+ vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-10-30T16:30:00Z'));
+ await render();expect(document.querySelector('#request-date').value).toBe('2026-10-31');
+ mocks.slots.mockResolvedValueOnce([]);await selectDoctor();
+ expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a','2026-10-31',{clinicName:'Synthetic Clinic'});
+ expect(text()).toContain('No available times on this date');expect(document.querySelector('#request-date').value).toBe('2026-10-31');
+ await change('#request-date','2026-11-02');
+ expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a','2026-11-02',{clinicName:'Synthetic Clinic'});
+ expect(document.querySelector('input[type="radio"][value="09:00"]')).not.toBeNull();
+});
+
+test('changing a selected date clears the slot and ignores late availability from the previous date',async()=>{
+ await fill();let finish;
+ mocks.slots.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+ await change('#request-date','2099-11-04');expect(document.querySelector('input[type="radio"]:checked')).toBeNull();
+ mocks.slots.mockResolvedValueOnce(['11:00']);await change('#request-date','2099-11-05');
+ await act(async()=>finish(['15:00']));
+ expect(document.querySelector('input[type="radio"][value="11:00"]')).not.toBeNull();
+ expect(document.querySelector('input[type="radio"][value="15:00"]')).toBeNull();
+ expect(document.querySelector('#request-date').value).toBe('2099-11-05');
 });

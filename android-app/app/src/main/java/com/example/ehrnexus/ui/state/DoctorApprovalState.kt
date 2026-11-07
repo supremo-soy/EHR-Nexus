@@ -18,13 +18,15 @@ import java.util.UUID
 
 class DoctorApprovalQueueState(store:SessionManager,api:EhrApiService):DoctorOwnedState(store,api) {
     var search by mutableStateOf("");var status by mutableStateOf("all")
+    var overdueOnly by mutableStateOf(false)
     val pager=ScopedPager<JsonObject>(identity.copy(filter="all"),{it.recordId()}) {scope,cursor->guard();api.getDoctorApprovalPage(scope.filter,cursor).requiredBody().checkedPage().also {guard()}}
     private var job:Job?=null
     fun more(){if(current() && job?.isActive!=true)job=viewModelScope.launch {pager.loadNext()}}
     fun refresh(){pause();pager.reset(identity.copy(filter=status));more()}
     fun start(){if(!pager.pages.value.started)more()}
     fun pause(){job?.cancel();pager.cancelRead()}
-    override fun onCleared(){pause();pager.clear();search=""}
+    fun clearFilters(){search="";status="all";overdueOnly=false;refresh()}
+    override fun onCleared(){pause();pager.clear();search="";overdueOnly=false}
 }
 
 class DoctorApprovalState(store:SessionManager,api:EhrApiService,private val context:Context,private val id:String):DoctorOwnedState(store,api) {

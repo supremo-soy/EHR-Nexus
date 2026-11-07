@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.example.ehrnexus.data.model.NativeNavigation
 
 val LocalNativeTab = staticCompositionLocalOf { false }
+val LocalPatientDrawerOpen = staticCompositionLocalOf<(() -> Unit)?> { null }
+val LocalDoctorDrawerOpen = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 fun nativeIcon(key:String):ImageVector=when(key) {
     "home"->Icons.Default.Home;"people"->Icons.Default.People;"calendar"->Icons.Default.CalendarToday
@@ -43,9 +45,21 @@ fun nativeIcon(key:String):ImageVector=when(key) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun NativeAppBar(title:String,onBack:(()->Unit)?=null,onRefresh:(()->Unit)?=null,
     actions:@Composable RowScope.()->Unit={}) {
-    TopAppBar(title={Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,modifier=Modifier.semantics {heading()})},
-        navigationIcon={if(onBack!=null && !LocalNativeTab.current)IconButton(onClick=onBack,modifier=Modifier.size(48.dp)){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}},
-        actions={if(onRefresh!=null)IconButton(onClick=onRefresh,modifier=Modifier.size(48.dp)){Icon(Icons.Default.Refresh,"Refresh")};actions()},
+    val openDrawer = LocalDoctorDrawerOpen.current ?: LocalPatientDrawerOpen.current
+    TopAppBar(
+        title={Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,modifier=Modifier.semantics {heading()})},
+        navigationIcon={
+            if(onBack!=null && !LocalNativeTab.current) {
+                IconButton(onClick=onBack,modifier=Modifier.size(48.dp)){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
+            } else if(openDrawer != null) {
+                IconButton(onClick=openDrawer,modifier=Modifier.size(48.dp)){Icon(Icons.Default.Menu,"Navigation menu")}
+            }
+        },
+        actions={
+            if(onRefresh!=null)IconButton(onClick=onRefresh,modifier=Modifier.size(48.dp)){Icon(Icons.Default.Refresh,"Refresh")}
+            if(onBack!=null && openDrawer!=null)IconButton(onClick=openDrawer,modifier=Modifier.size(48.dp)){Icon(Icons.Default.Menu,"Navigation menu")}
+            actions()
+        },
         colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))
 }
 

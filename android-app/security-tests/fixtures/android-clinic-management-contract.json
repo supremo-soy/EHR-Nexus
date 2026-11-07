@@ -1,0 +1,41 @@
+{
+  "invitation": {
+    "f_name": "Sample",
+    "m_name": "",
+    "l_name": "Secretary",
+    "email": "staff@example.test",
+    "clinic": "General Clinic",
+    "idempotencyKey": "synthetic-command-12345"
+  },
+  "invitationId": "935f9fe5bd151271d9a97fc156dad1daccefca3d5e42d488c1fc645d03e96514",
+  "unicodeOwner": "doctor-\u00f1-\ud83e\uddea",
+  "unicodeInvitationId": "4d24efd09d46626ecb12d8fc317540be1c572fcec924db191a3ff970575d240c",
+  "request": {
+    "id": "synthetic-review",
+    "patient": "Synthetic Patient",
+    "type": "Medical Certificate",
+    "status": "Awaiting Doctor Approval",
+    "revision": 2,
+    "draftDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "draftSource": {
+      "type": "consultation",
+      "id": "signed",
+      "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "returnBody": {
+    "action": "return",
+    "expectedRevision": 2,
+    "expectedDraftDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "reason": "Prepare a corrected document"
+  },
+  "expiryStates": [
+    "pending",
+    "expired",
+    "preparing",
+    "needs-review",
+    "revoked",
+    "active",
+    "blocked"
+  ]
+}

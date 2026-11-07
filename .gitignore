@@ -6,6 +6,9 @@ __pycache__/
 .env.*
 !.env.example
 venv/
+venv*/
+*.before-local-repair/
+.venv/
 env/
 request_log.txt
 

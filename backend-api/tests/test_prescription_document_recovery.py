@@ -60,6 +60,33 @@ class PrescriptionDocumentRecoveryTests(unittest.TestCase):
         self.assertEqual(missing.status_code,200,missing.json)
         self.assertNotEqual(missing.json['document']['url'],url)
 
+    def test_preview_uses_latest_signature_without_replacing_issued_pdf(self):
+        import base64
+        from io import BytesIO
+        from PIL import Image, ImageDraw
+        from routes.pdf_generator import generate_prescription_pdf
+
+        _, path = self.make_ready()
+        original_bytes = path.read_bytes()
+        frozen = copy.deepcopy(self.db.data['document_jobs'][self.order_id])
+        image = Image.new('RGBA', (320, 120))
+        ImageDraw.Draw(image).line((140, 65, 220, 40), fill='black', width=3)
+        encoded = BytesIO()
+        image.save(encoded, 'PNG')
+        signature = 'data:image/png;base64,' + base64.b64encode(encoded.getvalue()).decode()
+        self.db.data['users']['doctor-a']['signatureUrl'] = signature
+        endpoint = f'/orders/{self.order_id}/prescription-preview.pdf'
+        with patch('routes.orders.generate_prescription_pdf', wraps=generate_prescription_pdf) as render:
+            self.assertEqual(self.fixture.call('doctor-b', 'get', endpoint).status_code, 403)
+            response = self.fixture.call('doctor-a', 'get', endpoint)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, 'application/pdf')
+        self.assertTrue(response.data.startswith(b'%PDF'))
+        self.assertEqual(render.call_count, 1)
+        self.assertEqual(render.call_args.args[2]['signatureUrl'], signature)
+        self.assertEqual(self.db.data['document_jobs'][self.order_id], frozen)
+        self.assertEqual(path.read_bytes(), original_bytes)
+
     def test_other_doctor_and_active_render_lease_cannot_regenerate(self):
         _,path=self.make_ready();path.unlink()
         with patch('routes.pdf_generator.generate_prescription_pdf') as renderer:

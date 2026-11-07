@@ -11,6 +11,7 @@ import { clearLegacyClinicalDrafts } from '../utils/draftPrivacy';
 import { beginBrowserSession, activateBrowserSession, browserSessionKey, browserSessionHeader, resetBrowserSession } from '../services/browserSessions';
 import { applyReadingPreferences } from '../utils/accountPreferences';
 import { useTheme } from '../hooks/useTheme';
+import { createScreenTimeout, screenSyncKey, acceptsSessionPolicy } from '../services/screenTimeout';
 import {requestRecentAuthentication} from '../services/recentAuth';
 
 const AuthContext = createContext();
@@ -27,8 +28,16 @@ export const AuthProvider = ({ children }) => {
   const [signInError, setSignInError] = useState('');
   const authGeneration = useRef(0);
   const activityAt=useRef(0);
+  const screen = useRef(null), lease = useRef({}), recoveryBusy = useRef(false);
+  const [screenState, setScreenState] = useState({ warning: false, countdown: 60, reason: 'screen' });
+  const [extending, setExtending] = useState(false);
   const [sessionBlocked,setSessionBlocked]=useState(false),[recovering,setRecovering]=useState(false),[recoveryError,setRecoveryError]=useState('');
   const { setTheme } = useTheme();
+
+  const applySessionPolicy = useCallback((policy, uid) => {
+    if (!policy || !uid || auth.currentUser?.uid !== uid || !acceptsSessionPolicy(lease.current, policy)) return;
+    lease.current = policy; screen.current?.updateLease(policy);
+  }, []);
 
   // Login function
   const login = useCallback((...args) => {
@@ -49,6 +58,7 @@ export const AuthProvider = ({ children }) => {
     clearLegacyClinicalDrafts();
     if(unconfirmed)setSignInError('Signed out locally. Server session revocation was not confirmed. Review active sessions after signing in again.');
     resetBrowserSession(); applyReadingPreferences();
+    try { if (owner?.uid) localStorage.removeItem(screenSyncKey(owner.uid)); } catch { /* In-memory sign-out still completes. */ }
     return signOut(auth);
   }, []);
 
@@ -65,8 +75,9 @@ export const AuthProvider = ({ children }) => {
         setSignInError('');
         try {
           const key = beginBrowserSession(user.uid);
-          await FrontendAPI.registerBrowserSession(key);
+          const initialLease = await FrontendAPI.registerBrowserSession(key);
           if (generation !== authGeneration.current) return;
+          lease.current = initialLease;
           activateBrowserSession(user.uid, key);
           const profile = await FrontendAPI.getProfile();
           if (generation !== authGeneration.current) return;
@@ -93,118 +104,110 @@ export const AuthProvider = ({ children }) => {
 
     return unsubscribe;
   }, [logout, setTheme]);
-  useEffect(()=>{
-    const expired=event=>{if(event.detail?.uid===auth.currentUser?.uid)setSessionBlocked(true);};
-    const activity=()=>{activityAt.current=Date.now();};
-    window.addEventListener('ehr-session-expired',expired);
-    for(const name of ['keydown','pointerdown','touchstart'])window.addEventListener(name,activity,{passive:true});
-    return()=>{window.removeEventListener('ehr-session-expired',expired);for(const name of ['keydown','pointerdown','touchstart'])window.removeEventListener(name,activity);};
-  },[]);
+  useEffect(() => {
+    const expired = event => {
+      if (event.detail?.uid === auth.currentUser?.uid) {
+        screen.current?.lock('server'); setSessionBlocked(true);
+      }
+    };
+    window.addEventListener('ehr-session-expired', expired);
+    return () => window.removeEventListener('ehr-session-expired', expired);
+  }, []);
   useEffect(() => {
     if (!currentUser?.uid || loading) return;
-    const generation = authGeneration.current;
+    const owner = currentUser, generation = authGeneration.current;
+    let live = true, peerRecovering = false;
+    const controller = createScreenTimeout({
+      uid: owner.uid, minutes: userProfile?.preferences?.screenTimeoutMinutes,
+      onChange: state => { if (live) {
+        const next = { ...state, countdown: state.warning ? state.countdown : 60 };
+        setScreenState(previous => Object.keys(next).every(key => previous[key] === next[key]) ? previous : next);
+        setSessionBlocked(state.locked);
+      } },
+      onActivity: at => { activityAt.current = at; },
+      onPreference: minutes => {
+        if (!live || auth.currentUser !== owner) return;
+        setUserProfile(previous => ({ ...previous, preferences: { ...previous?.preferences, screenTimeoutMinutes: minutes } }));
+        const key = browserSessionKey(owner.uid);
+        // A storage notification cannot disable server deadlines on its own.
+        // Obtain this tab's policy from an authenticated server response.
+        FrontendAPI.registerBrowserSession(key).then(confirmed => {
+          if (live && auth.currentUser === owner) applySessionPolicy(confirmed, owner.uid);
+        }).catch(error => { if (live && error.status === 401) controller.lock('server'); });
+      },
+      onPeerUnlock: async confirmedAt => {
+        if (peerRecovering || recoveryBusy.current || !live || auth.currentUser !== owner) return;
+        peerRecovering = true; recoveryBusy.current = true;
+        try {
+          // A peer's message is only a hint. Verify Firebase and this tab's own
+          // server lease before clearing the overlay; session keys stay tab-local.
+          const token = await owner.getIdTokenResult(true);
+          const authenticatedAt = Number(token.claims?.auth_time);
+          const previousAuthTime = Number.isFinite(lease.current.authTime) ? lease.current.authTime : Number.isFinite(lease.current.absoluteExpiresAt) ? lease.current.absoluteExpiresAt - 28800 : NaN;
+          if (!Number.isFinite(authenticatedAt) || !Number.isFinite(previousAuthTime) || authenticatedAt < confirmedAt / 1000 - 5 || authenticatedAt <= previousAuthTime) return;
+          if (!live || auth.currentUser !== owner) return;
+          const key = beginBrowserSession(owner.uid, true);
+          const confirmed = await FrontendAPI.registerBrowserSession(key);
+          if (!live || auth.currentUser !== owner) return;
+          activateBrowserSession(owner.uid, key);
+          const profile = await FrontendAPI.getProfile();
+          if (!live || auth.currentUser !== owner) return;
+          applySessionPolicy(confirmed, owner.uid); setUserProfile(profile); setUserRole(profile.role);
+          controller.unlock(false); setRecoveryError('');
+        } catch { if (live) controller.lock('server', false); }
+        finally { peerRecovering = false; recoveryBusy.current = false; }
+      },
+    });
+    screen.current = controller; controller.updateLease(lease.current);
     const timer = setInterval(async () => {
-      const key = browserSessionKey(currentUser.uid);
-      if (!key || sessionBlocked || Date.now()-activityAt.current>300000 || document.visibilityState!=='visible') return;
-      try { await FrontendAPI.registerBrowserSession(key); }
-      catch (error) { if (generation === authGeneration.current && error.status === 401) setSessionBlocked(true); }
+      const key = browserSessionKey(owner.uid);
+      if (!key || Date.now() - activityAt.current > 300000) return;
+      // The overlay pauses background renewal even when its controls are used.
+      if (screen.current !== controller || controller.isLocked()) return;
+      try {
+        const confirmed = await FrontendAPI.registerBrowserSession(key);
+        if (live && generation === authGeneration.current) applySessionPolicy(confirmed, owner.uid);
+      } catch (error) { if (live && generation === authGeneration.current && error.status === 401) controller.lock('server'); }
     }, 300000);
-    return () => clearInterval(timer);
-  }, [currentUser, loading, sessionBlocked]);
+    return () => { live = false; clearInterval(timer); controller.destroy(); if (screen.current === controller) screen.current = null; };
+    // Preferences update the running timer below, without resetting inactivity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, loading, applySessionPolicy]);
+  useEffect(() => { screen.current?.updateMinutes(userProfile?.preferences?.screenTimeoutMinutes); }, [userProfile?.preferences?.screenTimeoutMinutes]);
 
   const recoverSession=async()=>{
-    if(recovering)return;
+    if(recoveryBusy.current)return;
+    recoveryBusy.current=true;
     const owner=auth.currentUser;setRecovering(true);setRecoveryError('');
     try{
       await requestRecentAuthentication();
       if(!owner||auth.currentUser!==owner)throw new Error('Account changed. Sign in again.');
       const key=beginBrowserSession(owner.uid,true);
-      await FrontendAPI.registerBrowserSession(key);
+      const confirmed = await FrontendAPI.registerBrowserSession(key);
       if(auth.currentUser!==owner)return;
       activateBrowserSession(owner.uid,key);
       const profile=await FrontendAPI.getProfile();
       if(auth.currentUser!==owner)return;
       setUserRole(profile.role);setUserProfile(profile);setSessionBlocked(false);activityAt.current=Date.now();
-      window.dispatchEvent(new Event('session-extend'));
+      applySessionPolicy(confirmed, owner.uid); screen.current?.unlock();
     }catch{setRecoveryError('Sign-in could not be confirmed. Your form is still open. Try again or explicitly sign out.');}
-    finally{setRecovering(false);}
+    finally{recoveryBusy.current=false;setRecovering(false);}
   };
 
-  const [sessionExpiring, setSessionExpiring] = useState(false);
-  const [countdown, setCountdown] = useState(60);
-
-  // Idle timeout detection with 60-second warning
-  useEffect(() => {
-    let warningTimeoutId;
-    let logoutTimeoutId;
-    let countdownIntervalId;
-    const WARNING_TIME = 14 * 60 * 1000; // 14 minutes
-    const LOGOUT_TIME = 15 * 60 * 1000;  // 15 minutes
-
-    const handleLogout = () => {
-      if (auth.currentUser) {
-        setSessionExpiring(false);setSessionBlocked(true);
-      }
-    };
-
-    const handleWarning = () => {
-      if (auth.currentUser) {
-        setSessionExpiring(true);
-        setCountdown(60);
-        countdownIntervalId = setInterval(() => {
-          setCountdown(prev => {
-            if (prev <= 1) {
-              clearInterval(countdownIntervalId);
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
-      }
-    };
-
-    let lastActivityTime = Date.now();
-
-    const resetTimer = (force = false) => {
-      const now = Date.now();
-      // Throttle rapid mousemove/keydown events to at most once per 2000ms unless forced
-      if (!force && now - lastActivityTime < 2000) {
-        return;
-      }
-      lastActivityTime = now;
-
-      setSessionExpiring(false);
-      setCountdown(60);
-      if (countdownIntervalId) clearInterval(countdownIntervalId);
-      if (warningTimeoutId) clearTimeout(warningTimeoutId);
-      if (logoutTimeoutId) clearTimeout(logoutTimeoutId);
-
-      warningTimeoutId = setTimeout(handleWarning, WARNING_TIME);
-      logoutTimeoutId = setTimeout(handleLogout, LOGOUT_TIME);
-    };
-
-    const handleActivity = () => resetTimer(false);
-    const forceExtend = () => resetTimer(true);
-    window.addEventListener('session-extend', forceExtend);
-    window.addEventListener('mousemove', handleActivity, { passive: true });
-    window.addEventListener('keydown', handleActivity, { passive: true });
-
-    resetTimer(true);
-
-    return () => {
-      if (countdownIntervalId) clearInterval(countdownIntervalId);
-      if (warningTimeoutId) clearTimeout(warningTimeoutId);
-      if (logoutTimeoutId) clearTimeout(logoutTimeoutId);
-      window.removeEventListener('session-extend', forceExtend);
-      window.removeEventListener('mousemove', handleActivity);
-      window.removeEventListener('keydown', handleActivity);
-    };
-  }, [logout]);
-
-  const extendSession = () => {
-    setSessionExpiring(false);
-    setCountdown(60);
-    window.dispatchEvent(new Event('session-extend'));
+  const sessionExpiring = screenState.warning && !sessionBlocked && Boolean(currentUser) && !loading;
+  const countdown = screenState.countdown;
+  const extendSession = async () => {
+    if (extending || !currentUser || sessionBlocked) return;
+    const owner = currentUser, key = browserSessionKey(owner.uid);
+    setExtending(true); setRecoveryError('');
+    try {
+      // Explicit user activity renews only a still-valid server session.
+      const confirmed = await FrontendAPI.registerBrowserSession(key);
+      if (auth.currentUser !== owner) return;
+      applySessionPolicy(confirmed, owner.uid); screen.current?.activity(true);
+    } catch {
+      if (auth.currentUser === owner) { screen.current?.lock('server'); setRecoveryError('Your session could not be renewed. Confirm your sign-in to continue.'); }
+    } finally { setExtending(false); }
   };
 
   const value = {
@@ -218,24 +221,25 @@ export const AuthProvider = ({ children }) => {
     setUserRole,
     setUserProfile,
     sessionExpiring,
-    extendSession
+    extendSession,
+    applySessionPolicy
   };
 
   return (
     <AuthContext.Provider value={value}>
       {!loading && children}
       <Modal isOpen={sessionBlocked&&Boolean(currentUser)} onClose={()=>{}} title="Confirm your sign-in" width="max-w-md"><div className="p-6 space-y-4">
-        <p>Your application session needs confirmation. Your open form and unsaved notes are kept here. No failed action will be repeated automatically.</p>
+        <p>{screenState.reason === 'screen' ? 'Your screen is locked due to inactivity. Confirm your sign-in to unlock.' : 'Your server session requires confirmation. This can happen after sign-out, revoked access, or a session-policy change.'} Your open form and unsaved notes are kept here. No failed action will be repeated automatically.</p>
         {recoveryError&&<p role="alert" className="text-red-700">{recoveryError}</p>}
         <button type="button" disabled={recovering} onClick={recoverSession} className="min-h-11 rounded-xl bg-blue-700 px-4 text-white disabled:opacity-50">{recovering?'Confirming sign-in...':'Confirm sign-in and keep working'}</button>
         <button type="button" disabled={recovering} onClick={()=>{if(window.confirm('Sign out and leave this workspace? Unsaved changes may be lost.'))logout();}} className="ml-2 min-h-11 rounded-xl border px-4">Sign out</button>
       </div></Modal>
-      <Modal isOpen={sessionExpiring} onClose={extendSession} title="Session expiring soon" width="max-w-sm">
+      <Modal isOpen={sessionExpiring} onClose={extendSession} title={screenState.reason === 'server' ? 'Session expiring soon' : 'Screen locking soon'} width="max-w-sm">
         <div className="p-6 space-y-4">
-          <p role="status">You will be signed out in {countdown} seconds due to inactivity.</p>
+          <p role="status">{screenState.reason === 'server' ? 'Your server session needs confirmation' : 'Your screen will lock'} in {countdown} seconds due to inactivity. Your unsaved work stays open.</p>
           <div className="flex gap-3">
-            <button type="button" onClick={extendSession} className="px-4 py-2 rounded-lg bg-blue-700 text-white">Stay logged in</button>
-            <button type="button" onClick={logout} className="px-4 py-2 rounded-lg border">Sign out</button>
+            <button type="button" disabled={extending} onClick={extendSession} className="min-h-11 px-4 py-2 rounded-lg bg-blue-700 text-white disabled:opacity-50">{extending ? 'Checking session...' : 'Stay signed in'}</button>
+            <button type="button" onClick={() => { if (window.confirm('Sign out and leave this workspace? Unsaved changes may be lost.')) logout(); }} className="min-h-11 px-4 py-2 rounded-lg border">Sign out</button>
           </div>
         </div>
       </Modal>

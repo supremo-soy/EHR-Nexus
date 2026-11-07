@@ -4,16 +4,17 @@ import com.google.gson.JsonObject
 import java.io.IOException
 
 data class AccountPreferences(val theme: String = "system", val textSize: String = "normal", val density: String = "comfortable",
-    val documents: Boolean = true, val appointments: Boolean = true, val system: Boolean = true, val reminders: Boolean = true) {
+    val documents: Boolean = true, val appointments: Boolean = true, val system: Boolean = true, val reminders: Boolean = true,
+    val screenTimeoutMinutes: Int = 15) {
     fun checked(): AccountPreferences {
-        if (theme !in listOf("system","light","dark") || textSize !in listOf("normal","large","larger") || density !in listOf("comfortable","compact")) throw IOException("Invalid preferences")
+        if (theme !in listOf("system","light","dark") || textSize !in listOf("normal","large","larger") || density !in listOf("comfortable","compact") || screenTimeoutMinutes !in listOf(0, 5, 10, 15, 30, 60)) throw IOException("Invalid preferences")
         return this
     }
 }
-data class ServerAccountPreferences(val theme: String?,val textSize: String?,val density: String?,val documents: Boolean?,val appointments: Boolean?,val system: Boolean?,val reminders: Boolean?) {
+data class ServerAccountPreferences(val theme: String?,val textSize: String?,val density: String?,val documents: Boolean?,val appointments: Boolean?,val system: Boolean?,val reminders: Boolean?,val screenTimeoutMinutes: Int? = null) {
     fun checked(): AccountPreferences {
         if(theme==null || textSize==null || density==null || documents==null || appointments==null || system==null || reminders==null)throw IOException("Incomplete preferences")
-        return AccountPreferences(theme,textSize,density,documents,appointments,system,reminders).checked()
+        return AccountPreferences(theme,textSize,density,documents,appointments,system,reminders,screenTimeoutMinutes ?: 15).checked()
     }
 }
 data class AccountSettings(val name: String?, val phone: String?, val photoDataUrl: String?, val preferences: ServerAccountPreferences?, val revision: Int?) {
@@ -47,4 +48,5 @@ object AccountInput {
             (it.startTime.isEmpty() && it.endTime.isEmpty() || it.startTime.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")) &&
             it.endTime.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")) && it.startTime < it.endTime)
     }
+    fun password(value: String): Boolean = value.length in 8..4096
 }

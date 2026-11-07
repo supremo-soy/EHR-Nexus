@@ -43,6 +43,31 @@ test('HTTP errors retain status and message; reads never turn into empty arrays'
   await expect(FrontendAPI.getPatients()).rejects.toMatchObject({ status: 403, message: 'Synthetic access denial' });
   await expect(FrontendAPI.getOrders()).rejects.toMatchObject({ status: 403 });
 });
+
+test('history sorts all server batches newest first before selecting display pages', async () => {
+  const older = Array.from({length:10},(_,i)=>({id:'old-'+i,date:`2026-06-${String(i+1).padStart(2,'0')}`}));
+  const newest = {id:'new',date:'2026-11-06T09:00:00+08:00'};
+  const sameDayLater = {id:'later',date:'2026-11-06T15:00:00+08:00'};
+  const unknown = {id:'undated',date:null};
+  const responses = () => {
+    fetch.mockImplementationOnce(async url => {
+      expect(new URL(url,'http://synthetic.test').searchParams.get('pageSize')).toBe('50');
+      return {ok:true,status:200,json:async()=>({items:older,hasMore:true,nextCursor:'next-batch'})};
+    }).mockImplementationOnce(async url => {
+      expect(new URL(url,'http://synthetic.test').searchParams.get('pageSize')).toBe('50');
+      return {ok:true,status:200,json:async()=>({items:[unknown,newest,sameDayLater],hasMore:false,nextCursor:null})};
+    });
+  };
+  responses();
+  const first = await FrontendAPI.getDoctorConsultations('','',1);
+  expect(first.consultations.slice(0,2).map(row=>row.id)).toEqual(['later','new']);
+  expect(first.total).toBe(13); expect(first.hasMore).toBe(true);
+  expect(new URL(fetch.mock.lastCall[0],'http://synthetic.test').searchParams.get('cursor')).toBe('next-batch');
+  responses();
+  const second = await FrontendAPI.getDoctorConsultations('','',2);
+  expect(second.consultations.map(row=>row.id)).toEqual(['old-1','old-0','undated']);
+  expect(second.hasMore).toBe(false);
+});
 test('HTML outage and malformed successful response have recoverable errors', async () => {
   await expect(checkedJson({ ok: false, status: 503, text: async () => '<html>outage</html>' })).rejects.toMatchObject({ status: 503 });
   await expect(checkedJson({ ok: true, status: 200, text: async () => 'bad-json' })).rejects.toThrow('unreadable');

@@ -13,7 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import java.io.IOException
 
-class AccountViewModel(private val store: SessionManager, private val api: EhrApiService): ViewModel() {
+class AccountViewModel(
+    private val store: SessionManager,
+    private val api: EhrApiService,
+    private val firebaseAuth: FirebaseAuthService? = null,
+    private val firebaseApiKey: String? = null
+): ViewModel() {
     private val owner=store.getUserId();private val generation=store.snapshot().generation;private val server=store.getBaseUrl()
     val role=store.getUserRole()
     fun current() = owner != null && store.getUserId()==owner && store.getUserRole()==role && store.snapshot().generation==generation && store.getBaseUrl()==server
@@ -122,8 +127,194 @@ class AccountViewModel(private val store: SessionManager, private val api: EhrAp
         api.reportAccountIssue(mapOf("category" to category,"description" to description.trim(),"version" to "Android ${com.example.ehrnexus.BuildConfig.VERSION_NAME}")).requiredBody().confirmed()
         guard();description="";message="Problem report submitted."
     }
+    var passwordMessage by mutableStateOf<String?>(null); private set
+    var passwordError by mutableStateOf(false); private set
+    var passwordBusy by mutableStateOf(false); private set
+    var passwordSuccess by mutableStateOf(false); private set
+    val resetCooldown = RecoveryCooldown()
+
+    fun changePassword(
+        currentPass: String,
+        newPass: String,
+        confirmPass: String,
+        onSuccess: () -> Unit
+    ) {
+        if (passwordBusy || busy || !current()) return
+        passwordMessage = null
+        passwordError = false
+        passwordSuccess = false
+
+        if (newPass != confirmPass) {
+            passwordMessage = "The new passwords do not match."
+            passwordError = true
+            return
+        }
+        if (currentPass.isEmpty() || newPass.length < 8) {
+            passwordMessage = "Enter your current password and a new password of at least 8 characters."
+            passwordError = true
+            return
+        }
+
+        val email = store.getUserEmail()
+        val owner = store.getUserId()
+        if (email.isNullOrBlank() || owner.isNullOrBlank()) {
+            passwordMessage = "Sign in again before changing your password."
+            passwordError = true
+            return
+        }
+
+        val auth = firebaseAuth
+        val key = firebaseApiKey
+        if (auth == null || key.isNullOrBlank()) {
+            passwordMessage = "The sign-in service is not configured."
+            passwordError = true
+            return
+        }
+
+        passwordBusy = true
+        viewModelScope.launch {
+            try {
+                guard()
+                val reauthResponse = auth.signInWithEmailPassword(
+                    apiKey = key,
+                    request = FirebaseLoginRequest(email.trim(), currentPass)
+                )
+
+                if (!reauthResponse.isSuccessful || reauthResponse.body() == null) {
+                    val errBody = runCatching { reauthResponse.errorBody()?.string().orEmpty() }.getOrDefault("")
+                    if (reauthResponse.code() == 429 || errBody.contains("TOO_MANY_ATTEMPTS_TRY_LATER", ignoreCase = true)) {
+                        passwordMessage = "Too many attempts. Please try again later."
+                    } else {
+                        passwordMessage = "Your current password could not be verified."
+                    }
+                    passwordError = true
+                    return@launch
+                }
+
+                val authData = reauthResponse.body()!!
+                guard()
+                if (authData.localId != owner || authData.idToken.isBlank()) {
+                    passwordMessage = "Account changed. Sign in again."
+                    passwordError = true
+                    return@launch
+                }
+
+                val updateResponse = auth.updatePassword(
+                    apiKey = key,
+                    request = FirebaseUpdatePasswordRequest(
+                        idToken = authData.idToken,
+                        password = newPass,
+                        returnSecureToken = true
+                    )
+                )
+
+                if (!updateResponse.isSuccessful || updateResponse.body() == null) {
+                    val errBody = runCatching { updateResponse.errorBody()?.string().orEmpty() }.getOrDefault("")
+                    if (errBody.contains("WEAK_PASSWORD", ignoreCase = true)) {
+                        passwordMessage = "Choose a stronger password that meets the account policy."
+                    } else if (errBody.contains("CREDENTIAL_TOO_OLD", ignoreCase = true) || errBody.contains("TOKEN_EXPIRED", ignoreCase = true)) {
+                        passwordMessage = "Sign in again before changing your password."
+                    } else {
+                        passwordMessage = "The change could not be confirmed. Reload before retrying."
+                    }
+                    passwordError = true
+                    return@launch
+                }
+
+                guard()
+                passwordSuccess = true
+                passwordMessage = "Password updated successfully. Please sign in again with your new password."
+                passwordError = false
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (current()) {
+                    passwordMessage = "The change could not be confirmed. Reload before retrying."
+                    passwordError = true
+                }
+            } finally {
+                if (current()) {
+                    passwordBusy = false
+                }
+            }
+        }
+    }
+
+    fun sendPasswordReset() {
+        if (passwordBusy || busy || !current()) return
+        passwordMessage = null
+        passwordError = false
+        val email = store.getUserEmail()
+        if (email.isNullOrBlank() || !AccountInput.email(email)) {
+            passwordMessage = "Enter your account email address first."
+            passwordError = true
+            return
+        }
+        if (!resetCooldown.reserve()) {
+            passwordMessage = "Too many requests. Wait before requesting another link."
+            passwordError = true
+            return
+        }
+        passwordBusy = true
+        viewModelScope.launch {
+            try {
+                guard()
+                val response = api.requestPasswordReset(mapOf("email" to email.trim()))
+                guard()
+                if (response.isSuccessful) {
+                    val msg = response.body()?.message?.takeIf { it.isNotBlank() }
+                        ?: "If this email has an account, a password reset link has been requested. Check your inbox and spam folder."
+                    passwordMessage = msg
+                    passwordError = false
+                } else if (response.code() == 429) {
+                    passwordMessage = "Too many requests. Wait before requesting another link."
+                    passwordError = true
+                } else {
+                    passwordMessage = "Delivery could not be confirmed. Check your inbox before requesting another link."
+                    passwordError = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (current()) {
+                    passwordMessage = if (e is SafeApiException && e.status == 429) {
+                        "Too many requests. Wait before requesting another link."
+                    } else {
+                        "Delivery could not be confirmed. Check your inbox before requesting another link."
+                    }
+                    passwordError = true
+                }
+            } finally {
+                if (current()) {
+                    passwordBusy = false
+                }
+            }
+        }
+    }
+
+    fun clearPasswordMessage() {
+        passwordMessage = null
+        passwordError = false
+    }
+
     fun localError(value: String) { message=value }
-    override fun onCleared() { name="";phone="";description="";professional=emptyMap();affiliations=emptyList();contact=EmergencyContact();doctor=null;patient=null;account=null;sessions=emptyList() }
+    override fun onCleared() {
+        name = ""
+        phone = ""
+        description = ""
+        professional = emptyMap()
+        affiliations = emptyList()
+        contact = EmergencyContact()
+        doctor = null
+        patient = null
+        account = null
+        sessions = emptyList()
+        passwordMessage = null
+        passwordError = false
+        passwordBusy = false
+        passwordSuccess = false
+    }
 }
 
 class NotificationViewModel(private val scope: NativeReadScope, private val api: EhrApiService): ViewModel() {

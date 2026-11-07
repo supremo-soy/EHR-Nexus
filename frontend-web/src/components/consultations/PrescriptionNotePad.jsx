@@ -2,6 +2,46 @@
 import { Plus, Trash2, Download, Save } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import BrandLogo from '../ui/BrandLogo';
+import { resolveApiBaseUrl } from '../../services/apiBaseUrl';
+
+function centerSignature({ currentTarget: image }) {
+  const width = image.naturalWidth;
+  const height = image.naturalHeight;
+  if (image.dataset.cropped || !width || !height || width * height > 2_000_000) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0, width, height);
+    const { data } = context.getImageData(0, 0, width, height);
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        // Trim only transparent pixels and pure white paper. Faint ink counts.
+        if (!data[i + 3] || (data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255)) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    if (right < left) return;
+    const cropped = document.createElement('canvas');
+    const inkWidth = right - left + 1;
+    const inkHeight = bottom - top + 1;
+    const padding = 2;
+    cropped.width = inkWidth + 2 * padding;
+    cropped.height = inkHeight + 2 * padding;
+    cropped.getContext('2d').drawImage(canvas, left, top, inkWidth, inkHeight, padding, padding, inkWidth, inkHeight);
+    const source = cropped.toDataURL('image/png');
+    image.dataset.cropped = 'true';
+    image.src = source;
+  } catch {
+    // Keep displaying the original when a remote host disallows pixel access.
+  }
+}
 
 export default function PrescriptionNotePad({
   doctorName = 'Doctor not recorded',
@@ -23,6 +63,7 @@ export default function PrescriptionNotePad({
   pdfUrl = null,
   showDownloadButton = true,
   signatureUrl = null,
+  signatureNotice = '',
   isDraft = false,
   clinicName = 'Clinic details not recorded',
   clinicAddress = '',
@@ -164,22 +205,25 @@ export default function PrescriptionNotePad({
 
       {/* Doctor Signature Block (Bottom Right) */}
       <div className="flex justify-end mt-12 pt-6">
-        <div className="text-center w-64 space-y-1">
-          {!isDraft && signatureUrl && (
-            <div className="flex justify-center -mb-2">
+        <div className="w-64 max-w-full space-y-1 text-center">
+          <div className={`relative isolate w-full ${!isDraft && signatureUrl ? 'h-20' : 'h-1'}`}>
+            <div className="absolute inset-x-0 bottom-1 border-b-2 border-slate-800" aria-hidden="true" />
+            {!isDraft && signatureUrl && (
               <img
                 key={signatureUrl}
-                src={signatureUrl.startsWith('data:') || signatureUrl.startsWith('http') ? signatureUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/api\/v1\/?$/, '')}${signatureUrl.startsWith('/') ? '' : '/'}${signatureUrl}`}
+                src={signatureUrl.startsWith('data:') || signatureUrl.startsWith('http') ? signatureUrl : `${resolveApiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.DEV).replace(/\/api\/v1\/?$/, '')}${signatureUrl.startsWith('/') ? '' : '/'}${signatureUrl}`}
                 alt="Doctor signature"
-                className="h-14 max-w-[200px] object-contain pointer-events-none"
-                onLoad={(e) => { e.target.style.display = 'block'; }}
+                className="pointer-events-none absolute inset-0 z-10 mx-auto h-full w-full max-w-[200px] object-contain object-bottom"
+                onLoad={centerSignature}
                 onError={(e) => { e.target.style.display = 'none'; }}
               />
-            </div>
-          )}
-          <div className="border-b-2 border-slate-800 w-full mb-1" />
+            )}
+          </div>
           <p className="font-bold text-sm text-slate-900">{doctorName}</p>
           <p className="text-xs text-slate-600 font-medium">Lic No: {licNo}</p>
+          {!isDraft && signatureUrl && signatureNotice && (
+            <p className="pt-1 text-xs text-slate-600 print:hidden">{signatureNotice}</p>
+          )}
         </div>
       </div>
     </div>

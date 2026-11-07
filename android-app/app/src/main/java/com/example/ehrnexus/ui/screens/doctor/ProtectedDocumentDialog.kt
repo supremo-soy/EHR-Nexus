@@ -48,22 +48,24 @@ import java.util.UUID
     var zoom by remember {mutableStateOf(1f)};var action by remember {mutableStateOf<String?>(null)}
     val viewed by rememberUpdatedState(onViewed)
     suspend fun source():JsonObject {
-        guard();require(kind in listOf("order","document","request","approval-draft","approval-final","approval-upload"))
+        guard();require(kind in listOf("order","order-preview","document","request","approval-draft","approval-final","approval-upload"))
+        if (kind == "order-preview") require(store.getUserRole() == "Doctor")
         if(kind=="approval-upload") {
             require(store.getUserRole()=="Doctor")
             ProtectedDocument.filename(origin,"/api/v1/upload/$id")
             val scan=api.getSourceScan(id).requiredBody();guard();require(scan.text("scanState")=="clean")
             return scan.deepCopy().apply {addProperty("id",id);addProperty("fileUrl","/api/v1/upload/$id")}
         }
-        val response=when(kind){"approval-draft","approval-final"->api.getDoctorRequestReview(id);"order"->api.getOrderDetail(id);"request"->api.getPatientRequest(id);else->api.getDocumentDetail(id)}
+        val response=when(kind){"approval-draft","approval-final"->api.getDoctorRequestReview(id);"order","order-preview"->api.getOrderDetail(id);"request"->api.getPatientRequest(id);else->api.getDocumentDetail(id)}
         val body=response.requiredBody();guard()
-        val row=body.getAsJsonObject(when(kind){"order"->"order";"request","approval-draft","approval-final"->"request";else->"lab"})?:throw IOException()
+        val row=body.getAsJsonObject(when(kind){"order","order-preview"->"order";"request","approval-draft","approval-final"->"request";else->"lab"})?:throw IOException()
         require(row.recordId()==id)
-        if(kind=="order")require(row.text("documentStatus")=="ready")
+        if(kind=="order" || kind=="order-preview")require(row.text("documentStatus")=="ready")
+        if(kind=="order-preview")require(row.text("doctorId")==owner)
         if(kind=="request")require(row.text("status")=="Released")
         return row
     }
-    fun ref(row:JsonObject)=row.text(when(kind){"order"->"pdfUrl";"approval-draft"->"draftFileUrl";"approval-final"->"finalFileUrl";else->"fileUrl"})?:throw IOException()
+    fun ref(row:JsonObject)=row.text(when(kind){"order","order-preview"->"pdfUrl";"approval-draft"->"draftFileUrl";"approval-final"->"finalFileUrl";else->"fileUrl"})?:throw IOException()
     fun version(row:JsonObject)=listOf("status","draftDigest","finalDigest","scanState","releasedAt","documentStatus","sourceChecksum","fileChecksum","verificationStatus","revision","filename").joinToString("|"){row[it]?.toString().orEmpty()}
     suspend fun authorize():File {
         guard();val loaded=file?:throw IOException()
@@ -79,7 +81,7 @@ import java.util.UUID
                 val directory=File(context.cacheDir,"native_documents").apply {mkdirs()}
                 directory.listFiles()?.filter {!ProtectedDocument.fresh(it.lastModified())}?.forEach {it.delete()}
                 val result=File(directory,UUID.randomUUID().toString()+".bin");temporary=result
-                val response=when(kind){"request"->api.readReleasedPatientDocument(id);"approval-draft"->api.readDoctorRequestDocument(id,"draft");"approval-final"->api.readDoctorRequestDocument(id,"final");else->api.downloadDocument(name)};if(!response.isSuccessful)throw SafeApiException(response.code())
+                val response=when(kind){"order-preview"->api.readPrescriptionPreview(id);"request"->api.readReleasedPatientDocument(id);"approval-draft"->api.readDoctorRequestDocument(id,"draft");"approval-final"->api.readDoctorRequestDocument(id,"final");else->api.downloadDocument(name)};if(!response.isSuccessful)throw SafeApiException(response.code())
                 (response.body()?:throw IOException()).use {body->
                     require(body.contentLength()<=ProtectedDocument.maxBytes)
                     body.byteStream().use {input->result.outputStream().use {output->
@@ -91,7 +93,13 @@ import java.util.UUID
             guard();val latest=source();require(ref(latest)==url && version(latest)==version(row))
             mime=withContext(Dispatchers.IO){loaded.inputStream().use {val header=ByteArray(12);val count=it.read(header);ProtectedDocument.mime(header.copyOf(count.coerceAtLeast(0)))}}
             reference=url;sourceVersion=version(row);file=loaded;temporary=null;page=0
-            message=if(kind=="document")"Original document. Viewing does not verify its clinical contents." else if(kind=="request")"Exact released clinic document." else if(kind.startsWith("approval"))"Clinic approval document. Review this exact version before signing or approving." else "Saved signed prescription document."
+            message=when {
+                kind == "order-preview" -> "Prescription preview with the current profile signature."
+                kind == "document" -> "Original document. Viewing does not verify its clinical contents."
+                kind == "request" -> "Exact released clinic document."
+                kind.startsWith("approval") -> "Clinic approval document. Review this exact version before signing or approving."
+                else -> "Saved signed prescription document."
+            }
         } catch(e:CancellationException){throw e} catch(e:Exception){message=safeFailureMessage(e,"The authorized document could not be opened. Refresh its server status before retrying.")}
         finally {temporary?.delete();busy=false}
     }

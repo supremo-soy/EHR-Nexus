@@ -60,6 +60,12 @@ from routes.operations import operations_bp
 from routes.finding_reviews import finding_reviews_bp
 
 app = Flask(__name__)
+if os.getenv('CLINIC_DOCUMENT_NAME', '').strip():
+    app.config['CLINIC_DOCUMENT_INFO'] = {
+        'name': os.environ['CLINIC_DOCUMENT_NAME'].strip(),
+        'address': os.getenv('CLINIC_DOCUMENT_ADDRESS', '').strip(),
+        'contact': os.getenv('CLINIC_DOCUMENT_CONTACT', '').strip(),
+    }
 app.register_blueprint(finding_reviews_bp, url_prefix='/api/v1/ai')
 app.url_map.strict_slashes = False
 logging.basicConfig(level=logging.INFO)

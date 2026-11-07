@@ -284,6 +284,10 @@ interface EhrApiService {
     @POST("orders/{id}/document")
     suspend fun generateOrderDocument(@Path("id") id: String): Response<DocumentGenerationResponse>
 
+    @Streaming
+    @GET("orders/{id}/prescription-preview.pdf")
+    suspend fun readPrescriptionPreview(@Path("id") id: String): Response<okhttp3.ResponseBody>
+
     @POST("consultations/")
     suspend fun createConsultation(@Body request: CreateConsultationRequest): Response<CreateConsultationResponse>
 
@@ -351,6 +355,12 @@ interface FirebaseAuthService {
         @Query("key") apiKey: String,
         @Body request: FirebaseLoginRequest
     ): Response<FirebaseLoginResponse>
+
+    @POST("v1/accounts:update")
+    suspend fun updatePassword(
+        @Query("key") apiKey: String,
+        @Body request: FirebaseUpdatePasswordRequest
+    ): Response<FirebaseUpdatePasswordResponse>
 }
 
 data class FirebaseRefreshResponse(val id_token: String, val refresh_token: String)

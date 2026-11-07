@@ -101,7 +101,7 @@ object WorkspaceDraft {
     }
     fun issues(form:JsonObject):List<String> {
         val result=unsupported(form).map {"Review unsupported draft content in the web workspace: $it"}.toMutableList()
-        notes.forEach {key->val item=form[key];val value=value(form,key);if(item?.isJsonPrimitive!=true || !item.asJsonPrimitive.isString || value.replace(Regex("<[^>]*>"),"").trim().isBlank() || value.length>20000)result.add("Enter $key (up to 20,000 characters).")}
+        notes.forEach {key->val item=form[key];val value=value(form,key);if(item?.isJsonPrimitive!=true || !item.asJsonPrimitive.isString || clinicalText(item).isBlank() || value.length>20000)result.add("Enter $key (up to 20,000 characters).")}
         measurements.forEach {key->val item=form[key]
             if(item!=null && !item.isJsonNull && !(item.isJsonPrimitive && item.asJsonPrimitive.isString && item.asString.isBlank()) && !measurementValid(key,item,form))result.add("Review $key and its recorded unit.")
         }

@@ -1,17 +1,5 @@
 package com.example.ehrnexus.ui.screens.doctor
 
-import com.example.ehrnexus.data.api.*
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import com.example.ehrnexus.ui.state.NativeOrderFormViewModel
-import com.example.ehrnexus.ui.state.DoctorOrdersState
-import com.example.ehrnexus.ui.state.DoctorOrderPatientState
-import com.example.ehrnexus.data.model.text
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.window.DialogProperties
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
@@ -33,50 +23,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.example.ehrnexus.data.api.RetrofitClient
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ehrnexus.data.api.*
 import com.example.ehrnexus.data.local.SessionManager
-import com.example.ehrnexus.data.model.ClinicalOrder
-import com.example.ehrnexus.data.model.CreateOrderRequest
-import com.example.ehrnexus.data.model.Patient
-import com.example.ehrnexus.data.model.documentGuidance
+import com.example.ehrnexus.data.model.*
 import com.example.ehrnexus.ui.components.*
+import com.example.ehrnexus.ui.state.*
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Locale
-
-fun parseOrderDateToMillis(order: ClinicalOrder): Long {
-    when (val d = order.date) {
-        is Map<*, *> -> {
-            val seconds = (d["_seconds"] as? Number)?.toLong() ?: 0L
-            if (seconds > 0) return seconds * 1000L
-        }
-        is String -> {
-            val str = d.trim()
-            if (str.isNotBlank()) {
-                val formats = listOf(
-                    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US),
-                    SimpleDateFormat("yyyy-MM-dd", Locale.US),
-                    SimpleDateFormat("MMM dd, yyyy", Locale.US),
-                    SimpleDateFormat("MM/dd/yyyy", Locale.US)
-                )
-                for (sdf in formats) {
-                    try {
-                        val parsed = sdf.parse(str)
-                        if (parsed != null) return parsed.time
-                    } catch (_: Exception) {}
-                }
-            }
-        }
-        is Number -> return d.toLong()
-        else -> {}
-    }
-    return 0L
-}
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,216 +54,366 @@ fun ClinicalOrdersScreen(
     val sessionManager = doctorStore() ?: return
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentDoctorId = remember { sessionManager.getUserId() }
 
-    val doctorName = remember { sessionManager.getUserName() }
+    val model = doctorModel(sessionManager, "doctor-clinical-orders") {
+        DoctorOrdersState(sessionManager, RetrofitClient.getInstance(context).getApiService())
+    }
+    if (!model.current()) return
 
-    val queue=doctorModel(sessionManager,"doctor-orders-pages"){DoctorOrdersState(sessionManager,RetrofitClient.getInstance(context).getApiService())}
-    if(!queue.current())return
-    val page by queue.pager.pages.collectAsState()
-    val orders=page.items
-    val isLoading=page.busy
+    LaunchedEffect(model) { model.start() }
+    DoctorReadLifecycle(model, { model.pause() }, { model.load() })
 
-    // Tab state: "pending", "completed", "all"
-    var activeTab by remember { mutableStateOf("pending") }
+    val rawOrders = model.orders
+    val presentedOrders = remember(rawOrders) {
+        (rawOrders ?: emptyList()).map { presentClinicalOrder(it) }
+    }
+
+    // Workflow views: "open", "submitted", "urgent", "completed", "cancelled", "all"
+    var activeView by remember { mutableStateOf("open") }
 
     // Search and Filters
     var searchQuery by remember { mutableStateOf("") }
-    var priorityFilter by remember { mutableStateOf("All") }
-    var typeFilter by remember { mutableStateOf("All") }
-    var sortField by remember { mutableStateOf("date") }
-    var sortDirection by remember { mutableStateOf("desc") }
-    var showFilterDialog by remember { mutableStateOf(false) }
+    var priorityFilter by remember { mutableStateOf("all") }
+    var typeFilter by remember { mutableStateOf("all") }
+    var sortOrder by remember { mutableStateOf("newest") }
+    var page by remember { mutableStateOf(0) }
+    var pageSize by remember { mutableStateOf(10) }
 
-    // Dialogs
-    val orderForm: NativeOrderFormViewModel = viewModel(key = "native-order:${sessionManager.getUserId()}:${sessionManager.serverSnapshot()}", factory = object: ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T: ViewModel> create(modelClass: Class<T>): T = NativeOrderFormViewModel(sessionManager) as T
-    })
-    val orderSubmission = orderForm.submission
+    val isFiltered = typeFilter != "all" || priorityFilter != "all" || sortOrder != "newest"
+
+    var showFilterSheet by remember { mutableStateOf(false) }
     var showNewOrderDialog by remember { mutableStateOf(false) }
-    var selectedOrderForDetails by remember { mutableStateOf<ClinicalOrder?>(null) }
-
-    fun loadData(){queue.refresh(activeTab)}
-    LaunchedEffect(queue){queue.start()}
-    DoctorReadLifecycle(queue,{queue.pause()},{queue.refresh(activeTab)})
-
-    // Status is server-filtered; the remaining controls describe the current page.
-    val filteredOrders = remember(orders, activeTab, searchQuery, priorityFilter, typeFilter, sortField, sortDirection) {
-        val filtered = orders.filter { order ->
-            val matchesTab = when (activeTab) {
-                "pending" -> order.status?.lowercase() == "pending"
-                "completed" -> order.status?.lowercase() == "completed"
-                else -> true
-            }
-
-            val query = searchQuery.trim().lowercase()
-            val matchesSearch = query.isEmpty() ||
-                    (order.patient?.lowercase()?.contains(query) == true) ||
-                    (order.details?.lowercase()?.contains(query) == true) ||
-                    (order.type?.lowercase()?.contains(query) == true)
-
-            val matchesPriority = priorityFilter == "All" || order.priority?.equals(priorityFilter, ignoreCase = true) == true
-            val matchesType = when (typeFilter) {
-                "All" -> true
-                "Medication", "Prescription" -> order.isPrescription || order.type?.contains("Medication", ignoreCase = true) == true || order.type?.contains("Prescription", ignoreCase = true) == true
-                "Laboratory" -> order.isLaboratory || order.type?.contains("Laboratory", ignoreCase = true) == true || order.type?.contains("Lab", ignoreCase = true) == true
-                "Imaging" -> order.type?.contains("Imaging", ignoreCase = true) == true
-                else -> order.type?.contains(typeFilter, ignoreCase = true) == true
-            }
-
-            matchesTab && matchesSearch && matchesPriority && matchesType
-        }
-
-        filtered.sortedWith { a, b ->
-            val comp = when (sortField) {
-                "patient" -> a.patient.orEmpty().compareTo(b.patient.orEmpty(), ignoreCase = true)
-                "type" -> a.type.orEmpty().compareTo(b.type.orEmpty(), ignoreCase = true)
-                "priority" -> {
-                    val pA = if (a.priority.equals("STAT", true) || a.priority.equals("Urgent", true)) 2 else 1
-                    val pB = if (b.priority.equals("STAT", true) || b.priority.equals("Urgent", true)) 2 else 1
-                    pA.compareTo(pB)
-                }
-                else -> { // "date" default
-                    val timeA = parseOrderDateToMillis(a)
-                    val timeB = parseOrderDateToMillis(b)
-                    if (timeA != 0L && timeB != 0L) {
-                        timeA.compareTo(timeB)
-                    } else {
-                        a.displayDate.compareTo(b.displayDate, ignoreCase = true)
-                    }
-                }
-            }
-
-            if (sortDirection == "asc") comp else -comp
-        }
+    var selectedOrderForDetails by remember { mutableStateOf<PresentedClinicalOrder?>(null) }
+    var documentToView by remember { mutableStateOf<Pair<String, String>?>(null) } // kind to id
+    fun viewPrescriptionPdf(order: PresentedClinicalOrder) {
+        if (order.pdfUrl.isNullOrBlank()) return
+        val useCurrentSignature = order.kind == ClinicalOrderKind.PRESCRIPTION &&
+            order.documentStatus == "ready" && !currentDoctorId.isNullOrBlank() &&
+            order.doctorId == currentDoctorId
+        documentToView = (if (useCurrentSignature) "order-preview" else "order") to order.id
     }
 
-    val pendingCount = remember(orders) { orders.count { it.status?.lowercase() == "pending" } }
-    val completedCount = remember(orders) { orders.count { it.status?.lowercase() == "completed" } }
+    val resetFilters = {
+        searchQuery = ""
+        typeFilter = "all"
+        priorityFilter = "all"
+        sortOrder = "newest"
+        page = 0
+    }
 
-        Scaffold(
-            modifier=Modifier.fillMaxSize(),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {NativeAppBar("Orders",onBack=onBack,onRefresh={loadData()})},
-            floatingActionButton = {
-                ExtendedFloatingActionButton(onClick={showNewOrderDialog=true},modifier=Modifier.sizeIn(minWidth=144.dp,minHeight=56.dp).testTag("new-order-action"),icon={Icon(Icons.Default.Add,null)},text={Text("New Order")})
-            },
-            containerColor = MaterialTheme.colorScheme.background
-        ) { innerPadding ->
-            Column(
+    // Filter and sort all loaded orders
+    val matchingOrders = remember(presentedOrders, activeView, searchQuery, typeFilter, priorityFilter, sortOrder) {
+        filterAndSortClinicalOrders(
+            orders = presentedOrders,
+            view = activeView,
+            query = searchQuery,
+            type = typeFilter,
+            priority = priorityFilter,
+            sort = sortOrder
+        )
+    }
+
+    val maxPage = max(0, ceil(matchingOrders.size.toDouble() / pageSize).toInt() - 1)
+    val currentPage = min(page, maxPage)
+    val startIndex = currentPage * pageSize
+    val endIndex = min(startIndex + pageSize, matchingOrders.size)
+    val paginatedOrders = remember(matchingOrders, startIndex, endIndex) {
+        if (matchingOrders.isEmpty()) emptyList() else matchingOrders.subList(startIndex, endIndex)
+    }
+
+    // Honest counts describing loaded orders
+    val openCount = remember(presentedOrders) { presentedOrders.count { it.bucket == ClinicalOrderBucket.OPEN } }
+    val submittedCount = remember(presentedOrders) { presentedOrders.count { it.bucket == ClinicalOrderBucket.SUBMITTED } }
+    val urgentCount = remember(presentedOrders) { presentedOrders.count { it.urgent } }
+    val completedCount = remember(presentedOrders) { presentedOrders.count { it.bucket == ClinicalOrderBucket.COMPLETED } }
+
+    val orderForm: NativeOrderFormViewModel = viewModel(
+        key = "native-order:${sessionManager.getUserId()}:${sessionManager.serverSnapshot()}",
+        factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = NativeOrderFormViewModel(sessionManager) as T
+        }
+    )
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            NativeAppBar(
+                title = "Clinical orders",
+                onBack = onBack,
+                onRefresh = { model.load(force = true) }
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showNewOrderDialog = true },
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                    .sizeIn(minWidth = 144.dp, minHeight = 56.dp)
+                    .testTag("new-order-action"),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("New Order", fontWeight = FontWeight.Bold) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // Header Banner
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {CareIcon(Icons.Default.Assignment,tone=2);Column(Modifier.weight(1f)){Text("CLINICAL ORDERS",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary);Text("Decisions into action",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}}
-                // Tab Selection Bar (Pending, Completed, All)
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TabChip(
-                            label = "Pending",
-                            count = pendingCount,
-                            isSelected = activeTab == "pending",
-                            selectedColor = Color(0xFFF59E0B),
-                            onClick = { activeTab = "pending";queue.refresh(activeTab) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        TabChip(
-                            label = "Completed",
-                            count = completedCount,
-                            isSelected = activeTab == "completed",
-                            selectedColor = SuccessGreen,
-                            onClick = { activeTab = "completed";queue.refresh(activeTab) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        TabChip(
-                            label = "All Orders",
-                            count = orders.size,
-                            isSelected = activeTab == "all",
-                            selectedColor = MaterialTheme.colorScheme.primary,
-                            onClick = { activeTab = "all";queue.refresh(activeTab) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                CareIcon(Icons.AutoMirrored.Filled.Assignment, tone = 2)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "CLINICAL ORDERS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Decisions into action",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
+            }
 
-                // Search & Filter Row
-                Row(
+            // Metric Summary Cards (Open, Submitted, Urgent, Completed)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OrderMetricCard(
+                    label = "Open",
+                    count = if (rawOrders == null) "—" else openCount.toString(),
+                    icon = Icons.Default.Schedule,
+                    isSelected = activeView == "open",
+                    color = MaterialTheme.colorScheme.primary,
+                    onClick = { activeView = "open"; resetFilters() },
+                    modifier = Modifier.weight(1f)
+                )
+                OrderMetricCard(
+                    label = "Awaiting",
+                    count = if (rawOrders == null) "—" else submittedCount.toString(),
+                    icon = Icons.Default.FactCheck,
+                    isSelected = activeView == "submitted",
+                    color = Color(0xFF7C3AED), // Violet
+                    onClick = { activeView = "submitted"; resetFilters() },
+                    modifier = Modifier.weight(1f)
+                )
+                OrderMetricCard(
+                    label = "Urgent",
+                    count = if (rawOrders == null) "—" else urgentCount.toString(),
+                    icon = Icons.Default.Warning,
+                    isSelected = activeView == "urgent",
+                    color = Color(0xFFD97706), // Amber
+                    onClick = { activeView = "urgent"; resetFilters() },
+                    modifier = Modifier.weight(1f)
+                )
+                OrderMetricCard(
+                    label = "Done",
+                    count = if (rawOrders == null) "—" else completedCount.toString(),
+                    icon = Icons.Default.CheckCircle,
+                    isSelected = activeView == "completed",
+                    color = Color(0xFF059669), // Emerald
+                    onClick = { activeView = "completed"; resetFilters() },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Error / Stale Notice Banners
+            model.error?.let { err ->
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search by patient or details...", fontSize = 13.sp) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // Filter Button
-                    Box {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (priorityFilter != "All" || typeFilter != "All") MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (priorityFilter != "All" || typeFilter != "All") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { showFilterDialog = true }
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(
+                            onClick = { model.load(force = true) },
+                            enabled = !model.isLoading && !model.isRefreshing
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.FilterList,
-                                    contentDescription = "Filter",
-                                    tint = if (priorityFilter != "All" || typeFilter != "All") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                                if (priorityFilter != "All" || typeFilter != "All") {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(6.dp)
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                }
+                            Text("Retry", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+
+            // Action Error Alert
+            model.actionError?.let { actionErr ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFEF3C7), // Amber 100
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = actionErr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF92400E),
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (actionErr.contains("changed", ignoreCase = true)) {
+                            TextButton(onClick = { model.load(force = true); model.clearActionError() }) {
+                                Text("Reload", fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                            }
+                        } else {
+                            IconButton(onClick = { model.clearActionError() }, modifier = Modifier.size(24.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Color(0xFF92400E), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                 }
+            }
 
-                // Quick Sort Controls (matching Web table headers)
+            // Workflow View Tabs (Open, Awaiting review, Completed, Cancelled, All orders)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            ) {
+                ScrollableTabRow(
+                    selectedTabIndex = when (activeView) {
+                        "open" -> 0
+                        "submitted" -> 1
+                        "completed" -> 2
+                        "cancelled" -> 3
+                        "all" -> 4
+                        else -> 0
+                    },
+                    edgePadding = 16.dp,
+                    divider = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val tabs = listOf(
+                        "open" to "Open",
+                        "submitted" to "Awaiting review",
+                        "completed" to "Completed",
+                        "cancelled" to "Cancelled",
+                        "all" to "All orders"
+                    )
+                    tabs.forEachIndexed { index, (key, label) ->
+                        val isSelected = activeView == key
+                        Tab(
+                            selected = isSelected,
+                            onClick = {
+                                activeView = key
+                                page = 0
+                            },
+                            text = {
+                                Text(
+                                    text = label,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Search Bar & Filter Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it; page = 0 },
+                    placeholder = { Text("Search patient, request, medication...", fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = ""; page = 0 }) {
+                                Icon(Icons.Default.Clear, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+
+                // Filter Button with Active Badge
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isFiltered) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isFiltered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showFilterSheet = true }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.FilterList,
+                            contentDescription = "Open filters",
+                            tint = if (isFiltered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                        if (isFiltered) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(6.dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Active Filters Row (if any active filter)
+            if (isFiltered || searchQuery.isNotBlank()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -306,277 +421,313 @@ fun ClinicalOrdersScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Sort:",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("Filters:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    if (typeFilter != "all") {
+                        val typeLabel = when (typeFilter) {
+                            "prescription" -> "Prescriptions"
+                            "laboratory" -> "Lab requests"
+                            "imaging" -> "Imaging"
+                            "referral" -> "Referrals"
+                            "other" -> "Other"
+                            else -> typeFilter
+                        }
+                        ActiveFilterTag(text = "Type: $typeLabel", onRemove = { typeFilter = "all"; page = 0 })
+                    }
+                    if (priorityFilter != "all") {
+                        ActiveFilterTag(text = "Priority: $priorityFilter", onRemove = { priorityFilter = "all"; page = 0 })
+                    }
+                    if (sortOrder != "newest") {
+                        val sortLabel = when (sortOrder) {
+                            "oldest" -> "Oldest"
+                            "patient" -> "Patient A–Z"
+                            "priority" -> "Priority"
+                            else -> sortOrder
+                        }
+                        ActiveFilterTag(text = "Sort: $sortLabel", onRemove = { sortOrder = "newest"; page = 0 })
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = resetFilters, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
 
-                    listOf(
-                        "date" to "Date",
-                        "patient" to "Patient",
-                        "priority" to "Priority",
-                        "type" to "Type"
-                    ).forEach { (field, label) ->
-                        val isSelected = sortField == field
-                        val arrow = if (isSelected) (if (sortDirection == "desc") " ↓" else " ↑") else ""
-                        Surface(
-                            onClick = {
-                                if (sortField == field) {
-                                    sortDirection = if (sortDirection == "asc") "desc" else "asc"
-                                } else {
-                                    sortField = field
-                                    sortDirection = if (field == "date") "desc" else "asc"
-                                }
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                            )
+            // Content List / Loading / Empty States
+            if (model.isLoading && model.orders == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        Text("Loading clinical orders…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else if (rawOrders != null && matchingOrders.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "$label$arrow",
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            Icon(
+                                Icons.AutoMirrored.Filled.Assignment,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(32.dp)
                             )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = if (presentedOrders.isNotEmpty()) "No orders match this view" else "No clinical orders yet",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (presentedOrders.isNotEmpty()) "Try All orders or clear your filters." else "Create a request, or issue a prescription through a signed consultation.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        if (presentedOrders.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Button(
+                                onClick = {
+                                    activeView = "all"
+                                    resetFilters()
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Show all orders")
+                            }
                         }
                     }
                 }
+            } else if (rawOrders != null) {
+                // Paginated List
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(paginatedOrders, key = { it.id.ifBlank { it.hashCode().toString() } }) { order ->
+                        ClinicalOrderCard(
+                            order = order,
+                            isWorking = model.working.containsKey(order.id),
+                            workingAction = model.working[order.id],
+                            isPdfRecovery = model.pdfRecovery.containsKey(order.id),
+                            canGenerate = order.canGenerate(currentDoctorId),
+                            onDetails = { selectedOrderForDetails = order },
+                            onViewPdf = { viewPrescriptionPdf(order) },
+                            onGeneratePdf = {
+                                model.generatePdf(order.raw) {
+                                    scope.launch { snackbarHostState.showSnackbar("Prescription PDF is ready.") }
+                                }
+                            },
+                            onViewResult = {
+                                if (!order.resultId.isNullOrBlank()) {
+                                    documentToView = "document" to order.resultId
+                                }
+                            }
+                        )
+                    }
+                }
 
-                // Active filter chips indicator
-                if (priorityFilter != "All" || typeFilter != "All" || sortField != "date" || sortDirection != "desc") {
+                // Honest Pagination Footer
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Active:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                        if (priorityFilter != "All") {
-                            FilterTag(text = "Priority: $priorityFilter", onRemove = { priorityFilter = "All" })
-                        }
-                        if (typeFilter != "All") {
-                            FilterTag(text = "Type: $typeFilter", onRemove = { typeFilter = "All" })
-                        }
-                        if (sortField != "date" || sortDirection != "desc") {
-                            val sortLabel = when (sortField) {
-                                "patient" -> "Patient"
-                                "priority" -> "Priority"
-                                "type" -> "Type"
-                                else -> "Date"
-                            }
-                            val dirLabel = if (sortDirection == "desc") "Desc" else "Asc"
-                            FilterTag(text = "Sort: $sortLabel ($dirLabel)", onRemove = {
-                                sortField = "date"
-                                sortDirection = "desc"
-                            })
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Surface(
-                            onClick = {
-                                priorityFilter = "All"
-                                typeFilter = "All"
-                                sortField = "date"
-                                sortDirection = "desc"
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                            color = DangerRed.copy(alpha = 0.08f)
-                        ) {
-                            Text(
-                                text = "Reset",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DangerRed,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-
-                Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text("Page ${page.number}: ${orders.size} records. Counts, search, sorting and priority/type filters describe this page; the status tab filters on the server.",style=MaterialTheme.typography.bodySmall)
-                    page.error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick={queue.previous()},enabled=page.previous && !page.busy){Text("Previous")}
-                        OutlinedButton(onClick={queue.next()},enabled=page.hasMore && !page.busy){Text("Next page")}
-                        if(page.error!=null)TextButton(onClick={queue.retry()},enabled=!page.busy){Text("Retry page")}
-                    }
-                    if(page.previous)Text("Back navigation retains the latest 32 page positions. Refresh returns to the first page.",style=MaterialTheme.typography.bodySmall)
-                }
-                // Content list or Loading / Empty States
-                if (isLoading) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
-                } else if (filteredOrders.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                contentAlignment = Alignment.Center
+                        Text(
+                            text = if (matchingOrders.isNotEmpty()) {
+                                "Showing ${startIndex + 1}–$endIndex of ${matchingOrders.size} loaded orders"
+                            } else "0 matching orders",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { page = max(0, currentPage - 1) },
+                                enabled = currentPage > 0,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(8.dp)
                             ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.Assignment,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(32.dp)
-                                )
+                                Text("Previous", fontSize = 12.sp)
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "No Orders Found",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = if (searchQuery.isNotBlank() || priorityFilter != "All" || typeFilter != "All")
-                                    "Try adjusting your search query or active filters."
-                                else
-                                    "No matching orders on this page. Continue to the next page when available.",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                            if (searchQuery.isNotBlank() || priorityFilter != "All" || typeFilter != "All" || sortField != "date" || sortDirection != "desc") {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                TextButton(onClick = {
-                                    searchQuery = ""
-                                    priorityFilter = "All"
-                                    typeFilter = "All"
-                                    sortField = "date"
-                                    sortDirection = "desc"
-                                }) {
-                                    Text("Clear All Filters", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                }
+                            OutlinedButton(
+                                onClick = { page = currentPage + 1 },
+                                enabled = endIndex < matchingOrders.size,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("Next", fontSize = 12.sp)
                             }
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start=16.dp,end=16.dp,top=8.dp,bottom=96.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(filteredOrders, key = { it.id ?: it.hashCode().toString() }) { order ->
-                            OrderCard(
-                                order = order,
-                                isSigning = false,
-                                onSign = { selectedOrderForDetails=order },
-                                onClick = { selectedOrderForDetails = order }
-                            )
                         }
                     }
                 }
             }
         }
+    }
 
-    // Filter Dialog
-    if (showFilterDialog) {
-        FilterOrdersDialog(
-            currentPriority = priorityFilter,
+    // Filter Sheet / Dialog
+    if (showFilterSheet) {
+        ClinicalOrdersFilterDialog(
             currentType = typeFilter,
-            currentSortField = sortField,
-            currentSortDirection = sortDirection,
-            onApply = { prio, type, sField, sDir ->
+            currentPriority = priorityFilter,
+            currentSort = sortOrder,
+            currentPageSize = pageSize,
+            onApply = { typ, prio, srt, sz ->
+                typeFilter = typ
                 priorityFilter = prio
-                typeFilter = type
-                sortField = sField
-                sortDirection = sDir
-                showFilterDialog = false
+                sortOrder = srt
+                pageSize = sz
+                page = 0
+                showFilterSheet = false
             },
-            onDismiss = { showFilterDialog = false }
+            onDismiss = { showFilterSheet = false }
         )
     }
 
     // New Order Dialog
     if (showNewOrderDialog) {
-        NewOrderDialog(
+        NewClinicalOrderDialog(
             form = orderForm,
             onDismiss = { showNewOrderDialog = false },
             onOrderCreated = { createdOrder ->
-                queue.refresh(activeTab)
+                model.upsert(createdOrder)
+                activeView = "open"
+                resetFilters()
                 orderForm.confirmed()
                 showNewOrderDialog = false
-                scope.launch {
-                    snackbarHostState.showSnackbar("Order created successfully!")
+                scope.launch { snackbarHostState.showSnackbar("Clinical order created.") }
+            }
+        )
+    }
+
+    // Order Details Surface (Phone-adapted modal sheet/dialog)
+    selectedOrderForDetails?.let { order ->
+        val liveOrder = presentedOrders.firstOrNull { it.id == order.id } ?: order
+        ClinicalOrderDetailsDialog(
+            order = liveOrder,
+            isWorking = model.working.containsKey(liveOrder.id),
+            workingAction = model.working[liveOrder.id],
+            isPdfRecovery = model.pdfRecovery.containsKey(liveOrder.id),
+            canGenerate = liveOrder.canGenerate(currentDoctorId),
+            actionError = model.actionError,
+            onDismiss = { selectedOrderForDetails = null },
+            onReload = { model.load(force = true) },
+            onNavigateToChart = {
+                selectedOrderForDetails = null
+                liveOrder.patientId?.takeIf { it.isNotBlank() }?.let { pid ->
+                    onNavigate("patient_chart/${android.net.Uri.encode(pid)}")
+                }
+            },
+            onViewPdf = { viewPrescriptionPdf(liveOrder) },
+            onGeneratePdf = {
+                model.generatePdf(liveOrder.raw) {
+                    scope.launch { snackbarHostState.showSnackbar("Prescription PDF is ready.") }
+                }
+            },
+            onViewResult = {
+                if (!liveOrder.resultId.isNullOrBlank()) {
+                    documentToView = "document" to liveOrder.resultId
+                }
+            },
+            onUpdateStatus = { nextStatus ->
+                model.updateOrderStatus(liveOrder.raw, nextStatus) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            if (nextStatus == "cancelled") "Order cancelled." else "Order marked in progress."
+                        )
+                    }
                 }
             }
         )
     }
 
-    // Order Details Dialog
-    selectedOrderForDetails?.let { order ->
-        order.id?.let {id->ClinicalOrderDialog(id){selectedOrderForDetails=null;queue.reload()}}
+    // Protected Document Dialog
+    documentToView?.let { (kind, docId) ->
+        ProtectedDocumentDialog(kind = kind, id = docId) {
+            documentToView = null
+        }
     }
 }
 
 @Composable
-fun TabChip(
+fun OrderMetricCard(
     label: String,
-    count: Int,
+    count: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     isSelected: Boolean,
-    selectedColor: Color,
+    color: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) selectedColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(14.dp),
+        color = if (isSelected) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (isSelected) selectedColor else MaterialTheme.colorScheme.outlineVariant
+            if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable { onClick() }
     ) {
-        Row(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) selectedColor else MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (isSelected) selectedColor else MaterialTheme.colorScheme.outlineVariant)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = count.toString(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.surface
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = count,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Loaded",
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
         }
     }
 }
 
 @Composable
 fun FilterTag(text: String, onRemove: () -> Unit) {
+    ActiveFilterTag(text = text, onRemove = onRemove)
+}
+
+@Composable
+fun ActiveFilterTag(text: String, onRemove: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
@@ -590,7 +741,7 @@ fun FilterTag(text: String, onRemove: () -> Unit) {
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 Icons.Default.Close,
-                contentDescription = "Remove",
+                contentDescription = "Remove filter",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .size(12.dp)
@@ -601,140 +752,122 @@ fun FilterTag(text: String, onRemove: () -> Unit) {
 }
 
 @Composable
-fun OrderCard(
-    order: ClinicalOrder,
-    isSigning: Boolean,
-    onSign: () -> Unit,
-    onClick: () -> Unit
+fun ClinicalOrderCard(
+    order: PresentedClinicalOrder,
+    isWorking: Boolean,
+    workingAction: String?,
+    isPdfRecovery: Boolean,
+    canGenerate: Boolean,
+    onDetails: () -> Unit,
+    onViewPdf: () -> Unit,
+    onGeneratePdf: () -> Unit,
+    onViewResult: () -> Unit
 ) {
-    val isPending = order.status?.lowercase() == "pending"
-    val isUrgent = order.priority?.equals("Urgent", ignoreCase = true) == true || order.priority?.equals("STAT", ignoreCase = true) == true
+    val isUrgent = order.urgent
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .clickable { onClick() },
-        shape = RoundedCornerShape(24.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onDetails() },
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        shadowElevation = 0.5.dp
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            // Top Row: ID, Priority, Status
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Top Row: Patient Name & Status Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Clinical order",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Text(
+                    text = order.patient,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                OrderStatusBadge(bucket = order.bucket, label = order.label)
+            }
 
-                    // Type Badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = when {
-                            order.isPrescription -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                            order.isLaboratory -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.tertiaryContainer
-                        }
-                    ) {
-                        Text(
-                            text = order.type ?: "General Order",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                order.isPrescription -> MaterialTheme.colorScheme.primary
-                                order.isLaboratory -> MaterialTheme.colorScheme.onSecondaryContainer
-                                else -> MaterialTheme.colorScheme.onTertiaryContainer
-                            },
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Second Row: Order Type & Priority Badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Type Badge
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = when (order.kind) {
+                        ClinicalOrderKind.PRESCRIPTION -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                        ClinicalOrderKind.LABORATORY -> Color(0xFFEDE9FE) // Violet 100
+                        ClinicalOrderKind.IMAGING -> Color(0xFFE0F2FE) // Sky 100
+                        ClinicalOrderKind.REFERRAL -> Color(0xFFFEF3C7) // Amber 100
+                        ClinicalOrderKind.OTHER -> MaterialTheme.colorScheme.surfaceVariant
                     }
+                ) {
+                    Text(
+                        text = order.type,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = when (order.kind) {
+                            ClinicalOrderKind.PRESCRIPTION -> MaterialTheme.colorScheme.primary
+                            ClinicalOrderKind.LABORATORY -> Color(0xFF6D28D9)
+                            ClinicalOrderKind.IMAGING -> Color(0xFF0369A1)
+                            ClinicalOrderKind.REFERRAL -> Color(0xFFB45309)
+                            ClinicalOrderKind.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Priority Badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isUrgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.background,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isUrgent) {
-                                Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(11.dp))
-                                Spacer(modifier = Modifier.width(3.dp))
-                            }
-                            Text(
-                                text = order.priority ?: "Routine",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isUrgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                // Priority Badge
+                OrderPriorityBadge(priority = order.priority, isUrgent = isUrgent)
+            }
 
-                    // Status Badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isPending) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isPending) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = order.status?.replaceFirstChar { it.uppercase() } ?: "Unknown",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isPending) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Instructions / Details Text (truncated to 2 lines for list preview)
+            Text(
+                text = order.details,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
+            )
+
+            // Prescription Guidance / Warning if required
+            if (order.kind == ClinicalOrderKind.PRESCRIPTION) {
+                if (order.documentStatus == "requires-review") {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.",
+                        fontSize = 11.sp,
+                        color = Color(0xFFB45309)
+                    )
+                } else if (order.pdfUrl.isNullOrBlank() && !canGenerate) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "PDF not available for this order",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Patient Name
-            Text(
-                text = order.displayPatient,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                modifier = Modifier.padding(vertical = 10.dp)
             )
 
-            // Order Details / Medication text
-            val detailsText = order.details ?: order.medications?.joinToString("; ") { it.displaySummary } ?: "No details provided"
-            Text(
-                text = detailsText,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 8.dp))
-
-            // Bottom row: Date, Doctor, Action
+            // Bottom Row: Date & Actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -742,49 +875,80 @@ fun OrderCard(
             ) {
                 Column {
                     Text(
-                        text = "Date: ${order.displayDate}",
+                        text = order.day,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!order.doctorName.isNullOrBlank()) {
                         Text(
                             text = "By: ${order.doctorName}",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                         )
                     }
                 }
 
-                if (order.isPrescription && order.documentStatus == "requires-review") {
-                    Text(order.documentGuidance(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                } else if (order.needsDocumentGeneration) {
-                    Button(
-                        onClick = onSign,
-                        enabled = !isSigning,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                // Action Buttons Row
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Details Button
+                    OutlinedButton(
+                        onClick = onDetails,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp)
                     ) {
-                        if (isSigning) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(13.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Details", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    // PDF Button
+                    if (!order.pdfUrl.isNullOrBlank() && !isPdfRecovery) {
+                        Button(
+                            onClick = onViewPdf,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)), // Indigo
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Generate PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("View PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else if (canGenerate) {
+                        Button(
+                            onClick = onGeneratePdf,
+                            enabled = !isWorking,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            if (isWorking && workingAction == "pdf") {
+                                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.surface)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Preparing...", fontSize = 11.sp)
+                            } else {
+                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    if (isPdfRecovery || order.documentStatus == "failed") "Retry PDF" else "Generate PDF",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (order.isPrescription) "PDF: ${order.documentStatus ?: "unavailable"}" else order.status ?: "Unknown", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    // Linked Result Button
+                    if (!order.resultId.isNullOrBlank() || !order.resultUrl.isNullOrBlank()) {
+                        Button(
+                            onClick = onViewResult,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)), // Emerald
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (!order.resultId.isNullOrBlank()) "Review" else "Result", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -793,183 +957,155 @@ fun OrderCard(
 }
 
 @Composable
-fun FilterOrdersDialog(
-    currentPriority: String,
+fun OrderStatusBadge(bucket: ClinicalOrderBucket, label: String) {
+    val (bgColor, fgColor, icon) = when (bucket) {
+        ClinicalOrderBucket.OPEN -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), Icons.Default.Schedule)
+        ClinicalOrderBucket.SUBMITTED -> Triple(Color(0xFFEDE9FE), Color(0xFF6D28D9), Icons.Default.FactCheck)
+        ClinicalOrderBucket.COMPLETED -> Triple(Color(0xFFD1FAE5), Color(0xFF065F46), Icons.Default.CheckCircle)
+        ClinicalOrderBucket.CANCELLED -> Triple(Color(0xFFFFE4E6), Color(0xFF9F1239), Icons.Default.Cancel)
+        ClinicalOrderBucket.OTHER -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, null)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, fgColor.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = fgColor, modifier = Modifier.size(11.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = fgColor
+            )
+        }
+    }
+}
+
+@Composable
+fun OrderPriorityBadge(priority: String, isUrgent: Boolean) {
+    val (bgColor, fgColor) = when (priority.uppercase()) {
+        "STAT" -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
+        "URGENT" -> Color(0xFFFFEDD5) to Color(0xFFC2410C)
+        "ROUTINE" -> Color(0xFFE0F2FE) to Color(0xFF0369A1)
+        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = bgColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, fgColor.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isUrgent) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = fgColor, modifier = Modifier.size(10.dp))
+                Spacer(modifier = Modifier.width(3.dp))
+            }
+            Text(
+                text = priority,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = fgColor
+            )
+        }
+    }
+}
+
+@Composable
+fun ClinicalOrdersFilterDialog(
     currentType: String,
-    currentSortField: String,
-    currentSortDirection: String,
-    onApply: (priority: String, type: String, sortField: String, sortDirection: String) -> Unit,
+    currentPriority: String,
+    currentSort: String,
+    currentPageSize: Int,
+    onApply: (type: String, priority: String, sort: String, pageSize: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedPriority by remember { mutableStateOf(currentPriority) }
     var selectedType by remember { mutableStateOf(currentType) }
-    var selectedSortField by remember { mutableStateOf(currentSortField) }
-    var selectedSortDirection by remember { mutableStateOf(currentSortDirection) }
+    var selectedPriority by remember { mutableStateOf(currentPriority) }
+    var selectedSort by remember { mutableStateOf(currentSort) }
+    var selectedPageSize by remember { mutableStateOf(currentPageSize) }
 
-    val priorities = listOf("All", "Urgent", "Routine", "STAT")
-    val types = listOf("All", "Medication", "Laboratory", "Imaging", "Referral")
-    val sortFields = listOf("date" to "Date", "patient" to "Patient", "priority" to "Priority", "type" to "Type")
+    val typeOptions = listOf(
+        "all" to "All types",
+        "prescription" to "Prescriptions",
+        "laboratory" to "Laboratory requests",
+        "imaging" to "Imaging",
+        "referral" to "Referrals",
+        "other" to "Other types"
+    )
+
+    val priorityOptions = listOf(
+        "all" to "All priorities",
+        "STAT" to "STAT",
+        "Urgent" to "Urgent",
+        "Routine" to "Routine"
+    )
+
+    val sortOptions = listOf(
+        "newest" to "Newest first",
+        "oldest" to "Oldest first",
+        "patient" to "Patient A–Z",
+        "priority" to "Priority first"
+    )
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Filter & Sort Orders", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Filter & Sort Orders", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Sort By Section
-                Text("SORT BY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    sortFields.forEach { (field, label) ->
-                        val selected = selectedSortField == field
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { selectedSortField = field }
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Sort Direction
-                Text("ORDER / DIRECTION", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val isDesc = selectedSortDirection == "desc"
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isDesc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isDesc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { selectedSortDirection = "desc" }
-                    ) {
-                        Text(
-                            text = "Descending (↓)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDesc) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-
-                    val isAsc = selectedSortDirection == "asc"
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isAsc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isAsc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { selectedSortDirection = "asc" }
-                    ) {
-                        Text(
-                            text = "Ascending (↑)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isAsc) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Priority Options
-                Text("PRIORITY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    priorities.forEach { prio ->
-                        val selected = selectedPriority == prio
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { selectedPriority = prio }
-                        ) {
-                            Text(
-                                text = prio,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Type Options
-                Text("ORDER TYPE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp)
-                Spacer(modifier = Modifier.height(8.dp))
+                // Sort Section
+                Text("SORT ORDERS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    types.forEach { typ ->
-                        val selected = selectedType == typ
+                    sortOptions.forEach { (key, label) ->
+                        val selected = selectedSort == key
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.background,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { selectedType = typ }
+                                .clickable { selectedSort = key }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = typ,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
+                                Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                                 if (selected) {
                                     Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 }
@@ -978,27 +1114,115 @@ fun FilterOrdersDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                // Type Section
+                Text("ORDER TYPE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    typeOptions.forEach { (key, label) ->
+                        val selected = selectedType == key
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedType = key }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                if (selected) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
 
+                // Priority Section
+                Text("ORDER PRIORITY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    priorityOptions.forEach { (key, label) ->
+                        val selected = selectedPriority == key
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedPriority = key }
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Orders per page
+                Text("ORDERS PER PAGE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(10, 20, 50).forEach { size ->
+                        val selected = selectedPageSize == size
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedPageSize = size }
+                        ) {
+                            Text(
+                                text = "$size",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Action Buttons Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
                         onClick = {
-                            selectedPriority = "All"
-                            selectedType = "All"
-                            selectedSortField = "date"
-                            selectedSortDirection = "desc"
+                            selectedType = "all"
+                            selectedPriority = "all"
+                            selectedSort = "newest"
+                            selectedPageSize = 10
                         },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Reset", color = MaterialTheme.colorScheme.onSurface)
+                        Text("Reset filters", color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Button(
-                        onClick = { onApply(selectedPriority, selectedType, selectedSortField, selectedSortDirection) },
+                        onClick = { onApply(selectedType, selectedPriority, selectedSort, selectedPageSize) },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
@@ -1013,7 +1237,7 @@ fun FilterOrdersDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewOrderDialog(
+fun NewClinicalOrderDialog(
     form: NativeOrderFormViewModel,
     onDismiss: () -> Unit,
     onOrderCreated: (ClinicalOrder) -> Unit
@@ -1030,7 +1254,11 @@ fun NewOrderDialog(
     val uncertain by submission.uncertainty.collectAsState()
     val commandInFlight by submission.inFlight.collectAsState()
     val recoveryBlocked = form.recoveryError.value != null
-    var errorMessage by remember { mutableStateOf<String?>(form.recoveryError.value ?: if (uncertain) "A retained request needs confirmation. Check saved orders before creating another request." else null) }
+    var errorMessage by remember {
+        mutableStateOf<String?>(
+            form.recoveryError.value ?: if (uncertain) "A retained request needs confirmation. Check saved orders before creating another request." else null
+        )
+    }
 
     var expandedTypeDropdown by remember { mutableStateOf(false) }
     var expandedPriorityDropdown by remember { mutableStateOf(false) }
@@ -1038,54 +1266,127 @@ fun NewOrderDialog(
     val orderTypes = NativeOrderKind.values().map { it.label }
     val priorities = listOf("Routine", "Urgent", "STAT")
 
-    val owner=doctorStore()?:return
-    val selector=doctorModel(owner,"order-patient-selector"){DoctorOrderPatientState(owner,RetrofitClient.getInstance(context).getApiService())}
-    if(!selector.current() || !form.currentAccountMatches())return
+    val owner = doctorStore() ?: return
+    val selector = doctorModel(owner, "order-patient-selector") {
+        DoctorOrderPatientState(owner, RetrofitClient.getInstance(context).getApiService())
+    }
+    if (!selector.current() || !form.currentAccountMatches()) return
     val patientPage by selector.pager.pages.collectAsState()
-    val selectedPatient=selector.patient?.takeIf {it.id==selectedPatientId}
-    var showPatients by remember {mutableStateOf(false)}
-    LaunchedEffect(selectedPatientId){if(selectedPatientId.isNotBlank())selector.choose(selectedPatientId)}
-    DisposableEffect(selector){onDispose {selector.pause()}}
+    val selectedPatient = selector.patient?.takeIf { it.id == selectedPatientId }
+    var showPatients by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = { if (!isSubmitting && !commandInFlight) onDismiss() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    LaunchedEffect(selectedPatientId) {
+        if (selectedPatientId.isNotBlank()) selector.choose(selectedPatientId)
+    }
+    DisposableEffect(selector) {
+        onDispose { selector.pause() }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!isSubmitting && !commandInFlight) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .padding(vertical = 16.dp)
         ) {
             Column(
                 modifier = Modifier
                     .padding(20.dp)
-                    .fillMaxWidth().heightIn(max=680.dp).verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .heightIn(max = 680.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "New clinical order",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Request a laboratory test, imaging, or specialist referral.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { if (!isSubmitting && !commandInFlight) onDismiss() }) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
                 Text(
-                    text = "Create Clinical Order",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Request a laboratory test, imaging or referral",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Prescriptions are issued when signing a consultation.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 2.dp)
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text("Patient",style=MaterialTheme.typography.titleSmall)
-                Text(selectedPatient?.displayName ?: selectedPatientId.takeIf {it.isNotBlank()}?.let {"Selected record: $it (reload details before a new order)"} ?: "No patient selected")
-                if(selector.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-                selector.message?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-                if(!uncertain)OutlinedButton(onClick={showPatients=true;selector.start()},enabled=!isSubmitting && !commandInFlight && !recoveryBlocked){Text("Search / choose patient")}
-                if(selectedPatientId.isNotBlank())TextButton(onClick={selector.choose(selectedPatientId)},enabled=!selector.busy && !isSubmitting && !commandInFlight){Text("Reload selected patient")}
-                Spacer(modifier = Modifier.height(10.dp))
+                // Patient Selection Field
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ASSIGN TO PATIENT *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = selectedPatient?.displayName
+                                ?: selectedPatientId.takeIf { it.isNotBlank() }?.let { "Selected record: $it (tap reload to confirm)" }
+                                ?: "Choose a patient",
+                            fontSize = 14.sp,
+                            fontWeight = if (selectedPatient != null) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selectedPatient != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (selector.busy) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        selector.message?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            if (!uncertain) {
+                                OutlinedButton(
+                                    onClick = { showPatients = true; selector.start() },
+                                    enabled = !isSubmitting && !commandInFlight && !recoveryBlocked,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Icon(Icons.Default.PersonSearch, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Find patient", fontSize = 12.sp)
+                                }
+                            }
+                            if (selectedPatientId.isNotBlank()) {
+                                TextButton(
+                                    onClick = { selector.choose(selectedPatientId) },
+                                    enabled = !selector.busy && !isSubmitting && !commandInFlight
+                                ) {
+                                    Text("Reload patient", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
 
-                // Type & Priority Row
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Order Type & Priority Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Type
+                    // Type Dropdown
                     Column(modifier = Modifier.weight(1f)) {
                         Text("ORDER TYPE *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1110,8 +1411,8 @@ fun NewOrderDialog(
                             ) {
                                 orderTypes.forEach { t ->
                                     DropdownMenuItem(
-                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
-                                        text = { Text(t, fontSize = 12.sp) },
+                                        enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
+                                        text = { Text(t, fontSize = 13.sp) },
                                         onClick = {
                                             orderType = t
                                             expandedTypeDropdown = false
@@ -1122,7 +1423,7 @@ fun NewOrderDialog(
                         }
                     }
 
-                    // Priority
+                    // Priority Dropdown
                     Column(modifier = Modifier.weight(1f)) {
                         Text("PRIORITY *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1147,8 +1448,8 @@ fun NewOrderDialog(
                             ) {
                                 priorities.forEach { pr ->
                                     DropdownMenuItem(
-                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
-                                        text = { Text(pr, fontSize = 12.sp) },
+                                        enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
+                                        text = { Text(pr, fontSize = 13.sp) },
                                         onClick = {
                                             priority = pr
                                             expandedPriorityDropdown = false
@@ -1160,30 +1461,55 @@ fun NewOrderDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Details / Instructions
-                Text("ORDER DETAILS / INSTRUCTIONS *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Request & Instructions (Web-equivalent 20,000 char max limit)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("REQUEST AND INSTRUCTIONS *", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${details.length} / 20000", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
                     value = details,
-                    onValueChange = { if(it.length<=3000){details = it; errorMessage = null} },
-                    placeholder = { Text("e.g. Complete Blood Count (CBC) with differential...", fontSize = 13.sp) },
+                    onValueChange = {
+                        if (it.length <= 20000) {
+                            details = it
+                            errorMessage = null
+                        }
+                    },
+                    placeholder = { Text("Specify the test, procedure or referral and the recorded instructions.", fontSize = 13.sp) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(100.dp),
+                        .height(120.dp),
                     shape = RoundedCornerShape(10.dp)
                 )
 
+                // Error Message Alert
                 errorMessage?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = it, color = DangerRed, fontSize = 12.sp)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                // Submit Row
+                // Action Buttons Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1204,8 +1530,8 @@ fun NewOrderDialog(
                                 errorMessage = "The account or server changed. Reopen orders after signing in."
                                 return@Button
                             }
-                            if (selectedPatientId.isBlank() || details.isBlank()) {
-                                errorMessage = "Please select a patient and fill in details."
+                            if (selectedPatientId.isBlank() || details.trim().isBlank()) {
+                                errorMessage = "Choose a patient and enter the request instructions."
                                 return@Button
                             }
                             isSubmitting = true
@@ -1214,34 +1540,40 @@ fun NewOrderDialog(
                                 try {
                                     val api = RetrofitClient.getInstance(context).getApiService()
                                     val result = if (uncertain) {
-                                        val owner = SessionManager(context).getUserId() ?: throw java.io.IOException("Account unavailable")
-                                        submission.reconcileExact(owner) {id->
-                                            val response=api.getOrderReceipt(id)
-                                            if(response.code()==404)null else response.requiredBody().checked(id)
+                                        val ownerId = SessionManager(context).getUserId() ?: throw java.io.IOException("Account unavailable")
+                                        submission.reconcileExact(ownerId) { id ->
+                                            val response = api.getOrderReceipt(id)
+                                            if (response.code() == 404) null else response.requiredBody().checked(id)
                                         }
                                     } else {
-                                        requireNotNull(selectedPatient) {"Reload the selected patient before submitting"}
+                                        requireNotNull(selectedPatient) { "Reload the selected patient before submitting" }
+                                        val canonicalType = NativeOrderKind.fromLabel(orderType).apiValue
                                         val request = CreateOrderRequest(
                                             patientId = selectedPatientId,
-                                            patient = selectedPatient?.displayName ?: "Patient",
+                                            patient = selectedPatient.displayName,
                                             consultationId = submission.pending?.consultationId,
-                                            type = NativeOrderKind.fromLabel(orderType).apiValue,
-                                            details = details.trim(), priority = priority
+                                            type = canonicalType,
+                                            details = details.trim(),
+                                            priority = priority
                                         )
                                         submission.submit(request) { api.createOrder(it) }
                                     }
-                                    if(!form.currentAccountMatches())throw SessionChangedException()
+                                    if (!form.currentAccountMatches()) throw SessionChangedException()
                                     when (result) {
                                         is OrderSubmissionResult.Confirmed -> onOrderCreated(result.order)
                                         is OrderSubmissionResult.Rejected -> errorMessage = result.message
                                         is OrderSubmissionResult.Unconfirmed -> errorMessage = result.message
                                     }
-                                } catch (error: kotlinx.coroutines.CancellationException) { throw error }
-                                catch (_: Exception) { errorMessage = "Order outcome could not be confirmed. Review saved orders before repeating this action." }
-                                finally { isSubmitting = false }
+                                } catch (error: kotlinx.coroutines.CancellationException) {
+                                    throw error
+                                } catch (e: Exception) {
+                                    errorMessage = "The order could not be created. Your entries are retained."
+                                } finally {
+                                    isSubmitting = false
+                                }
                             }
                         },
-                        enabled = !isSubmitting && !commandInFlight && !recoveryBlocked && (uncertain || selectedPatient!=null),
+                        enabled = !isSubmitting && !commandInFlight && !recoveryBlocked && (uncertain || (selectedPatient != null && details.trim().isNotBlank())),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
@@ -1249,169 +1581,379 @@ fun NewOrderDialog(
                         if (isSubmitting || commandInFlight) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
                         } else {
-                            Text(if (uncertain) "Check saved order" else "Submit Order")
+                            Text(if (uncertain) "Check saved order" else "Create order", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
     }
-    if(showPatients)Dialog(onDismissRequest={showPatients=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surface){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text("Choose patient",style=MaterialTheme.typography.titleLarge)
-            WorkflowField("Patient name prefix",selector.query,150,!patientPage.busy){selector.query=it}
-            Button(onClick={selector.search()},enabled=!patientPage.busy){Text("Search active patients")}
-            WorkflowStatus(patientPage.busy,patientPage.error)
-            Text("Page ${patientPage.number}; ${patientPage.items.size} matches for ${selector.applied.ifBlank {"all active patients"}}. Selected patient stays unchanged while paging.")
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick={selector.previous()},enabled=patientPage.previous && !patientPage.busy){Text("Previous")}
-                OutlinedButton(onClick={selector.next()},enabled=patientPage.hasMore && !patientPage.busy){Text("Next matches")}
-                if(patientPage.error!=null)TextButton(onClick={selector.retry()},enabled=!patientPage.busy){Text("Retry")}
-            }
-            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(patientPage.started && patientPage.items.isEmpty())item {Text("No matches on this page.")}
-                items(patientPage.items,key={it.id}) {patient->OutlinedButton(onClick={selectedPatientId=patient.id;showPatients=false},enabled=!isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,modifier=Modifier.fillMaxWidth()) {
-                    Column {Text(patient.displayName);Text("MRN: ${patient.mrn ?: "Not recorded"}",style=MaterialTheme.typography.bodySmall)}
-                }}
-            }
-            TextButton(onClick={showPatients=false}){Text("Back to order")}
-        }}
-    }
 
+    // Patient Directory Selector Dialog
+    if (showPatients) {
+        Dialog(
+            onDismissRequest = { showPatients = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Choose patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    WorkflowField("Patient name prefix", selector.query, 150, !patientPage.busy) { selector.query = it }
+                    Button(
+                        onClick = { selector.search() },
+                        enabled = !patientPage.busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Search active patients")
+                    }
+                    WorkflowStatus(patientPage.busy, patientPage.error)
+                    Text(
+                        "Page ${patientPage.number}: ${patientPage.items.size} matches for ${selector.applied.ifBlank { "all active patients" }}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { selector.previous() }, enabled = patientPage.previous && !patientPage.busy) {
+                            Text("Previous")
+                        }
+                        OutlinedButton(onClick = { selector.next() }, enabled = patientPage.hasMore && !patientPage.busy) {
+                            Text("Next matches")
+                        }
+                        if (patientPage.error != null) {
+                            TextButton(onClick = { selector.retry() }, enabled = !patientPage.busy) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (patientPage.started && patientPage.items.isEmpty()) {
+                            item { Text("No matching active patients. Try the beginning of the full name.") }
+                        }
+                        items(patientPage.items, key = { it.id }) { patient ->
+                            OutlinedButton(
+                                onClick = {
+                                    selectedPatientId = patient.id
+                                    showPatients = false
+                                },
+                                enabled = !isSubmitting && !commandInFlight && !uncertain && !recoveryBlocked,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                                    Text(patient.displayName, fontWeight = FontWeight.Bold)
+                                    Text("MRN: ${patient.mrn ?: "Not recorded"}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { showPatients = false }, modifier = Modifier.align(Alignment.End)) {
+                        Text("Back to order")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-fun OrderDetailsDialog(
-    order: ClinicalOrder,
-    isSigning: Boolean,
-    onSign: () -> Unit,
-    onDismiss: () -> Unit
+fun ClinicalOrderDetailsDialog(
+    order: PresentedClinicalOrder,
+    isWorking: Boolean,
+    workingAction: String?,
+    isPdfRecovery: Boolean,
+    canGenerate: Boolean,
+    actionError: String?,
+    onDismiss: () -> Unit,
+    onReload: () -> Unit,
+    onNavigateToChart: () -> Unit,
+    onViewPdf: () -> Unit,
+    onGeneratePdf: () -> Unit,
+    onViewResult: () -> Unit,
+    onUpdateStatus: (String) -> Unit
 ) {
-    val isPending = order.status?.lowercase() == "pending"
+    var showCancelConfirm by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = { if (!isWorking) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .padding(vertical = 16.dp)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Order Details", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Clinical order", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(order.patient, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("${order.type} · ${order.day}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, enabled = !isWorking) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 12.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DetailRow(label = "Patient", value = order.displayPatient)
-                    DetailRow(label = "Order Type", value = order.type ?: "General")
-                    DetailRow(label = "Priority", value = order.priority ?: "Routine")
-                    DetailRow(label = "Status", value = order.status?.replaceFirstChar { it.uppercase() } ?: "Pending")
-                    if (order.isPrescription) {
-                        DetailRow(label = "Document", value = order.documentStatus ?: "Unavailable")
-                        Text(order.documentGuidance(), fontSize = 12.sp, color = if (order.documentStatus == "requires-review") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    DetailRow(label = "Date", value = order.displayDate)
-                    if (!order.doctorName.isNullOrBlank()) {
-                        DetailRow(label = "Prescribing Doctor", value = order.doctorName)
+                // Action Error Alert with Reload Button
+                actionError?.let { err ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFEF3C7),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(err, fontSize = 12.sp, color = Color(0xFF92400E))
+                            TextButton(onClick = onReload, contentPadding = PaddingValues(0.dp)) {
+                                Text("Reload latest orders", fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                            }
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text("INSTRUCTIONS & DETAILS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
+                // Status & Priority Badges Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = order.details ?: "No instructions specified.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    OrderStatusBadge(bucket = order.bucket, label = order.label)
+                    OrderPriorityBadge(priority = order.priority, isUrgent = order.urgent)
                 }
 
-                if (!order.medications.isNullOrEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("MEDICATIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    order.medications.forEach { med ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                // Full Instructions in Bounded Scroll Area
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("FULL INSTRUCTIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.background,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 2.dp)
+                                .heightIn(max = 200.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp)
                         ) {
                             Text(
-                                text = "• ${med.displaySummary}",
-                                fontSize = 12.sp,
+                                text = order.details,
+                                fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(8.dp)
+                                lineHeight = 19.sp
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                // Issued Medications (for prescriptions)
+                if (order.medications.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ISSUED MEDICATIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        order.medications.forEach { med ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.background,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(med.name ?: "Name not recorded", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    med.dosage?.let { Text("Dosage: $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    med.frequency?.let { Text("Frequency: $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    med.duration?.let { Text("Duration: $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    med.sig?.let { Text("Instructions: $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    med.quantity?.let { Text("Quantity: $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
+                        }
+                    }
+                }
 
+                // Prescribing Doctor
+                if (!order.doctorName.isNullOrBlank()) {
+                    Text(
+                        text = "Prescribing doctor: ${order.doctorName}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Prescription Status / PDF Notice
+                if (order.kind == ClinicalOrderKind.PRESCRIPTION) {
+                    if (order.documentStatus == "requires-review") {
+                        Text(
+                            text = "This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.",
+                            fontSize = 12.sp,
+                            color = Color(0xFFB45309)
+                        )
+                    } else if (order.pdfUrl.isNullOrBlank() && !canGenerate) {
+                        Text(
+                            text = "PDF not available for this order",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "Issued prescription instructions are read-only. Review medication changes in the patient chart.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                }
+
+                // PDF & Result Actions Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Close", color = MaterialTheme.colorScheme.onSurface)
-                    }
-
-                    if (order.needsDocumentGeneration) {
+                    if (!order.pdfUrl.isNullOrBlank() && !isPdfRecovery) {
                         Button(
-                            onClick = onSign,
-                            enabled = !isSigning,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            onClick = onViewPdf,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            if (isSigning) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("View PDF")
+                        }
+                    } else if (canGenerate) {
+                        Button(
+                            onClick = onGeneratePdf,
+                            enabled = !isWorking,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (isWorking && workingAction == "pdf") {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.surface)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Generate PDF")
+                                Text("Preparing PDF...")
+                            } else {
+                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (isPdfRecovery || order.documentStatus == "failed") "Retry PDF" else "Generate PDF")
+                            }
+                        }
+                    }
+
+                    if (!order.resultId.isNullOrBlank() || !order.resultUrl.isNullOrBlank()) {
+                        Button(
+                            onClick = onViewResult,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Review result")
+                        }
+                    }
+                }
+
+                // Open Patient Chart Link
+                OutlinedButton(
+                    onClick = onNavigateToChart,
+                    enabled = !order.patientId.isNullOrBlank(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Open patient chart")
+                }
+
+                // Doctor Status Management Controls (for non-prescription requests)
+                if (order.canManage) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                    Text(
+                        text = "Status changes affect this request. Laboratory completion follows result verification.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (order.status == "pending") {
+                            Button(
+                                onClick = { onUpdateStatus("processing") },
+                                enabled = !isWorking,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Mark in progress")
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { showCancelConfirm = true },
+                            enabled = !isWorking,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Cancel order")
+                        }
+                    }
+
+                    // Cancellation Confirmation Box
+                    if (showCancelConfirm) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Cancel this ${order.type.lowercase()} for ${order.patient}?", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF92400E))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            showCancelConfirm = false
+                                            onUpdateStatus("cancelled")
+                                        },
+                                        enabled = !isWorking,
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C)),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("Confirm cancellation")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { showCancelConfirm = false },
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("Keep order")
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(text = label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
