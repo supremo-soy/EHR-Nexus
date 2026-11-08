@@ -98,44 +98,55 @@ fun DocumentApprovalsScreen(
                 )
             }
 
-            // Metrics Cards
+            // Metrics Cards (2 at the top, 2 below - matching dashboard style)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ApprovalMetricCard(
-                        title = "Open",
-                        count = metrics.openCount.toString(),
-                        note = "Awaiting completion",
-                        icon = Icons.Default.Inbox,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ApprovalMetricCard(
-                        title = "Overdue",
-                        count = metrics.overdueCount.toString(),
-                        note = if (metrics.overdueCount > 0) "Needs attention" else "None",
-                        icon = Icons.Default.Schedule,
-                        color = if (metrics.overdueCount > 0) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ApprovalMetricCard(
-                        title = "Released",
-                        count = metrics.releasedCount.toString(),
-                        note = "Available to patients",
-                        icon = Icons.Default.CheckCircle,
-                        color = Color(0xFF10B981),
-                        modifier = Modifier.weight(1f)
-                    )
-                    ApprovalMetricCard(
-                        title = "Turnaround",
-                        count = metrics.averageTurnaroundText,
-                        note = "Avg completion",
-                        icon = Icons.Default.Timer,
-                        color = Color(0xFF8B5CF6),
-                        modifier = Modifier.weight(1f)
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ApprovalMetricCard(
+                            title = "Open requests",
+                            count = metrics.openCount.toString(),
+                            note = "Awaiting completion",
+                            icon = Icons.Default.Inbox,
+                            badgeBackgroundColor = Color(0xFFEFF6FF),
+                            badgeIconColor = Color(0xFF2563EB),
+                            modifier = Modifier.weight(1f)
+                        )
+                        ApprovalMetricCard(
+                            title = "Overdue",
+                            count = metrics.overdueCount.toString(),
+                            note = if (metrics.overdueCount > 0) "Needs attention" else "No overdue requests",
+                            icon = Icons.Default.Schedule,
+                            badgeBackgroundColor = if (metrics.overdueCount > 0) Color(0xFFFFFBEB) else Color(0xFFF1F5F9),
+                            badgeIconColor = if (metrics.overdueCount > 0) Color(0xFFD97706) else Color(0xFF64748B),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ApprovalMetricCard(
+                            title = "Released",
+                            count = metrics.releasedCount.toString(),
+                            note = "Available to patients",
+                            icon = Icons.Default.CheckCircle,
+                            badgeBackgroundColor = Color(0xFFECFDF5),
+                            badgeIconColor = Color(0xFF059669),
+                            modifier = Modifier.weight(1f)
+                        )
+                        ApprovalMetricCard(
+                            title = "Average turnaround",
+                            count = metrics.averageTurnaroundText,
+                            note = "From submission to completion",
+                            icon = Icons.Default.Timer,
+                            badgeBackgroundColor = Color(0xFFF5F3FF),
+                            badgeIconColor = Color(0xFF7C3AED),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -336,34 +347,63 @@ private fun ApprovalMetricCard(
     count: String,
     note: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color,
+    badgeBackgroundColor: Color,
+    badgeIconColor: Color,
     modifier: Modifier = Modifier
 ) {
-    DoctorCard(modifier = modifier) {
+    ElevatedCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+    ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp)
+                )
+                Surface(
+                    modifier = Modifier.size(36.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = badgeBackgroundColor
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = badgeIconColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
             Text(
                 text = count,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = note,
-                fontSize = 9.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2,
+                lineHeight = 16.sp
             )
         }
     }

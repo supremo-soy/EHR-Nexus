@@ -47,6 +47,16 @@ import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.ui.text.font.FontStyle
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+
 import com.example.ehrnexus.data.api.*
 
 import com.example.ehrnexus.data.model.*
@@ -207,7 +217,7 @@ class PatientDashboardState(store: SessionManager, api: EhrApiService) : Patient
 
 @Composable
 
-fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
+fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAMETER") onLogout: () -> Unit) {
 
     val store = patientStore() ?: return
 
@@ -226,6 +236,24 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
     LaunchedEffect(model) { model.start() }
 
     PatientResume(model, { model.refresh() })
+
+    val owner = store.getUserId()
+    val role = store.getUserRole() ?: "Patient"
+    val notifScope = remember(owner, role, store.snapshot().generation, store.getBaseUrl()) {
+        NativeReadScope(owner ?: "", role, store.getBaseUrl(), store.snapshot().generation)
+    }
+    val notifModel = androidx.lifecycle.viewmodel.compose.viewModel<NotificationViewModel>(
+        key = "${owner}:${store.getBaseUrl()}:${store.snapshot().generation}:patient-dashboard-notifications",
+        factory = object : androidx.lifecycle.ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                return NotificationViewModel(notifScope, RetrofitClient.getInstance(context).getApiService()) as T
+            }
+        }
+    )
+    val notifPage by notifModel.pager.pages.collectAsState()
+    var showNotificationMenu by remember { mutableStateOf(false) }
+    var notifFilter by remember { mutableStateOf("all") }
 
 
 
@@ -269,14 +297,80 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
 
                 title = "My Health",
 
-                onRefresh = { model.refresh() },
-
                 actions = {
 
-                    IconButton(onClick = onLogout, modifier = Modifier.size(48.dp)) {
+                    IconButton(
+                        onClick = {
+                            model.refresh()
+                            notifModel.refresh()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    }
 
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Log out")
+                    Box {
+                        val unreadCount = if (notifPage.started) notifPage.items.count { !it.read } else 0
+                        IconButton(
+                            onClick = {
+                                showNotificationMenu = !showNotificationMenu
+                                if (showNotificationMenu) notifModel.refresh()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            if (unreadCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                                            Text(
+                                                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                                color = MaterialTheme.colorScheme.onPrimary
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Notifications, contentDescription = "Notifications ($unreadCount unread)")
+                                }
+                            } else {
+                                Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                            }
+                        }
 
+                        DropdownMenu(
+                            expanded = showNotificationMenu,
+                            onDismissRequest = { showNotificationMenu = false },
+                            modifier = Modifier
+                                .widthIn(min = 320.dp, max = 360.dp)
+                                .heightIn(max = 520.dp)
+                        ) {
+                            NotificationDropdownContent(
+                                notifPage = notifPage,
+                                marking = notifModel.marking,
+                                filter = notifFilter,
+                                onFilterChange = { notifFilter = it },
+                                onRefresh = { notifModel.refresh() },
+                                onMarkRead = { id -> notifModel.mark(id) },
+                                onMarkAllRead = { notifModel.mark(null) },
+                                onOpenItem = { item ->
+                                    val dest = notificationDestination(item, "Patient")
+                                    notifModel.mark(item.id) {
+                                        showNotificationMenu = false
+                                        when (dest) {
+                                            "patient_appointments" -> onNavigate("patient_appointments")
+                                            "patient_orders" -> onNavigate("patient_orders")
+                                            "patient_history" -> onNavigate("patient_history")
+                                            "patient_diagnoses" -> onNavigate("patient_diagnoses")
+                                            "patient_medications" -> onNavigate("patient_medications")
+                                            "patient_records" -> onNavigate("patient_records")
+                                            "patient_documents" -> onNavigate("patient_documents")
+                                            else -> if (dest != null) onNavigate(dest)
+                                        }
+                                    }
+                                },
+                                onClose = { showNotificationMenu = false },
+                                role = "Patient"
+                            )
+                        }
                     }
 
                 }
@@ -317,51 +411,99 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
 
 
 
-            // Quick Actions & Metrics
+            // Summary Metric Cards (2x2 grid matching Web Dashboard)
 
             item {
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
-                    DashboardSummaryTile(
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 
-                        label = "Appointments",
+                        DashboardSummaryTile(
 
-                        count = confirmedAppts.size.toString(),
+                            label = "Upcoming appointments",
 
-                        note = if (confirmedAppts.isNotEmpty()) "Upcoming confirmed" else "No confirmed",
+                            count = confirmedAppts.size.toString(),
 
-                        icon = Icons.Default.CalendarToday,
+                            note = if (confirmedAppts.isNotEmpty()) "Confirmed visits" else "No confirmed",
 
-                        tone = Color(0xFF1D4ED8),
+                            icon = Icons.Default.CalendarToday,
 
-                        bgColor = Color(0xFFEFF6FF),
+                            tone = Color(0xFF1D4ED8),
 
-                        onClick = { onNavigate("patient_appointments") },
+                            bgColor = Color(0xFFEFF6FF),
 
-                        modifier = Modifier.weight(1f)
+                            onClick = { onNavigate("patient_appointments") },
 
-                    )
+                            modifier = Modifier.weight(1f)
 
-                    DashboardSummaryTile(
+                        )
 
-                        label = "Active orders",
+                        DashboardSummaryTile(
 
-                        count = activeOrders.size.toString(),
+                            label = "Pending requests",
 
-                        note = if (activeOrders.isNotEmpty()) "Needs completion" else "All orders current",
+                            count = pendingAppts.size.toString(),
 
-                        icon = Icons.AutoMirrored.Filled.Assignment,
+                            note = if (pendingAppts.isNotEmpty()) "Awaiting approval" else "None pending",
 
-                        tone = Color(0xFF0F766E),
+                            icon = Icons.Default.Schedule,
 
-                        bgColor = Color(0xFFF0FDFA),
+                            tone = Color(0xFFD97706),
 
-                        onClick = { onNavigate("patient_orders") },
+                            bgColor = Color(0xFFFEF3C7),
 
-                        modifier = Modifier.weight(1f)
+                            onClick = { onNavigate("patient_appointments") },
 
-                    )
+                            modifier = Modifier.weight(1f)
+
+                        )
+
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+
+                        DashboardSummaryTile(
+
+                            label = "Active orders",
+
+                            count = activeOrders.size.toString(),
+
+                            note = if (activeOrders.isNotEmpty()) "From care team" else "All current",
+
+                            icon = Icons.AutoMirrored.Filled.Assignment,
+
+                            tone = Color(0xFF0F766E),
+
+                            bgColor = Color(0xFFF0FDFA),
+
+                            onClick = { onNavigate("patient_orders") },
+
+                            modifier = Modifier.weight(1f)
+
+                        )
+
+                        DashboardSummaryTile(
+
+                            label = "Visit records",
+
+                            count = model.consultations.size.toString(),
+
+                            note = "Consultation history",
+
+                            icon = Icons.Default.History,
+
+                            tone = Color(0xFF7C3AED),
+
+                            bgColor = Color(0xFFF5F3FF),
+
+                            onClick = { onNavigate("patient_history") },
+
+                            modifier = Modifier.weight(1f)
+
+                        )
+
+                    }
 
                 }
 
@@ -637,45 +779,41 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, onLogout: () -> Unit) {
 
                     Text("Explore your records", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RecordShortcutCard(
 
-                        RecordShortcutCard(
+                        title = "Clinical diagnoses",
 
-                            title = "Clinical diagnoses",
+                        description = "Review assessments and diagnosis findings from your doctor.",
 
-                            description = "Assessments from doctor",
+                        icon = Icons.Default.MedicalServices,
 
-                            icon = Icons.Default.MedicalServices,
+                        tone = Color(0xFF6D28D9),
 
-                            tone = Color(0xFF6D28D9),
+                        bgColor = Color(0xFFF5F3FF),
 
-                            bgColor = Color(0xFFF5F3FF),
+                        onClick = { onNavigate("patient_diagnoses") },
 
-                            onClick = { onNavigate("patient_diagnoses") },
+                        modifier = Modifier.fillMaxWidth()
 
-                            modifier = Modifier.weight(1f)
+                    )
 
-                        )
+                    RecordShortcutCard(
 
-                        RecordShortcutCard(
+                        title = "Medications",
 
-                            title = "Medications",
+                        description = "Review your active prescriptions and medication records.",
 
-                            description = "Prescription records",
+                        icon = Icons.Default.Medication,
 
-                            icon = Icons.Default.Medication,
+                        tone = Color(0xFF0F766E),
 
-                            tone = Color(0xFF0F766E),
+                        bgColor = Color(0xFFF0FDFA),
 
-                            bgColor = Color(0xFFF0FDFA),
+                        onClick = { onNavigate("patient_medications") },
 
-                            onClick = { onNavigate("patient_medications") },
+                        modifier = Modifier.fillMaxWidth()
 
-                            modifier = Modifier.weight(1f)
-
-                        )
-
-                    }
+                    )
 
                     RecordShortcutCard(
 
@@ -809,7 +947,15 @@ private fun DashboardSummaryTile(
 
             ) {
 
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.weight(1f).padding(end = 4.dp)
+                )
 
                 Surface(shape = RoundedCornerShape(10.dp), color = bgColor, modifier = Modifier.size(32.dp)) {
 
@@ -835,7 +981,14 @@ private fun DashboardSummaryTile(
 
             ) {
 
-                Text(note, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = note,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
 
@@ -907,7 +1060,13 @@ private fun RecordShortcutCard(
 
                 Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
 
-                Text(description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(
+                    text = description,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
 
             }
 
@@ -979,7 +1138,7 @@ private fun CareMetricTile(
 
             }
 
-            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, fontSize = if (value.length > 7) 13.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
 
             Text(note, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 
@@ -2012,7 +2171,19 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
 
     val recordItems = remember(page.items, section) {
-        if (section == "Visits") page.items.sortedByDescending { patientEncounterDay(it) } else page.items
+        when (section) {
+            "Visits", "Diagnoses" -> page.items.sortedByDescending { patientEncounterDay(it).ifBlank { it.text("encounterDate") ?: it.text("date") ?: "" } }
+            "Medications" -> page.items.sortedByDescending {
+                patientRecordDay(it["startDate"]).ifBlank {
+                    patientRecordDay(it["date"]).ifBlank {
+                        patientRecordDay(it["created_at"]).ifBlank {
+                            it.text("startDate") ?: it.text("date") ?: it.text("created_at") ?: ""
+                        }
+                    }
+                }
+            }
+            else -> page.items
+        }
     }
     fun recordYear(row: JsonObject): String? = if (section == "Visits") patientEncounterDay(row).takeIf { it.isNotBlank() }?.take(4)
         else listOf("encounterDate", "date", "created_at", "reportedAt", "requestedAt").firstNotNullOfOrNull { field -> patientRecordDay(row[field]).takeIf { it.isNotBlank() }?.take(4) }
@@ -2175,9 +2346,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
     }
 
-    val latestDiagnosisDate = remember(page.items) {
+    val latestDiagnosisDate = remember(recordItems) {
 
-        page.items.firstOrNull { PatientRecords.diagnosis(it) != null }?.let {
+        recordItems.firstOrNull { PatientRecords.diagnosis(it) != null }?.let {
 
             formatClinicDate(it.text("encounterDate") ?: it.text("date"))
 
@@ -2384,40 +2555,6 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                         }
 
-
-
-                        Surface(
-
-                            shape = RoundedCornerShape(14.dp),
-
-                            color = Color(0xFFF0FDFA),
-
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCCFBF1)),
-
-                            modifier = Modifier.fillMaxWidth().clickable { onNavigate("patient_medications") }
-
-                        ) {
-
-                            Row(
-
-                                modifier = Modifier.padding(12.dp),
-
-                                verticalAlignment = Alignment.CenterVertically,
-
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-
-                            ) {
-
-                                Icon(Icons.Default.Medication, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(18.dp))
-
-                                Text("Looking for your active prescriptions and instructions? View My Medications", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF0F766E), modifier = Modifier.weight(1f))
-
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
-
-                            }
-
-                        }
-
                     }
 
                 }
@@ -2514,40 +2651,6 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                         }
 
-
-
-                        Surface(
-
-                            shape = RoundedCornerShape(14.dp),
-
-                            color = Color(0xFFF0FDFA),
-
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCCFBF1)),
-
-                            modifier = Modifier.fillMaxWidth().clickable { onNavigate("patient_orders") }
-
-                        ) {
-
-                            Row(
-
-                                modifier = Modifier.padding(12.dp),
-
-                                verticalAlignment = Alignment.CenterVertically,
-
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-
-                            ) {
-
-                                Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(18.dp))
-
-                                Text("Looking for doctor's lab or prescription orders? View Doctor's Orders", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF0F766E), modifier = Modifier.weight(1f))
-
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
-
-                            }
-
-                        }
-
                     }
 
                 }
@@ -2572,7 +2675,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             bgColor = Color(0xFFEFF6FF),
 
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.9f)
 
                         )
 
@@ -2590,7 +2693,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             bgColor = Color(0xFFECFDF5),
 
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.9f)
 
                         )
 
@@ -2604,11 +2707,11 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             icon = Icons.Default.CalendarToday,
 
-                            color = Color(0xFF6D28D9),
+                            color = Color(0xFF2563EB),
 
-                            bgColor = Color(0xFFF5F3FF),
+                            bgColor = Color(0xFFEFF6FF),
 
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1.2f)
 
                         )
 
@@ -2621,53 +2724,61 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                 item {
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    requestType = "Medical Certificate"
+                                    request = true
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .background(Color(0xFFEFF6FF), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = Color(0xFF2563EB),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
 
-                        Text("Quick Request", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Request clinic documents",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF0F172A)
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Request a certificate or copy issued by the clinic.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        lineHeight = 16.sp
+                                    )
+                                }
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                            QuickRequestCard(
-
-                                title = "Medical Certificate",
-
-                                subtitle = "Work or school",
-
-                                icon = Icons.AutoMirrored.Filled.Assignment,
-
-                                onClick = { requestType = "Medical Certificate"; request = true },
-
-                                modifier = Modifier.weight(1f)
-
-                            )
-
-                            QuickRequestCard(
-
-                                title = "Lab Reports",
-
-                                subtitle = "Certified copies",
-
-                                icon = Icons.Default.Science,
-
-                                onClick = { requestType = "Lab Report"; request = true },
-
-                                modifier = Modifier.weight(1f)
-
-                            )
-
-                            QuickRequestCard(
-
-                                title = "Referral Letters",
-
-                                subtitle = "Specialist endorse",
-
-                                icon = Icons.AutoMirrored.Filled.Send,
-
-                                onClick = { requestType = "Referral Letter"; request = true },
-
-                                modifier = Modifier.weight(1f)
-
-                            )
-
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowRight,
+                                    contentDescription = "Create request",
+                                    tint = Color(0xFF64748B),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
 
 
@@ -2833,152 +2944,345 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
 
                         // Filters for orders (matching web PatientOrders)
-
                         if (section == "Orders") {
+                            var orderFilterExpanded by remember { mutableStateOf(false) }
+                            val filterOptions = listOf(
+                                "all" to "All records",
+                                "prescriptions" to "With prescriptions",
+                                "labs" to "With lab requests",
+                                "awaiting" to "Awaiting lab upload",
+                                "other" to "With other orders"
+                            )
+                            val selectedLabel = filterOptions.firstOrNull { it.first == model.filter || (model.filter == "All" && it.first == "all") }?.second ?: "All records"
 
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                                val filterOptions = listOf(
-
-                                    "all" to "All records",
-
-                                    "prescriptions" to "With prescriptions",
-
-                                    "labs" to "With lab requests",
-
-                                    "awaiting" to "Awaiting lab upload",
-
-                                    "other" to "With other orders"
-
+                            ExposedDropdownMenuBox(
+                                expanded = orderFilterExpanded,
+                                onExpandedChange = { orderFilterExpanded = it },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Filter orders", fontSize = 12.sp) },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = orderFilterExpanded) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth()
                                 )
-
-                                items(filterOptions) { (key, label) ->
-
-                                    FilterChip(
-
-                                        selected = model.filter == key || (model.filter == "All" && key == "all"),
-
-                                        onClick = { model.filter = key },
-
-                                        label = { Text(label, fontSize = 11.sp) }
-
-                                    )
-
+                                ExposedDropdownMenu(
+                                    expanded = orderFilterExpanded,
+                                    onDismissRequest = { orderFilterExpanded = false }
+                                ) {
+                                    filterOptions.forEach { (key, label) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (model.filter == key || (model.filter == "All" && key == "all")) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                model.filter = key
+                                                orderFilterExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
-
                             }
-
                         }
 
 
 
                         // Filters for medications
-
                         if (section == "Medications") {
+                            var filterExpanded by remember { mutableStateOf(false) }
+                            val filterOptions = listOf(
+                                "All" to "All medications",
+                                "Active" to "Active",
+                                "Past" to "Past",
+                                "Completed" to "Completed",
+                                "Discontinued" to "Discontinued"
+                            )
+                            val selectedLabel = filterOptions.firstOrNull { it.first == model.filter }?.second ?: model.filter
 
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                                items(listOf("All", "Active", "Past", "Completed", "Discontinued")) { f ->
-
-                                    FilterChip(
-
-                                        selected = model.filter == f,
-
-                                        onClick = { model.filter = f },
-
-                                        label = { Text(f, fontSize = 11.sp) }
-
-                                    )
-
+                            ExposedDropdownMenuBox(
+                                expanded = filterExpanded,
+                                onExpandedChange = { filterExpanded = it },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Filter medications", fontSize = 12.sp) },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterExpanded) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = filterExpanded,
+                                    onDismissRequest = { filterExpanded = false }
+                                ) {
+                                    filterOptions.forEach { (key, label) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (key == model.filter) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                model.filter = key
+                                                filterExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
-
                             }
-
                         }
 
 
 
                         // Filters for visits
-
                         if (section == "Visits") {
+                            var yearExpanded by remember { mutableStateOf(false) }
+                            var statusExpanded by remember { mutableStateOf(false) }
 
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val statusOptions = listOf(
+                                "All" to "All statuses",
+                                "Finalized" to "Finalized",
+                                "In progress" to "Draft / in progress",
+                                "Completed" to "Completed",
+                                "Cancelled" to "Cancelled",
+                                "Status not recorded" to "Status not recorded"
+                            )
+                            val currentStatusLabel = statusOptions.firstOrNull { it.first == model.filter }?.second ?: model.filter
 
-                                items(listOf("All", "Finalized", "In progress", "Draft", "Completed", "Cancelled", "Status not recorded")) { f ->
+                            val yearOptions = listOf("All" to "All years") + allYears.map { it to it }
+                            val currentYearLabel = if (model.yearFilter == "All") "All years" else model.yearFilter
 
-                                    FilterChip(
-
-                                        selected = model.filter == f,
-
-                                        onClick = { model.filter = f },
-
-                                        label = { Text(f, fontSize = 11.sp) }
-
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Year dropdown
+                                ExposedDropdownMenuBox(
+                                    expanded = yearExpanded,
+                                    onExpandedChange = { yearExpanded = it },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    OutlinedTextField(
+                                        value = currentYearLabel,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Year", fontSize = 12.sp) },
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = yearExpanded) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                        ),
+                                        modifier = Modifier
+                                            .menuAnchor()
+                                            .fillMaxWidth()
                                     )
-
+                                    ExposedDropdownMenu(
+                                        expanded = yearExpanded,
+                                        onDismissRequest = { yearExpanded = false }
+                                    ) {
+                                        yearOptions.forEach { (key, label) ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (key == model.yearFilter) FontWeight.Bold else FontWeight.Normal
+                                                    )
+                                                },
+                                                onClick = {
+                                                    model.yearFilter = key
+                                                    yearExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
 
+                                // Status dropdown
+                                ExposedDropdownMenuBox(
+                                    expanded = statusExpanded,
+                                    onExpandedChange = { statusExpanded = it },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    OutlinedTextField(
+                                        value = currentStatusLabel,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Status", fontSize = 12.sp) },
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                        ),
+                                        modifier = Modifier
+                                            .menuAnchor()
+                                            .fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = statusExpanded,
+                                        onDismissRequest = { statusExpanded = false }
+                                    ) {
+                                        statusOptions.forEach { (key, label) ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (key == model.filter) FontWeight.Bold else FontWeight.Normal
+                                                    )
+                                                },
+                                                onClick = {
+                                                    model.filter = key
+                                                    statusExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
-
                         }
 
 
 
                         // Filters for documents
-
                         if (section == "Documents") {
+                            var docFilterExpanded by remember { mutableStateOf(false) }
+                            val docOptions = listOf(
+                                "All" to "All documents",
+                                "Awaiting review" to "Awaiting review",
+                                "Reviewed" to "Reviewed",
+                                "Replacement requested" to "Replacement requested"
+                            )
+                            val selectedDocLabel = docOptions.firstOrNull { it.first == model.filter || (model.filter.equals("all", ignoreCase = true) && it.first == "All") }?.second ?: model.filter
 
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                                items(listOf("All", "Awaiting review", "Reviewed", "Replacement requested")) { f ->
-
-                                    FilterChip(
-
-                                        selected = model.filter == f,
-
-                                        onClick = { model.filter = f },
-
-                                        label = { Text(f, fontSize = 11.sp) }
-
-                                    )
-
+                            ExposedDropdownMenuBox(
+                                expanded = docFilterExpanded,
+                                onExpandedChange = { docFilterExpanded = it },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedDocLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Filter documents", fontSize = 12.sp) },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = docFilterExpanded) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = docFilterExpanded,
+                                    onDismissRequest = { docFilterExpanded = false }
+                                ) {
+                                    docOptions.forEach { (key, label) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (key == model.filter || (model.filter.equals("all", ignoreCase = true) && key == "All")) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                model.filter = key
+                                                docFilterExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
-
                             }
-
                         }
 
-
-
                         // Filters for requests
-
                         if (section == "Requests") {
+                            var reqFilterExpanded by remember { mutableStateOf(false) }
+                            val reqOptions = listOf(
+                                "All" to "All requests",
+                                "Ready for download" to "Ready for download",
+                                "In progress" to "In progress",
+                                "Approved" to "Approved",
+                                "Submitted" to "Submitted"
+                            )
+                            val selectedReqLabel = reqOptions.firstOrNull { it.first == model.filter || (model.filter.equals("all", ignoreCase = true) && it.first == "All") }?.second ?: model.filter
 
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                                items(listOf("All", "Ready for download", "In progress", "Approved", "Submitted")) { f ->
-
-                                    FilterChip(
-
-                                        selected = model.filter == f,
-
-                                        onClick = { model.filter = f },
-
-                                        label = { Text(f, fontSize = 11.sp) }
-
-                                    )
-
+                            ExposedDropdownMenuBox(
+                                expanded = reqFilterExpanded,
+                                onExpandedChange = { reqFilterExpanded = it },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedReqLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Filter requests", fontSize = 12.sp) },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = reqFilterExpanded) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                    ),
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = reqFilterExpanded,
+                                    onDismissRequest = { reqFilterExpanded = false }
+                                ) {
+                                    reqOptions.forEach { (key, label) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (key == model.filter || (model.filter.equals("all", ignoreCase = true) && key == "All")) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                model.filter = key
+                                                reqFilterExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
-
                             }
-
                         }
 
 
 
                         // Year filter chips if multiple years exist
 
-                        if (allYears.size > 1) {
+                        if (section != "Visits" && allYears.size > 1) {
 
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 
@@ -3073,25 +3377,10 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
 
             // Section Specific Clinical Safeguard Disclaimers
-
-            item {
-
-                when (section) {
-
-                    "Orders" -> CareNote("Open each attached document from its order. Uploading a lab file submits it for clinic review.", Icons.Default.Description)
-
-                    "Diagnoses" -> CareNote("Diagnoses shown here come exclusively from clinician-finalized consultations. Preliminary drafts and unfinalized notes are withheld for safety.", Icons.Default.MedicalServices)
-
-                    "Visits" -> CareNote("Consultation notes, diagnoses, and care plans are published only once finalized by your clinician. In-progress consultations display their status until review is complete.", Icons.Default.History)
-
-                    "Medications" -> CareNote("Follow your clinician's active instructions carefully. To renew an expired prescription, please contact the clinic or schedule an appointment. This portal does not authorize refills automatically.", Icons.Default.HealthAndSafety)
-
-                    "Documents" -> CareNote("Uploaded files are quarantined and scanned for safety before clinical review. Clinic staff review all documents before clinical use.", Icons.Default.Shield)
-
-                    "Requests" -> CareNote("Clinic staff review, certify, and release official documents. Standard turnaround is 1 to 3 business days. Released documents can be downloaded immediately.", Icons.Default.FolderOpen)
-
+            if (section == "Orders") {
+                item {
+                    CareNote("Open each attached document from its order. Uploading a lab file submits it for clinic review.", Icons.Default.Description)
                 }
-
             }
 
 
@@ -3238,15 +3527,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                     when (section) {
 
-                        "Medications" -> PatientMedicationCard(
-
-                            row = row,
-
-                            onOpenVisit = { id -> model.open("Visits", id) },
-
-                            onOpenOrder = { id -> model.open("Orders", id) }
-
-                        )
+                        "Medications" -> PatientMedicationCard(row = row)
 
                         "Diagnoses" -> PatientDiagnosisCard(
 
@@ -3256,13 +3537,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                         )
 
-                        "Visits" -> PatientVisitCard(
-
-                            row = row,
-
-                            onOpen = { id -> model.open("Visits", id) }
-
-                        )
+                        "Visits" -> PatientVisitCard(row = row)
 
                         "Documents" -> PatientDocumentCard(
 
@@ -4212,7 +4487,7 @@ fun PatientGenericOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit) {
 
 @Composable
 
-private fun PatientMedicationCard(row: JsonObject, onOpenVisit: (String) -> Unit, onOpenOrder: (String) -> Unit) {
+private fun PatientMedicationCard(row: JsonObject) {
 
     val name = cleanClinicalText(row.text("name") ?: "Medication")
 
@@ -4420,34 +4695,6 @@ private fun PatientMedicationCard(row: JsonObject, onOpenVisit: (String) -> Unit
 
             }
 
-
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                row.text("orderId")?.takeIf { it.isNotBlank() }?.let { oId ->
-
-                    TextButton(onClick = { onOpenOrder(oId) }, contentPadding = PaddingValues(0.dp)) {
-
-                        Text("View prescription order", fontSize = 12.sp)
-
-                    }
-
-                }
-
-
-
-                row.text("consultationId")?.takeIf { it.isNotBlank() }?.let { vId ->
-
-                    TextButton(onClick = { onOpenVisit(vId) }, contentPadding = PaddingValues(0.dp)) {
-
-                        Text("View source consultation", fontSize = 12.sp)
-
-                    }
-
-                }
-
-            }
-
         }
 
     }
@@ -4458,7 +4705,7 @@ private fun PatientMedicationCard(row: JsonObject, onOpenVisit: (String) -> Unit
 
 @Composable
 
-private fun PatientDiagnosisCard(row: JsonObject, onOpen: (String) -> Unit) {
+private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") onOpen: (String) -> Unit = {}) {
 
     val diagnosis = cleanClinicalText(row.text("finalDiagnosis") ?: "Diagnosis")
 
@@ -4500,15 +4747,15 @@ private fun PatientDiagnosisCard(row: JsonObject, onOpen: (String) -> Unit) {
 
 
 
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF5F3FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDD6FE)), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF8FAFC), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)), modifier = Modifier.fillMaxWidth()) {
 
                 Column(Modifier.padding(14.dp)) {
 
-                    Text("RECORDED DIAGNOSIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6D28D9), letterSpacing = 1.sp)
+                    Text("RECORDED DIAGNOSIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), letterSpacing = 1.sp)
 
                     Spacer(Modifier.height(4.dp))
 
-                    Text(diagnosis, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C1D95))
+                    Text(diagnosis, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
 
                 }
 
@@ -4546,9 +4793,18 @@ private fun PatientDiagnosisCard(row: JsonObject, onOpen: (String) -> Unit) {
 
                 }
 
-                TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF0F172A))
+                ) {
 
-                    Text(if (expanded) "Hide care instructions" else "Read assessment & instructions", fontSize = 12.sp)
+                    Text(
+                        text = if (expanded) "Hide care instructions" else "Read assessment & instructions",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF0F172A)
+                    )
 
                 }
 
@@ -4590,28 +4846,6 @@ private fun PatientDiagnosisCard(row: JsonObject, onOpen: (String) -> Unit) {
 
             }
 
-
-
-            val consultId = row.text("id") ?: row.text("consultationId")
-
-            if (!consultId.isNullOrBlank()) {
-
-                Button(
-
-                    onClick = { onOpen(consultId) },
-
-                    shape = RoundedCornerShape(10.dp),
-
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
-
-                ) {
-
-                    Text("View full consultation in history", fontSize = 12.sp)
-
-                }
-
-            }
-
         }
 
     }
@@ -4621,238 +4855,465 @@ private fun PatientDiagnosisCard(row: JsonObject, onOpen: (String) -> Unit) {
 
 
 @Composable
-
-private fun PatientVisitCard(row: JsonObject, onOpen: (String) -> Unit) {
-
+private fun PatientVisitCard(row: JsonObject) {
     val date = formatClinicDate(patientEncounterDay(row))
-
-    val time = formatClinicTime(row.text("time"))
-
-    val doctor = patientVisitDoctor(row)
-
-    val type = cleanClinicalText(row.text("type") ?: "Consultation")
-
+    val doctor = formatDoctorName(patientVisitDoctor(row))
+    val type = cleanClinicalText(row.text("type") ?: "Consultation").ifBlank { "Consultation" }
     val status = row.text("status")
     val presentation = patientVisitStatus(status)
-
     val isFinalized = patientVisitState(status) == "finalized"
-
     val diagnosis = cleanClinicalText(row.text("finalDiagnosis"))
-
     val soapObj = row["soap"]?.takeIf { it.isJsonObject }?.asJsonObject
-
     val assessment = cleanClinicalText(soapObj?.text("assessment"))
-
     val plan = cleanClinicalText(soapObj?.text("plan"))
-
     val vitals = patientEncounterVitals(row)
+    val addendaArr = patientVisitAddenda(row)
 
     var expanded by remember { mutableStateOf(false) }
 
-
-
-    ElevatedCard(
-
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-
-        shape = RoundedCornerShape(20.dp),
-
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
-
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0))
     ) {
-
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-
-                Column(Modifier.weight(1f)) {
-
-                    Text(date, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-
-                    Text("$time · Asia/Manila", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                }
-
-                PatientGenericBadge(
-
-                    label = presentation.label,
-
-                    containerColor = presentation.containerColor,
-
-                    contentColor = presentation.contentColor,
-
-                    icon = presentation.icon
-
-                )
-
-            }
-
-
-
-            Text("Clinician: $doctor · $type", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-
-
-            // Strict Clinical Privacy Boundary: Unfinalized visits withhold clinical notes
-
-            if (!isFinalized) {
-
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header Row (Clickable)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Calendar icon in blue square container
                 Surface(
-
                     shape = RoundedCornerShape(12.dp),
-
-                    color = Color(0xFFF8FAFC),
-
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
-
-                    modifier = Modifier.fillMaxWidth()
-
+                    color = Color(0xFFEFF6FF),
+                    modifier = Modifier.size(40.dp)
                 ) {
-
-                    Row(
-
-                        modifier = Modifier.padding(12.dp),
-
-                        verticalAlignment = Alignment.CenterVertically,
-
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-
-                    ) {
-
-                        Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
-
-                        Text(
-
-                            patientVisitNotice(status),
-
-                            fontSize = 12.sp,
-
-                            color = Color(0xFF475569)
-
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = Color(0xFF2563EB),
+                            modifier = Modifier.size(18.dp)
                         )
-
                     }
-
                 }
 
-            } else {
-
-                if (diagnosis.isNotBlank()) {
-
-                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFF5F3FF), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDD6FE)), modifier = Modifier.fillMaxWidth()) {
-
-                        Column(Modifier.padding(10.dp)) {
-
-                            Text("RECORDED DIAGNOSIS", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6D28D9), letterSpacing = 0.8.sp)
-
-                            Spacer(Modifier.height(2.dp))
-
-                            Text(diagnosis, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF4C1D95))
-
-                        }
-
-                    }
-
-                }
-
-
-
-                if (vitals != null) {
-
-                    PatientVitalsSummaryRow(vitals, date)
-
-                }
-
-
-
-                if (assessment.isNotBlank() || plan.isNotBlank()) {
-
-                    if (expanded) {
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                            if (assessment.isNotBlank()) {
-
-                                Text("Doctor assessment", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                                Text(assessment, fontSize = 12.sp)
-
-                            }
-
-                            if (plan.isNotBlank()) {
-
-                                Text("Care plan", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                                Text(plan, fontSize = 12.sp)
-
-                            }
-
-                        }
-
-                    }
-
-                    TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
-
-                        Text(if (expanded) "Hide consultation notes" else "Read consultation notes", fontSize = 12.sp)
-
-                    }
-
-                }
-
-
-
-                // Doctor Addenda / Updates
-
-                patientVisitAddenda(row).takeIf { it.isNotEmpty() }?.let { addendaArr ->
-
-                    Surface(
-
-                        shape = RoundedCornerShape(10.dp),
-
-                        color = Color(0xFFFFFBEB),
-
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
-
-                        modifier = Modifier.fillMaxWidth()
-
+                // Middle Column: Date, Type, Doctor, Toggle text
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = date,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF0F172A)
+                    )
+                    Text(
+                        text = type,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF0F172A)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = Color(0xFF64748B),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = doctor,
+                            fontSize = 12.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                    Text(
+                        text = if (expanded) "Hide visit details" else "View visit details",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF2563EB),
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
 
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Right Column / Row: Status pill and Chevron
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PatientGenericBadge(
+                        label = presentation.label,
+                        containerColor = presentation.containerColor,
+                        contentColor = presentation.contentColor,
+                        icon = presentation.icon
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
 
-                            Text("Doctor amendments", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+            // Expanded content
+            if (expanded) {
+                HorizontalDivider(color = Color(0xFFF1F5F9))
 
-                            addendaArr.forEach { update ->
-                                        Text(formatClinicDate(update.day), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(update.text, fontSize = 12.sp, color = Color(0xFF92400E))
-
-                            }
-
+                if (isFinalized) {
+                    // Recorded diagnosis card
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDBEAFE)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Recorded diagnosis",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF1D4ED8)
+                            )
+                            Text(
+                                text = diagnosis.ifBlank { "No final diagnosis recorded for this visit." },
+                                fontSize = 14.sp,
+                                fontWeight = if (diagnosis.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (diagnosis.isNotBlank()) Color(0xFF0F172A) else Color(0xFF64748B),
+                                lineHeight = 20.sp
+                            )
                         }
-
                     }
 
+                    // Assessment & care plan section
+                    if (assessment.isNotBlank() || plan.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Assessment & care plan",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF0F172A)
+                                )
+                                Text(
+                                    text = "Select a note to read more",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+
+                            // Doctor assessment note
+                            if (assessment.isNotBlank()) {
+                                var assessExpanded by remember { mutableStateOf(true) }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { assessExpanded = !assessExpanded }
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = Color(0xFFEFF6FF),
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.MedicalServices,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF2563EB),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Doctor assessment",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Color(0xFF0F172A)
+                                                )
+                                                Text(
+                                                    text = if (assessExpanded) "Collapse note" else "Read full assessment",
+                                                    fontSize = 11.sp,
+                                                    color = Color(0xFF64748B)
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = if (assessExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                contentDescription = null,
+                                                tint = Color(0xFF94A3B8),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        if (assessExpanded) {
+                                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                                            Text(
+                                                text = assessment,
+                                                fontSize = 13.sp,
+                                                color = Color(0xFF0F172A),
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.padding(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Care plan note
+                            if (plan.isNotBlank()) {
+                                var planExpanded by remember { mutableStateOf(true) }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { planExpanded = !planExpanded }
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = Color(0xFFECFDF5),
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.Assignment,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF0D9488),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Care plan",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Color(0xFF0F172A)
+                                                )
+                                                Text(
+                                                    text = if (planExpanded) "Collapse note" else "Read full care plan",
+                                                    fontSize = 11.sp,
+                                                    color = Color(0xFF64748B)
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = if (planExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                contentDescription = null,
+                                                tint = Color(0xFF94A3B8),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        if (planExpanded) {
+                                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                                            Text(
+                                                text = plan,
+                                                fontSize = 13.sp,
+                                                color = Color(0xFF0F172A),
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.padding(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Recorded measurements (Vitals)
+                    if (vitals != null) {
+                        var vitalsExpanded by remember { mutableStateOf(true) }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { vitalsExpanded = !vitalsExpanded },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (vitalsExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0F172A),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "Recorded measurements",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF0F172A)
+                                    )
+                                }
+
+                                if (vitalsExpanded) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        vitals.bloodPressure?.let { bp ->
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xFFF8FAFC),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(Modifier.padding(10.dp)) {
+                                                    Text("Blood pressure", fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(bp, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                                }
+                                            }
+                                        }
+                                        vitals.heartRate?.let { hr ->
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xFFF8FAFC),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(Modifier.padding(10.dp)) {
+                                                    Text("Heart rate", fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(hr, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                                }
+                                            }
+                                        }
+                                        vitals.temperature?.let { temp ->
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xFFF8FAFC),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(Modifier.padding(10.dp)) {
+                                                    Text("Temperature", fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(temp, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Doctor amendments / updates (if any)
+                    if (addendaArr.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Doctor updates (${addendaArr.size})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFB45309)
+                                )
+                                addendaArr.forEach { update ->
+                                    Text(
+                                        text = formatClinicDate(update.day),
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF92400E)
+                                    )
+                                    Text(
+                                        text = update.text,
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF0F172A),
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Non-finalized visit notice
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = when (patientVisitState(status)) {
+                                    "progress" -> "Visit notes are not finalized yet"
+                                    "completed" -> "Historical completed visit"
+                                    "cancelled" -> "Cancelled visit record"
+                                    else -> "Visit status is not recorded"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = patientVisitNotice(status),
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B),
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
                 }
-
             }
-
-
-
-            row.recordId()?.takeIf { isFinalized }?.let { id ->
-
-                OutlinedButton(onClick = { onOpen(id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp), shape = RoundedCornerShape(10.dp)) {
-
-                    Text("View full consultation details", fontSize = 12.sp)
-
-                }
-
-            }
-
         }
-
     }
-
 }
 
 
@@ -5211,6 +5672,7 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
 
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun PatientRecordRequestDialog(initialType: String = "Medical Certificate", close: () -> Unit) {
 
     val store = patientStore() ?: return
@@ -5278,96 +5740,499 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
             Button(onClick = { model.submit() }, enabled = !model.busy && model.ready) { Text("Retry unchanged request") }
 
         } else {
-
-            DoctorChoices("Document type", model.type, PatientRecords.requestTypes, model.ready && !model.busy) { model.type = it }
+            var typeExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = typeExpanded,
+                onExpandedChange = { if (model.ready && !model.busy) typeExpanded = it },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = model.type,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Document type", fontSize = 12.sp) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = typeExpanded,
+                    onDismissRequest = { typeExpanded = false }
+                ) {
+                    PatientRecords.requestTypes.forEach { t ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = t,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (t == model.type) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            onClick = {
+                                model.type = t
+                                typeExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
 
             WorkflowField("Reason for request (e.g., employment, school, travel, referral)", model.reason, 3000, model.ready && !model.busy) { model.reason = it }
 
             Text("${model.reason.length} / 3000 characters", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            Button(onClick = { model.submit() }, enabled = model.ready && !model.busy && model.reason.isNotBlank()) { Text("Send document request") }
-
+            Button(
+                onClick = { model.submit() },
+                enabled = model.ready && !model.busy && model.reason.isNotBlank(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Send document request", fontWeight = FontWeight.SemiBold)
+            }
         }
-
     }
-
 }
 
-
-
-@Composable private fun PatientOriginalUploadDialog(order: String?, replacement: String?, close: () -> Unit) {
-
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PatientOriginalUploadDialog(order: String?, replacement: String?, close: () -> Unit) {
     val store = patientStore() ?: return
-
     val context = LocalContext.current
-
-    val model = patientModel(store, "patient-original-upload:$order:$replacement") { PatientUploadState(store, RetrofitClient.getInstance(context).getApiService(), context.applicationContext) }
+    val model = patientModel(store, "patient-original-upload:$order:$replacement") {
+        PatientUploadState(store, RetrofitClient.getInstance(context).getApiService(), context.applicationContext)
+    }
 
     if (!model.current()) return
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) model.select(uri) }
-
-    LaunchedEffect(model) { model.load(order, replacement) }
-
-    PatientPanel("Submit an original medical document", model.busy, close) {
-
-        WorkflowStatus(model.busy, model.message)
-
-        Text("PDF, PNG, JPEG/JFIF, WebP or BMP; up to 15 MB. Originals stay quarantined until the scanner clears them. Clinic staff review their contents.")
-
-        if (!model.ready || !model.targetReady && model.command == null) OutlinedButton(onClick = { model.load(order, replacement) }, enabled = !model.busy) { Text("Reload account and target") }
-
-        if (model.submitted != null) {
-
-            RecordFields(requireNotNull(model.submitted), listOf("id", "test", "status", "state", "documentReviewState", "observationVerificationState"))
-
-            TextButton(onClick = { model.another() }, enabled = !model.busy) { Text("Start another standalone upload") }
-
-        } else if (model.command == null) {
-
-            model.replacement?.let { Text("Replacement document selected; the original order, category and revision stay linked.") }
-
-            if (model.orderId.isNotBlank()) Text("This upload is linked to the selected clinical order.")
-
-            Button(onClick = { picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg", "image/webp", "image/bmp")) }, enabled = model.ready && model.targetReady && !model.busy) { Text("Choose original with device file picker") }
-
-        } else {
-
-            Text("One original is retained. A failed response does not authorize creating another upload.")
-
-            if (!model.locked && model.orderId.isBlank() && model.replacement == null) DoctorChoices("Document category", model.category, listOf("laboratory", "imaging", "other"), !model.busy) { model.category = it }
-
-            WorkflowField("Document notes", model.notes, 3000, !model.busy && !model.locked) { model.notes = it }
-
-            WorkflowField("Report date (YYYY-MM-DD, optional)", model.reportedAt, 10, !model.busy && !model.locked, valid = model.reportedAt.isBlank() || DoctorBookingPolicy.date(model.reportedAt)) { model.reportedAt = it }
-
-            if (model.locked) {
-
-                Text("The exact submission is locked for recovery.")
-
-                RecordFields(requireNotNull(model.command).getAsJsonObject("submission"), listOf("documentCategory", "notes", "reportedAt", "orderId", "replacesId"))
-
-            }
-
-            OutlinedButton(onClick = { model.upload() }, enabled = !model.busy && !model.locked) { Text("Upload / recover the same original") }
-
-            if (model.canDiscardSelection) TextButton(onClick = { model.discardSelection() }, enabled = !model.busy) { Text("Remove unsent local selection") }
-
-            OutlinedButton(onClick = { model.check() }, enabled = !model.busy) { Text("Check upload and scanner status") }
-
-            model.scan?.let { scan ->
-
-                RecordFields(scan, listOf("scanState", "message", "retryable"))
-
-                if (scan.get("retryable")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean } == true) TextButton(onClick = { model.retryScan() }, enabled = !model.busy) { Text("Request scan retry") }
-
-            }
-
-            Button(onClick = { model.submit() }, enabled = !model.busy && (model.locked || model.scan?.text("scanState") == "clean")) { Text(if (model.locked) "Retry exact submission" else "Submit cleared original to clinic") }
-
-        }
-
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.select(uri)
     }
 
+    LaunchedEffect(model) {
+        model.load(order, replacement)
+    }
+
+    val api = remember { RetrofitClient.getInstance(context).getApiService() }
+    var availableOrders by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var ordersLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        ordersLoading = true
+        try {
+            val res = api.getPatientOrderPage(size = 50)
+            if (res.isSuccessful) {
+                val items = res.body()?.items ?: emptyList()
+                availableOrders = items.filter { item ->
+                    val type = item.text("type").orEmpty().lowercase()
+                    (type.contains("lab") || type == "laboratory request") &&
+                    item.text("status")?.lowercase() !in listOf("completed", "cancelled") &&
+                    item.text("resultUrl").isNullOrEmpty()
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            ordersLoading = false
+        }
+    }
+
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var orderExpanded by remember { mutableStateOf(false) }
+
+    val categoryOptions = listOf(
+        "laboratory" to "Laboratory report",
+        "imaging" to "Imaging report",
+        "other" to "Medical document"
+    )
+    val selectedCategoryLabel = categoryOptions.firstOrNull { it.first == model.category }?.second ?: "Laboratory report"
+
+    val calendar = remember { java.util.Calendar.getInstance() }
+    val datePickerDialog = remember {
+        android.app.DatePickerDialog(
+            context,
+            { _, y, m, d ->
+                model.reportedAt = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)
+            },
+            calendar.get(java.util.Calendar.YEAR),
+            calendar.get(java.util.Calendar.MONTH),
+            calendar.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    val titleText = if (replacement != null) "Upload replacement" else if (!order.isNullOrBlank()) "Upload lab result" else "Upload a document"
+
+    Dialog(
+        onDismissRequest = { if (!model.busy) close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .wrapContentHeight()
+                .heightIn(max = 700.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Header with Title and Close button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A)
+                    )
+                    IconButton(onClick = close, enabled = !model.busy) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF64748B))
+                    }
+                }
+
+                if (model.submitted != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFECFDF5),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF047857), modifier = Modifier.size(22.dp))
+                                Text("Document Submitted Successfully", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF065F46))
+                            }
+                            Text("Your document has been submitted and is awaiting doctor review.", fontSize = 12.sp, color = Color(0xFF047857))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Button(
+                            onClick = close,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
+                        ) {
+                            Text("Done")
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "This document will be linked to your patient record for doctor review. You do not need to enter lab results.",
+                        fontSize = 13.sp,
+                        color = Color(0xFF64748B),
+                        lineHeight = 18.sp
+                    )
+
+                    model.replacement?.let { rep ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Replacement requested", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF92400E))
+                                Text(rep.text("replacementReason") ?: "Please provide a clearer or correct report.", fontSize = 12.sp, color = Color(0xFF78350F))
+                            }
+                        }
+                    }
+
+                    // Dashed file choose box
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFF8FAFC))
+                            .drawBehind {
+                                val stroke = Stroke(
+                                    width = 2.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                                )
+                                drawRoundRect(
+                                    color = Color(0xFFCBD5E1),
+                                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                                    style = stroke
+                                )
+                            }
+                            .padding(vertical = 24.dp, horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = null,
+                                tint = Color(0xFF3B82F6),
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = model.selectedFileName ?: "Choose or drop your report",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF0F172A),
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "PDF or image, up to 15 MB. Security scanning must finish before preview, reading or submission.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B),
+                                textAlign = TextAlign.Center,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    if (model.canDiscardSelection) {
+                                        model.discardSelection()
+                                    }
+                                    picker.launch(arrayOf("application/pdf", "image/png", "image/jpeg", "image/webp", "image/bmp"))
+                                },
+                                enabled = !model.busy,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1))
+                            ) {
+                                Text(
+                                    text = if (model.command != null || model.selectedFileName != null) "Change file" else "Choose file",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    // Form Fields
+                    // Document category dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = categoryExpanded,
+                        onExpandedChange = { if (!model.busy && model.replacement == null && order.isNullOrBlank()) categoryExpanded = it },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedCategoryLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = model.replacement == null && order.isNullOrBlank(),
+                            label = { Text("Document category", fontSize = 12.sp) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                            ),
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = categoryExpanded,
+                            onDismissRequest = { categoryExpanded = false }
+                        ) {
+                            categoryOptions.forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (key == model.category) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        model.updateCategory(key)
+                                        if (key != "laboratory") model.updateOrderId("")
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Report date field (optional)
+                    OutlinedTextField(
+                        value = model.reportedAt,
+                        onValueChange = { model.reportedAt = it },
+                        readOnly = false,
+                        label = { Text("Report date (optional)", fontSize = 12.sp) },
+                        placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp) },
+                        trailingIcon = {
+                            IconButton(onClick = { datePickerDialog.show() }) {
+                                Icon(Icons.Default.CalendarToday, contentDescription = "Pick date", modifier = Modifier.size(18.dp))
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Link to a lab order (optional) - if category is laboratory
+                    if (model.replacement == null && model.category == "laboratory") {
+                        val currentOrderLabel = if (model.orderId.isBlank()) {
+                            "No order / external report"
+                        } else {
+                            val matching = availableOrders.firstOrNull { it.recordId() == model.orderId }
+                            if (matching != null) {
+                                val t = matching.text("test") ?: matching.text("details") ?: matching.text("name") ?: "Laboratory request"
+                                val d = matching.text("date") ?: matching.text("created_at")
+                                if (!d.isNullOrBlank()) "$t / ${d.take(10)}" else t
+                            } else {
+                                "Linked order: ${model.orderId}"
+                            }
+                        }
+
+                        ExposedDropdownMenuBox(
+                            expanded = orderExpanded,
+                            onExpandedChange = { if (!model.busy && !ordersLoading) orderExpanded = it },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = if (ordersLoading) "Loading orders..." else currentOrderLabel,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Link to a lab order (optional)", fontSize = 12.sp) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = orderExpanded) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                ),
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = orderExpanded,
+                                onDismissRequest = { orderExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "No order / external report",
+                                            fontSize = 13.sp,
+                                            fontWeight = if (model.orderId.isBlank()) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        model.updateOrderId("")
+                                        orderExpanded = false
+                                    }
+                                )
+                                availableOrders.forEach { ord ->
+                                    val id = ord.recordId() ?: ""
+                                    val t = ord.text("test") ?: ord.text("details") ?: ord.text("name") ?: "Laboratory request"
+                                    val d = ord.text("date") ?: ord.text("created_at")
+                                    val label = if (!d.isNullOrBlank()) "$t / ${d.take(10)}" else t
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = label,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (id == model.orderId) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            model.updateOrderId(id)
+                                            orderExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Note to the clinic (optional)
+                    OutlinedTextField(
+                        value = model.notes,
+                        onValueChange = { if (it.length <= 2000) model.notes = it },
+                        label = { Text("Note to the clinic (optional)", fontSize = 12.sp) },
+                        placeholder = { Text("Anything the clinic should know about this document.", fontSize = 12.sp) },
+                        minLines = 3,
+                        maxLines = 5,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Error or status message
+                    if (!model.message.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFEF2F2),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFECACA)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = model.message ?: "",
+                                fontSize = 12.sp,
+                                color = Color(0xFFB91C1C),
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    // Bottom Action buttons
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = close,
+                            enabled = !model.busy
+                        ) {
+                            Text("Cancel", color = Color(0xFF64748B), fontSize = 14.sp)
+                        }
+
+                        Button(
+                            onClick = { model.uploadAndSubmit() },
+                            enabled = !model.busy && (model.command != null || model.selectedFileName != null),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (model.busy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Submitting...", fontSize = 13.sp)
+                            } else {
+                                Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Submit for doctor review", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 

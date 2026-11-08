@@ -36,6 +36,9 @@ import com.example.ehrnexus.ui.state.DoctorSchedulingState
 import com.example.ehrnexus.ui.theme.*
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1441,10 +1444,80 @@ private fun DoctorNewAppointmentDialog(
     onDismiss: () -> Unit,
     onCreated: () -> Unit
 ) {
-    val durations = listOf(15, 30, 45, 60, 90, 120)
     val patients by directory.pager.pages.collectAsState()
     val today = SchedulingPresentation.clinicToday()
-    val tomorrow = remember(today) { SchedulingPresentation.shiftDay(today, 1) }
+
+    var showCalendarPicker by remember { mutableStateOf(false) }
+    var dateText by remember(model.date) {
+        mutableStateOf(if (DoctorBookingPolicy.date(model.date)) SchedulingPresentation.formatDisplayDate(model.date) else model.date)
+    }
+
+    if (showCalendarPicker) {
+        val initialMillis = remember(model.date, today) {
+            runCatching {
+                val iso = if (DoctorBookingPolicy.date(model.date)) model.date else today
+                LocalDate.parse(iso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrNull()
+        }
+        val selectableDates = remember(today) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    val selectedLocalDate = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                    val todayLocalDate = runCatching { LocalDate.parse(today) }.getOrNull() ?: return true
+                    return !selectedLocalDate.isBefore(todayLocalDate)
+                }
+            }
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialMillis,
+            selectableDates = selectableDates
+        )
+
+        DatePickerDialog(
+            onDismissRequest = { showCalendarPicker = false },
+            confirmButton = {
+                TextButton(
+                    enabled = datePickerState.selectedDateMillis != null,
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val selected = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                            model.date = selected
+                            dateText = SchedulingPresentation.formatDisplayDate(selected)
+                            model.formChanged()
+                            model.loadAvailability()
+                        }
+                        showCalendarPicker = false
+                    }
+                ) {
+                    Text("OK", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            model.date = today
+                            dateText = SchedulingPresentation.formatDisplayDate(today)
+                            model.formChanged()
+                            model.loadAvailability()
+                            showCalendarPicker = false
+                        }
+                    ) {
+                        Text("Today", fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(onClick = { showCalendarPicker = false }) {
+                        Text("Cancel")
+                    }
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                showModeToggle = false
+            )
+        }
+    }
 
     LaunchedEffect(Unit) {
         directory.status = "Active"
@@ -1787,11 +1860,6 @@ private fun DoctorNewAppointmentDialog(
                                                     fontSize = 14.sp,
                                                     color = Color(0xFF166534)
                                                 )
-                                                Text(
-                                                    "ID: ${sel.id.take(12)}... · Age: ${sel.ageDisplay}",
-                                                    fontSize = 11.sp,
-                                                    color = Color(0xFF15803D).copy(alpha = 0.8f)
-                                                )
                                             }
                                             OutlinedButton(
                                                 onClick = {
@@ -1903,11 +1971,6 @@ private fun DoctorNewAppointmentDialog(
                                                                     fontSize = 13.sp,
                                                                     color = MaterialTheme.colorScheme.onSurface
                                                                 )
-                                                                Text(
-                                                                    "ID: ${patient.id.take(8)}... · Age: ${patient.ageDisplay}",
-                                                                    fontSize = 11.sp,
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                                )
                                                             }
                                                             Icon(
                                                                 Icons.Default.Person,
@@ -1960,46 +2023,41 @@ private fun DoctorNewAppointmentDialog(
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("Appointment date *", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     OutlinedTextField(
-                                        value = model.date,
-                                        onValueChange = {
-                                            model.date = it
-                                            model.formChanged()
+                                        value = dateText,
+                                        onValueChange = { input ->
+                                            dateText = input
+                                            val iso = SchedulingPresentation.appointmentDate(input)
+                                            if (iso.isNotBlank()) {
+                                                if (model.date != iso) {
+                                                    model.date = iso
+                                                    model.formChanged()
+                                                    model.loadAvailability()
+                                                }
+                                            } else {
+                                                model.date = ""
+                                                model.formChanged()
+                                            }
                                         },
-                                        placeholder = { Text("YYYY-MM-DD (e.g. $today)") },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        placeholder = { Text("MM/DD/YYYY (e.g. ${SchedulingPresentation.formatDisplayDate(today)})") },
+                                        trailingIcon = {
+                                            IconButton(onClick = { showCalendarPicker = true }) {
+                                                Icon(
+                                                    Icons.Default.DateRange,
+                                                    contentDescription = "Choose appointment date",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         },
-                                        isError = !isDateValid && model.date.isNotBlank(),
+                                        isError = !isDateValid && dateText.isNotBlank(),
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp)
                                     )
 
-                                    // Quick date chips
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(
-                                            selected = model.date == today,
-                                            onClick = {
-                                                model.date = today
-                                                model.formChanged()
-                                                model.loadAvailability()
-                                            },
-                                            label = { Text("Today ($today)", fontSize = 11.sp) }
-                                        )
-                                        FilterChip(
-                                            selected = model.date == tomorrow,
-                                            onClick = {
-                                                model.date = tomorrow
-                                                model.formChanged()
-                                                model.loadAvailability()
-                                            },
-                                            label = { Text("Tomorrow ($tomorrow)", fontSize = 11.sp) }
-                                        )
-                                    }
-
-                                    if (!isDateValid && model.date.isNotBlank()) {
+                                    if (!isDateValid && dateText.isNotBlank()) {
                                         Text(
-                                            "Choose today or a future date in YYYY-MM-DD format.",
+                                            "Choose today or a future date (MM/DD/YYYY).",
                                             color = MaterialTheme.colorScheme.error,
                                             fontSize = 11.sp
                                         )
@@ -2114,39 +2172,7 @@ private fun DoctorNewAppointmentDialog(
                                     }
                                 }
 
-                                // Duration
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Duration", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        durations.forEach { dur ->
-                                            val isSel = model.duration == dur.toString()
-                                            Surface(
-                                                color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                shape = RoundedCornerShape(8.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(38.dp)
-                                                    .clickable {
-                                                        model.duration = dur.toString()
-                                                        model.formChanged()
-                                                        model.loadAvailability()
-                                                    }
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Text(
-                                                        "${dur}m",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                        color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+
                             }
                         }
                     }

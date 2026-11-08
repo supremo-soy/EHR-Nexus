@@ -20,6 +20,16 @@ class SchedulingParityTest {
         assertEquals("2026-10-31", SchedulingPresentation.appointmentDate("2026-10-31"))
         assertEquals("2026-10-31", SchedulingPresentation.appointmentDate("2026-10-31T08:30:00Z"))
 
+        // MM/DD/YYYY and MM-DD-YYYY
+        assertEquals("2026-11-09", SchedulingPresentation.appointmentDate("11/09/2026"))
+        assertEquals("2026-11-09", SchedulingPresentation.appointmentDate("11-09-2026"))
+        assertEquals("2026-05-04", SchedulingPresentation.appointmentDate("5/4/2026"))
+
+        // Format display date MM/dd/yyyy
+        assertEquals("11/09/2026", SchedulingPresentation.formatDisplayDate("2026-11-09"))
+        assertEquals("11/09/2026", SchedulingPresentation.formatDisplayDate("11/09/2026"))
+        assertEquals("05/04/2026", SchedulingPresentation.formatDisplayDate("2026-05-04"))
+
         // Legacy string "Month DD, YYYY"
         assertEquals("2026-10-31", SchedulingPresentation.appointmentDate("October 31, 2026"))
         assertEquals("2026-05-04", SchedulingPresentation.appointmentDate("May 4, 2026"))

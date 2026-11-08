@@ -146,20 +146,22 @@ class NativeAccountTest {
         // Doctor role has Workspace tools
         val doctorRole = "Doctor"
         val doctorTabs = if (doctorRole == "Doctor") {
-            listOf("Profile", "Details", "Appearance", "Notifications", "Security", "Workspace tools", "Help")
+            listOf("Appearance", "Profile", "Notifications", "Security", "Help", "Workspace tools")
         } else {
-            listOf("Profile", "Details", "Appearance", "Notifications", "Security", "Help")
+            listOf("Appearance", "Profile", "Notifications", "Security", "Help")
         }
         assertTrue("Doctor must have Workspace tools tab", doctorTabs.contains("Workspace tools"))
+        assertEquals(listOf("Appearance", "Profile", "Notifications", "Security", "Help", "Workspace tools"), doctorTabs)
 
         // Patient role does NOT have Workspace tools
         val patientRole = "Patient"
         val patientTabs = if (patientRole == "Doctor") {
-            listOf("Profile", "Details", "Appearance", "Notifications", "Security", "Workspace tools", "Help")
+            listOf("Appearance", "Profile", "Notifications", "Security", "Help", "Workspace tools")
         } else {
-            listOf("Profile", "Details", "Appearance", "Notifications", "Security", "Help")
+            listOf("Appearance", "Profile", "Notifications", "Security", "Help")
         }
         assertFalse("Patient must not have Workspace tools tab", patientTabs.contains("Workspace tools"))
+        assertEquals(listOf("Appearance", "Profile", "Notifications", "Security", "Help"), patientTabs)
 
         // Check tool destinations for Doctor
         val tools = listOf("staff" to "Staff Management", "feedback" to "AI Feedback Review")

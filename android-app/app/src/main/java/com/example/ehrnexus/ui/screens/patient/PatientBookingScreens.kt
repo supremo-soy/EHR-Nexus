@@ -38,8 +38,31 @@ import com.example.ehrnexus.ui.screens.doctor.RecordFields
 import com.example.ehrnexus.ui.screens.doctor.WorkflowStatus
 import com.google.gson.*
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private fun toDisplayDate(iso: String): String {
+    if (iso.isBlank()) return ""
+    val parts = iso.split("-")
+    return if (parts.size == 3 && parts[0].length == 4) {
+        "${parts[1]}-${parts[2]}-${parts[0]}"
+    } else iso
+}
+
+private fun toIsoDate(display: String): String {
+    val trimmed = display.trim()
+    val parts = trimmed.split(Regex("[-/]"))
+    if (parts.size == 3) {
+        if (parts[0].length == 4) {
+            return "${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}"
+        } else if (parts[2].length == 4) {
+            return "${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}"
+        }
+    }
+    return trimmed
+}
 
 @Composable internal fun patientStore(): SessionManager? {
     val context = LocalContext.current
@@ -749,6 +772,7 @@ fun PatientCancelDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun PatientRequestDialog(onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     val store = patientStore() ?: return
     val context = LocalContext.current
@@ -824,40 +848,191 @@ fun PatientCancelDialog(
                 Text("1. Choose clinic & doctor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                 // Clinic Selector
-                val availableClinics = model.doctors.flatMap { it.clinics() }.distinct()
+                val availableClinics = remember(model.doctors) {
+                    model.doctors.flatMap { it.clinics() }.distinct()
+                }
+                var clinicExpanded by remember { mutableStateOf(false) }
+
                 Text("Clinic", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                availableClinics.forEach { cName ->
-                    FilterChip(
-                        selected = model.clinic == cName,
-                        onClick = { model.onClinicSelected(cName) },
-                        label = { Text(cName) },
-                        modifier = Modifier.padding(end = 4.dp)
+                ExposedDropdownMenuBox(
+                    expanded = clinicExpanded,
+                    onExpandedChange = { if (model.editable && availableClinics.isNotEmpty()) clinicExpanded = it },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = if (model.clinic.isNotBlank()) model.clinic else "Select a clinic",
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = clinicExpanded) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                        enabled = model.editable && availableClinics.isNotEmpty()
                     )
+                    ExposedDropdownMenu(
+                        expanded = clinicExpanded,
+                        onDismissRequest = { clinicExpanded = false }
+                    ) {
+                        availableClinics.forEach { cName ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = cName,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (model.clinic == cName) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    model.onClinicSelected(cName)
+                                    clinicExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
 
                 // Doctor Selector (filtered to clinic)
-                val eligibleDoctors = model.doctors.filter { model.clinic.isBlank() || model.clinic in it.clinics() }
+                val eligibleDoctors = remember(model.doctors, model.clinic) {
+                    model.doctors.filter { model.clinic.isBlank() || model.clinic in it.clinics() }
+                }
+                var doctorExpanded by remember { mutableStateOf(false) }
+                val selectedDoctor = remember(model.doctors, model.doctor) {
+                    model.doctors.firstOrNull { it.id == model.doctor }
+                }
+                val selectedDoctorText = if (selectedDoctor != null) {
+                    "${formatDoctorName(selectedDoctor.name)} · ${selectedDoctor.clinic ?: "General Practice"}"
+                } else {
+                    "Select a doctor"
+                }
+
                 Text("Doctor", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                eligibleDoctors.forEach { doc ->
-                    FilterChip(
-                        selected = model.doctor == doc.id,
-                        onClick = { model.onDoctorSelected(requireNotNull(doc.id)) },
-                        label = { Text("${formatDoctorName(doc.name)} · ${doc.clinic ?: "General Practice"}") },
-                        modifier = Modifier.fillMaxWidth()
+                ExposedDropdownMenuBox(
+                    expanded = doctorExpanded,
+                    onExpandedChange = { if (model.editable && eligibleDoctors.isNotEmpty()) doctorExpanded = it },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedDoctorText,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = doctorExpanded) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                        enabled = model.editable && eligibleDoctors.isNotEmpty()
                     )
+                    ExposedDropdownMenu(
+                        expanded = doctorExpanded,
+                        onDismissRequest = { doctorExpanded = false }
+                    ) {
+                        eligibleDoctors.forEach { doc ->
+                            val docLabel = "${formatDoctorName(doc.name)} · ${doc.clinic ?: "General Practice"}"
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = docLabel,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (model.doctor == doc.id) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    model.onDoctorSelected(requireNotNull(doc.id))
+                                    doctorExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
 
                 // Preferred Date Picker
-                Text("Preferred date (YYYY-MM-DD)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                var displayDate by remember(model.date) {
+                    mutableStateOf(if (model.date.isNotBlank()) toDisplayDate(model.date) else "")
+                }
+                var showDatePicker by remember { mutableStateOf(false) }
+
+                Text("Preferred date", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
-                    value = model.date,
-                    onValueChange = { model.onDateSelected(it) },
-                    placeholder = { Text(today) },
+                    value = displayDate,
+                    onValueChange = { input ->
+                        displayDate = input
+                        val iso = toIsoDate(input)
+                        if (DoctorBookingPolicy.date(iso)) {
+                            model.onDateSelected(iso)
+                        } else if (input.isBlank()) {
+                            model.onDateSelected("")
+                        }
+                    },
+                    placeholder = { Text(toDisplayDate(today).ifBlank { "MM-DD-YYYY" }) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { showDatePicker = true },
+                            enabled = model.editable
+                        ) {
+                            Icon(Icons.Default.CalendarToday, contentDescription = "Choose preferred date", modifier = Modifier.size(20.dp))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = model.editable
                 )
+
+                if (showDatePicker) {
+                    val initialMillis = runCatching {
+                        LocalDate.parse(if (DoctorBookingPolicy.date(model.date)) model.date else clinicToday())
+                            .atStartOfDay(ZoneOffset.UTC)
+                            .toInstant()
+                            .toEpochMilli()
+                    }.getOrNull()
+
+                    val datePickerState = rememberDatePickerState(
+                        initialSelectedDateMillis = initialMillis,
+                        selectableDates = object : SelectableDates {
+                            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                                val date = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                                val todayDate = runCatching { LocalDate.parse(today) }.getOrDefault(LocalDate.now())
+                                return !date.isBefore(todayDate)
+                            }
+                        }
+                    )
+
+                    DatePickerDialog(
+                        onDismissRequest = { showDatePicker = false },
+                        confirmButton = {
+                            TextButton(
+                                enabled = datePickerState.selectedDateMillis != null,
+                                onClick = {
+                                    datePickerState.selectedDateMillis?.let { millis ->
+                                        val pickedDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                                        val iso = pickedDate.toString()
+                                        displayDate = toDisplayDate(iso)
+                                        model.onDateSelected(iso)
+                                    }
+                                    showDatePicker = false
+                                }
+                            ) {
+                                Text("Select", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDatePicker = false }) {
+                                Text("Cancel")
+                            }
+                        }
+                    ) {
+                        DatePicker(state = datePickerState)
+                    }
+                }
 
                 // Available Times
                 Text("Available times", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)

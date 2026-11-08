@@ -74,6 +74,22 @@ object SchedulingPresentation {
                     val candidate = "$y-$m-$d"
                     return if (runCatching { LocalDate.parse(candidate).toString() == candidate }.getOrDefault(false)) candidate else ""
                 }
+                val slashMatch = Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{4})$").find(trimmed)
+                if (slashMatch != null) {
+                    val m = slashMatch.groupValues[1].padStart(2, '0')
+                    val d = slashMatch.groupValues[2].padStart(2, '0')
+                    val y = slashMatch.groupValues[3]
+                    val candidate = "$y-$m-$d"
+                    return if (runCatching { LocalDate.parse(candidate).toString() == candidate }.getOrDefault(false)) candidate else ""
+                }
+                val dashMatch = Regex("^(\\d{1,2})-(\\d{1,2})-(\\d{4})$").find(trimmed)
+                if (dashMatch != null) {
+                    val m = dashMatch.groupValues[1].padStart(2, '0')
+                    val d = dashMatch.groupValues[2].padStart(2, '0')
+                    val y = dashMatch.groupValues[3]
+                    val candidate = "$y-$m-$d"
+                    return if (runCatching { LocalDate.parse(candidate).toString() == candidate }.getOrDefault(false)) candidate else ""
+                }
                 val legacyMatch = Regex("^([A-Za-z]+)\\s+(\\d{1,2}),?\\s+(\\d{4})$").find(trimmed)
                 if (legacyMatch != null) {
                     val mName = legacyMatch.groupValues[1].lowercase(Locale.ENGLISH)
@@ -107,6 +123,16 @@ object SchedulingPresentation {
             val pattern = if (includeWeekday) "EEEE, MMM d, yyyy" else "MMM d, yyyy"
             date.format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
         }.getOrDefault("Date not recorded")
+    }
+
+    fun formatDisplayDate(value: String): String {
+        val trimmed = value.trim()
+        val canonical = appointmentDate(trimmed)
+        if (canonical.isBlank()) return trimmed
+        return runCatching {
+            val date = LocalDate.parse(canonical)
+            date.format(DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.ENGLISH))
+        }.getOrDefault(trimmed)
     }
 
     fun appointmentTime(value: String?): Pair<String, Int> {

@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -280,6 +281,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.appointments?.value ?: "0",
                                 description = "Open today's schedule",
                                 icon = Icons.Default.CalendarToday,
+                                badgeBackgroundColor = Color(0xFFEFF6FF),
+                                badgeIconColor = Color(0xFF2563EB),
                                 onClick = onNavigateToScheduling,
                                 modifier = Modifier.weight(1f)
                             )
@@ -288,6 +291,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.consultations?.value ?: "0",
                                 description = "Continue unfinished visit notes",
                                 icon = Icons.Default.EditNote,
+                                badgeBackgroundColor = Color(0xFFF5F3FF),
+                                badgeIconColor = Color(0xFF9333EA),
                                 onClick = onNavigateToConsultations,
                                 modifier = Modifier.weight(1f)
                             )
@@ -301,6 +306,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.labResults?.value ?: "0",
                                 description = "Review uploaded patient documents",
                                 icon = Icons.Default.Science,
+                                badgeBackgroundColor = Color(0xFFECFDF5),
+                                badgeIconColor = Color(0xFF059669),
                                 onClick = onNavigateToDiagnostics,
                                 modifier = Modifier.weight(1f)
                             )
@@ -309,6 +316,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.activePatients?.value ?: "0",
                                 description = "Browse your patient directory",
                                 icon = Icons.Default.People,
+                                badgeBackgroundColor = Color(0xFFFFFBEB),
+                                badgeIconColor = Color(0xFFD97706),
                                 onClick = onNavigateToPatients,
                                 modifier = Modifier.weight(1f)
                             )
@@ -771,6 +780,8 @@ private fun DashboardMetricCard(
     value: String,
     description: String,
     icon: ImageVector,
+    badgeBackgroundColor: Color,
+    badgeIconColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -790,16 +801,32 @@ private fun DashboardMetricCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1
+                    maxLines = 2,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp)
                 )
-                CareIcon(icon, tone = 1)
+                Surface(
+                    modifier = Modifier.size(36.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = badgeBackgroundColor
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = badgeIconColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
             Text(
                 text = value,
@@ -810,14 +837,15 @@ private fun DashboardMetricCard(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 2,
+                lineHeight = 16.sp
             )
         }
     }
 }
 
 @Composable
-private fun NotificationDropdownContent(
+internal fun NotificationDropdownContent(
     notifPage: NativePageState<NotificationItem>,
     marking: Boolean,
     filter: String,
@@ -827,7 +855,8 @@ private fun NotificationDropdownContent(
     onMarkAllRead: () -> Unit,
     onOpenItem: (NotificationItem) -> Unit,
     onClose: () -> Unit,
-    onOpenAll: () -> Unit
+    onOpenAll: () -> Unit = {},
+    role: String = "Doctor"
 ) {
     val unreadCount = notifPage.items.count { !it.read }
     val filteredItems = remember(notifPage.items, filter) {
@@ -987,7 +1016,7 @@ private fun NotificationDropdownContent(
         } else {
             // Take up to 8 loaded items so it stays responsive
             filteredItems.take(8).forEach { item ->
-                val hasDestination = notificationDestination(item, "Doctor") != null
+                val hasDestination = notificationDestination(item, role) != null
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
