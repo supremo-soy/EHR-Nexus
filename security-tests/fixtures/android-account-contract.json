@@ -11,8 +11,7 @@
       "documents": false,
       "appointments": true,
       "system": false,
-      "reminders": true,
-      "screenTimeoutMinutes": 15
+      "reminders": true
     }
   },
   "save": {
@@ -26,8 +25,7 @@
       "documents": false,
       "appointments": true,
       "system": false,
-      "reminders": true,
-      "screenTimeoutMinutes": 15
+      "reminders": true
     }
   }
 }
