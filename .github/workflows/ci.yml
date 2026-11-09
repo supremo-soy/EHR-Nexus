@@ -152,7 +152,10 @@ jobs:
             Ai-System/requirements.lock.txt
       - run: pip install -r backend-api/requirements.lock.txt -r Ai-System/requirements.lock.txt
       - run: pip check
-      - run: python -m unittest discover -s backend-api/tests -v
+      - name: Run backend tests with isolated scratch directories
+        run: |
+          mkdir -p .cache/quality .test-tmp
+          python -m unittest discover -s backend-api/tests -v
       - name: Android route and release policy audit
         run: python security-tests/quality/mobile_contract.py
       - name: Verify unsigned release packets remain blocked
