@@ -1,6 +1,7 @@
-export const defaultPreferences = { theme: 'system', textSize: 'normal', density: 'comfortable', documents: true, appointments: true, system: true, reminders: true };
+import { screenTimeoutMinutes } from '../services/screenTimeout';
+export const defaultPreferences = { screenTimeoutMinutes: 15, theme: 'system', textSize: 'normal', density: 'comfortable', documents: true, appointments: true, system: true, reminders: true };
 export function normalizePreferences(value = {}) {
-  return { theme: ['light', 'dark', 'system'].includes(value.theme) ? value.theme : 'system', textSize: ['normal', 'large', 'larger'].includes(value.textSize) ? value.textSize : 'normal', density: value.density === 'compact' ? 'compact' : 'comfortable', ...Object.fromEntries(['documents', 'appointments', 'system', 'reminders'].map(key => [key, typeof value[key] === 'boolean' ? value[key] : true])) };
+  return { screenTimeoutMinutes: screenTimeoutMinutes(value.screenTimeoutMinutes), theme: ['light', 'dark', 'system'].includes(value.theme) ? value.theme : 'system', textSize: ['normal', 'large', 'larger'].includes(value.textSize) ? value.textSize : 'normal', density: value.density === 'compact' ? 'compact' : 'comfortable', ...Object.fromEntries(['documents', 'appointments', 'system', 'reminders'].map(key => [key, typeof value[key] === 'boolean' ? value[key] : true])) };
 }
 export function applyReadingPreferences(value = {}) {
   const preferences = normalizePreferences(value);

@@ -191,7 +191,7 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(self.call('doctor-b', 'post', f'/consultations/{pid}/addenda', json=content).status_code, 403)
 
     def test_booking_normalizes_overlap_cancel_reschedule_and_blocks(self):
-        row = {'patientId': 'record-a', 'patientName': 'Spoofed', 'doctorId': 'doctor-a', 'date': '2026-11-03', 'time': '9:00 AM', 'durationMinutes': 60, 'type': 'Consultation'}
+        row = {'patientId': 'record-a', 'patientName': 'Spoofed', 'doctorId': 'doctor-a', 'date': access.future_booking_day(), 'time': '9:00 AM', 'durationMinutes': 60, 'type': 'Consultation'}
         response = self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(row))
         self.assertEqual(response.status_code, 201, response.json)
         appt = response.json['appointment']
@@ -200,14 +200,15 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'time': '09:30'})).status_code, 409)
         self.assertEqual(self.call('patient-a', 'put', f"/appointments/{appt['id']}", json={'status': 'cancelled', 'expectedRevision': appt['revision']}).status_code, 200)
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(row)).status_code, 201)
-        self.db.data['users']['doctor-a']['availability'] = {'blockedDates': ['2026-11-04']}
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'date': '2026-11-04'})).status_code, 409)
+        blocked_date = access.future_booking_day(1)
+        self.db.data['users']['doctor-a']['availability'] = {'blockedDates': [blocked_date]}
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'date': blocked_date})).status_code, 409)
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'time': '18:00'})).status_code, 409)
 
     def test_patient_portal_request_preserves_reason_and_reschedule_returns_to_pending(self):
         payload = {'patientId': 'record-a', 'patientName': 'Synthetic A',
                    'patientEmail': 'synthetic@example.test', 'doctorId': 'doctor-a',
-                   'doctor': 'Demo clinician', 'date': '2026-11-03', 'time': '9:00 AM',
+                   'doctor': 'Demo clinician', 'date': access.future_booking_day(), 'time': '9:00 AM',
                    'type': 'Online', 'reason': 'Synthetic follow-up reason', 'status': 'pending'}
         response = self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(payload))
         self.assertEqual(response.status_code, 201, response.json)
@@ -216,7 +217,7 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(appointment['patientId'], 'record-a')
         self.db.data['appointments'][appointment['id']]['status'] = 'confirmed'
         response = self.call('patient-a', 'put', f"/appointments/{appointment['id']}",
-                             json={'date': '2026-11-05', 'time': '10:00 AM', 'expectedRevision': 1})
+                             json={'date': access.future_booking_day(2), 'time': '10:00 AM', 'expectedRevision': appointment['revision']})
         self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(response.json['appointment']['status'], 'pending')
         self.assertEqual(response.json['appointment']['revision'], 2)
@@ -320,7 +321,9 @@ class Phase2WorkflowTests(unittest.TestCase):
     def test_signing_freezes_prescription_details_for_later_preview_and_generation(self):
         from unittest.mock import patch
         from test_phase1_access import server
-        self.db.data['users']['doctor-a'].update(name='Signing Doctor',specialty='Recorded specialty',prcNumber='PRC-1')
+        profile = self.db.data['users']['doctor-a']
+        profile.update(name='Signing Doctor', specialty='Recorded specialty', prcNumber='PRC-1', signatureUrl='original-signature')
+        profile['signatureUrl'] = 'updated-before-signing'
         clinic={'name':'Signing Clinic','address':'Recorded address','contact':'Recorded phone'}
         with patch.dict(server.app.config,CLINIC_DOCUMENT_INFO=clinic):
             response=self.call('doctor-a','post','/consultations/complete',json=self.command)
@@ -329,5 +332,21 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(order['prescriptionSnapshot']['doctor']['prcNumber'],'PRC-1')
         self.assertEqual(order['prescriptionSnapshot']['clinic'],clinic)
         job=next(iter(self.db.data['document_jobs'].values()))
+        profile['signatureUrl'] = 'updated-after-signing'
+        self.assertEqual(order['prescriptionSnapshot']['doctor']['signatureUrl'], 'updated-before-signing')
+        self.assertEqual(job['doctor']['signatureUrl'], 'updated-before-signing')
         self.assertEqual(job['clinic'],clinic)
         self.assertEqual(job['patient'],order['prescriptionSnapshot']['patient'])
+
+    def test_prescription_uses_the_booked_clinic_without_borrowing_another_address(self):
+        from unittest.mock import patch
+        from test_phase1_access import server
+        self.db.data['appointments'][self.command['appointmentId']]['clinicName'] = 'Booked Clinic'
+        other_clinic = {'name': 'Other Clinic', 'address': 'Other address', 'contact': 'Other phone'}
+        with patch.dict(server.app.config, CLINIC_DOCUMENT_INFO=other_clinic):
+            response = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(response.status_code, 200, response.json)
+        order = next(row for row in self.db.data['orders'].values() if row['type'] == 'Prescription')
+        expected = {'name': 'Booked Clinic', 'address': '', 'contact': ''}
+        self.assertEqual(order['prescriptionSnapshot']['clinic'], expected)
+        self.assertEqual(next(iter(self.db.data['document_jobs'].values()))['clinic'], expected)

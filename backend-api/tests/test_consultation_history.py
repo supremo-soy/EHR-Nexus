@@ -33,7 +33,8 @@ class ConsultationHistoryTests(unittest.TestCase):
         def capture(query, *args, **kwargs):
             queried.append(query.name)
             if query.name == 'consultations':
-                self.assertEqual(set(query.fields), {'patientId', 'doctorId', 'date', 'status', 'finalDiagnosis'})
+                self.assertEqual(set(query.fields), {'patientId', 'doctorId', 'date', 'status', 'finalDiagnosis',
+                                                     'finalizedAt', 'updated_at', 'created_at'})
             return original(query, *args, **kwargs)
         with patch.object(fixtures.Query, 'stream', capture), patch.object(self.db, 'get_all', wraps=self.db.get_all) as batch:
             response = self.get()
@@ -129,6 +130,25 @@ class ConsultationHistoryTests(unittest.TestCase):
         self.assertNotIn('email',frozen['doctor'])
         self.assertNotIn('allergies',frozen['patient'])
         self.assertNotIn('prescriptionSnapshot',self.db.data['orders']['rx'])
+
+    def test_only_signing_doctor_can_preview_their_updated_signature(self):
+        original = 'data:image/png;base64,b3JpZ2luYWw='
+        updated = 'data:image/png;base64,dXBkYXRlZA=='
+        self.db.data['users']['doctor-a']['signatureUrl'] = updated
+        order = {'type': 'Prescription', 'doctorId': 'doctor-a', 'patientId': 'record-a',
+                 'consultationId': 'c-001', 'pdfUrl': '/api/v1/upload/original.pdf',
+                 'prescriptionSnapshot': {'doctor': {'signatureUrl': original}}}
+        self.db.data['orders'] = {'rx': order}
+        path = '/consultations/record/c-001'
+        self.assertNotIn('previewSignatureUrl', self.get(path).json['orders'][0])
+        preview = self.get(path + '?signaturePreview=current').json['orders'][0]
+        self.assertEqual(preview['previewSignatureUrl'], updated)
+        self.assertEqual(preview['prescriptionSnapshot']['doctor']['signatureUrl'], original)
+        self.assertEqual(preview['pdfUrl'], order['pdfUrl'])
+        self.assertNotIn('previewSignatureUrl', self.db.data['orders']['rx'])
+        self.assertEqual(self.get(path + '?signaturePreview=current', 'doctor-b').status_code, 403)
+        self.db.data['users']['doctor-a']['signatureUrl'] = ''
+        self.assertNotIn('previewSignatureUrl', self.get(path + '?signaturePreview=current').json['orders'][0])
 
 
 if __name__ == '__main__':

@@ -36,7 +36,21 @@ export function finalizedDiagnosisRecords(rows) {
       .map(item => ({ text: clinicalNoteText(item.text), day: recordDay(item.signedAt || item.created_at || item.date) }))
       .sort((a, b) => (b.day || '').localeCompare(a.day || ''));
     return { key: row.id, diagnosis, day: recordDay(row.encounterDate) || recordDay(row.date),
+      completedAt: completionTime(row.finalizedAt),
       doctor: label === 'Clinician not recorded' ? label : formatDoctorName(label),
       assessment: clinicalNoteText(row.soap?.assessment), plan: clinicalNoteText(row.soap?.plan), updates };
   }).filter(row => row.diagnosis).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
+}
+
+function completionTime(value) {
+  let date;
+  if (typeof value === 'string' && (/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) || /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),/i.test(value))) {
+    date = new Date(value);
+  } else {
+    const seconds = value?.seconds ?? value?._seconds;
+    if (typeof seconds === 'number' && Number.isFinite(seconds)) date = new Date(seconds * 1000);
+  }
+  return date && Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(date)
+    : null;
 }

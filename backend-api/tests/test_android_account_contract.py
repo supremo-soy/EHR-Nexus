@@ -11,8 +11,9 @@ class AndroidAccountContractTests(unittest.TestCase):
     def test_shared_native_fixture_matches_account_view_and_accepted_preferences(self):
         fixture=json.loads((Path(__file__).resolve().parents[2]/'security-tests/fixtures/android-account-contract.json').read_text())
         row={**fixture['account'], 'settingsRevision': 7}
-        self.assertEqual(account_view(row),fixture['account'])
-        self.assertEqual(preferences(fixture['save']['preferences']),fixture['account']['preferences'])
+        expected_preferences = {**fixture['account']['preferences'], 'screenTimeoutMinutes': 15}
+        self.assertEqual(account_view(row), {**fixture['account'], 'preferences': expected_preferences})
+        self.assertEqual(preferences(fixture['save']['preferences']), expected_preferences)
 
     def test_professional_version_blocks_stale_native_signature_and_details(self):
         row={'specialty':'Internal Medicine','affiliations':[]}

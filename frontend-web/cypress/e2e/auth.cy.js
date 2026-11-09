@@ -1,7 +1,10 @@
 describe('Isolated authentication UI', () => {
   beforeEach(() => {
     cy.intercept('POST', '**/accounts:signInWithPassword*', {statusCode: 400, body: {error: {code: 400, message: 'INVALID_LOGIN_CREDENTIALS'}}}).as('deniedLogin');
-    cy.intercept('POST', '**/accounts:sendOobCode*', {statusCode: 200, body: {}}).as('resetRequest');
+    cy.intercept('POST', '**/api/v1/auth/password-reset', {
+      statusCode: 200,
+      body: {status: 'success', message: 'If this email has an account, a password reset link has been requested. Check your inbox and spam folder.'}
+    }).as('resetRequest');
     cy.visit('/');
   });
 
@@ -21,10 +24,10 @@ describe('Isolated authentication UI', () => {
     cy.location('pathname').should('eq', '/');
   });
 
-  it('requests recovery through a mocked provider without sending email', () => {
+  it('requests recovery through the mocked EHR Nexus API without sending email', () => {
     cy.get('#login-email').type('synthetic@example.test');
     cy.contains('button', 'Forgot password?').click();
-    cy.wait('@resetRequest');
+    cy.wait('@resetRequest').its('request.body').should('deep.equal', {email: 'synthetic@example.test'});
     cy.contains('If this email has an account').should('be.visible');
   });
 });

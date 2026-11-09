@@ -48,7 +48,7 @@ export const clinicalAPI = {
   getDoctorConsultations: async (startDate, endDate, page = 1, filters = {}) => {
     try {
       const headers = await getAuthHeaders();
-      const rows = await readCompleteList('consultations/history', {startDate, endDate, search: filters.search, status: filters.status}, headers);
+      const rows = await readCompleteList('consultations/history', {startDate, endDate, search: filters.search, status: filters.status, pageSize: 50}, headers);
       rows.sort((a,b) => (Date.parse(b.date)||0)-(Date.parse(a.date)||0) || b.id.localeCompare(a.id));
       const selectedPage = Math.min(Math.max(1, page), Math.max(1, Math.ceil(rows.length/10)));
       return {consultations: rows.slice((selectedPage-1)*10, selectedPage*10), total: rows.length, page: selectedPage, pageSize: 10, hasMore: selectedPage*10 < rows.length};
@@ -57,7 +57,7 @@ export const clinicalAPI = {
       throw error;
     }
   },
-  getConsultationRecord: async id => checkedJson(await requestJson(`${BASE_URL}/consultations/record/${encodeURIComponent(id)}`, {
+  getConsultationRecord: async id => checkedJson(await requestJson(`${BASE_URL}/consultations/record/${encodeURIComponent(id)}?signaturePreview=current`, {
     headers: await getAuthHeaders()
   })),
   updateConsultation: async (consultationId, updateData) => {

@@ -8,6 +8,21 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.restoreA
 const render=()=>act(async()=>root.render(React.createElement(SignaturePad,{onSave:save,existingUrl:'data:image/png;base64,AAAA',onCancel:()=>{},saveLabel:'Use signature'})));
 const click=name=>act(async()=>[...host.querySelectorAll('button')].find(n=>n.textContent.trim()===name).click());
 test('blank drawing shows an inline error and never stages a signature',async()=>{await render();await click('Use signature');expect(host.querySelector('[role="alert"]').textContent).toContain('draw your signature');expect(save).not.toHaveBeenCalled();});
+test('edge-touching ink is rejected and the same drawing can be saved with a margin', async () => {
+  await render();
+  const canvas = host.querySelector('canvas');
+  const pixels = new Uint8ClampedArray(canvas.width * canvas.height * 4);
+  vi.spyOn(canvas.getContext('2d'), 'getImageData').mockReturnValue({data: pixels});
+  vi.spyOn(canvas, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA');
+  pixels[(canvas.width - 1) * 4 + 3] = 255;
+  await click('Use signature');
+  expect(host.querySelector('[role="alert"]').textContent).toContain('may be cut off');
+  expect(save).not.toHaveBeenCalled();
+  pixels.fill(0);
+  pixels[(canvas.width + 10) * 4 + 3] = 255;
+  await click('Use signature');
+  expect(save).toHaveBeenCalledWith('data:image/png;base64,AAAA', null);
+});
 test('existing signature is preserved when no new upload is chosen, and oversized images are rejected',async()=>{
   await render();await click('Upload Image');await click('Use signature');expect(save).not.toHaveBeenCalled();
   expect(host.querySelector('[role="alert"]').textContent).toContain('select a new signature image');

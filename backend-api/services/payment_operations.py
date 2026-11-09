@@ -9,6 +9,7 @@ from services.payment_setup import checkout_ready, payment_preview
 from services.scheduling import normalize, prepare_booking, write_locks
 from services.appointment_notification_outbox import enqueue
 from services import paymongo_checkout as provider
+from services.financial_ordering import sorted_history, payment_time, refund_time, chronological_bookings
 
 STAFF = ('Secretary', 'Administrator')
 ACTIVE_REFUNDS = ('queued', 'creating', 'unconfirmed', 'pending', 'processing')
@@ -92,8 +93,8 @@ def write_refunds(db, tx, prepared):
 
 
 def settlement_view(db, appointment_id, row):
-    payments = records(db, appointment_id)
-    refunds = records(db, appointment_id, 'appointment_refunds')
+    payments = sorted_history(records(db, appointment_id), 'payment')
+    refunds = sorted_history(records(db, appointment_id, 'appointment_refunds'), 'refund')
     paid = sum(value['amountMinor'] for _, value in payments)
     refunded = sum(value.get('refundedMinor', 0) for _, value in payments)
     pending = sum(value.get('reservedRefundMinor', 0) for _, value in payments)
@@ -102,35 +103,30 @@ def settlement_view(db, appointment_id, row):
     return {'checkoutAttempt': {'state': attempt.get('state'), 'sessionId': attempt.get('sessionId')},
             'paymentReferences': [{'reference': key, 'amountMinor': value['amountMinor'], 'currency': value['currency'],
                                    'providerFeeMinor': value.get('providerFeeMinor'), 'providerNetMinor': value.get('providerNetMinor'),
+                                   'transactionAt': payment_time(value).isoformat() if payment_time(value) else None,
                                    'verifiedAt': value.get('verifiedAt'), 'refundedMinor': value.get('refundedMinor', 0)} for key, value in payments],
             'totalPaidMinor': paid, 'refundedMinor': refunded, 'pendingRefundMinor': pending,
             'remainingCreditMinor': paid - refunded, 'amountDueMinor': row.get('paymentDueMinor', row.get('feeQuote', {}).get('amountMinor', 0)) if row.get('status') == 'awaiting_payment' else 0,
             'creditReturnMinor': row.get('deferredCreditRefundMinor', 0),
             'refunds': [{'id': key, 'providerReference': value.get('providerRefundId'), 'amountMinor': value['amountMinor'],
-                        'state': value['state'], 'kind': value['kind'], 'availableAt': value.get('availableAt')} for key, value in refunds]}
+                        'state': value['state'], 'kind': value['kind'], 'createdAt': refund_time(value).isoformat() if refund_time(value) else None, 'availableAt': value.get('availableAt')} for key, value in refunds]}
 
 
 def worklist(db, actor, cursor=None):
     staff(actor)
-    query = db.collection('appointments').where('paymentVersion', '==', 1).order_by('__name__')
-    if cursor:
-        snap = db.collection('appointments').document(reference(cursor, 'cursor')).get()
-        if not snap.exists or snap.to_dict().get('paymentVersion') != 1:
-            raise ClinicalError('Invalid payment cursor')
-        query = query.start_after(snap)
-    docs = list(query.limit(26).stream())
+    entries, has_more, next_cursor = chronological_bookings(db, actor, cursor)
     result = []
-    for snap in docs[:25]:
-        row = snap.to_dict()
-        result.append({'id': snap.id, 'patientName': row.get('patientName') or row.get('patient') or 'Patient name unavailable',
+    for identity, row, activity_at in entries:
+        result.append({'id': identity, 'patientName': row.get('patientName') or row.get('patient') or 'Patient name unavailable',
                        'doctorName': row.get('doctorName') or row.get('doctor') or 'Clinician not recorded',
                        'date': row.get('date'), 'time': row.get('time'), 'status': row.get('status'),
                        'doctorId': row.get('doctorId'), 'durationMinutes': row.get('durationMinutes', 30),
                        'paymentStatus': row.get('paymentStatus'), 'revision': row.get('revision', 0),
                        'feeQuote': row.get('feeQuote'), 'paymentDueAt': row.get('paymentDueAt'),
-                       **settlement_view(db, snap.id, row)})
+                       'financialActivityAt': activity_at,
+                       **settlement_view(db, identity, row)})
     return {'mode': 'sandbox', 'checkoutAvailable': checkout_ready(), 'items': result,
-            'hasMore': len(docs) > 25, 'nextCursor': docs[24].id if len(docs) > 25 else None}
+            'hasMore': has_more, 'nextCursor': next_cursor, 'ordering': 'latest-financial-event-desc'}
 
 
 def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation'):

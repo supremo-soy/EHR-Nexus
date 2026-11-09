@@ -5,13 +5,15 @@ import { useAuth } from '../../context/AuthContext';
 import { getThemeMode, useTheme } from '../../hooks/useTheme';
 import { FrontendAPI } from '../../services/api';
 import { applyReadingPreferences, normalizePreferences } from '../../utils/accountPreferences';
+import { publishScreenPreference } from '../../services/screenTimeout';
+import ScreenTimeoutSetting from './ScreenTimeoutSetting';
 import Modal from '../ui/Modal';
 import PatientDetailsPane from './PatientDetailsPane';
 import DoctorDetailsPane from './DoctorDetailsPane';
 import { AppearancePane, NotificationPreferencesPane, ProfilePane, SecurityPane, HelpPane, settingButton, quietButton } from './CommonSettingsPanes';
 
 function SettingsContent({ onClose, initialTab = 'appearance' }) {
-  const { currentUser, userRole, userProfile, setUserProfile } = useAuth();
+  const { currentUser, userRole, userProfile, setUserProfile, applySessionPolicy } = useAuth();
   const { setTheme } = useTheme();
   const navigate = useNavigate(); const location = useLocation();
   const [tab, setTab] = useState(() => ['appearance','profile','notifications','security','help'].includes(initialTab) ? initialTab : 'appearance');
@@ -26,22 +28,35 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const [error, setError] = useState(false);
   const lock = useRef(false); const owner = useRef(currentUser?.uid); const generation = useRef(0);
   const saved = useRef(preferences);
+  const timeoutRevision = useRef(-1);
   const prefix = useId(); const tabButtons = useRef(null);
   const uid = currentUser?.uid;
   const apply = useCallback(value => { const normalized = normalizePreferences(value); setTheme(normalized.theme); applyReadingPreferences(normalized); }, [setTheme]);
   useEffect(() => {
     const sync = () => setPreferences(previous => ({ ...previous, theme: getThemeMode() }));
-    const storage = event => { if (event.key === 'theme' || event.key === null) sync(); };
+    const storage = event => {
+      if (event.key === 'theme' || event.key === null) sync();
+      if (event.key !== `ehr-screen-preference:${uid}`) return;
+      try {
+        const row = JSON.parse(event.newValue);
+        if (row?.type !== 'preference' || !Number.isInteger(row.revision) || row.revision <= timeoutRevision.current) return;
+        timeoutRevision.current = row.revision;
+        const minutes = normalizePreferences({ screenTimeoutMinutes: row.minutes }).screenTimeoutMinutes;
+        saved.current = { ...saved.current, screenTimeoutMinutes: minutes };
+        setPreferences(previous => ({ ...previous, screenTimeoutMinutes: minutes }));
+      } catch { /* Ignore malformed cross-tab notifications. */ }
+    };
     window.addEventListener('ehr-theme-change', sync);
     window.addEventListener('storage', storage);
     return () => { window.removeEventListener('ehr-theme-change', sync); window.removeEventListener('storage', storage); };
-  }, []);
+  }, [uid]);
   const load = useCallback(async () => {
     const run = ++generation.current; setLoading(true); setMessage(''); setError(false);
     try {
       const value = await FrontendAPI.getAccount();
       if (!Number.isInteger(value?.revision) || !value.preferences) throw new Error('Account settings could not be read.');
       if (owner.current !== uid || run !== generation.current) return;
+      timeoutRevision.current = value.revision;
       setAccount(value); setDraft({ name: value.name || '', phone: value.phone || '' });
       saved.current = normalizePreferences({ ...value.preferences, theme: getThemeMode() }); setPreferences(saved.current); apply(saved.current);
     } catch (cause) { if (owner.current === uid && run === generation.current) { setMessage(cause.message || 'Settings unavailable.'); setError(true); } }
@@ -56,7 +71,9 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const update = value => {
     if (owner.current !== uid) return;
     if (!Number.isInteger(value?.revision) || !value.preferences) throw new Error('The account change could not be confirmed. Reload settings.');
+    timeoutRevision.current = value.revision;
     setAccount(value); saved.current = normalizePreferences(value.preferences); setPreferences(saved.current); apply(saved.current);
+    publishScreenPreference(uid, saved.current.screenTimeoutMinutes, value.revision);
     setUserProfile?.(previous => ({ ...previous, name: value.name, phone: value.phone, photoDataUrl: value.photoDataUrl, preferences: value.preferences, settingsRevision: value.revision }));
   };
   const run = async operation => {
@@ -65,7 +82,7 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
     catch (cause) { if (owner.current === uid) { setMessage(cause.message || 'Change unconfirmed. Reload settings before retrying.'); setError(true); } }
     finally { lock.current = false; if (owner.current === uid) setBusy(false); }
   };
-  const save = changes => run(async () => { const result = await FrontendAPI.saveAccount({ ...changes, expectedRevision: account.revision }); update(result.account); });
+  const save = changes => run(async () => { const result = await FrontendAPI.saveAccount({ ...changes, expectedRevision: account.revision }); if (owner.current !== uid) return; applySessionPolicy?.(result.sessionPolicy, uid); update(result.account); });
   const photo = file => run(async () => { if (file.size > 2 * 1024 * 1024) throw new Error('Choose a profile image of 2 MB or smaller.'); const result = await FrontendAPI.uploadAccountPhoto(file, account.revision); update(result.account); });
   const preview = changes => { const value = { ...preferences, ...changes }; setPreferences(value); apply(value); setMessage(''); };
   const administrator = userRole === 'Administrator';
@@ -93,13 +110,13 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
             {userRole === 'Doctor' && <div className="border-t border-slate-100 pt-6 dark:border-slate-700"><DoctorDetailsPane busy={busy} run={run} /></div>}
             {userRole === 'Patient' && <div className="border-t border-slate-100 pt-6 dark:border-slate-700"><PatientDetailsPane busy={busy} run={run} onReload={() => { setMessage(''); setError(false); }} /></div>}
           </div>}
-          {tab === 'security' && <SecurityPane />}
+          {tab === 'security' && <><ScreenTimeoutSetting value={preferences.screenTimeoutMinutes} busy={busy} onChange={minutes => save({ preferences: { ...saved.current, screenTimeoutMinutes: minutes } })} /><SecurityPane /></>}
           {tab === 'help' && <HelpPane />}
           {tab === 'tools' && <div className="space-y-4"><div><h3 className="text-base font-semibold">Workspace tools</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tools available for your account role.</p></div>{tools.map(tool => <button type="button" key={tool.path} onClick={() => { onClose(); navigate(tool.path); }} className="group flex min-h-20 w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:border-blue-700 dark:hover:bg-blue-900/10"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tool.tone}`}><tool.icon size={19} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{tool.title}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{tool.description}</span>{location.pathname === tool.path && <span className="mt-1 block text-[10px] text-blue-600 dark:text-blue-300">Current page</span>}</span><ArrowUpRight size={17} className="shrink-0 text-slate-400" aria-hidden="true" /></button>)}</div>}
         </>}
       </section>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-6 dark:border-slate-700"><p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"><Clock3 size={13} aria-hidden="true" />Asia/Manila &middot; 15-minute inactivity timeout</p><div className="flex gap-2">{['appearance', 'notifications'].includes(tab) && <button type="button" className={settingButton} disabled={loading || busy || !account || !dirty} onClick={() => save({ preferences })}>{busy ? 'Saving...' : 'Save preferences'}</button>}<button type="button" className={quietButton} disabled={busy} onClick={onClose}>Done</button></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-6 dark:border-slate-700"><p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"><Clock3 size={13} aria-hidden="true" />{preferences.screenTimeoutMinutes === 0 ? 'Asia/Manila · Automatic session timeouts disabled' : 'Asia/Manila · Server session: 15-minute idle limit'}</p><div className="flex gap-2">{['appearance', 'notifications'].includes(tab) && <button type="button" className={settingButton} disabled={loading || busy || !account || !dirty} onClick={() => save({ preferences })}>{busy ? 'Saving...' : 'Save preferences'}</button>}<button type="button" className={quietButton} disabled={busy} onClick={onClose}>Done</button></div></div>
   </div>;
 }
 

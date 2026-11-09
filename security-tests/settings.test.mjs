@@ -6,8 +6,8 @@ import PortalSettingsModal from '../frontend-web/src/components/settings/PortalS
 import DashboardLayout from '../frontend-web/src/layouts/DashboardLayout.jsx';
 import AdminLayout from '../frontend-web/src/layouts/AdminLayout.jsx';
 import { useTheme } from '../frontend-web/src/hooks/useTheme.js';
-const mocks = vi.hoisted(() => ({ role: 'Doctor', user: { uid: 'private-account-key', displayName: 'Sample User', email: 'sample@example.test' }, patients: vi.fn(), profile: vi.fn(), toast: vi.fn(), save: vi.fn(), account: { name: 'Sample User', phone: '', revision: 0, preferences: {theme:'system',textSize:'normal',density:'comfortable',documents:true,appointments:true,system:true,reminders:true} } }));
-vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ userRole: mocks.role, currentUser: mocks.user, userProfile: { name: 'Sample User' }, logout: async () => {} }) }));
+const mocks = vi.hoisted(() => ({ role: 'Doctor', user: { uid: 'private-account-key', displayName: 'Sample User', email: 'sample@example.test' }, patients: vi.fn(), profile: vi.fn(), toast: vi.fn(), applyPolicy: vi.fn(), save: vi.fn(), account: { name: 'Sample User', phone: '', revision: 0, preferences: {theme:'system',textSize:'normal',density:'comfortable',documents:true,appointments:true,system:true,reminders:true} } }));
+vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ userRole: mocks.role, currentUser: mocks.user, userProfile: { name: 'Sample User' }, applySessionPolicy:mocks.applyPolicy, logout: async () => {} }) }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/components/notifications/NotificationCenter', () => ({ default: () => null }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAccount: async () => mocks.account, getDoctorSettings:async()=>({specialty:'',license:'',extension:'',prcNumber:'',ptrNumber:'',signatureUrl:'',affiliations:[],version:'synthetic'}), saveAccount: mocks.save, getBrowserSessions: async () => ({sessions:[]}), getProblemReports: async () => ({issues:[]}), getPatients: mocks.patients, getProfile: async () => ({ name: 'Sample User' }) } }));
@@ -126,4 +126,48 @@ test('header search reloads after a patient change and ignores an older response
  const search=host.querySelector('[aria-label="Search patient directory"]');
  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,'Synthetic');search.dispatchEvent(new Event('input',{bubbles:true}));});
  expect(host.textContent).toContain('New Synthetic Patient');expect(host.textContent).not.toContain('Old Synthetic Patient');
+});
+
+
+test.each(['Doctor', 'Secretary', 'Patient', 'Administrator'])('%s can save a screen timeout from Security', async role => {
+  mocks.role = role;
+  mocks.save.mockResolvedValue({ account: { ...mocks.account, revision: 1, preferences: { ...mocks.account.preferences, screenTimeoutMinutes: 5 } } });
+  await render(Harness); await click(button('Security'));
+  const label = [...document.querySelectorAll('label')].find(node => node.textContent === 'Screen timeout');
+  const select = document.getElementById(label.htmlFor);
+  expect(select.value).toBe('15');
+  expect([...select.options].filter(option => option.disabled).map(option => option.value)).toEqual(['30', '60']);
+  await act(async () => { select.value = '5'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 0, preferences: expect.objectContaining({ screenTimeoutMinutes: 5 }) }));
+  expect(select.value).toBe('5'); expect(document.querySelector('[role="dialog"]').textContent).toContain('Changes saved.');
+  expect(JSON.parse(localStorage.getItem('ehr-screen-preference:private-account-key'))).toMatchObject({ minutes: 5, revision: 1 });
+});
+
+test('failed screen-timeout save keeps the confirmed preference and does not broadcast a change', async () => {
+  mocks.save.mockRejectedValueOnce(new Error('Offline: change not saved.'));
+  await render(Harness); await click(button('Security'));
+  const select = document.querySelector('select');
+  await act(async () => { select.value = '0'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(select.value).toBe('15'); expect(localStorage.getItem('ehr-screen-preference:private-account-key')).toBeNull();
+  expect(document.querySelector('[role="alert"]').textContent).toContain('Offline');
+});
+
+
+test('an open settings panel reflects a newer timeout saved in another tab', async () => {
+ await render(Harness); await click(button('Security'));
+ await act(async()=>window.dispatchEvent(new StorageEvent('storage',{key:'ehr-screen-preference:private-account-key',newValue:JSON.stringify({type:'preference',minutes:10,revision:2,at:Date.now()})})));
+ expect(document.querySelector('select').value).toBe('10');
+ await act(async()=>window.dispatchEvent(new StorageEvent('storage',{key:'ehr-screen-preference:private-account-key',newValue:JSON.stringify({type:'preference',minutes:5,revision:1,at:Date.now()})})));
+ expect(document.querySelector('select').value).toBe('10');
+});
+
+
+test('saving Disabled immediately applies the authenticated server policy',async()=>{
+ const policy={timeoutsDisabled:true,expiresAt:null,absoluteExpiresAt:null,authTime:123};
+ mocks.save.mockResolvedValueOnce({account:{...mocks.account,revision:1,preferences:{...mocks.account.preferences,screenTimeoutMinutes:0}},sessionPolicy:policy});
+ await render(Harness);await click(button('Security'));
+ const select=document.querySelector('select');
+ await act(async()=>{select.value='0';select.dispatchEvent(new Event('change',{bubbles:true}));});
+ expect(mocks.applyPolicy).toHaveBeenCalledWith(policy,'private-account-key');
+ expect(document.querySelector('[role="dialog"]').textContent).toContain('Automatic session timeouts disabled');
 });

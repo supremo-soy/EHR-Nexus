@@ -43,6 +43,18 @@ def date_filters(params):
     return start, end
 
 
+def history_times(row):
+    def timestamp(value):
+        # A date-only legacy value does not establish a completion/save time.
+        if not isinstance(value, datetime) and not (isinstance(value, str) and ':' in value):
+            return None
+        parsed = history_date(value)
+        return parsed.isoformat() if parsed else None
+    finalized = str(row.get('status', '')).strip().lower() == 'finalized'
+    return {'finalizedAt': timestamp(row.get('finalizedAt')) if finalized else None,
+            'savedAt': timestamp(row.get('updated_at') or row.get('created_at')) if not finalized else None}
+
+
 def list_history(db, uid, params, *, oversight=False):
     start, end = date_filters(params)
     search = params.get('search', '').strip().casefold()
@@ -72,13 +84,13 @@ def list_history(db, uid, params, *, oversight=False):
             if search and search not in (str(patient.get('name') or '') + ' ' + str(row.get('finalDiagnosis') or '')).casefold():
                 return None
             return {'id': key, 'patientId': pid, 'patient': patient, 'date': day.isoformat() if day else None,
-                    'status': row.get('status') or 'Legacy record', 'finalDiagnosis': row.get('finalDiagnosis') or ''}
-        return cursor_page(db, [('consultations', db.collection('consultations').select(['patientId', 'doctorId', 'date', 'status', 'finalDiagnosis']), lambda row: True)],
+                    'status': row.get('status') or 'Legacy record', 'finalDiagnosis': row.get('finalDiagnosis') or '', **history_times(row)}
+        return cursor_page(db, [('consultations', db.collection('consultations').select(['patientId', 'doctorId', 'date', 'status', 'finalDiagnosis', 'finalizedAt', 'updated_at', 'created_at']), lambda row: True)],
                            params, ['history', uid, oversight, str(start), str(end), search, state], summarize)
     rows = []
     # Legacy records can have absent doctorId or mixed date types. Retain the
     # compatibility cap and fail explicitly above it rather than omit records.
-    query = db.collection('consultations').select(['patientId', 'doctorId', 'date', 'status', 'finalDiagnosis'])
+    query = db.collection('consultations').select(['patientId', 'doctorId', 'date', 'status', 'finalDiagnosis', 'finalizedAt', 'updated_at', 'created_at'])
     for doc in bounded_rows(query):
         row = doc.to_dict()
         if not oversight and not visible_to(row, uid):
@@ -117,11 +129,12 @@ def list_history(db, uid, params, *, oversight=False):
         'patient': patients.get(row.get('patientId'), {}),
         'date': day.isoformat() if day else None, 'status': row.get('status') or 'Legacy record',
         'finalDiagnosis': row.get('finalDiagnosis') or '',
+        **history_times(row),
     } for key, row, day in selected], 'total': total, 'page': page,
         'pageSize': size, 'hasMore': page * size < total}
 
 
-def consultation_record(db, uid, key):
+def consultation_record(db, uid, key, *, current_signature=None):
     snap = db.collection('consultations').document(key).get()
     record_reads(1)
     if not snap.exists:
@@ -174,6 +187,11 @@ def consultation_record(db, uid, key):
                 'patient': {name: frozen.get('patient', {}).get(name) for name in ('name', 'age', 'ageProvenance', 'gender', 'mrn')},
                 'clinic': {name: frozen.get('clinic', {}).get(name, '') for name in ('name', 'address', 'contact')},
             }
+    if (row.get('status') == 'Finalized' and (row.get('finalizedBy') or row.get('doctorId')) == uid
+            and isinstance(current_signature, str) and current_signature.startswith('data:image/')):
+        for order in orders.values():
+            if order.get('type') == 'Prescription' and order.get('doctorId') == uid:
+                order['previewSignatureUrl'] = current_signature
     day = history_date(row.get('date'))
     row['date'] = day.isoformat() if day else None
     return {'consultation': row, 'orders': list(orders.values()), 'unresolvedLegacyOrders': unresolved_legacy}

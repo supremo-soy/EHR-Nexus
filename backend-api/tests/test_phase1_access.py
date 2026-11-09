@@ -21,6 +21,12 @@ with patch.object(firebase_config, 'initialize_firebase'), patch.object(firestor
     runner = importlib.import_module('utils.async_runner')
 
 
+def future_booking_day(offset=0):
+    from services.clinical_contract import CLINIC_TZ
+    day = datetime.now(CLINIC_TZ).date() + timedelta(days=7)
+    return (day + timedelta(days=(-day.weekday()) % 7 + offset)).isoformat()
+
+
 def pdf_bytes():
     import fitz
     with fitz.open() as document:
@@ -337,7 +343,7 @@ class Phase1AccessTests(unittest.TestCase):
         booking['patientId'] = 'record-a'
         booking['time'] = '10:00'
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json={**booking, 'status': 'approved'}).status_code, 403)
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**booking, 'date':'2026-11-02'})).status_code, 201)
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**booking, 'date': future_booking_day()})).status_code, 201)
         self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'status': 'approved'}).status_code, 403)
         self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'doctorId': 'doctor-b'}).status_code, 403)
         self.assertEqual(self.call('patient-a', 'put', '/appointments/a', json={'status': 'cancelled', 'expectedRevision': self.db.data['appointments']['a'].get('revision', 0)}).status_code, 200)

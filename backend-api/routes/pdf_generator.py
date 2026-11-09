@@ -10,8 +10,29 @@ from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
+from xml.sax.saxutils import escape
 
-def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info, filename=None, upload_dir=None):
+
+def signature_flowable(data):
+    from PIL import Image as PillowImage
+
+    with PillowImage.open(BytesIO(data)) as source:
+        signature = source.convert('RGBA')
+    background = PillowImage.new('RGBA', signature.size, 'white')
+    background.alpha_composite(signature)
+    bounds = background.convert('L').point(lambda pixel: 255 if pixel < 245 else 0).getbbox()
+    if bounds is None:
+        return None
+    signature = signature.crop(bounds)
+    width, height = signature.size
+    scale = min(2 * inch / width, 0.6 * inch / height)
+    buffer = BytesIO()
+    signature.save(buffer, format='PNG')
+    buffer.seek(0)
+    return Image(buffer, width=width * scale, height=height * scale, mask='auto')
+
+def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, patient_info, filename=None, upload_dir=None,
+                              *, preview_output=None):
     """
     Generates a PDF for a prescription.
     Returns the file path of the generated PDF.
@@ -20,14 +41,14 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     validate_frozen(prescription_data)
     # Create uploads directory if it doesn't exist
     upload_dir = upload_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'uploads')
-    if not os.path.exists(upload_dir):
+    if preview_output is None and not os.path.exists(upload_dir):
         os.makedirs(upload_dir)
 
     # Unique filename
     filename = filename or f"prescription_{uuid.uuid4().hex}.pdf"
     filepath = os.path.join(upload_dir, filename)
 
-    doc = SimpleDocTemplate(filepath, pagesize=letter,
+    doc = SimpleDocTemplate(preview_output if preview_output is not None else filepath, pagesize=letter,
                             rightMargin=40, leftMargin=40,
                             topMargin=40, bottomMargin=40)
     
@@ -90,9 +111,12 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         logo.hAlign = 'CENTER'
         Story.append(logo)
         Story.append(Spacer(1, 6))
-    Story.append(Paragraph(f"<b>{hospital_info.get('name', 'EHR Nexus Hospital')}</b>", title_style))
-    Story.append(Paragraph(hospital_info.get('address', '123 Medical Center Blvd, Health City, HC 12345'), header_style))
-    Story.append(Paragraph(f"Contact: {hospital_info.get('contact', '(555) 123-4567')}", header_style))
+    clinic_name = hospital_info.get('name') or 'Clinic details not recorded'
+    Story.append(Paragraph(f"<b>{escape(clinic_name)}</b>", title_style))
+    if hospital_info.get('address'):
+        Story.append(Paragraph(escape(hospital_info['address']), header_style))
+    if hospital_info.get('contact'):
+        Story.append(Paragraph(f"Contact: {escape(hospital_info['contact'])}", header_style))
     Story.append(Spacer(1, 15))
 
     # DOCTOR & PRESCRIPTION INFO
@@ -102,9 +126,9 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
          Paragraph(f"<b>Date:</b> {prescription_data.get('date', datetime.datetime.now().strftime('%B %d, %Y'))}", info_style)],
         [Paragraph(f"<b>Specialty:</b> {doctor_info.get('specialty', 'General Practice')}", info_style),
          Paragraph("", info_style)],
-        [Paragraph(f"<b>PRC No:</b> {doctor_info.get('prcNumber', 'N/A')}", info_style),
+        [Paragraph(f"<b>PRC No:</b> {escape(doctor_info.get('prcNumber') or 'Not recorded')}", info_style),
          Paragraph("", info_style)],
-        [Paragraph(f"<b>PTR No:</b> {doctor_info.get('ptrNumber', 'N/A')}", info_style),
+        [Paragraph(f"<b>PTR No:</b> {escape(doctor_info.get('ptrNumber') or 'Not recorded')}", info_style),
          Paragraph("", info_style)]
     ]
     
@@ -189,8 +213,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
                 # Base64 data URL
                 header, encoded = sig_path.split(',', 1)
                 sig_bytes = base64.b64decode(encoded)
-                signature_img = Image(BytesIO(sig_bytes), width=2*inch, height=0.6*inch)
-                signature_img.hAlign = 'CENTER'
+                signature_img = signature_flowable(sig_bytes)
             except Exception as e:
                 logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
         else:
@@ -205,8 +228,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
                     from firebase_admin import firestore
                     from services.upload_clearance import require_clean
                     signature_bytes=require_clean(firestore.client(),os.path.basename(sig_full_path),root=upload_dir)
-                    signature_img = Image(BytesIO(signature_bytes), width=2*inch, height=0.6*inch)
-                    signature_img.hAlign = 'CENTER'
+                    signature_img = signature_flowable(signature_bytes)
                 except Exception as e:
                     logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
                 
@@ -216,7 +238,8 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         sig_data.append([Spacer(1, 0.6*inch)])
         
     sig_data.append([Paragraph(f"<b>{doctor_info.get('name', 'Doctor Signature')}</b>", ParagraphStyle('Center', alignment=1))])
-    sig_data.append([Paragraph(f"Lic No: {doctor_info.get('prcNumber', 'N/A')}", ParagraphStyle('Center', alignment=1))])
+    license_no = doctor_info.get('license') or doctor_info.get('prcNumber') or 'Not recorded'
+    sig_data.append([Paragraph(f"Lic No: {escape(license_no)}", ParagraphStyle('Center', alignment=1))])
     
     # Push signature to the right
     sig_table = Table(sig_data, colWidths=[2.5*inch])
@@ -232,6 +255,14 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     Story.append(layout_table)
     
     # Generate the PDF
-    doc.build(Story)
+    if preview_output is None:
+        doc.build(Story)
+    else:
+        def preview_footer(canvas, document):
+            canvas.saveState()
+            canvas.setFont('Helvetica', 9)
+            canvas.drawCentredString(letter[0] / 2, 24, 'Preview copy - see the original issued PDF for the signing record.')
+            canvas.restoreState()
+        doc.build(Story, onFirstPage=preview_footer, onLaterPages=preview_footer)
     
     return filename

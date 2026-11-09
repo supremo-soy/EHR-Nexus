@@ -84,19 +84,35 @@ test('closing before a detail response resolves keeps it hidden; reopening reloa
   expect(host.querySelector('[data-note]')).not.toBeNull();
 });
 
+test('history shows the actual completion time in Manila beneath the visit date', async () => {
+  await act(async () => root.render(React.createElement(HistoryEntry, {summary:{...summary,finalizedAt:'2026-11-06T13:35:00Z'}})));
+  expect(host.textContent).toContain('Completed and saved: Nov 6, 2026, 9:35 PM (Asia/Manila)');
+  expect(mocks.record).not.toHaveBeenCalled();
+});
 
-test('cursor history continues after an empty filtered page and clears position on filter changes', async () => {
-  FrontendAPI.getDoctorConsultationsPage = vi.fn()
-    .mockResolvedValueOnce({items:[],hasMore:true,nextCursor:'synthetic-position'})
-    .mockResolvedValueOnce({items:[summary],hasMore:false,nextCursor:null})
-    .mockResolvedValueOnce({items:[],hasMore:false,nextCursor:null});
+test('history does not invent a completion time from the visit date', async () => {
+  await act(async () => root.render(React.createElement(HistoryEntry, {summary:{...summary,finalizedAt:'2026-11-06'}})));
+  expect(host.textContent).toContain('Completion time not recorded');
+  expect(host.textContent).not.toContain('Completed and saved:');
+});
+
+test('drafts label their save timestamp without claiming completion', async () => {
+  await act(async () => root.render(React.createElement(HistoryEntry, {summary:{...summary,status:'Draft',savedAt:'2026-11-06T13:35:00Z'}})));
+  expect(host.textContent).toContain('Saved: Nov 6, 2026, 9:35 PM (Asia/Manila)');
+  expect(host.textContent).not.toContain('Completed and saved:');
+});
+
+
+test('history uses chronological pagination even when the record-ID cursor API is available', async () => {
+  FrontendAPI.getDoctorConsultationsPage = vi.fn();
   await render(Consultation);
   await click(button('History'));
-  expect(host.textContent).toContain('More records remain');
+  expect(FrontendAPI.getDoctorConsultationsPage).not.toHaveBeenCalled();
+  expect(host.textContent).toContain('Newest consultations first');
+  mocks.history.mockResolvedValueOnce({...envelope,page:2,hasMore:false});
   await click(button('Next'));
-  expect(FrontendAPI.getDoctorConsultationsPage.mock.calls[1][0].cursor).toBe('synthetic-position');
-  expect(host.textContent).toContain('Synthetic Patient');
+  expect(mocks.history).toHaveBeenLastCalledWith('','',2,{search:'',status:'all'});
   await fill('history-start','2026-10-01');
   await click(button('Filter'));
-  expect(FrontendAPI.getDoctorConsultationsPage.mock.calls[2][0]).toMatchObject({cursor:null,startDate:'2026-10-01'});
+  expect(mocks.history).toHaveBeenLastCalledWith('2026-10-01','',1,{search:'',status:'all'});
 });

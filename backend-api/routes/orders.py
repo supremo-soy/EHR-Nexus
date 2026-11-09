@@ -1,6 +1,7 @@
 from services.operations import bounded_rows
 import logging
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file
+from io import BytesIO
 from firebase_admin import firestore
 import datetime
 import hashlib
@@ -211,3 +212,32 @@ def result(order_id):
 def generate_document(order_id):
     from services.documents import generate_document_job
     return jsonify(status='success', document=generate_document_job(firestore.client(), request.user, order_id)), 200
+
+
+@orders_bp.get('/<order_id>/prescription-preview.pdf')
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def prescription_preview(order_id):
+    db = firestore.client()
+    order = db.collection('orders').document(order_id).get().to_dict()
+    if not order or order.get('type') != 'Prescription':
+        raise ClinicalError('Prescription not found', 404)
+    uid = request.user['uid']
+    if order.get('doctorId') != uid:
+        raise ClinicalError('Only the signing doctor can open this preview', 403)
+    job = db.collection('document_jobs').document(order_id).get().to_dict() or {}
+    prescription = job.get('prescription') or {}
+    if (job.get('doctorId') != uid or not order.get('patientId') or job.get('patientId') != order['patientId']
+            or not order.get('consultationId') or prescription.get('consultationId') != order['consultationId']):
+        raise ClinicalError('The signed prescription details are unavailable', 404)
+    doctor = dict(job.get('doctor') or {})
+    signature = request.account_profile.get('signatureUrl')
+    if isinstance(signature, str) and signature.startswith('data:image/'):
+        doctor['signatureUrl'] = signature
+    output = BytesIO()
+    generate_prescription_pdf(prescription, job.get('clinic') or {}, doctor, job.get('patient') or {},
+                              preview_output=output)
+    log_action(uid, None, 'Doctor', 'READ_PRESCRIPTION_PREVIEW', 'orders/' + order_id)
+    output.seek(0)
+    return send_file(output, mimetype='application/pdf', download_name='prescription-preview.pdf', max_age=0)
