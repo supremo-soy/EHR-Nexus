@@ -136,7 +136,7 @@ def get_consultation_queue():
 def get_doctor_consultations():
     """List history summaries; load notes/addenda/orders only when opened."""
     user = request.user
-    result = list_history(db, user['uid'], request.args, oversight=user['role'] == 'Administrator')
+    result = list_history(db, user['uid'], request.args, oversight=user['role'] == 'Administrator', actor=user)
     log_action(user['uid'], user.get('email'), user['role'], 'READ_DOCTOR_CONSULTATIONS', 'consultations/history')
     return jsonify(result), 200
 
@@ -147,6 +147,10 @@ def get_doctor_consultations():
 @clinical_errors
 def get_consultation_record(consultation_id):
     user = request.user
+    from services.clinic_registration import require_patient_reference
+    snap = db.collection('consultations').document(consultation_id).get()
+    if snap.exists:
+        require_patient_reference(db, user, snap.to_dict().get('patientId'))
     current_signature = None
     if user['role'] == 'Doctor' and request.args.get('signaturePreview') == 'current':
         current_signature = request.account_profile.get('signatureUrl')
@@ -172,7 +176,9 @@ def create_consultation():
            'aiData': data.get('aiData', {}), 'appointmentId': data.get('appointmentId'), 'revision': 1,
            'date': firestore.SERVER_TIMESTAMP, 'created_at': firestore.SERVER_TIMESTAMP}
     def create(tx):
-        pid, _ = canonical_patient_id(db, data.get('patientId'), tx)
+        pid, patient = canonical_patient_id(db, data.get('patientId'), tx)
+        from services.clinic_registration import require_patient_clinic
+        require_patient_clinic(db, request.user, patient, tx)
         if row['appointmentId']:
             from services.clinical_contract import document_id
             document_id(row['appointmentId'], 'appointmentId')

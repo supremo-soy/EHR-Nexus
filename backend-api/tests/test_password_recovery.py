@@ -20,16 +20,17 @@ class PasswordRecoveryTests(unittest.TestCase):
         return self.fixture.client.post('/api/v1/auth/password-reset',json={'email':email,**extra})
 
     def test_public_reply_contains_no_account_or_delivery_result_and_lookup_is_deferred(self):
-        with patch.object(recovery,'enqueue_delivery') as enqueue,patch.object(recovery.auth,'get_user_by_email') as lookup:
+        with patch.object(recovery.auth,'get_user_by_email') as lookup:
             reply=self.request()
             self.assertEqual(reply.status_code,200,reply.json)
             self.assertEqual(reply.json,{'status':'success','message':recovery.RESPONSE})
-            enqueue.assert_called_once_with('person@example.test',self.config);lookup.assert_not_called()
-            self.assertEqual(self.request().json,reply.json);enqueue.assert_called_once()
+            self.assertEqual(self.request().json,reply.json)
+            self.assertEqual([job['email'] for job in self.db.data[recovery.QUEUE].values()], ['person@example.test'])
+            lookup.assert_not_called()
             self.assertNotIn('person@example.test',repr(self.db.data.get('password_recovery_limits')))
 
     def test_bad_input_and_injected_fields_do_not_enqueue(self):
-        with patch.object(recovery,'enqueue_delivery') as enqueue:
+        with patch.object(recovery,'reserve_delivery') as enqueue:
             for email in ('bad','x@example.test\nBcc:other@example.test','a'*255,None):
                 self.assertEqual(self.request(email).status_code,400)
             self.assertEqual(self.request(link='https://attacker.example.test').status_code,400)
@@ -69,9 +70,19 @@ class PasswordRecoveryTests(unittest.TestCase):
         with patch.object(recovery.auth,'get_user_by_email',return_value=SimpleNamespace(disabled=False)),patch.object(recovery.auth,'generate_password_reset_link',return_value='https://synthetic.test'),patch.object(recovery.invitation_mail,'deliver_message',side_effect=RuntimeError('private')) as smtp:
             recovery.deliver('person@example.test',self.config);smtp.assert_called_once()
 
-    def test_capacity_limit_does_not_create_unbounded_work(self):
-        with patch.object(recovery._capacity,'acquire',return_value=False),patch.object(recovery._executor,'submit') as submit:
-            recovery.enqueue_delivery('person@example.test',self.config);submit.assert_not_called()
+    def test_worker_leases_durable_jobs_and_removes_recipient_after_delivery(self):
+        self.assertEqual(self.request().status_code, 200)
+        original = self.db.collection
+        def collection(name):
+            query = original(name)
+            if name == recovery.QUEUE:
+                query.where = lambda **filters: query
+            return query
+        with patch.object(self.db, 'collection', side_effect=collection), patch.object(recovery, 'deliver') as delivery:
+            recovery.process_pending_delivery(self.db)
+            recovery.process_pending_delivery(self.db)
+        delivery.assert_called_once_with('person@example.test', self.config)
+        self.assertFalse(self.db.data[recovery.QUEUE])
 
     def test_missing_configuration_has_same_safe_error_for_all_addresses(self):
         with patch.object(recovery.invitation_mail,'configuration',side_effect=RuntimeError('private credential')):

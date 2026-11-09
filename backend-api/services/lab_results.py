@@ -107,6 +107,8 @@ def submit_result(db, user, payload, order_id=None, standalone=False):
         if authorized is not None and requested not in authorized:
             raise ClinicalError('Access denied to this order', 403)
         pid, patient = canonical_patient_id(db, requested, tx)
+        from services.clinic_registration import require_patient_clinic
+        require_patient_clinic(db, user, patient, tx)
         if payload.get('patientId') and canonical_patient_id(db, payload['patientId'], tx)[0] != pid:
             raise ClinicalError('Result patient does not match its order')
         if previous.exists:
@@ -238,6 +240,8 @@ def review_result(db, user, result_id, payload):
             if not patient_id:
                 raise ClinicalError('Assign this report to a patient before verification')
             patient_id, patient = canonical_patient_id(db, patient_id, tx)
+            from services.clinic_registration import require_patient_clinic
+            require_patient_clinic(db, user, patient, tx)
             if stored_patient:
                 original_patient, _ = canonical_patient_id(db, stored_patient, tx)
                 if original_patient != patient_id:
@@ -325,6 +329,8 @@ def document_review(db, user, result_id, data):
             raise ClinicalError('Report not found', 404)
         row = snap.to_dict()
         expected = payload.get('expectedRevision')
+        from services.clinic_registration import require_patient_reference
+        require_patient_reference(db, user, row.get('patientId') or row.get('patient_id'), tx)
         if action=='reviewed':
             from services.upload_clearance import require_clean
             from services.uploads import filename_from_url

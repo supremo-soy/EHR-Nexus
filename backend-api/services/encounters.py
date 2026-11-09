@@ -65,6 +65,8 @@ def complete_encounter(db, user, payload, consultation_id=None):
             raise ClinicalError('Consultation changed; reload before signing', 409)
         requested_pid = payload.get('patientId', old.get('patientId'))
         pid, patient = canonical_patient_id(db, requested_pid, tx)
+        from services.clinic_registration import require_patient_clinic
+        require_patient_clinic(db, user, patient, tx)
         if old and canonical_patient_id(db, old.get('patientId'), tx)[0] != pid:
             raise ClinicalError('Encounter patient cannot be changed')
         soap = soap_input(payload.get('soap', old.get('soap', {})), complete=True)

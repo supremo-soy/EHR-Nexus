@@ -162,9 +162,10 @@ test('failed correction preserves source and does not rerun; retry is idempotent
 
 test('evidence categories and explicit copying keep coding and assessment separate',async()=>{
  mocks.correlateDiagnostics.mockResolvedValue({correlations:[{condition:'Consider: Synthetic',predictionId:'prediction',rankingScore:2,summary:'Synthetic summary',
- evidence:{supporting:[{concept:'cough'}],conflicting:[{concept:'fever',conflicting:false}],missingFindings:['nausea'],scoreBreakdown:{support:3,absencePenalty:1,historyBonus:0},limitation:'Synthetic limitation'}}]});
+ evidence:{supporting:[{concept:'cough'}],conflicting:[{concept:'fever',conflicting:false}],missingFindings:['nausea'],independentGroups:['cough'],ruleGroupCount:3,scoreBreakdown:{support:3,absencePenalty:1,historyBonus:0},limitation:'Synthetic limitation'}}]});
  mocks.submitAIFeedback.mockResolvedValue({status:'success'});
  await renderAnalysis({subjective:'Synthetic finding',assessment:'Existing clinician assessment'});
+ expect(host.textContent).toContain('33.3% evidence match (1 of 3 finding groups). Evidence coverage only.');
  expect(host.textContent).toContain('Supporting findings');expect(host.textContent).toContain('fever (documented absent)');expect(host.textContent).toContain('Not documented or unresolved');
  await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='Accept').click());
  expect(mocks.context.formData.assessment).toBe('Existing clinician assessment');

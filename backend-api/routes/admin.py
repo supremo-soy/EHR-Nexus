@@ -14,6 +14,43 @@ from utils.auth import requires_auth, requires_role, KNOWN_ROLES
 admin_bp = Blueprint('admin', __name__)
 db = firestore.client()
 
+@admin_bp.route('/clinics', methods=['GET', 'POST'])
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def clinics():
+    from services.clinic_registration import create_clinic, list_clinics
+    if request.method == 'GET':
+        return jsonify(data=list_clinics(db, request.user))
+    return jsonify(data=create_clinic(db, request.user, request.get_json(silent=True))), 201
+
+@admin_bp.post('/doctors/<uid>/clinics')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def assign_doctor_clinic(uid):
+    from services.clinic_registration import add_affiliation
+    add_affiliation(db, request.user, uid, request.get_json(silent=True))
+    return jsonify(status='success')
+
+@admin_bp.route('/doctor-invitations', methods=['GET', 'POST'])
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def doctor_invitations():
+    from services.secretary_invitations import create_invitation, list_invitations
+    if request.method == 'GET':
+        return jsonify(data=list_invitations(db, request.user, role='Doctor'))
+    return jsonify(data=create_invitation(db, request.user, request.get_json(silent=True), role='Doctor')), 201
+
+@admin_bp.post('/doctor-invitations/<key>/actions')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def manage_doctor_invitation(key):
+    from services.secretary_invitations import manage
+    return jsonify(data=manage(db, request.user, key, request.get_json(silent=True), role='Doctor'))
+
 def user_view(row, uid):
     # Account directories must never return session tokens, signatures or private settings.
     keys = ('name', 'f_name', 'm_name', 'l_name', 'email')
@@ -49,6 +86,8 @@ def create_user():
     role = data.get('role')
     if role not in KNOWN_ROLES:
         raise ClinicalError('Select a supported account role')
+    if role == 'Doctor':
+        raise ClinicalError('Use clinic and doctor registration to invite a doctor.')
     if role == 'Secretary':
         if data.get('password'): raise ClinicalError('Secretary accounts use private password-setup invitations; do not submit a password.')
         from services.secretary_invitations import create_invitation
@@ -126,8 +165,10 @@ def update_user(uid):
     if not snap.exists: raise ClinicalError('User account was not found', 404)
     old = snap.to_dict()
     if old.get('pendingInvitationId'):
-        raise ClinicalError('Use the secretary invitation workflow for this pending account; direct activation or role changes are blocked.', 409)
+        raise ClinicalError('Use the invitation workflow for this pending account; direct activation or role changes are blocked.', 409)
     updates = {key: data[key] for key in ('role', 'isActive') if key in data}
+    if updates.get('role') == 'Doctor' and old.get('role') != 'Doctor':
+        raise ClinicalError('Doctor access requires clinic registration and professional review.', 409)
     if uid == request.user['uid'] and (updates.get('isActive') is False or updates.get('role', old.get('role')) != old.get('role')):
         raise ClinicalError('You cannot disable or change the role of your own administrator account', 409)
     if updates.get('isActive') is True and updates.get('role', old.get('role')) not in KNOWN_ROLES:

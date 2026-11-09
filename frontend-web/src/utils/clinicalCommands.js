@@ -20,5 +20,12 @@ export function completionPatientUpdate(patient, formData) {
 
 export function diagnosticScoreLabel(item) {
   if (item.source === 'clinician-selection') return 'Clinician selection; no AI probability';
-  return item.rankingScore == null ? 'Ranking unavailable' : `Ranking score ${item.rankingScore}; not a probability`;
+  if (item.rankingScore == null) return 'Ranking unavailable';
+  const groups = item.evidence?.independentGroups;
+  const total = item.evidence?.ruleGroupCount;
+  if (Array.isArray(groups) && Number.isInteger(total) && total > 0 && groups.length <= total) {
+    const percentage = new Intl.NumberFormat('en', {style: 'percent', maximumFractionDigits: 1}).format(groups.length / total);
+    return `${percentage} evidence match (${groups.length} of ${total} finding groups). Evidence coverage only.`;
+  }
+  return `Ranking score ${item.rankingScore}; not a probability`;
 }

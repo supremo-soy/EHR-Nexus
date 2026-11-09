@@ -55,7 +55,9 @@ def history_times(row):
             'savedAt': timestamp(row.get('updated_at') or row.get('created_at')) if not finalized else None}
 
 
-def list_history(db, uid, params, *, oversight=False):
+def list_history(db, uid, params, *, oversight=False, actor=None):
+    from services.clinic_registration import scoped_patient_rows
+    clinics, visible = scoped_patient_rows(db, actor or {})
     start, end = date_filters(params)
     search = params.get('search', '').strip().casefold()
     state = params.get('status', 'all')
@@ -70,7 +72,7 @@ def list_history(db, uid, params, *, oversight=False):
     from services.worklist_pages import paged, page as cursor_page
     if paged(params):
         def summarize(row, key, collection):
-            if not oversight and not visible_to(row, uid):
+            if not oversight and (not visible_to(row, uid) or not visible(row)):
                 return None
             status = str(row.get('status', '')).strip().lower()
             if state != 'all' and (status != state if state != 'other' else status in ('draft', 'finalized')):
@@ -86,14 +88,14 @@ def list_history(db, uid, params, *, oversight=False):
             return {'id': key, 'patientId': pid, 'patient': patient, 'date': day.isoformat() if day else None,
                     'status': row.get('status') or 'Legacy record', 'finalDiagnosis': row.get('finalDiagnosis') or '', **history_times(row)}
         return cursor_page(db, [('consultations', db.collection('consultations').select(['patientId', 'doctorId', 'date', 'status', 'finalDiagnosis', 'finalizedAt', 'updated_at', 'created_at']), lambda row: True)],
-                           params, ['history', uid, oversight, str(start), str(end), search, state], summarize)
+                           params, ['history', uid, oversight, str(start), str(end), search, state, clinics], summarize)
     rows = []
     # Legacy records can have absent doctorId or mixed date types. Retain the
     # compatibility cap and fail explicitly above it rather than omit records.
     query = db.collection('consultations').select(['patientId', 'doctorId', 'date', 'status', 'finalDiagnosis', 'finalizedAt', 'updated_at', 'created_at'])
     for doc in bounded_rows(query):
         row = doc.to_dict()
-        if not oversight and not visible_to(row, uid):
+        if not oversight and (not visible_to(row, uid) or not visible(row)):
             continue
         status = str(row.get('status', '')).strip().lower()
         if state != 'all' and (status != state if state != 'other' else status in ('draft', 'finalized')):

@@ -52,13 +52,17 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: demo-ehr-nexus.firebaseapp.com
           VITE_FIREBASE_APP_ID: 1:123:web:synthetic
       - run: python3 security-tests/quality/security_artifacts.py
-      - uses: cypress-io/github-action@be1bab96b388bbd9ce3887e397d373c8557e15af # v6
-        with:
-          working-directory: frontend-web
-          install: false
-          start: npm run dev -- --host 127.0.0.1
-          wait-on: http://127.0.0.1:5173
-          browser: electron
+      - name: Run browser tests against the local web server
+        working-directory: frontend-web
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/ehr-web.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          if ! curl --noproxy '*' --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:5173/ --output /dev/null; then
+            cat "$RUNNER_TEMP/ehr-web.log"
+            exit 1
+          fi
+          npm run cy:run -- --browser electron --config baseUrl=http://127.0.0.1:5173
         env: *browser-env
   quality-journeys:
     runs-on: ubuntu-latest
@@ -148,7 +152,10 @@ jobs:
             Ai-System/requirements.lock.txt
       - run: pip install -r backend-api/requirements.lock.txt -r Ai-System/requirements.lock.txt
       - run: pip check
-      - run: python -m unittest discover -s backend-api/tests -v
+      - name: Run backend tests with isolated scratch directories
+        run: |
+          mkdir -p .cache/quality .test-tmp
+          python -m unittest discover -s backend-api/tests -v
       - name: Android route and release policy audit
         run: python security-tests/quality/mobile_contract.py
       - name: Verify unsigned release packets remain blocked

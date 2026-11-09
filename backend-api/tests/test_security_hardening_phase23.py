@@ -153,6 +153,163 @@ class SecurityPhase23Tests(unittest.TestCase):
         self.assertEqual(result.status_code,201,result.json)
         self.assertFalse(next(v for k,v in self.db.data['users'].items() if k.startswith('invite-'))['isActive'])
 
+    def test_doctor_solo_registration_requires_review_and_supports_a_second_clinic(self):
+        clinic = {'name': 'Synthetic Solo Clinic', 'address': 'Synthetic address', 'contact': 'synthetic@example.test'}
+        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
+        call = self.fixture.call
+        self.assertEqual(call('doctor-a', 'post', '/admin/doctor-invitations', json=body).status_code, 403)
+        with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
+            result = call('admin', 'post', '/admin/doctor-invitations', json=body)
+            self.assertEqual(result.status_code, 201, result.json)
+            key = result.json['data']['id']
+            self.assertEqual(call('admin', 'get', '/admin/clinics').json['data'], [])
+            action_path = f'/admin/doctor-invitations/{key}/actions'
+            approve = {'action': 'approve', 'expectedRevision': result.json['data']['revision']}
+            self.assertEqual(call('admin', 'post', action_path, json=approve).status_code, 409)
+            row = self.db.data['doctor_invitations'][key]
+            uid = row['uid']
+            params = parse_qs(urlsplit(self.links[-1][1]).fragment)
+            decoded = {'uid': uid, 'email': row['email'], 'auth_time': int(time.time()), 'firebase': {'sign_in_provider': 'password'}}
+            with patch('firebase_config.verify_token', return_value=decoded):
+                submitted = self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate',
+                    headers={'Authorization': 'Bearer synthetic'},
+                    json={'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine',
+                          'prcNumber': 'SYN-123', 'newClinic': clinic})
+            self.assertEqual(submitted.json['data']['state'], 'awaiting-approval', submitted.json)
+            self.assertEqual(call('admin', 'get', '/admin/clinics').json['data'], [])
+            self.assertEqual(call(uid, 'get', '/account').status_code, 403)
+            pending = call('admin', 'get', '/admin/doctor-invitations').json['data'][0]
+            approve['expectedRevision'] = pending['revision']
+            approved = call('admin', 'post', action_path, json=approve)
+            self.assertEqual(approved.status_code, 200, approved.json)
+            self.fixture.seed_session(uid, force=True)
+            self.assertEqual(call(uid, 'get', '/account').status_code, 200)
+            first = call('admin', 'get', '/admin/clinics').json['data'][0]
+            second = call('admin', 'post', '/admin/clinics', json={**clinic, 'name': 'Synthetic Second Clinic'}).json['data']
+            for _ in range(2):
+                added = call('admin', 'post', f'/admin/doctors/{uid}/clinics', json={'clinicId': second['id']})
+                self.assertEqual(added.status_code, 200, added.json)
+            self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first['id'], second['id']])
+
+    def test_cancelled_doctor_invitation_can_be_replaced_without_creating_another_auth_account(self):
+        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
+        call = self.fixture.call
+        path = '/admin/doctor-invitations'
+        first = call('admin', 'post', path, json=body).json['data']
+        key = first['id']
+        cancelled = call('admin', 'post', f'{path}/{key}/actions',
+                         json={'action': 'revoke', 'expectedRevision': first['revision']})
+        self.assertEqual(cancelled.status_code, 200, cancelled.json)
+        self.assertEqual(call('admin', 'post', path, json=body).json['data']['state'], 'revoked')
+        replacement = call('admin', 'post', path, json={**body, 'idempotencyKey': 'replacement-command-12345'})
+        self.assertEqual(replacement.status_code, 201, replacement.json)
+        second = replacement.json['data']
+        self.assertNotEqual(second['id'], key)
+        self.assertEqual(second['deliveryState'], 'sent')
+        self.assertEqual(len(self.records), 1)
+        uid = next(iter(self.records))
+        self.assertEqual(self.db.data['users'][uid]['pendingInvitationId'], second['id'])
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+
+    def test_secretary_cannot_read_or_mutate_another_clinics_appointments(self):
+        self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
+        appointments = self.db.data['appointments']
+        appointments['same-clinic'] = {'clinicName': 'Synthetic Clinic A', 'patientId': 'record-a',
+                                       'doctorId': 'doctor-a', 'status': 'pending', 'revision': 0}
+        appointments['other-clinic'] = {'clinicName': 'Synthetic Clinic B', 'patientId': 'record-b',
+                                        'doctorId': 'doctor-b', 'status': 'pending', 'revision': 0, 'paymentVersion': 1}
+        call = self.fixture.call
+        for path in ('/appointments/', '/appointments/?paging=cursor&pageSize=20'):
+            result = call('secretary', 'get', path)
+            self.assertEqual(result.status_code, 200, result.json)
+            self.assertIn('same-clinic', result.get_data(as_text=True))
+            self.assertNotIn('other-clinic', result.get_data(as_text=True))
+        path = '/appointments/other-clinic'
+        self.assertEqual(call('secretary', 'get', path).status_code, 403)
+        self.assertEqual(call('secretary', 'put', path, json={'status': 'cancelled', 'expectedRevision': 0}).status_code, 403)
+        self.assertEqual(call('secretary', 'get', '/payments/appointments/other-clinic/refund-preview').status_code, 403)
+        payments = call('secretary', 'get', '/payments/worklist')
+        self.assertEqual(payments.status_code, 200, payments.json)
+        self.assertNotIn('other-clinic', payments.get_data(as_text=True))
+        self.assertEqual(call('secretary', 'put', '/appointments/same-clinic',
+                             json={'status': 'cancelled', 'expectedRevision': 0}).status_code, 200)
+        self.assertEqual(appointments['other-clinic']['status'], 'pending')
+
+    def test_secretary_patient_registration_and_directory_are_clinic_scoped(self):
+        from services.operations import directory_fields
+        self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
+        call = self.fixture.call
+        created = call('secretary', 'post', '/patients/', json={'f_name': 'Synthetic', 'l_name': 'Clinic Patient'})
+        self.assertEqual(created.status_code, 201, created.json)
+        patient_id = created.json['patient']['id']
+        self.assertEqual(self.db.data['patients'][patient_id]['clinic'], 'Synthetic Clinic A')
+        self.assertEqual(call('secretary', 'get', f'/patients/{patient_id}').status_code, 200)
+        foreign = self.db.data['patients']['record-b']
+        foreign['clinic'] = 'Synthetic Clinic B'
+        for row in self.db.data['patients'].values():
+            row.update(directory_fields(row))
+        self.db.data.setdefault('operations', {})['directory'] = {'version': 3}
+        for path in ('/patients/', '/patients/?directoryMode=indexed&pageSize=10'):
+            result = call('secretary', 'get', path)
+            self.assertEqual(result.status_code, 200, result.json)
+            records = result.json if isinstance(result.json, list) else result.json['patients']
+            self.assertEqual([row['id'] for row in records], [patient_id])
+        self.assertEqual(call('secretary', 'get', '/patients/record-b').status_code, 403)
+        self.assertEqual(call('secretary', 'put', '/patients/record-b', json={'f_name': 'Changed'}).status_code, 403)
+        for method in ('get', 'post', 'put'):
+            self.assertEqual(call('secretary', method, '/patients/record-b/portal-invitation', json={}).status_code, 403)
+
+    def test_secretary_cannot_exclude_a_foreign_appointment_from_availability(self):
+        self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['users']['doctor-b']['affiliations'] = [{'name': 'Synthetic Clinic B', 'type': 'Clinic'}]
+        day = fixtures.future_booking_day()
+        self.db.data['appointments']['foreign-slot'] = {
+            'clinicName': 'Synthetic Clinic B', 'doctorId': 'doctor-b', 'patientId': 'record-b',
+            'date': day, 'time': '09:00', 'status': 'pending',
+        }
+        result = self.fixture.call('secretary', 'get', f'/doctors/availability/doctor-b?date={day}&excludeAppointmentId=foreign-slot')
+        self.assertEqual(result.status_code, 403, result.json)
+
+    def test_clinic_scope_blocks_foreign_requests_labs_orders_and_downloads(self):
+        from pathlib import Path
+        from services.upload_clearance import trusted_generated
+        self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['users']['doctor-a'].update(
+            managedClinicIds=['clinic-a'], affiliations=[{'id': 'clinic-a', 'name': 'Synthetic Clinic A'}])
+        self.db.data['patients']['record-a']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['patients']['record-b']['clinic'] = 'Synthetic Clinic B'
+        for key, patient in [('local', 'record-a'), ('foreign', 'record-b')]:
+            row = {'patientId': patient, 'revision': 0, 'doctorId': 'doctor-a'}
+            self.db.data.setdefault('requests', {})[key] = {
+                **row, 'type': 'Medical Certificate', 'status': 'Pending Review', 'assignedDoctorId': 'doctor-a'}
+            self.db.data.setdefault('orders', {})[key] = {**row, 'type': 'Laboratory Request'}
+            self.db.data.setdefault('laboratory', {})[key] = {**row, 'test': 'Synthetic test'}
+            filename = key + '-clinic.pdf'
+            raw = b'%PDF synthetic clinic test'
+            Path(self.fixture.directory.name, filename).write_bytes(raw)
+            self.db.data.setdefault('uploaded_files', {})[filename] = {
+                'ownerId': 'secretary', 'patientId': patient, 'state': 'linked',
+                **trusted_generated(raw, 'document_jobs/synthetic')}
+        call = self.fixture.call
+        for actor in ('secretary', 'doctor-a'):
+            for base in ('/requests/', '/laboratory', '/orders'):
+                for path in (base, base + '?paging=cursor&pageSize=20'):
+                    response = call(actor, 'get', path)
+                    self.assertEqual(response.status_code, 200, response.json)
+                    self.assertIn('"local"', response.get_data(as_text=True))
+                    self.assertNotIn('"foreign"', response.get_data(as_text=True))
+            for path in ('/requests/foreign/sources', '/laboratory/foreign', '/orders/foreign', '/upload/foreign-clinic.pdf'):
+                self.assertEqual(call(actor, 'get', path).status_code, 403, path)
+            local = call(actor, 'get', '/upload/local-clinic.pdf')
+            try:
+                self.assertEqual(local.status_code, 200)
+            finally:
+                local.close()
+        foreign = call('secretary', 'post', '/requests/foreign/actions', json={'action': 'start', 'expectedRevision': 0})
+        self.assertEqual(foreign.status_code, 403, foreign.json)
+        own = call('secretary', 'post', '/requests/local/actions', json={'action': 'start', 'expectedRevision': 0})
+        self.assertEqual(own.status_code, 200, own.json)
+
     def test_admin_clinical_writes_denied_but_oversight_and_doctor_staff_access_preserved(self):
         for method,path in [('put','/patients/record-a/draft'),('post','/orders'),('put','/orders/a'),('put','/medications/a'),('post','/laboratory'),('post','/laboratory/a/review'),('post','/ai/feedback'),('post','/ai/feedback/a/review'),('post','/ai/correlate'),('post','/ai/suggest')]:
             self.assertEqual(self.fixture.call('admin',method,path,json={}).status_code,403,path)

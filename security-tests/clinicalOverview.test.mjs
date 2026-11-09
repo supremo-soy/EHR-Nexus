@@ -2,8 +2,8 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import React,{act} from '../frontend-web/node_modules/react/index.js';
 import {createRoot} from '../frontend-web/node_modules/react-dom/client.js';
 import {MemoryRouter,useLocation} from 'react-router-dom';
-const mocks=vi.hoisted(()=>({user:{uid:'private-doctor-a',displayName:'Old name'},read:vi.fn()}));
-vi.mock('../frontend-web/src/context/AuthContext',()=>({useAuth:()=>({currentUser:mocks.user,userProfile:{name:'Saved Doctor Name'}})}));
+const mocks=vi.hoisted(()=>({user:{uid:'private-doctor-a',displayName:'Old name'},sessionBlocked:false,read:vi.fn()}));
+vi.mock('../frontend-web/src/context/AuthContext',()=>({useAuth:()=>({currentUser:mocks.user,sessionBlocked:mocks.sessionBlocked,userProfile:{name:'Saved Doctor Name'}})}));
 vi.mock('../frontend-web/src/services/api',()=>({FrontendAPI:{getDashboardData:mocks.read}}));
 import DoctorDashboard from '../frontend-web/src/pages/DoctorDashboard.jsx';
 import PatientVolumeChart from '../frontend-web/src/components/dashboard/PatientVolumeChart.jsx';
@@ -13,7 +13,7 @@ const alert=(i,kind='orders')=>({id:'private-item-'+i,href:kind==='results'?'/da
 const dashboard=()=>({clinicDate:'2026-10-14',timezone:'Asia/Manila',scope:'Your care records',chartMetric:'Unique patients with signed consultations per clinic day',stats:Object.fromEntries(['appointments','consultations','labResults','activePatients'].map((name,i)=>[name,{value:String(i),trend:null,trendValue:null}])),upNext:[],recentPatients:[],alerts:[alert(1,'results'),...Array.from({length:5},(_,i)=>alert(i+2))],chartData:days([0,1,2,0,3,1,0]),previousChartData:days([1,0,1,0,0,0,0])});
 let host,root;
 function Path(){return React.createElement('p',{id:'path'},useLocation().pathname);}
-beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.user={uid:'private-doctor-a',displayName:'Old name'};mocks.read.mockResolvedValue(dashboard());host=document.createElement('div');document.body.append(host);root=createRoot(host);});
+beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.user={uid:'private-doctor-a',displayName:'Old name'};mocks.sessionBlocked=false;mocks.read.mockResolvedValue(dashboard());host=document.createElement('div');document.body.append(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.restoreAllMocks();});
 const render=(Component=DoctorDashboard,props={})=>act(async()=>root.render(React.createElement(MemoryRouter,{initialEntries:['/dashboard']},React.createElement(Component,props),React.createElement(Path))));
 const button=name=>[...host.querySelectorAll('button,[role="button"]')].find(n=>n.getAttribute('aria-label')===name||n.textContent.trim()===name);
@@ -58,3 +58,27 @@ test('empty worklist is actionable and has no fabricated tasks',async()=>{await 
 test('unrecognized links and identifier-shaped patient labels are not exposed',async()=>{await render(AiInsightsPanel,{alerts:[alert(1,'results'),{...alert(2),href:'https://example.test/private'},{...alert(3),patient:'sAJteNsRp0ZHRWcagdBqw0TRJri2'}]});expect(host.querySelectorAll('li')).toHaveLength(2);expect(host.textContent).toContain('Patient name unavailable');expect(host.textContent).not.toContain('sAJteNsRp0ZHRWcagdBqw0TRJri2');});
 test('refresh failures preserve the previously loaded overview and offer retry',async()=>{await render();mocks.read.mockRejectedValueOnce(new Error('Unavailable'));await click('Refresh clinical overview');expect(host.querySelector('[role="alert"]').textContent).toContain('Previously loaded');expect(button('Active Patients: 3')).toBeTruthy();});
 test('switching doctors ignores delayed dashboard results for the previous account',async()=>{let finish;mocks.read.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));await render();mocks.user={uid:'private-doctor-b'};const current=dashboard();current.stats.activePatients.value='99';mocks.read.mockResolvedValue(current);await render();await act(async()=>finish(dashboard()));expect(button('Active Patients: 99')).toBeTruthy();expect(button('Active Patients: 3')).toBeUndefined();});
+
+test('an empty overview updates when the same doctor returns to the tab', async () => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const empty = dashboard();
+  empty.stats.activePatients.value = '0';
+  mocks.read.mockResolvedValueOnce(empty);
+  await render();
+  expect(button('Active Patients: 0')).toBeTruthy();
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(button('Active Patients: 3')).toBeTruthy();
+  expect(mocks.read).toHaveBeenCalledTimes(2);
+});
+
+test('confirming the existing session refreshes the overview without signing out', async () => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  await render();
+  mocks.sessionBlocked = true;
+  await render();
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+  mocks.sessionBlocked = false;
+  await render();
+  expect(mocks.read).toHaveBeenCalledTimes(2);
+});

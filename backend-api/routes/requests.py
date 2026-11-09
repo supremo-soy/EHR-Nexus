@@ -119,6 +119,7 @@ def get_requests():
     try:
         user = request.user
         role = user.get('role', 'Patient')
+        from services.clinic_registration import scoped_patient_rows
 
         from services.worklist_pages import paged, worklist
         if paged(request.args):
@@ -132,8 +133,11 @@ def get_requests():
             docs = bounded_rows(requests_ref)
             
         requests_list = []
+        _, visible = scoped_patient_rows(db, user)
         for doc in docs:
-            requests_list.append(request_view(doc.to_dict(), doc.id))
+            row = doc.to_dict()
+            if visible(row):
+                requests_list.append(request_view(row, doc.id))
         
         # Sort by timestamp if exists
         requests_list.sort(key=lambda x: (str(x.get('created_at') or x.get('date') or ''), x['id']), reverse=True)
@@ -187,6 +191,8 @@ def create_request():
         key = 'submission-' + hashlib.sha256(f'{user["uid"]}:{token}'.encode()).hexdigest() if token else None
         doc_ref = db.collection('requests').document(key)
         def create(tx):
+            from services.clinic_registration import require_patient_reference
+            require_patient_reference(db, user, patient_id, tx)
             previous = read(doc_ref, tx)
             if previous.exists:
                 row = previous.to_dict()

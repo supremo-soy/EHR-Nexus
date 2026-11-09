@@ -49,9 +49,10 @@ def get_doctor_availability(doctor_id):
         if not date_str:
             return jsonify({"status": "error", "message": "Missing date query parameter"}), 400
         from services.clinical_contract import date_value
-        from services.scheduling import OCCUPIED, minutes, working_window
+        from services.scheduling import OCCUPIED, actor_clinic, minutes, require_appointment_clinic, working_window
         from utils.auth import patient_ids_for
         date_value(date_str)
+        secretary_scope = actor_clinic(db, request.user)
         original = None
         exclude = request.args.get('excludeAppointmentId')
         if exclude:
@@ -62,6 +63,7 @@ def get_doctor_availability(doctor_id):
                 raise ClinicalError('Appointment not found', 404)
             original = original.to_dict()
             actor = request.user
+            require_appointment_clinic(original, secretary_scope)
             if actor['role'] == 'Patient' and original.get('patientId') not in patient_ids_for(actor):
                 raise ClinicalError('Access denied to this appointment', 403)
             if actor['role'] == 'Doctor' and original.get('doctorId') not in (None, '', 'unknown', 'None', actor['uid']):
@@ -85,6 +87,10 @@ def get_doctor_availability(doctor_id):
         avail = doc_data.get('availability', {})
         working_days = avail.get('workingDays', ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])
         clinic = request.args.get('clinicName') or ((original or {}).get('feeQuote') or {}).get('clinicName') or (original or {}).get('clinicName')
+        if secretary_scope is not None:
+            if clinic and clinic != secretary_scope:
+                raise ClinicalError('Availability is outside your assigned clinic', 403)
+            clinic = secretary_scope
         start_minute, end_minute, _ = working_window(doc_data, clinic)
         start_time_str = f'{start_minute // 60:02}:{start_minute % 60:02}'
         end_time_str = f'{end_minute // 60:02}:{end_minute % 60:02}'
@@ -244,6 +250,14 @@ def manage_secretary_invitation(invitation_id):
 @doctors_bp.post('/secretary-invitations/activate')
 @clinical_errors
 def activate_secretary_invitation():
+    return activate_staff_invitation('Secretary')
+
+@doctors_bp.post('/doctor-invitations/activate')
+@clinical_errors
+def activate_doctor_invitation():
+    return activate_staff_invitation('Doctor')
+
+def activate_staff_invitation(role):
     # Restricted bootstrap: ordinary API auth must reject pending profiles.
     # A verified Firebase password sign-in plus the emailed proof permits ONLY
     # invitation activation, never access to other inactive-account resources.
@@ -253,5 +267,5 @@ def activate_secretary_invitation():
     token = header[7:].strip() if header.startswith('Bearer ') else ''
     decoded = verify_token(token) if token else None
     if not isinstance(decoded, dict): return jsonify(status='error', message='Sign in with your new password.'), 401
-    request.user = {'uid': decoded.get('uid') or decoded.get('user_id'), 'role': 'Secretary'}
-    return jsonify(status='success', data=activate(db, decoded, request.get_json(silent=True)))
+    request.user = {'uid': decoded.get('uid') or decoded.get('user_id'), 'role': role}
+    return jsonify(status='success', data=activate(db, decoded, request.get_json(silent=True), role=role))

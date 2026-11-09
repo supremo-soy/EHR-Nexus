@@ -11,6 +11,7 @@ from utils.audit import log_action
 from utils.validators import validate_schema
 from services.clinical_contract import ClinicalError, clinical_errors
 from routes.pdf_generator import generate_prescription_pdf
+from services.clinic_registration import require_patient_clinic, require_patient_reference, scoped_patient_rows
 
 orders_bp = Blueprint('orders', __name__)
 
@@ -82,7 +83,8 @@ def get_orders():
 
         log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
 
-        return jsonify([{key: value for key, value in row.items() if key != 'commandFingerprint'} for row in orders]), 200
+        _, visible = scoped_patient_rows(db, user)
+        return jsonify([{key: value for key, value in row.items() if key != 'commandFingerprint'} for row in orders if visible(row)]), 200
     except ClinicalError:
         raise
     except Exception:
@@ -106,6 +108,7 @@ def get_order(order_id):
     row = firestore.client().collection('orders').document(order_id).get()
     if not row.exists: raise ClinicalError('Order not found', 404)
     data = row.to_dict(); user = request.user
+    require_patient_reference(firestore.client(), user, data.get('patientId'))
     if user['role'] == 'Patient' and data.get('patientId') not in patient_ids_for(user): raise ClinicalError('Access denied', 403)
     if user['role'] == 'Doctor' and data.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']): raise ClinicalError('Access denied', 403)
     log_action(user['uid'], None, user['role'], 'READ_ORDER', 'orders/'+order_id)
@@ -144,10 +147,12 @@ def create_order():
         existing = read(ref, tx)
         if existing.exists:
             row = existing.to_dict()
+            require_patient_reference(db, request.user, row.get('patientId'), tx)
             if row.get('commandFingerprint') != fingerprint:
                 raise ClinicalError('This request key was already used for different order details', 409)
             return row
         pid, patient = canonical_patient_id(db, command['patientId'], tx)
+        require_patient_clinic(db, request.user, patient, tx)
         if command['consultationId']:
             snap = read(db.collection('consultations').document(command['consultationId']), tx)
             if not snap.exists or snap.to_dict().get('patientId') != pid:
@@ -179,6 +184,7 @@ def update_order(order_id):
         if not snap.exists:
             raise ClinicalError('Order not found', 404)
         row = snap.to_dict()
+        require_patient_reference(db, request.user, row.get('patientId'), tx)
         if request.user['role'] == 'Doctor' and row.get('doctorId') not in (None, '', 'unknown', 'None', request.user['uid']):
             raise ClinicalError('This order belongs to another doctor', 403)
         if str(row.get('type', '')).strip().lower() in ('prescription', 'medication'):
@@ -223,6 +229,7 @@ def prescription_preview(order_id):
     order = db.collection('orders').document(order_id).get().to_dict()
     if not order or order.get('type') != 'Prescription':
         raise ClinicalError('Prescription not found', 404)
+    require_patient_reference(db, request.user, order.get('patientId'))
     uid = request.user['uid']
     if order.get('doctorId') != uid:
         raise ClinicalError('Only the signing doctor can open this preview', 403)

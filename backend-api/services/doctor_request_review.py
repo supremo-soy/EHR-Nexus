@@ -12,6 +12,8 @@ def assigned(db, actor, key):
     profile=db.collection('users').document(actor['uid']).get().to_dict() or {}
     if actor['role']!='Doctor' or profile.get('role')!='Doctor' or profile.get('isActive',True) is not True or row.get('assignedDoctorId')!=actor['uid']:
         raise ClinicalError('This request is unavailable to this doctor',403)
+    from services.clinic_registration import require_patient_reference
+    require_patient_reference(db, actor, row.get('patientId'))
     return row,profile
 
 

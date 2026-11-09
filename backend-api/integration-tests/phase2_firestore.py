@@ -180,7 +180,7 @@ class RealFirestoreWorkflows(unittest.TestCase):
         from services.payment_reconciliation import process_pending_checkouts
         from services.appointment_billing import now
         aid='recover-booking';attempt='a'*64
-        db.collection('appointments').document(aid).set({'paymentVersion':1,'checkoutAttemptId':attempt,'quoteId':'quote',
+        db.collection('appointments').document(aid).set({'paymentVersion':1,'checkoutAttemptId':attempt,'quoteId':'quote','patientId':'p',
             'status':'awaiting_payment','paymentStatus':'processing','paymentDueAt':(now()+timedelta(hours=1)).isoformat()})
         db.collection('appointment_payment_attempts').document(attempt).set({'state':'unconfirmed','sessionId':'cs_recover','mode':'sandbox',
             'appointmentId':aid,'quoteId':'quote','nextCheckAt':now().isoformat(),'feeQuote':{'amountMinor':50000,'currency':'PHP'}})
@@ -246,9 +246,11 @@ class RealFirestoreWorkflows(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=4) as pool:
             responses = list(pool.map(lambda _: self.call('/appointments/', self.booking, 'patient'), range(4)))
         self.assertEqual(sorted(r.status_code for r in responses), [201, 409, 409, 409], [r.json for r in responses])
-        winner = next(r.json['appointment']['id'] for r in responses if r.status_code == 201)
+        winner = next(r.json['appointment'] for r in responses if r.status_code == 201)
         self.assertEqual(self.call('/appointments/', {**self.booking, 'time': '09:15'}, 'patient').status_code, 409)
-        self.assertEqual(self.call(f'/appointments/{winner}', {'date': (self.payment_date + timedelta(days=1)).isoformat(), 'time': '09:00'}, 'patient', 'put').status_code, 200)
+        moved = self.call(f"/appointments/{winner['id']}", {'date': (self.payment_date + timedelta(days=1)).isoformat(),
+            'time': '09:00', 'expectedRevision': winner['revision']}, 'patient', 'put')
+        self.assertEqual(moved.status_code, 200, moved.json)
         self.assertEqual(self.call('/appointments/', self.booking, 'patient').status_code, 201)
 
     def test_payment_quote_consumed_once_under_concurrent_booking(self):
@@ -331,7 +333,8 @@ class RealFirestoreWorkflows(unittest.TestCase):
         import time
         from uuid import uuid4
         booking = self.call('/appointments/', self.payment_booking, 'patient').json['appointment']
-        approved = self.call('/appointments/' + booking['id'], {'status': 'confirmed'}, 'doctor', 'put')
+        approved = self.call('/appointments/' + booking['id'], {'status': 'confirmed', 'expectedRevision': booking['revision']}, 'doctor', 'put')
+        self.assertEqual(approved.status_code, 200, approved.json)
         self.assertEqual(approved.json['appointment']['status'], 'awaiting_payment')
         session = {}
         def create(attempt, quote):
@@ -640,7 +643,8 @@ class RealFirestoreWorkflows(unittest.TestCase):
             req = urllib.request.Request(f"http://{os.environ['FIRESTORE_EMULATOR_HOST']}/emulator/v1/projects/demo-ehr-nexus/databases/(default)/documents", method='DELETE')
             urllib.request.urlopen(req, timeout=10).close()
             outcome = restore_empty(db, bundle, b'k' * 32, target)
-            self.assertEqual(outcome, {'documents': len(records), 'attachments': 1})
+            self.assertEqual(outcome, {'documents': len(records), 'attachments': 1,
+                'attachmentsComplete': True, 'declaredAttachmentExceptions': 0})
             self.assertEqual(snapshot(db), records)
             self.assertEqual(Path(target, 'synthetic.pdf').read_bytes(), Path(source, 'synthetic.pdf').read_bytes())
             started=time.monotonic()
@@ -807,7 +811,7 @@ class RealFirestoreWorkflows(unittest.TestCase):
         past=(datetime.now(timezone.utc)-timedelta(minutes=1)).isoformat()
         db.collection('appointments').document(row['id']).update({'reservationExpiresAt':past,'expiryCheckAt':past})
         with ThreadPoolExecutor(max_workers=2) as pool:
-            approval=pool.submit(self.call,'/appointments/'+row['id'],{'status':'confirmed'},'doctor','put')
+            approval=pool.submit(self.call,'/appointments/'+row['id'],{'status':'confirmed','expectedRevision':row['revision']},'doctor','put')
             expiry=pool.submit(expire_reservation,db,row['id'])
             self.assertEqual(approval.result().status_code,409);self.assertTrue(expiry.result())
         self.assertEqual(db.collection('appointments').document(row['id']).get().to_dict()['status'],'expired')

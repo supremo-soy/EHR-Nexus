@@ -256,17 +256,21 @@ class AppointmentPaymentsTests(unittest.TestCase):
         self.assertEqual(self.call('doctor-a', 'post', '/consultations/', json={'patientId': 'record-a', 'appointmentId': row['id']}).status_code, 409)
         self.assertEqual(self.call('patient-b', 'get', '/payments/appointments/' + row['id']).status_code, 403)
 
-    def test_reconciliation_requires_admin_and_does_not_mark_paid(self):
+    def test_secretary_can_bind_own_clinic_session_without_marking_paid(self):
         row = self.approve(self.book()); self.checkout(row)
         payload = {'appointmentId': row['id'], 'sessionId': 'cs_synthetic'}
         self.assertEqual(self.call('patient-a', 'post', '/payments/reconcile', json=payload).status_code, 403)
-        self.assertEqual(self.call('secretary', 'post', '/payments/reconcile', json=payload).status_code, 403)
-        response = self.call('admin', 'post', '/payments/reconcile', json=payload)
+        self.db.data['users']['secretary']['clinic'] = 'Other Clinic'
+        with patch('services.paymongo_checkout.get_checkout') as retrieve:
+            self.assertEqual(self.call('secretary', 'post', '/payments/reconcile', json=payload).status_code, 403)
+            retrieve.assert_not_called()
+        self.db.data['users']['secretary']['clinic'] = 'General Clinic'
+        response = self.call('secretary', 'post', '/payments/reconcile', json=payload)
         self.assertEqual(response.status_code, 200, response.json)
         self.assertIs(response.json['data']['paymentVerified'], False)
         self.assertNotEqual(self.db.data['appointments'][row['id']]['paymentStatus'], 'paid')
         self.session['attributes']['reference_number'] = 'wrong-reference'
-        self.assertEqual(self.call('admin', 'post', '/payments/reconcile', json=payload).status_code, 409)
+        self.assertEqual(self.call('secretary', 'post', '/payments/reconcile', json=payload).status_code, 409)
 
     def test_signature_rejects_validly_signed_stale_timestamp_and_tampering(self):
         from services.appointment_payments import verify_signature

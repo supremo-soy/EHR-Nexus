@@ -167,7 +167,7 @@ Firebase remains the identity/password provider. Gmail is the email delivery ser
 
 Web forgot-password and Settings recovery requests use `/api/v1/auth/password-reset`. Firebase generates/validates the reset code; the backend sends branded HTML through the shared SMTP sender. The template is `backend-api/assets/email-templates/firebase-password-reset.html`. Editing a local template does not edit Firebase Console templates. Restart the API after configuration/template changes.
 
-Recovery replies avoid exposing account existence. Limits include 5 HTTP requests/minute/client address; delivery budgets of 3/email/hour with 60-second cooldown, 15/client address/hour and 100 globally/hour. Delivery runs in a bounded in-process queue, is not durable across API restarts and has no automatic SMTP retry. A successful request is not proof of inbox delivery.
+Recovery replies avoid exposing account existence. Limits include 5 HTTP requests/minute/client address; delivery budgets of 3/email/hour with 60-second cooldown, 15/client address/hour and 100 globally/hour. Delivery uses a durable server-only queue processed by the background worker. Pending jobs expire after 30 minutes. Ambiguous SMTP failures have no automatic retry. A successful request is not proof of inbox delivery.
 
 Application sessions add server-enforced controls beyond Firebase sign-in: 15-minute idle timeout, eight-hour absolute lifetime, revocation and recent-authentication checks for sensitive operations. Keep the account ownership/session binding on every protected request, including multipart uploads. Retain unsaved work during reauthentication; do not automatically repeat failed mutations.
 
@@ -288,7 +288,7 @@ The following were recorded in the security/quality handoff; their actual resolu
 - Backups need a demonstrated restore, not merely a scheduled job or receipt path. Audit access, incident response, rollback and staff training require acceptance.
 - Hosted CI, physical Android device testing, human accessibility review and physician acceptance remain separate evidence.
 - Hosting was deferred; HTTPS ingress, headers, shared rate limiting, protected storage, secret injection and operational acceptance must precede deployment.
-- Recovery email's in-process queue is not durable. Local `memory://` limiting is not shared protection across production workers.
+- Recovery email needs a live SMTP delivery test with the worker running. Local `memory://` limiting is not shared protection across production workers.
 - A 100% ready prototype/deployment claim is not supported solely by phase completion or physician approval.
 
 ## 13. Troubleshooting map

@@ -52,6 +52,18 @@ class FinancialOrderingTests(unittest.TestCase):
         self.assertEqual([value['id'] for value in row['refunds']],['new','tie','old','unknown'])
         self.assertIsNone(row['paymentReferences'][-1]['transactionAt']);self.assertIsNone(row['refunds'][-1]['createdAt'])
 
+    def test_next_page_reuses_financial_ordering_and_refresh_reads_new_activity(self):
+        from services import financial_ordering
+        for index in range(26):
+            self.booking(f'book-{index:02}')
+        with patch.object(financial_ordering, 'load_financial_activity', wraps=financial_ordering.load_financial_activity) as scan:
+            first = self.page()
+            self.assertEqual(len(self.page(first['nextCursor'])['items']), 1)
+            self.assertEqual(scan.call_count, 1)
+            self.booking('book-25', '2026-11-09T00:00:00Z')
+            self.assertEqual(self.page()['items'][0]['id'], 'book-25')
+            self.assertEqual(scan.call_count, 2)
+
     def test_timestamp_normalization_uses_utc_for_naive_legacy_dates(self):
         expected=datetime(2026,10,30,16,tzinfo=timezone.utc)
         for value in ['2026-10-31T00:00:00+08:00','2026-10-30T16:00:00Z',datetime(2026,10,30,16),expected]:

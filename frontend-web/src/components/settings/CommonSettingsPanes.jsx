@@ -81,7 +81,7 @@ const guides = {
   Doctor: ['Use Patients to open a patient workspace.', 'Record findings, review diagnostic support, then finalize Assessment & Plan.', 'Find AI Feedback Review and Staff Management in Workspace tools.'],
   Secretary: ['Use Appointments to manage bookings and Patients to find registered patients.', 'Use Record Requests to prepare documents and obtain doctor review when required.', 'Release ready documents so patients can download them.'],
   Patient: ['Use Appointments to request a visit.', 'Use Records & Certificates to request documents and track their progress.', 'Open released documents from your records page.'],
-  Administrator: ['Use User Management and AI Feedback in the sidebar to manage access and review feedback.', 'Review Audit Logs for recorded account and clinical changes.', 'Review submitted problems in this Help section.'],
+  Administrator: ['Use User Management to manage portal access.', 'Review Audit Logs for recorded account and clinical changes.', 'Review submitted problems in this Help section.'],
 };
 
 export function HelpPane() {

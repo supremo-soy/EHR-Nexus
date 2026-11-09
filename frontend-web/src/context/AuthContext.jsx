@@ -221,6 +221,7 @@ export const AuthProvider = ({ children }) => {
     setUserRole,
     setUserProfile,
     sessionExpiring,
+    sessionBlocked,
     extendSession,
     applySessionPolicy
   };

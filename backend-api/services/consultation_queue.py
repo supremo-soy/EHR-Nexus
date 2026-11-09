@@ -39,13 +39,17 @@ def consultation_queue(db, actor, now=None, params=None):
     else:
         sources.append(('appointments', bookings.where('date', '==', today), lambda row: True))
         sources.append(('appointments', bookings, lambda row: row.get('date') != today))
+    from services.clinic_registration import scoped_patient_rows
+    clinics, visible = scoped_patient_rows(db, actor)
     def accept(row):
+        if not visible(row):
+            return False
         if row.get('ownerId') == uid and 'formData' in row:
             return actor['role'] == 'Doctor'
         return (queue_date(row.get('date')) == today
                 and (actor['role'] != 'Doctor' or visible_to(row, uid))
                 and str(row.get('status', '')).strip().lower() in ('pending', 'confirmed', 'approved', 'pending approval', 'completed'))
-    selected = page(db, sources, params, ['consultation-queue-v2', uid, actor['role'], today],
+    selected = page(db, sources, params, ['consultation-queue-v2', uid, actor['role'], today, clinics],
                     lambda row, key, collection: {'id': key, 'row': row, 'collection': collection}, accept)
     appointments = {item['id']: item['row'] for item in selected['items'] if item['collection'] == 'appointments'}
     page_booking_ids = set(appointments)

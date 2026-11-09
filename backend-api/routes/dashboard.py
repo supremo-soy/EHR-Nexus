@@ -13,12 +13,18 @@ dashboard_bp = Blueprint('dashboard', __name__)
 def get_dashboard_stats():
     try:
         db = firestore.client()
+        from services.clinic_registration import patient_in_clinics, scoped_patient_rows
+        clinics, visible = scoped_patient_rows(db, request.user)
         profile = db.collection('users').document(request.user['uid']).get()
         clinic_id = (profile.to_dict() or {}).get('clinicId') if profile.exists else None
         clinic_id = clinic_id or os.getenv('CLINIC_ID')
         if os.getenv('DASHBOARD_MATERIALIZED', 'false').lower() == 'true':
             from services.dashboard_reports import read_report
-            return jsonify(read_report(db, request.user, clinic_id)), 200
+            report = read_report(db, request.user, clinic_id)
+            if clinics is not None:
+                for field in ('upNext', 'recentPatients', 'alerts'):
+                    report[field] = [row for row in report.get(field, []) if visible({'patientId': row.get('patientId') or row.get('id')})]
+            return jsonify(report), 200
         def rows(collection, doctor_scope=False):
             query = db.collection(collection)
             if clinic_id:
@@ -60,6 +66,10 @@ def get_dashboard_stats():
                 if len(labs) > int(os.getenv('LEGACY_QUERY_LIMIT', '1000')): raise ValueError('Dashboard review workload requires an aggregate migration')
         else:
             patients, labs = rows('patients'), rows('laboratory')
+        if clinics is not None:
+            patients = [row for row in patients if patient_in_clinics(row, clinics)]
+            appointments, consultations, labs, orders = (
+                [row for row in collection if visible(row)] for collection in (appointments, consultations, labs, orders))
         return jsonify(metrics(patients, appointments, consultations, labs, orders, request.user, clinic_id)), 200
     except Exception:
         return jsonify(status='error', message='Dashboard records are unavailable. Please retry.'), 503

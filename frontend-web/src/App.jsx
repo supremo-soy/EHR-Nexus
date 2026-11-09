@@ -74,6 +74,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="/" element={<Login />} />
             <Route path="/staff/activate" element={<SecretaryActivation />} />
             <Route path="/patient/activate" element={<SecretaryActivation accountKind="patient" />} />
+            <Route path="/doctor/activate" element={<SecretaryActivation accountKind="doctor" />} />
 
             {/* Main Dashboard Layout */}
           <Route path="/dashboard" element={
@@ -87,8 +88,8 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="orders" element={<Orders />} />
             <Route path="laboratories" element={<Laboratory />} />
             <Route path="appointments" element={<Appointments />} />
-            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor', 'Administrator']}><FeedbackReview /></ProtectedRoute>} />
-            <Route path="requests" element={<ProtectedRoute allowedRoles={['Doctor', 'Administrator']}><DocumentApprovals /></ProtectedRoute>} />
+            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor']}><FeedbackReview /></ProtectedRoute>} />
+            <Route path="requests" element={<ProtectedRoute allowedRoles={['Doctor']}><DocumentApprovals /></ProtectedRoute>} />
             <Route path="staff" element={<ResourceBoundary key="StaffManagement" operations={['getSecretaries']}><StaffManagement /></ResourceBoundary>} />
           </Route>
 
@@ -145,11 +146,8 @@ const router = createBrowserRouter(createRoutesFromElements(
           }>
             <Route index element={<AdminDashboard />} />
             <Route path="users" element={<UserManagement />} />
-            <Route path="requests" element={<DocumentApprovals />} />
-            <Route path="feedback" element={<FeedbackReview />} />
             <Route path="audit-logs" element={<AuditLogs />} />
-              <Route path="payments" element={<SecretaryPayments />} />
-            <Route path="settings" element={<Navigate to="/admin" replace />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
   </Route>
 ));

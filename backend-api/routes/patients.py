@@ -6,6 +6,7 @@ from utils.auth import requires_auth, requires_role, patient_access_error, STAFF
 from services.clinical_contract import clinical_errors, patient_input, patient_view, canonical_patient_id, ClinicalError
 from services.dashboard_metrics import visible_patient
 from services.operations import indexed_directory, bounded_rows, directory_fields
+from services.clinic_registration import patient_clinics, patient_in_clinics, require_patient_clinic
 import os
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
@@ -61,6 +62,7 @@ def get_patients():
         page_size_arg = request.args.get('pageSize')
         start_after_id = request.args.get('startAfter')
         paginate_flag = request.args.get('paginate')
+        clinics = patient_clinics(db, request.user)
         
         is_paginated = (paginate_flag == 'true') or bool(start_after_id) or (page_size_arg is not None)
         if directory_mode=='indexed' and not is_paginated:raise ClinicalError('Indexed directory mode requires pagination')
@@ -68,7 +70,7 @@ def get_patients():
             marker = db.collection('operations').document('directory').get()
             if not marker.exists or marker.to_dict().get('version') != 3:
                 raise ClinicalError('The indexed directory requires a reviewed complete backfill.', 503)
-            page = indexed_directory(db, request.args)
+            page = indexed_directory(db, request.args, clinics=clinics)
             log_action(request.user['uid'], None, request.user['role'], 'READ_ALL_PATIENTS', 'patients')
             return jsonify(page), 200
         
@@ -85,6 +87,8 @@ def get_patients():
         patients = []
         for doc in bounded_rows(db.collection('patients')):
             raw = doc.to_dict()
+            if clinics is not None and not patient_in_clinics(raw, clinics):
+                continue
             if raw.get('mergedInto') or (not include_archived and not visible_patient(raw)):
                 continue
             if raw.get('isDeleted') and request.args.get('includeArchived') != 'true':
@@ -140,7 +144,14 @@ def create_patient():
     from google.api_core.exceptions import AlreadyExists
     try:
         from services.clinical_contract import atomic
-        atomic(db, lambda tx: tx.create(ref, row))
+        def create(tx):
+            clinics = patient_clinics(db, request.user, tx)
+            if clinics is not None:
+                if not clinics:
+                    raise ClinicalError('An active clinic affiliation is required', 403)
+                row['clinic'] = clinics[0]
+            tx.create(ref, row)
+        atomic(db, create)
     except AlreadyExists:
         raise ClinicalError('Patient ID already exists', 409)
     response = {k: v for k, v in row.items() if k not in ('created_at', 'updated_at')}
@@ -171,7 +182,9 @@ def get_patient(patient_id):
         doc_ref = db.collection('patients').document(patient_id)
         doc = doc_ref.get()
         if doc.exists:
-            patient_data = patient_view(doc.to_dict(), doc.id)
+            row = doc.to_dict()
+            require_patient_clinic(db, user, row)
+            patient_data = patient_view(row, doc.id)
             patient_data['id'] = doc.id
             
             user = request.user
@@ -199,6 +212,7 @@ def update_patient(patient_id):
     patient_input(data)
     def update(tx):
         pid, old = canonical_patient_id(db, patient_id, tx)
+        require_patient_clinic(db, request.user, old, tx)
         if not isinstance(expected, str) or expected != patient_version(old):
             raise ClinicalError('Patient information changed. Reload the patient before saving.', 409)
         changes = patient_input(data, old)

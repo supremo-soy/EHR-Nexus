@@ -23,6 +23,8 @@ def resolved_ref(patient_id, transaction=None):
     """
     from services.patient_identity import record_ids
     db = firestore.client()
+    from services.clinic_registration import require_patient_reference
+    require_patient_reference(db, request.user, patient_id, transaction)
     try:
         ids = record_ids(db, patient_id, transaction, allow_archived=True)
     except ClinicalError as error:

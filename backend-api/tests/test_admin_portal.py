@@ -13,7 +13,7 @@ class AdminPortalTests(unittest.TestCase):
             item.start();self.addCleanup(item.stop)
     def call(self, actor, method, path, **kwargs): return self.fixture.call(actor, method, path, **kwargs)
     def create(self, **fields):
-        return self.call('admin','post','/admin/users',json={'email':'sample@example.test','password':'synthetic-password','f_name':'Alex','l_name':'Rivera','role':'Doctor',**fields})
+        return self.call('admin','post','/admin/users',json={'email':'sample@example.test','password':'synthetic-password','f_name':'Alex','l_name':'Rivera','role':'Administrator',**fields})
     def test_account_directory_never_exposes_private_profile_fields(self):
         self.db.data['users']['doctor-a'].update(name='Sample Doctor',activeWebSessions={'private':'secret'},revokedWebAuthTimes=[123],preferences={'private':True})
         response=self.call('admin','get','/admin/users'); self.assertEqual(response.status_code,200)

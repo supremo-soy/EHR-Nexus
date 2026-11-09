@@ -75,7 +75,7 @@ def require_clean(db,name,tx=None,root=None,metadata=None):
     else: valid=valid and bool(row.get('scanner',{}).get('engineVersion')) and bool(row.get('scanner',{}).get('signatureUpdatedAt'))
     if not valid: raise ClinicalError('File is quarantined or awaiting a successful security scan. Retry its scan before using it.',423)
     try: raw=bytes_at(safe_path(folder(root),name))
-    except (OSError,ValueError): raise ClinicalError('Cleared file is unavailable. Contact the clinic.',423) from None
+    except (OSError,ValueError): raise ClinicalError('The original file could not be read from storage. Ask your clinic to restore the original or upload a new copy.',423) from None
     if checksum(raw)!=row['sourceSha256']: raise ClinicalError('File changed after security clearance. A new scan is required.',423)
     return raw
 

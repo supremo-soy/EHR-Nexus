@@ -17,6 +17,29 @@ FIELDS = {'patientId', 'patientName', 'patient', 'patientEmail', 'doctorId', 'do
           'reason', 'notes', 'symptoms', 'expectedRevision', 'clinicName'}
 
 
+def secretary_clinic(profile):
+    if profile.get('role') != 'Secretary' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId'):
+        raise ClinicalError('Secretary access changed. Sign in again.', 403)
+    return profile.get('clinic') or 'General Clinic'
+
+
+def actor_clinic(db, actor, tx=None):
+    if actor.get('role') != 'Secretary':
+        return None
+    profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
+    return secretary_clinic(profile)
+
+
+def appointment_in_clinic(row, clinic):
+    locations = [value for value in (row.get('clinicName'), (row.get('feeQuote') or {}).get('clinicName')) if value]
+    return all(value == clinic for value in (locations or ['General Clinic']))
+
+
+def require_appointment_clinic(row, clinic):
+    if clinic is not None and not appointment_in_clinic(row, clinic):
+        raise ClinicalError('Appointment is outside your assigned clinic', 403)
+
+
 def working_window(profile, clinic_name=None):
     """Intersect global working hours with the selected practice location."""
     availability = profile.get('availability') or {}

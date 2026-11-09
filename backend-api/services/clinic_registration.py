@@ -1,0 +1,165 @@
+"""Administrator-managed clinics and doctor affiliations."""
+import hashlib
+import re
+from flask import has_request_context
+
+from services.account_settings import bounded_text
+from services.audit_events import event
+from services.clinical_contract import ClinicalError, atomic, object_payload, read
+from services.operations import bounded_rows
+
+
+def require_admin(db, actor, tx=None):
+    if tx is not None and has_request_context() and actor.get('auth_time') is not None:
+        from services.access_security import assert_current_sensitive_actor
+        assert_current_sensitive_actor(db, actor, tx)
+    row = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
+    if actor.get('role') != 'Administrator' or row.get('role') != 'Administrator' or row.get('isActive', True) is not True:
+        raise ClinicalError('Administrator access changed. Sign in again.', 403)
+
+
+def clinic_input(payload):
+    data = object_payload(payload, {'name', 'address', 'contact'})
+    name = ' '.join(bounded_text(data.get('name'), 'Clinic name', 150, True).split())
+    return {'name': name, 'address': bounded_text(data.get('address'), 'Clinic address', 250, True),
+            'contact': bounded_text(data.get('contact'), 'Clinic contact', 100, True)}
+
+
+def clinic_key(row):
+    return hashlib.sha256(row['name'].casefold().encode()).hexdigest()
+
+
+def clinic_ref(db, key):
+    if not isinstance(key, str) or not re.fullmatch('[a-f0-9]{64}', key):
+        raise ClinicalError('Select a registered clinic')
+    return db.collection('clinics').document(key)
+
+
+def clinic_view(snap, invitation_id=None):
+    if not snap.exists:
+        raise ClinicalError('Registered clinic was not found', 404)
+    row = snap.to_dict()
+    if row.get('pendingDoctorInvitation') and row['pendingDoctorInvitation'] != invitation_id:
+        raise ClinicalError('This practice is waiting for doctor approval', 409)
+    return {'id': snap.id, **{field: row[field] for field in ('name', 'address', 'contact')}}
+
+
+def create_clinic(db, actor, payload):
+    row = clinic_input(payload)
+    key = clinic_key(row)
+    ref = clinic_ref(db, key)
+    def create(tx):
+        require_admin(db, actor, tx)
+        previous = read(ref, tx)
+        if previous.exists:
+            if clinic_view(previous) != {'id': key, **row}:
+                raise ClinicalError('A clinic with this name already exists. Select it from the clinic list.', 409)
+            return
+        tx.create(ref, row)
+        tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_REGISTER', ['clinics/'+key], 'success'))
+    atomic(db, create)
+    return {'id': key, **row}
+
+
+def list_clinics(db, actor):
+    require_admin(db, actor)
+    return sorted((clinic_view(snap) for snap in bounded_rows(db.collection('clinics'))
+                   if not snap.to_dict().get('pendingDoctorInvitation')),
+                  key=lambda row: row['name'].casefold())
+
+
+def affiliation(clinic):
+    return {'id': clinic['id'], 'name': clinic['name'], 'type': 'Clinic',
+            'startTime': '', 'endTime': ''}
+
+
+def patient_in_clinics(patient, clinics):
+    locations = [value for value in (patient.get('clinic'), patient.get('clinicName'), patient.get('clinicId')) if value]
+    return all(value in clinics for value in (locations or ['General Clinic']))
+
+
+def require_patient_clinic(db, actor, patient, tx=None):
+    clinics = patient_clinics(db, actor, tx)
+    if clinics is not None and not patient_in_clinics(patient, clinics):
+        raise ClinicalError('Access denied to this patient resource', 403)
+
+
+def patient_clinics(db, actor, tx=None):
+    if actor.get('role') not in ('Doctor', 'Secretary'):
+        return None
+    from services.scheduling import secretary_clinic
+    profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
+    legacy_id = (profile['clinicId'],) if isinstance(profile.get('clinicId'), str) and profile['clinicId'] else ()
+    if actor['role'] == 'Secretary':
+        return (secretary_clinic(profile),) + legacy_id
+    managed = profile.get('managedClinicIds')
+    if not managed:
+        clinic = profile.get('clinic') or 'General Clinic'
+        # Legacy General Clinic workflows include unassigned queue entries.
+        # The sentinel permits these entries, never a tagged foreign patient.
+        return (clinic,) + legacy_id + ((None,) if clinic == 'General Clinic' and not legacy_id else ())
+    if profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId'):
+        raise ClinicalError('Doctor access changed. Sign in again.', 403)
+    names = {aff['name'] for aff in profile.get('affiliations', []) if aff.get('id') in managed and aff.get('name')}
+    return (*sorted(names), *sorted(managed)) if names else ()
+
+
+def patient_reference_visible(db, patient_id, clinics, tx=None):
+    if clinics is None:
+        return True
+    if not patient_id:
+        return None in clinics
+    from services.clinical_contract import canonical_patient_id
+    try:
+        _, patient = canonical_patient_id(db, patient_id, tx, allow_archived=True)
+    except ClinicalError as error:
+        if error.status not in (400, 404, 409):
+            raise
+        return error.status == 404 and None in clinics
+    return patient_in_clinics(patient, clinics)
+
+
+def require_patient_reference(db, actor, patient_id, tx=None):
+    if not patient_reference_visible(db, patient_id, patient_clinics(db, actor, tx), tx):
+        raise ClinicalError('Access denied to this patient resource', 403)
+
+
+def scoped_patient_rows(db, actor):
+    clinics = patient_clinics(db, actor)
+    checked = {}
+    def visible(row):
+        if clinics is None:
+            return True
+        patient_id = row.get('patientId') or row.get('patient_id')
+        if patient_id is None:
+            return None in clinics
+        if not isinstance(patient_id, str):
+            return False
+        if patient_id not in checked:
+            checked[patient_id] = patient_reference_visible(db, patient_id, clinics)
+        return checked[patient_id]
+    return clinics, visible
+
+
+def add_affiliation(db, actor, uid, payload):
+    data = object_payload(payload, {'clinicId'})
+    ref = clinic_ref(db, data.get('clinicId'))
+    doctor_ref = db.collection('users').document(uid)
+    def add(tx):
+        require_admin(db, actor, tx)
+        clinic = clinic_view(read(ref, tx))
+        doctor = read(doctor_ref, tx).to_dict() or {}
+        if doctor.get('role') != 'Doctor' or doctor.get('isActive', True) is not True or doctor.get('pendingInvitationId'):
+            raise ClinicalError('Select an active doctor account', 409)
+        rows = doctor.get('affiliations') or []
+        managed = doctor.get('managedClinicIds') or []
+        if clinic['id'] in managed:
+            return
+        match = next((row for row in rows if row.get('name', '').casefold() == clinic['name'].casefold()), None)
+        if not match and len(rows) >= 20:
+            raise ClinicalError('Doctor already has 20 affiliations', 409)
+        updated = {**affiliation(clinic), **{key: match[key] for key in ('startTime', 'endTime') if match and key in match}}
+        rows = [updated if row is match else row for row in rows] if match else [*rows, updated]
+        tx.update(doctor_ref, {'affiliations': rows, 'managedClinicIds': [*managed, clinic['id']]})
+        tx.create(db.collection('auditLogs').document(), event(actor, 'DOCTOR_CLINIC_ASSIGN', ['users/'+uid, 'clinics/'+clinic['id']], 'success'))
+    atomic(db, add)

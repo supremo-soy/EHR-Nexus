@@ -9,6 +9,8 @@ from utils.auth import requires_auth, requires_role, patient_ids_for, patient_ac
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
 from services.clinical_contract import ClinicalError, clinical_errors, date_value
+from services.scheduling import actor_clinic, appointment_in_clinic, require_appointment_clinic, secretary_clinic
+from services.clinic_registration import require_patient_reference, scoped_patient_rows
 
 appointments_bp = Blueprint('appointments', __name__)
 db = firestore.client()
@@ -22,6 +24,7 @@ def get_appointments():
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
         role = user.get('role', 'Patient')
+        clinic = secretary_clinic(request.account_profile) if role == 'Secretary' else None
 
         date_filter = request.args.get('date')
         if set(request.args) - {'date', 'paging', 'pageSize', 'cursor', 'status'}: raise ClinicalError('Unsupported appointment filter')
@@ -29,7 +32,7 @@ def get_appointments():
         
         from services.worklist_pages import paged, worklist
         if paged(request.args):
-            result = worklist(db, user, 'appointments', request.args)
+            result = worklist(db, user, 'appointments', request.args, appointment_clinic=clinic)
             log_action(uid, user.get('email'), role, 'READ_APPOINTMENTS', 'appointments')
             return jsonify(result), 200
         appointments_ref = db.collection('appointments')
@@ -57,8 +60,13 @@ def get_appointments():
             docs = [d for d in docs if d.to_dict().get('date') == date_filter]
             
         appointments = []
+        _, visible = scoped_patient_rows(db, user if role == 'Doctor' else {})
         for doc in docs:
             app_data = doc.to_dict()
+            if not visible(app_data):
+                continue
+            if clinic is not None and not appointment_in_clinic(app_data, clinic):
+                continue
             app_data.pop('creationCommandHash', None)
             app_data['id'] = doc.id
             appointments.append(app_data)
@@ -127,8 +135,15 @@ def create_appointment():
         if user['role'] == 'Patient' and pid == user['uid'] and user.get('patientId'):
             pid = user['patientId']
         pid, patient = canonical_patient_id(db, pid, tx)
+        from services.clinic_registration import require_patient_clinic
+        require_patient_clinic(db, user, patient, tx)
         booking_data = {k: v for k, v in data.items() if k not in ('quoteId', 'acceptedPolicyVersion')}
         row = normalize({**booking_data, 'patientId': pid})
+        clinic = None
+        if user['role'] == 'Secretary':
+            clinic = actor_clinic(db, user, tx)
+            row['clinicName'] = row.get('clinicName') or clinic
+            require_appointment_clinic(row, clinic)
         quote_usage = None
         if user['role'] == 'Patient':
             quote_usage = accept_quote(db, tx, user, row, data, ref.id)
@@ -140,6 +155,7 @@ def create_appointment():
                    createdBy=user['uid'], created_at=firestore.SERVER_TIMESTAMP)
         if command_hash: row['creationCommandHash'] = command_hash
         locks = prepare_booking(db, tx, row, ref.id)
+        require_appointment_clinic(row, clinic)
         notifications = notification_plan(db, tx, row, ref.id, user['uid'])
         if quote_usage:
             tx.set(*quote_usage)
@@ -182,10 +198,14 @@ def get_appointment(appointment_id):
     snap = db.collection('appointments').document(appointment_id).get()
     if not snap.exists: raise ClinicalError('Appointment not found', 404)
     row = snap.to_dict(); user = request.user
+    if user['role'] == 'Secretary':
+        require_appointment_clinic(row, secretary_clinic(request.account_profile))
     if user['role'] == 'Patient' and row.get('patientId') not in patient_ids_for(user):
         raise ClinicalError('Access denied', 403)
     if user['role'] == 'Doctor' and row.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
         raise ClinicalError('Access denied to another doctor booking', 403)
+    if user['role'] == 'Doctor':
+        require_patient_reference(db, user, row.get('patientId'))
     if user['role'] not in ('Doctor', 'Patient', 'Secretary', 'Administrator'):
         raise ClinicalError('Access denied', 403)
     log_action(user['uid'], user.get('email'), user['role'], 'READ_APPOINTMENT', f'appointments/{appointment_id}')
@@ -214,6 +234,10 @@ def update_appointment(appointment_id):
         if not snap.exists:
             raise ClinicalError('Appointment not found', 404)
         old = snap.to_dict()
+        clinic = None
+        if user['role'] == 'Secretary':
+            clinic = actor_clinic(db, user, tx)
+            require_appointment_clinic(old, clinic)
         if user['role'] == 'Patient':
             if old.get('patientId') not in authorized_ids:
                 raise ClinicalError('Access denied', 403)
@@ -223,6 +247,8 @@ def update_appointment(appointment_id):
                 raise ClinicalError('Patients cannot approve appointments', 403)
         elif user['role'] == 'Doctor' and old.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
             raise ClinicalError('Access denied to another doctor booking', 403)
+        if user['role'] == 'Doctor':
+            require_patient_reference(db, user, old.get('patientId'), tx)
         if str(old.get('status', '')).strip().lower() in ('completed', 'cancelled', 'canceled', 'declined', 'expired', 'payment_review'):
             if data == {'status': old['status']}:
                 return old
@@ -252,7 +278,9 @@ def update_appointment(appointment_id):
             row['status'] = 'pending'
         apply_payment_transition(row, old, data)
         row.update(revision=revision + 1, updated_at=firestore.SERVER_TIMESTAMP)
+        require_appointment_clinic(row, clinic)
         locks = prepare_booking(db, tx, row, ref.id, old)
+        require_appointment_clinic(row, clinic)
         notifications = notification_plan(db, tx, row, ref.id, user['uid'], old)
         tx.set(ref, row)
         write_locks(tx, locks)

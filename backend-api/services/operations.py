@@ -33,7 +33,7 @@ def bounded_rows(query, limit=None):
         raise ClinicalError('This dataset exceeds the compatibility read limit. Use the indexed paginated directory or complete the operational migration.', 503)
     return docs
 
-def indexed_directory(db, params):
+def indexed_directory(db, params, clinics=None):
     """Requires a reviewed complete backfill; snapshot cursor includes the ID tie-breaker."""
     from firebase_admin import firestore
     from services.clinical_contract import patient_view
@@ -58,7 +58,13 @@ def indexed_directory(db, params):
         query = query.where(filter=FieldFilter('name_lowercase', '>=', prefix)).where(filter=FieldFilter('name_lowercase', '<=', prefix + '\uf8ff'))
     query = query.order_by('name_lowercase').order_by('__name__')
     cursor = params.get('startAfter')
-    scope = hashlib.sha256(json.dumps([statuses, gender, prefix], ensure_ascii=False).encode()).hexdigest()
+    filters = [statuses, gender, prefix]
+    if clinics is not None:
+        filters.append(clinics)
+        from services.clinic_registration import patient_in_clinics
+    def visible(row):
+        return clinics is None or patient_in_clinics(row, clinics)
+    scope = hashlib.sha256(json.dumps(filters, ensure_ascii=False).encode()).hexdigest()
     if cursor:
         if cursor.startswith('v1.'):
             try:
@@ -76,12 +82,27 @@ def indexed_directory(db, params):
             row = snap.to_dict() if snap.exists else {}
             if row.get('directoryStatus') not in statuses or (gender and row.get('directoryGender') != gender) or not row.get('name_lowercase', '').startswith(prefix):
                 raise ClinicalError('The directory changed. Refresh before requesting the next page.', 409)
+            if not visible(row):
+                raise ClinicalError('The directory changed. Refresh before requesting the next page.', 409)
             query = query.start_after(snap)
-    docs = list(query.limit(size + 1).stream())
-    record_reads(len(docs))
-    more = len(docs) > size
-    page = docs[:size]
-    anchor = {'id': page[-1].id, 'name': page[-1].to_dict()['name_lowercase'], 'scope': scope} if more else None
+    budget = size + 1 if clinics is None else 1000
+    page, more, last = [], False, None
+    examined = 0
+    for doc in query.limit(budget + (clinics is not None)).stream():
+        examined += 1
+        if examined > budget:
+            more = True
+            break
+        if visible(doc.to_dict()):
+            if len(page) == size:
+                more = True
+                break
+            page.append(doc)
+            last = doc
+    record_reads(examined)
+    if more and last is None:
+        raise ClinicalError('Too many records to search across clinics. Enter a more specific patient name.', 503)
+    anchor = {'id': last.id, 'name': last.to_dict()['name_lowercase'], 'scope': scope} if more else None
     token = 'v1.' + base64.urlsafe_b64encode(json.dumps(anchor, ensure_ascii=False).encode()).decode().rstrip('=') if anchor else None
     return {'patients': [patient_view(doc.to_dict(), doc.id) for doc in page],
             'hasMore': more, 'nextCursor': token, 'pageSize': size, 'searchMode': 'name-prefix', 'snapshot': False}

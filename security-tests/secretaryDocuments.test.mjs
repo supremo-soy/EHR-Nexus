@@ -22,7 +22,9 @@ const submit=()=>act(async()=>document.querySelector('form').dispatchEvent(new E
 test('intake exposes metadata without clinical values or verification controls',async()=>{
  mocks.list.mockResolvedValue([row({biomarkers:[{name:'Private OCR value',value:999}],ocrProvenance:{text:'Private draft'}})]);await render();await click('Open intake');
  expect(document.body.textContent).not.toContain('Private OCR value');expect(document.body.textContent).not.toContain('private-report');expect(button('Verify report')).toBeUndefined();
- await click('Open original document');expect(mocks.view).toHaveBeenCalledWith('/api/v1/upload/report.pdf');
+ mocks.view.mockRejectedValueOnce(Object.assign(new Error('The original file could not be read from storage.'),{status:423}));
+ await click('Open original document');expect(mocks.view).toHaveBeenCalledWith('/api/v1/upload/report.pdf',{inlineError:true});
+ expect(document.querySelector('[role="alert"]').textContent).toContain('The original file could not be read from storage.');
 });
 test('intake requires both confirmations and submits only administrative fields',async()=>{
  await render();await click('Open intake');expect(button('Mark intake checked').disabled).toBe(true);await checkbox('Confirm intake patient');expect(button('Mark intake checked').disabled).toBe(true);await checkbox('Confirm intake readability');await click('Mark intake checked');

@@ -6,15 +6,14 @@ from html import escape
 import hashlib
 from pathlib import Path
 import re
-from concurrent.futures import ThreadPoolExecutor
-from threading import BoundedSemaphore
+from uuid import uuid4
 from firebase_admin import auth
+from google.cloud.firestore_v1.base_query import FieldFilter
 from services.clinical_contract import ClinicalError, object_payload, read, atomic
 from services import invitation_mail
 
 RESPONSE = 'If this email has an account, a password reset link has been requested. Check your inbox and spam folder.'
-_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix='recovery-mail')
-_capacity = BoundedSemaphore(8)
+QUEUE = 'password_recovery_delivery'
 
 
 def reserve_delivery(db, email, address):
@@ -23,6 +22,7 @@ def reserve_delivery(db, email, address):
     # Persistent budgets work across workers/restarts. No raw addresses/emails.
     budgets = [('email:'+email, 3), ('address:'+address, 15), ('global', 100)]
     refs = [(db.collection('password_recovery_limits').document(hashlib.sha256(f'{key}:{hour}'.encode()).hexdigest()), maximum) for key, maximum in budgets]
+    job = db.collection(QUEUE).document(uuid4().hex)
     def reserve(tx):
         rows = [(ref, maximum, read(ref, tx).to_dict() or {}) for ref, maximum in refs]
         if any(row.get('count', 0) >= maximum for _, maximum, row in rows): return False
@@ -30,6 +30,7 @@ def reserve_delivery(db, email, address):
         if previous and (at-previous).total_seconds() < 60: return False
         for ref, _, row in rows:
             tx.set(ref, {'count': row.get('count', 0)+1, 'lastAt': at, 'expiresAt': at+timedelta(days=2)})
+        tx.create(job, {'email': email, 'availableAt': at, 'expiresAt': at+timedelta(minutes=30)})
         return True
     return atomic(db, reserve)
 
@@ -41,23 +42,41 @@ def recover(db, payload, address):
         raise ClinicalError('Enter a valid account email address.')
     email = email.strip().lower()
     # Configuration failure is independent of the existence of an account.
-    try: config = invitation_mail.configuration()
+    try: invitation_mail.configuration()
     except Exception:
         raise ClinicalError('Password recovery is temporarily unavailable. Please try again later.', 503) from None
-    if not reserve_delivery(db, email, address): return RESPONSE
-    enqueue_delivery(email, config)
+    reserve_delivery(db, email, address)
     return RESPONSE
 
 
-def enqueue_delivery(email, config):
-    # Return before account lookup or SMTP so response timing does not reveal
-    # account existence. Bound outstanding work as well as active threads.
-    if not _capacity.acquire(blocking=False): return
-    try:
-        future = _executor.submit(deliver, email, config)
-        future.add_done_callback(lambda _: _capacity.release())
-    except Exception:
-        _capacity.release()
+def process_pending_delivery(db, limit=2):
+    """Lease a bounded batch. Only the worker reads recipient addresses."""
+    at = datetime.now(timezone.utc)
+    query = db.collection(QUEUE).where(filter=FieldFilter('availableAt', '<=', at))
+    for snap in query.order_by('availableAt').limit(limit).stream():
+        ref = db.collection(QUEUE).document(snap.id)
+        token = uuid4().hex
+        def claim(tx):
+            row = read(ref, tx).to_dict()
+            if not row or row['availableAt'] > at:
+                return None
+            if row['expiresAt'] <= at:
+                tx.delete(ref)
+                return None
+            tx.update(ref, {'availableAt': at+timedelta(minutes=5), 'lease': token})
+            return row['email']
+        # Check configuration before claiming so a missing SMTP configuration
+        # does not consume an attempt. Expired entries can still be removed.
+        config = invitation_mail.configuration() if snap.to_dict()['expiresAt'] > at else None
+        email = atomic(db, claim)
+        if not email:
+            continue
+        deliver(email, config)
+        def finish(tx):
+            row = read(ref, tx).to_dict() or {}
+            if row.get('lease') == token:
+                tx.delete(ref)
+        atomic(db, finish)
 
 
 def deliver(email, config):

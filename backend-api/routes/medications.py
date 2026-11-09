@@ -80,7 +80,9 @@ def update_medication(med_id):
         revision = old.get('revision') or 0
         if revision != expected:
             raise ClinicalError('Medication changed. Refresh before reconciling it.', 409)
-        pid, _ = canonical_patient_id(db, old.get('patientId'), tx)
+        pid, patient = canonical_patient_id(db, old.get('patientId'), tx)
+        from services.clinic_registration import require_patient_clinic
+        require_patient_clinic(db, request.user, patient, tx)
         lock = db.collection('medication_revisions').document(pid)
         lock_snap = read(lock, tx)
         changes = {'status': data['status'], 'revision': revision + 1, 'reconciliationReason': reason, 'reconciledBy': request.user['uid'], 'updated_at': firestore.SERVER_TIMESTAMP}

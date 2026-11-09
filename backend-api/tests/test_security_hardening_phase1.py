@@ -24,7 +24,9 @@ preflight = module('phase1_secret_preflight', ROOT/'backend-api/scripts/check_se
 
 class SecretHardeningTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(dir=ROOT/'.test-tmp')
+        scratch = ROOT / '.test-tmp'
+        scratch.mkdir(exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=scratch)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         (self.root/'backend-api').mkdir()

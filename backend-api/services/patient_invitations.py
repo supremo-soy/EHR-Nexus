@@ -9,6 +9,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from services import invitation_mail
 from services.clinical_contract import ClinicalError, object_payload, document_id, read, atomic
 from services.secretary_invitations import fingerprint, now, reference, view
+from services.clinic_registration import require_patient_clinic
 
 STAFF = ('Doctor', 'Secretary', 'Administrator')
 
@@ -43,6 +44,7 @@ def audit(tx, db, actor, key, action):
 def get(db, actor, patient_id):
     staff(db, actor)
     _, patient = patient_record(db, patient_id)
+    require_patient_clinic(db, actor, patient)
     key = fingerprint(['patient-portal', patient_id])
     snap = db.collection('patient_invitations').document(key).get()
     return {'invitation': view(snap.to_dict(), key) if snap.exists else None, 'linked': bool(patient.get('uid'))}
@@ -57,6 +59,7 @@ def create(db, actor, patient_id):
     def reserve(tx):
         staff(db, actor, tx)
         _, patient = patient_record(db, patient_id, tx)
+        require_patient_clinic(db, actor, patient, tx)
         unlinked_identity(db, patient_id, uid, tx)
         existing = read(ref, tx)
         if patient.get('uid'): raise ClinicalError('Patient already has portal access. No identity was changed.', 409)
@@ -92,6 +95,8 @@ def send(db, actor, key, expected, config=None):
     row = ref.get().to_dict() or {}
     staff(db, actor)
     if row.get('state') not in ('preparing', 'pending'): raise ClinicalError('Invitation cannot be resent', 409)
+    _, patient = patient_record(db, row['patientId'])
+    require_patient_clinic(db, actor, patient)
     try: record = auth.get_user(row['uid'])
     except auth.UserNotFoundError:
         try: record = auth.create_user(uid=row['uid'], email=row['email'], display_name=row['name'], disabled=False)
@@ -105,6 +110,7 @@ def send(db, actor, key, expected, config=None):
         current = read(ref, tx).to_dict() or {}
         user = read(user_ref, tx)
         _, patient = patient_record(db, current['patientId'], tx)
+        require_patient_clinic(db, actor, patient, tx)
         unlinked_identity(db, current['patientId'], current['uid'], tx)
         if patient.get('uid') or str(patient.get('email', '')).strip().lower() != current['email']: raise ClinicalError('Patient identity changed. Reload before proceeding.', 409)
         if current.get('revision') != expected or current.get('state') not in ('preparing', 'pending'):
@@ -150,7 +156,9 @@ def manage(db, actor, patient_id, payload):
     if data.get('action') == 'resend': return send(db, actor, key, data['expectedRevision'])
     if data.get('action') != 'revoke': raise ClinicalError('Choose resend or revoke')
     def cancel(tx):
-        staff(db, actor, tx); patient_record(db, patient_id, tx)
+        staff(db, actor, tx)
+        _, patient = patient_record(db, patient_id, tx)
+        require_patient_clinic(db, actor, patient, tx)
         row = read(ref, tx).to_dict() or {}
         if row.get('revision') != data['expectedRevision'] or row.get('state') not in ('preparing', 'pending'): raise ClinicalError('Invitation is changed or already closed', 409)
         changes = {'state': 'revoked', 'tokenHash': None, 'deliveryLease': None, 'revision': row['revision']+1}

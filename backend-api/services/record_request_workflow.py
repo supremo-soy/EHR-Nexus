@@ -36,6 +36,8 @@ def transition(db, actor, request_id, payload, legacy=False):
         snap = read(ref, tx)
         if not snap.exists: raise ClinicalError('Request not found', 404)
         old = snap.to_dict()
+        from services.clinic_registration import require_patient_reference
+        require_patient_reference(db, actor, old.get('patientId'), tx)
         revision = old.get('revision') or 0
         # Validate attachment ownership before replaying a legacy release.
         file_ref, file = None, {}

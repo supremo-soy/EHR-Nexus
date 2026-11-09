@@ -66,7 +66,7 @@ export function useNotifications() {
       if (owner.current !== uid) return false;
       generation.current++;
       setNotifications(previous => previous.map(item => item.id === id ? { ...item, read: true } : item));
-      const path = { Patient: '/patient/records', Secretary: '/secretary/requests', Doctor: '/dashboard/requests', Administrator: '/admin/requests' }[userRole];
+      const path = { Patient: '/patient/records', Secretary: '/secretary/requests', Doctor: '/dashboard/requests' }[userRole];
       if (open && path && notification.kind === 'record-request' && notification.href === path) navigate(path);
       const appointmentPath = {Patient:'/patient/appointments',Doctor:'/dashboard/appointments',Secretary:'/secretary/appointments'}[userRole];
       if (open && appointmentPath && notification.kind === 'appointment-update' && notification.href === appointmentPath) navigate(appointmentPath);
