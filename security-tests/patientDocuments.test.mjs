@@ -10,7 +10,7 @@ import UploadLabModal from '../frontend-web/src/components/labs/UploadLabModal.j
 const row=(extra={})=>({id:'private-report',filename:'report.pdf',fileUrl:'/api/v1/upload/report.pdf',documentCategory:'laboratory',revision:1,date:'2026-10-14',processingState:'not-started',documentReviewState:'awaiting-review',...extra});
 let host,root;
 beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.user={uid:'private-a'};mocks.list.mockResolvedValue([row()]);mocks.orders.mockResolvedValue([{id:'private-order',type:'Laboratory Request',details:'Synthetic CBC',status:'pending'}]);mocks.upload.mockResolvedValue({url:'/api/v1/upload/new.pdf',filename:'new.pdf'});mocks.submit.mockResolvedValue({lab:row({id:'private-new',filename:'new.pdf',fileUrl:'/api/v1/upload/new.pdf'})});mocks.view.mockResolvedValue();URL.createObjectURL=vi.fn(()=> 'blob:preview');URL.revokeObjectURL=vi.fn();host=document.createElement('div');document.body.append(host);root=createRoot(host);});
-afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.useRealTimers();});
 const render=(component=React.createElement(PatientDocuments))=>act(async()=>root.render(component));
 const button=label=>[...document.querySelectorAll('button')].find(node=>node.textContent.trim()===label||node.getAttribute('aria-label')===label);
 const click=label=>act(async()=>button(label).click());
@@ -87,4 +87,26 @@ test('quarantined uploads cannot become previews',async()=>{
  mocks.scan.mockResolvedValue({scanState:'rejected'});
  await render();await click('Upload document');await file();await click('Scan & preview');
  expect(mocks.preview).not.toHaveBeenCalled();expect(document.querySelector('iframe')).toBeNull();expect(document.body.textContent).toContain('Security scanning must complete');
+});
+
+
+test('new upload defaults to the Manila calendar day and manual report date survives validation and retry', async()=>{
+ vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-10-30T16:30:00Z'));
+ await render();await click('Upload document');
+ expect(document.querySelector('[aria-label="Report date"]').value).toBe('2026-10-31');
+ await fill('Report date','2026-10-20');await file('unsafe.docx');
+ expect(document.querySelector('[aria-label="Report date"]').value).toBe('2026-10-20');
+ await file();mocks.submit.mockRejectedValueOnce(new Error('Synthetic retry needed'));await submit();
+ expect(document.querySelector('[aria-label="Report date"]').value).toBe('2026-10-20');
+ vi.setSystemTime(new Date('2026-10-31T16:30:00Z'));await submit();
+ expect(mocks.submit.mock.lastCall[0].reportedAt).toBe('2026-10-20');expect(mocks.upload).toHaveBeenCalledOnce();
+ await click('Upload document');expect(document.querySelector('[aria-label="Report date"]').value).toBe('2026-11-01');
+});
+
+test('replacement and resumed documents retain their recorded report date',async()=>{
+ await render(React.createElement(PatientDocumentUpload,{onClose:mocks.close,onSuccess:mocks.success,replacement:row({reportedAt:'2026-10-10',documentReviewState:'replacement-requested'})}));
+ expect(document.querySelector('[aria-label="Report date"]').value).toBe('2026-10-10');
+ await act(async()=>root.render(null));
+ await render(React.createElement(PatientDocumentUpload,{onClose:mocks.close,onSuccess:mocks.success,resumeUpload:{originalFilename:'retained.pdf',reportedAt:'2026-09-15',filename:'retained.pdf',url:'/api/v1/upload/retained.pdf'}}));
+ expect(document.querySelector('[aria-label="Report date"]').value).toBe('2026-09-15');
 });

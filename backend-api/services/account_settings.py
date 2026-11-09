@@ -3,7 +3,7 @@ import hashlib
 import uuid
 from services.clinical_contract import ClinicalError, object_payload, text
 
-DEFAULT_PREFERENCES = {'theme': 'system', 'textSize': 'normal', 'density': 'comfortable',
+DEFAULT_PREFERENCES = {'screenTimeoutMinutes': 15, 'theme': 'system', 'textSize': 'normal', 'density': 'comfortable',
                        'documents': True, 'appointments': True, 'system': True, 'reminders': True}
 
 def preferences(value):
@@ -11,6 +11,8 @@ def preferences(value):
     result = {**DEFAULT_PREFERENCES, **value}
     for name, choices in {'theme': ('system', 'light', 'dark'), 'textSize': ('normal', 'large', 'larger'), 'density': ('comfortable', 'compact')}.items():
         if result[name] not in choices: raise ClinicalError('Unsupported appearance preference')
+    if type(result['screenTimeoutMinutes']) is not int or result['screenTimeoutMinutes'] not in (0, 5, 10, 15):
+        raise ClinicalError('Screen timeout must be 5, 10 or 15 minutes, or disabled (0).')
     for name in ('documents', 'appointments', 'system', 'reminders'):
         if type(result[name]) is not bool: raise ClinicalError('Notification preferences must be true or false')
     return result

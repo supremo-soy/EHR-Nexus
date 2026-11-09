@@ -51,6 +51,24 @@ test('prescription preview does not render old raw or RX-prefixed identifiers', 
   await render(PrescriptionNotePad, { patientName: 'Synthetic Patient', patientId: uid, rxId: `RX-${uid}`, patientMrn: 'MRN-0042' });
   expect(host.textContent).toContain('MRN-0042'); expect(host.textContent).not.toContain(uid);
 });
+
+test('signed preview identifies the signature saved with the prescription', async () => {
+  const signatureUrl = 'data:image/png;base64,AAAA';
+  await render(PrescriptionNotePad, historicalPrescriptionProps({prescriptionSnapshot:{doctor:{signatureUrl}}}));
+  expect(host.querySelector('img[alt="Doctor signature"]').getAttribute('src')).toBe(signatureUrl);
+  expect(host.textContent).toContain('Signature saved when this prescription was signed.');
+});
+
+test('updated signature displays in the preview and the original PDF link is retained', async () => {
+  const signatureUrl = 'data:image/png;base64,AAAA';
+  const previewSignatureUrl = 'data:image/png;base64,BBBB';
+  const order = {pdfUrl:'/api/v1/upload/original.pdf',previewSignatureUrl,prescriptionSnapshot:{doctor:{signatureUrl}}};
+  await render(PrescriptionNotePad, {...historicalPrescriptionProps(order),pdfUrl:order.pdfUrl});
+  expect(host.querySelector('img[alt="Doctor signature"]').getAttribute('src')).toBe(previewSignatureUrl);
+  expect(host.textContent).toContain('Current profile signature shown in preview');
+  expect(order.prescriptionSnapshot.doctor.signatureUrl).toBe(signatureUrl);
+  expect(host.textContent).toContain('Download Rx PDF');
+});
 test('audit summaries resolve names and exclude arbitrary nested identifiers without altering source records', () => {
   const row = { actorId: uid, resource: `patients/${uid}`, details: { patientId: uid, nested: { actorId: uid }, revision: 2 } };
   expect(auditPresentation(row, [{ id: uid, name: 'Synthetic Clinician' }])).toEqual({ actor: 'Synthetic Clinician', resource: 'Patient record', details: 'Revision: 2' });

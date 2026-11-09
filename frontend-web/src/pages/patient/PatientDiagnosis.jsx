@@ -13,7 +13,7 @@ const muted = 'text-slate-500 dark:text-slate-400';
 function DiagnosisCard({ record }) {
   return <article className="space-y-4 p-4 sm:p-5" aria-label={'Diagnosis record from ' + displayAppointmentDate(record.day)}>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="flex items-center gap-2 text-sm font-semibold"><CalendarDays size={16} className="text-blue-500 dark:text-blue-300" aria-hidden="true" />{displayAppointmentDate(record.day)}</p><p className={'mt-1.5 flex items-center gap-1.5 text-xs ' + muted}><UserRound size={13} aria-hidden="true" />{record.doctor}</p></div>
+      <div><p className="flex items-center gap-2 text-sm font-semibold"><CalendarDays size={16} className="text-blue-500 dark:text-blue-300" aria-hidden="true" />{displayAppointmentDate(record.day)}</p><p className={'mt-1.5 text-xs ' + muted}>{record.completedAt ? `Completed and saved: ${record.completedAt} (Asia/Manila)` : 'Completion time not recorded'}</p><p className={'mt-1.5 flex items-center gap-1.5 text-xs ' + muted}><UserRound size={13} aria-hidden="true" />{record.doctor}</p></div>
       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300"><CheckCircle2 size={13} aria-hidden="true" />Finalized visit</span>
     </div>
     <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-800/70 dark:bg-blue-900/10"><h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">Recorded diagnosis</h3><p className="whitespace-pre-wrap break-words text-sm font-medium leading-relaxed">{record.diagnosis}</p></div>

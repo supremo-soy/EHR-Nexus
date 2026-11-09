@@ -1,13 +1,25 @@
 """Printed records must not expose internal database identifiers."""
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Table
-from routes.pdf_generator import generate_prescription_pdf
+from routes.pdf_generator import generate_prescription_pdf, signature_flowable
 
 
 class DocumentPresentationTests(unittest.TestCase):
+    def test_signature_crops_blank_margins_and_preserves_ink_aspect_ratio(self):
+        from PIL import Image, ImageDraw
+        image = Image.new('RGBA', (400, 200))
+        ImageDraw.Draw(image).rectangle((230, 80, 309, 99), fill='black')
+        buffer = BytesIO()
+        image.save(buffer, format='PNG')
+        flowable = signature_flowable(buffer.getvalue())
+        self.assertAlmostEqual(flowable.drawWidth / flowable.drawHeight, 4)
+        self.assertLessEqual(flowable.drawWidth, 144)
+        self.assertLessEqual(flowable.drawHeight, 43.2)
+
     def generate(self, patient):
         paragraphs = []
         def collect(value):

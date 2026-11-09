@@ -147,7 +147,10 @@ def get_doctor_consultations():
 @clinical_errors
 def get_consultation_record(consultation_id):
     user = request.user
-    result = consultation_record(db, user['uid'], consultation_id)
+    current_signature = None
+    if user['role'] == 'Doctor' and request.args.get('signaturePreview') == 'current':
+        current_signature = request.account_profile.get('signatureUrl')
+    result = consultation_record(db, user['uid'], consultation_id, current_signature=current_signature)
     log_action(user['uid'], user.get('email'), user['role'], 'READ_CONSULTATION', f'consultations/{consultation_id}')
     return jsonify(result), 200
 

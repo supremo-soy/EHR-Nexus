@@ -29,6 +29,25 @@ class AccountSettingsTests(unittest.TestCase):
             self.assertEqual(self.db.data['users'][user]['role'], {'doctor-a': 'Doctor', 'patient-a': 'Patient', 'secretary': 'Secretary', 'admin': 'Administrator'}[user])
         self.assertEqual(self.call('patient-a', 'put', '/account', json={'role': 'Administrator', 'expectedRevision': 1}).status_code, 400)
 
+    def test_screen_timeout_preference_is_persistent_and_does_not_change_session_policy(self):
+        from services.application_sessions import IDLE_SECONDS, ABSOLUTE_SECONDS
+        for user in ('doctor-a', 'patient-a', 'secretary', 'admin'):
+            self.assertEqual(self.call(user, 'get', '/account').json['preferences']['screenTimeoutMinutes'], 15)
+            for revision, minutes in enumerate((5, 10, 15, 0)):
+                response = self.call(user, 'put', '/account', json={'preferences': {'screenTimeoutMinutes': minutes}, 'expectedRevision': revision})
+                self.assertEqual(response.status_code, 200, response.json)
+                self.assertEqual(self.call(user, 'get', '/account').json['preferences']['screenTimeoutMinutes'], minutes)
+                self.assertEqual(self.call(user, 'get', '/profile').json['preferences']['screenTimeoutMinutes'], minutes)
+        self.assertEqual((IDLE_SECONDS, ABSOLUTE_SECONDS), (900, 28800))
+
+    def test_screen_timeout_rejects_unsupported_values_and_stale_writes(self):
+        for value in (30, 60, -1, '5', True, None, 5.0):
+            response = self.call('patient-a', 'put', '/account', json={'preferences': {'screenTimeoutMinutes': value}, 'expectedRevision': 0})
+            self.assertEqual(response.status_code, 400, response.json)
+        self.call('patient-a', 'put', '/account', json={'preferences': {'screenTimeoutMinutes': 5}, 'expectedRevision': 0})
+        self.assertEqual(self.call('patient-a', 'put', '/account', json={'preferences': {'screenTimeoutMinutes': 10}, 'expectedRevision': 0}).status_code, 409)
+        self.assertEqual(self.call('patient-a', 'get', '/account').json['preferences']['screenTimeoutMinutes'], 5)
+
     def test_invalid_preferences_and_stale_writes_are_rejected(self):
         for prefs in ({'documents': 'false'}, {'theme': 'invalid'}, {'density': 'crowded'}, {'twoFactor': True}):
             self.assertEqual(self.call('patient-a', 'put', '/account', json={'preferences': prefs, 'expectedRevision': 0}).status_code, 400)
