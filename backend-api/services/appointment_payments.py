@@ -8,6 +8,7 @@ from uuid import UUID
 from services.clinical_contract import ClinicalError, atomic, read, object_payload
 from services.appointment_billing import now, instant, reference
 from services.payment_setup import checkout_ready, payment_secret
+from services.scheduling import actor_clinic, require_appointment_clinic
 from services import paymongo_checkout as provider
 
 
@@ -142,12 +143,15 @@ def verify_signature(raw, header):
 
 def reconcile_checkout(db, actor, payload):
     """Bind a dashboard-found session after an ambiguous POST; never declare paid."""
-    if actor['role'] != 'Administrator':
-        raise ClinicalError('Administrator reconciliation is required', 403)
+    if actor['role'] not in ('Secretary', 'Administrator'):
+        raise ClinicalError('Payment staff access required', 403)
     data = object_payload(payload, {'appointmentId', 'sessionId'})
     ref = db.collection('appointments').document(reference(data.get('appointmentId'), 'appointment'))
     snap = ref.get()
-    row = snap.to_dict() if snap.exists else {}
+    if not snap.exists:
+        raise ClinicalError('Payment booking not found', 404)
+    row = snap.to_dict()
+    require_appointment_clinic(row, actor_clinic(db, actor))
     attempt_id = row.get('checkoutAttemptId')
     if not attempt_id:
         raise ClinicalError('No checkout attempt exists', 404)
@@ -157,9 +161,10 @@ def reconcile_checkout(db, actor, payload):
         raise ClinicalError('Provider session does not match this reservation', 409)
     attempt_ref = db.collection('appointment_payment_attempts').document(attempt_id)
     def bind(tx):
-        booking = read(ref, tx).to_dict()
-        attempt = read(attempt_ref, tx).to_dict()
-        if booking.get('checkoutAttemptId') != attempt_id or attempt.get('sessionId') not in (None, session['id']):
+        booking = read(ref, tx).to_dict() or {}
+        attempt = read(attempt_ref, tx).to_dict() or {}
+        require_appointment_clinic(booking, actor_clinic(db, actor, tx))
+        if not attempt or booking.get('checkoutAttemptId') != attempt_id or attempt.get('sessionId') not in (None, session['id']):
             raise ClinicalError('Reconciliation reference changed', 409)
         if attempt.get('state') == 'paid':
             return

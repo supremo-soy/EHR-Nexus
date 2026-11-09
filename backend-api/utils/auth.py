@@ -6,7 +6,6 @@ from services.access_security import deny, recent_sign_in
 
 db = firestore.client()
 
-# Staff access remains clinic-wide in the existing single-clinic deployment.
 # Patient identity links are server-managed; email matching does not grant access.
 CLINICAL_READ_ROLES = ['Doctor', 'Administrator']
 CLINICAL_ROLES = CLINICAL_READ_ROLES  # Compatibility alias for oversight reads only.
@@ -40,6 +39,9 @@ def can_access_patient(user, patient_id, clinical=True):
     if not isinstance(patient_id, str) or not patient_id.strip():
         return False
     role = user.get('role')
+    if role == 'Doctor' or (role == 'Secretary' and not clinical):
+        from services.clinic_registration import patient_clinics, patient_reference_visible
+        return patient_reference_visible(db, patient_id, patient_clinics(db, user))
     if role in (CLINICAL_ROLES if clinical else STAFF_ROLES):
         return True
     return role == 'Patient' and patient_id in patient_ids_for(user)
@@ -51,9 +53,10 @@ def patient_access_error(patient_id, clinical=True):
 
 def can_access_task(user, task):
     # Historical ownerless tasks are deliberately inaccessible.
-    return user.get('role') in CLINICAL_ROLES and bool(task.get('ownerId')) and (
+    owned = user.get('role') in CLINICAL_ROLES and bool(task.get('ownerId')) and (
         task['ownerId'] == user.get('uid') or user.get('role') == 'Administrator'
     )
+    return owned and (not task.get('patientId') or can_access_patient(user, task['patientId']))
 
 def requires_auth(f):
     @wraps(f)

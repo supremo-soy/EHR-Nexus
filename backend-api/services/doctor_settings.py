@@ -16,7 +16,8 @@ def doctor_view(row):
     fields = {key: row.get(key) if isinstance(row.get(key), str) else '' for key in FIELDS - {'affiliations'}}
     fields['affiliations'] = [{key: aff.get(key, '') for key in ('id', 'name', 'type', 'startTime', 'endTime')}
                               for aff in row.get('affiliations', []) if isinstance(aff, dict)] if isinstance(row.get('affiliations'), list) else []
-    return {**fields, 'version': version(row)}
+    return {**fields, 'clinicsManagedByAdmin': bool(row.get('managedClinicIds')),
+            'prcReviewed': bool(row.get('doctorRegistrationReviewed')), 'version': version(row)}
 
 def signature(value):
     from PIL import Image, UnidentifiedImageError
@@ -47,6 +48,8 @@ def changes(data, row):
     result = {}
     for key in FIELDS - {'signatureUrl', 'affiliations'}:
         if key in data: result[key] = bounded_text(data[key], key, 150 if key == 'specialty' else 60)
+    if row.get('doctorRegistrationReviewed') and result.get('prcNumber', row.get('prcNumber')) != row.get('prcNumber'):
+        raise ClinicalError('Ask the administrator to review changes to your PRC number.', 403)
     if 'signatureUrl' in data: result['signatureUrl'] = signature(data['signatureUrl'])
     if 'affiliations' in data:
         if not isinstance(data['affiliations'], list) or len(data['affiliations']) > 20: raise ClinicalError('Add no more than 20 affiliations')
@@ -66,5 +69,12 @@ def changes(data, row):
                 if not isinstance(item['id'], (str, int)) or isinstance(item['id'], bool) or len(str(item['id'])) > 100: raise ClinicalError('Invalid affiliation reference')
                 aff['id'] = item['id']
             affiliations.append(aff)
+        managed = set(row.get('managedClinicIds') or [])
+        if managed:
+            existing = {(aff.get('id'), aff.get('name'), aff.get('type', 'Clinic')) for aff in row.get('affiliations', [])}
+            proposed = {(aff.get('id'), aff['name'], aff['type']) for aff in affiliations}
+            if len(proposed) != len(affiliations) or not proposed <= existing or any(
+                    aff[0] in managed and aff not in proposed for aff in existing):
+                raise ClinicalError('Ask the administrator to change your registered clinic affiliations.', 403)
         result['affiliations'] = affiliations
     return result

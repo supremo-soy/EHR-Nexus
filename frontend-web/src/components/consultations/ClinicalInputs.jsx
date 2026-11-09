@@ -8,7 +8,7 @@ function Field({ label, children }) {
   return <label className="block min-w-0 text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300">{label}{children}</label>;
 }
 
-function OptionalSection({ title, description, icon: Icon, children, optional = true }) {
+function OptionalSection({ title, description, icon: Icon, children, optional = true, disabled }) {
   return (
     <details className="group border-t border-slate-100 first:border-t-0 dark:border-slate-700">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-5 py-4 transition-colors hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:hover:bg-slate-700/30">
@@ -16,12 +16,12 @@ function OptionalSection({ title, description, icon: Icon, children, optional = 
         <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">{title}{optional && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300">Optional</span>}</span><span className="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{description}</span></span>
         <ChevronDown size={16} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="border-t border-slate-100 px-5 py-5 dark:border-slate-700">{children}</div>
+      <fieldset disabled={disabled} className="min-w-0 border-t border-slate-100 px-5 py-5 dark:border-slate-700">{children}</fieldset>
     </details>
   );
 }
 
-export default function ClinicalInputs({ patient = {}, formData = {}, setFormData }) {
+export default function ClinicalInputs({ patient = {}, formData = {}, setFormData, readOnlyReason = '' }) {
   const headingId = useId();
   const [substance, setSubstance] = useState('');
   const [reaction, setReaction] = useState('');
@@ -51,7 +51,8 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
         <h2 id={headingId} className="text-base font-semibold text-slate-900 dark:text-white">Additional clinical information</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Expand a section when relevant. Calculator inputs are optional; missing information leaves the score unavailable.</p>
       </div>
-      <OptionalSection title="Additional assessment" description="Respiratory measurements and NEWS2 / qSOFA inputs" icon={Activity}>
+      {readOnlyReason && <p role="status" className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{readOnlyReason}</p>}
+      <OptionalSection disabled={Boolean(readOnlyReason)} title="Additional assessment" description="Respiratory measurements and NEWS2 / qSOFA inputs" icon={Activity}>
         <div className={gridClass}>
           <Field label="Respiratory rate (breaths/min)"><input type="number" min="1" max="100" step="1" inputMode="numeric" value={formData.rr ?? ''} onChange={e => set('rr', e.target.value)} className={controlClass} /></Field>
           <Field label="Oxygen saturation / SpO2 (%)"><input type="number" min="1" max="100" step="1" inputMode="numeric" value={formData.spo2 ?? ''} onChange={e => set('spo2', e.target.value)} className={controlClass} /></Field>
@@ -70,7 +71,7 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
         </div>}
         <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">NEWS2 is not applicable to children under 16 or pregnancy. Record measured findings; leave unverified information as not recorded.</p>
       </OptionalSection>
-      <OptionalSection title="Cardiovascular risk inputs" description="History for the optional 2013 PCE reference estimate" icon={HeartPulse}>
+      <OptionalSection disabled={Boolean(readOnlyReason)} title="Cardiovascular risk inputs" description="History for the optional 2013 PCE reference estimate" icon={HeartPulse}>
         <div className={gridClass}>
           {triState('Current smoker', factors.isSmoker, value => factor('isSmoker', value))}
           {triState('Documented diabetes', factors.hasDiabetes, value => factor('hasDiabetes', value))}
@@ -85,7 +86,7 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
         </div>
         <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Historical PCE reference only. Current 2026 ACC/AHA lipid guidance recommends PREVENT-ASCVD, which is not implemented here. Do not infer the cohort or use this estimate as a treatment recommendation; local population calibration is not established.</p>
       </OptionalSection>
-      <OptionalSection title="Allergy review" description={`${allergySummary}${details.length ? ` / ${details.length} recorded reaction${details.length === 1 ? '' : 's'}` : ''}`} icon={ShieldCheck} optional={false}>
+      <OptionalSection disabled={Boolean(readOnlyReason)} title="Allergy review" description={`${allergySummary}${details.length ? ` / ${details.length} recorded reaction${details.length === 1 ? '' : 's'}` : ''}`} icon={ShieldCheck} optional={false}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="w-full sm:max-w-xs"><Field label="Allergy history status"><select value={allergyStatus} onChange={e => set('allergyStatus', e.target.value)} className={controlClass}>
             <option value="unknown">Unknown / not reviewed</option><option value="known">Allergies recorded</option><option value="none-known">No known allergies (explicitly reviewed)</option>

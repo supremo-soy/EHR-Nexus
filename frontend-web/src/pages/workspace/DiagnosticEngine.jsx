@@ -150,8 +150,8 @@ export default function DiagnosticEngine() {
 
   return <div className="mx-auto max-w-6xl space-y-6 pb-8">
     <header className="flex flex-wrap items-center justify-between gap-4">
-      <div><h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><BrainCircuit size={24} className="text-primary"/>Diagnostic support</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Review documented findings, then record your clinical assessment.</p></div>
-      <button type="button" onClick={()=>goTo('assessment')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-blue-700">Assessment &amp; Plan<ArrowRight size={16}/></button>
+      <div><h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><BrainCircuit size={24} className="text-primary"/>Diagnostic support</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">AI support is optional. You can continue to your clinical assessment at any time.</p></div>
+      <button type="button" onClick={()=>goTo('assessment')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-blue-700">Skip AI and go to Assessment &amp; Plan<ArrowRight size={16}/></button>
     </header>
 
     <section aria-label="Diagnostic analysis" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800">

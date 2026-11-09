@@ -62,7 +62,7 @@ def page(db, sources, params, scope, view=lambda row, key, collection: dict(row,
     return {'items': items, 'hasMore': more, 'nextCursor': token, 'pageSize': size, 'scanned': scanned, 'ordering': 'record-id'}
 
 
-def worklist(db, user, kind, params, patient_id=None):
+def worklist(db, user, kind, params, patient_id=None, appointment_clinic=None):
     from utils.auth import patient_ids_for
     from services.patient_identity import record_ids
     role = user['role']
@@ -104,7 +104,17 @@ def worklist(db, user, kind, params, patient_id=None):
         add(kind, [('assignedDoctorId', user['uid'])])
     else:
         add(kind)
+    clinics = None
+    if kind in ('requests', 'orders', 'laboratory', 'consultations', 'medications') or (kind == 'appointments' and role == 'Doctor'):
+        from services.clinic_registration import scoped_patient_rows
+        clinics, visible = scoped_patient_rows(db, user)
     def accept(row):
+        if clinics is not None and not visible(row):
+            return False
+        if appointment_clinic is not None:
+            from services.scheduling import appointment_in_clinic
+            if not appointment_in_clinic(row, appointment_clinic):
+                return False
         if role == 'Doctor' and kind in ('appointments', 'orders', 'consultations') and (not patient_id or kind == 'orders'):
             if row.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
                 return False
@@ -134,4 +144,9 @@ def worklist(db, user, kind, params, patient_id=None):
             from services.clinical_context import signed_addenda
             result['addenda'] = signed_addenda(db, key)
         return result
-    return page(db, sources, params, [kind, user['uid'], role, signature, state, params.get('date')], view, accept)
+    scope = [kind, user['uid'], role, signature, state, params.get('date')]
+    if appointment_clinic is not None:
+        scope.append(appointment_clinic)
+    if clinics is not None:
+        scope.append(clinics)
+    return page(db, sources, params, scope, view, accept)

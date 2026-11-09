@@ -2,6 +2,12 @@ import {reportClientFailure} from '../clientDiagnostics';
 // administration endpoints. Transport, session identity and response checks are shared.
 import {BASE_URL,getAuthHeaders,requestJson,checkedJson} from '../transport';
 export const administrationAPI = {
+  getRegisteredClinics: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/clinics`, {headers:await getAuthHeaders()}))).data,
+  registerClinic: async data => (await checkedJson(await requestJson(`${BASE_URL}/admin/clinics`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)}))).data,
+  getDoctorInvitations: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/doctor-invitations`, {headers:await getAuthHeaders()}))).data,
+  inviteDoctor: async data => (await checkedJson(await requestJson(`${BASE_URL}/admin/doctor-invitations`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)}))).data,
+  manageDoctorInvitation: async (id,data) => (await checkedJson(await requestJson(`${BASE_URL}/admin/doctor-invitations/${encodeURIComponent(id)}/actions`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)}))).data,
+  assignDoctorClinic: async (id,data) => checkedJson(await requestJson(`${BASE_URL}/admin/doctors/${encodeURIComponent(id)}/clinics`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)})),
   getSecretaryInvitations: async () => checkedJson(await requestJson(`${BASE_URL}/doctors/secretary-invitations`,{headers:await getAuthHeaders()})),
   manageSecretaryInvitation: async (id,data) => checkedJson(await requestJson(`${BASE_URL}/doctors/secretary-invitations/${encodeURIComponent(id)}/actions`,{method:'POST',headers:await getAuthHeaders(),body:JSON.stringify(data)})),
   adminGetOperationalAlerts: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/operations/alerts`,{headers:await getAuthHeaders()}))).data,

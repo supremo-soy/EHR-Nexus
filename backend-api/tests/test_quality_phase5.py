@@ -79,9 +79,24 @@ class SecurityBoundaryTests(unittest.TestCase):
         self.assertFalse(self.db.data.get('uploaded_files'))
 
     def test_file_responses_do_not_execute_content_or_follow_symlinks(self):
-        path=Path(self.fixture.directory.name)/'synthetic.pdf';path.write_bytes(fixtures.pdf_bytes())
+        from services.upload_clearance import checksum, POLICY
+        raw = fixtures.pdf_bytes()
+        path=Path(self.fixture.directory.name)/'synthetic.pdf';path.write_bytes(raw)
+        self.db.collection('uploaded_files').document('synthetic.pdf').set({
+            'patientId': 'record-a', 'scanState': 'clean', 'scanPolicy': POLICY, 'sourceSha256': checksum(raw),
+            'scanner': {'engineVersion': 'synthetic', 'signatureUpdatedAt': '2026-01-01'},
+        })
         result=self.call('doctor-a','get','/upload/synthetic.pdf')
         self.assertEqual(result.status_code,200);self.assertIn('attachment',result.headers['Content-Disposition']);self.assertIn('sandbox',result.headers['Content-Security-Policy']);result.close()
+        for uid in ('doctor-a', 'secretary'):
+            profile = self.db.data['users'][uid]
+            original = profile.get('clinic')
+            profile['clinic'] = 'Other Clinic'
+            self.assertEqual(self.call(uid,'get','/upload/synthetic.pdf').status_code,403)
+            if original is None:
+                profile.pop('clinic')
+            else:
+                profile['clinic'] = original
         with patch.object(Path,'is_symlink',return_value=True):self.assertEqual(self.call('doctor-a','get','/upload/synthetic.pdf').status_code,404)
 
     def test_denial_logs_contain_metadata_not_tokens_or_submitted_content(self):

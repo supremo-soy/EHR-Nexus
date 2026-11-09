@@ -170,7 +170,7 @@ describe('Connected quality journeys with real emulator identities',()=>{
   });
   it('linked feedback is reviewed through the browser and never becomes training-approved',()=>{
     requestAs('doctor','POST','/ai/feedback',{patientId:'p',condition:'Consider: Quality fixture',action:'accepted',metadata:{taskId:'quality-prediction',predictionId:'quality-prediction-id'}}).its('status').should('eq',201);
-    open('admin','/admin/feedback');cy.contains('button','Review outcome').should('not.exist');
+    open('admin','/admin/feedback');cy.location('pathname').should('eq','/admin');
     open('doctor','/dashboard/feedback');cy.contains('button','Review outcome').click();
     cy.get('#feedback-outcome').type('Synthetic documented follow-up');cy.get('#feedback-reason').type('Synthetic independent review rationale');cy.contains('button','Save reviewed outcome').click();
     cy.get('[role="dialog"]').should('not.exist');state().then(s=>{expect(s.ai_feedback_logs[0].reviewStatus).eq('clinician-reviewed');expect(s.ai_feedback_logs[0].trainingEligible).eq(false);});
@@ -190,7 +190,7 @@ describe('Connected quality journeys with real emulator identities',()=>{
     cy.get('@releasedUrl').then(url=>{requestAs('patient','GET',url.replace('/api/v1','')).its('status').should('eq',200);requestAs('other','GET',url.replace('/api/v1',''),undefined,false).its('status').should('eq',403);});
     open('patient','/patient/records');cy.contains('Released').scrollIntoView().should('be.visible');
   });
-  it('administrator recovers a missed payment callback using the existing provider session',function(){
+  it('secretary recovers a missed payment callback using the existing provider session',function(){
     requestAs('patient','POST','/payments/quotes',{doctorId:'doctor',clinicName:'General Clinic',patientId:'p'}).then(response=>{
       const quote=response.body.data;
       return requestAs('patient','POST','/appointments/',{patientId:'p',doctorId:'doctor',date:this.fixture.date,time:'09:00',type:'Consultation',quoteId:quote.id,acceptedPolicyVersion:quote.policyVersion});
@@ -203,13 +203,13 @@ describe('Connected quality journeys with real emulator identities',()=>{
     });
     cy.get('@recoverBooking').then(b=>cy.request('POST',api+'/__quality/pay',{appointmentId:b.id,deferCallback:true}));
     state().then(s=>expect(s.appointment_payments).to.have.length(0));
-    open('admin','/admin/payments');cy.contains('button','Manage payment').click();
+    open('secretary','/secretary/payments');cy.contains('button','Manage payment').click();
+    cy.intercept('POST','**/api/v1/payments/reconciliation/check').as('verifyPayment');
     cy.contains('button','Verify with PayMongo').click();
+    cy.wait('@verifyPayment').its('response.body.data.checked').should('eq',true);
     cy.contains('[role="dialog"]','Verified payment').should('be.visible');
-    cy.contains('[role="dialog"] summary','Payment reference').click();
-    cy.contains('[role="dialog"] code','pay_quality_').should('be.visible');
     state().then(s=>{expect(s.appointment_payments).to.have.length(1);expect(s.appointments[0].status).eq('confirmed');expect(s.appointment_payment_attempts).to.have.length(1);});
-    requestAs('secretary','POST','/payments/reconciliation/check',{appointmentId:'not-authorized'},false).its('status').should('eq',403);
+    cy.get('@recoverBooking').then(b=>requestAs('patient','POST','/payments/reconciliation/check',{appointmentId:b.id},false).its('status').should('eq',403));
   });
   it('administrator acknowledges a durable local incident without hiding the failure',()=>{
     cy.request('POST',api+'/__quality/monitor',{workerDown:true});

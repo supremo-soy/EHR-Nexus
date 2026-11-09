@@ -9,6 +9,7 @@ export function readActivationProof(kind) {
   const params = new URLSearchParams(window.location.hash.slice(1));
   if (window.location.hash) {
     const proof = {invitationId:params.get('invitation') || '',token:params.get('token') || '',expiresAt:Date.now()+lifetime};
+    if (kind === 'doctor' && params.get('solo') === '1') proof.soloPractice = true;
     clearActivationProof(kind);
     if (!valid(proof)) return {};
     try { sessionStorage.setItem(keyFor(kind),JSON.stringify(proof)); } catch { /* The email link still works for this page load. */ }

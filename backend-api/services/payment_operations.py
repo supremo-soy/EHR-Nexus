@@ -3,10 +3,11 @@ import hashlib
 import time
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
+from google.cloud.firestore_v1.base_query import FieldFilter
 from services.clinical_contract import ClinicalError, atomic, read, object_payload, CLINIC_TZ
 from services.appointment_billing import now, instant, reference, clinic_selection
 from services.payment_setup import checkout_ready, payment_preview
-from services.scheduling import normalize, prepare_booking, write_locks
+from services.scheduling import actor_clinic, normalize, prepare_booking, require_appointment_clinic, write_locks
 from services.appointment_notification_outbox import enqueue
 from services import paymongo_checkout as provider
 from services.financial_ordering import sorted_history, payment_time, refund_time, chronological_bookings
@@ -33,12 +34,14 @@ def note(value):
     return value.strip()
 
 
-def booking(db, appointment_id, tx=None):
+def booking(db, appointment_id, tx=None, actor=None):
     ref = db.collection('appointments').document(reference(appointment_id, 'appointment'))
     snap = read(ref, tx)
     row = snap.to_dict() if snap.exists else {}
     if row.get('paymentVersion') != 1:
         raise ClinicalError('No sandbox payment record for this appointment', 404)
+    if actor is not None:
+        require_appointment_clinic(row, actor_clinic(db, actor, tx))
     return ref, row
 
 
@@ -93,13 +96,17 @@ def write_refunds(db, tx, prepared):
 
 
 def settlement_view(db, appointment_id, row):
-    payments = sorted_history(records(db, appointment_id), 'payment')
-    refunds = sorted_history(records(db, appointment_id, 'appointment_refunds'), 'refund')
+    attempt_id = row.get('checkoutAttemptId')
+    attempt = db.collection('appointment_payment_attempts').document(attempt_id).get().to_dict() or {} if attempt_id else {}
+    return settlement_details(row, records(db, appointment_id), records(db, appointment_id, 'appointment_refunds'), attempt)
+
+
+def settlement_details(row, payment_rows, refund_rows, attempt):
+    payments = sorted_history(payment_rows, 'payment')
+    refunds = sorted_history(refund_rows, 'refund')
     paid = sum(value['amountMinor'] for _, value in payments)
     refunded = sum(value.get('refundedMinor', 0) for _, value in payments)
     pending = sum(value.get('reservedRefundMinor', 0) for _, value in payments)
-    attempt_id = row.get('checkoutAttemptId')
-    attempt = db.collection('appointment_payment_attempts').document(attempt_id).get().to_dict() or {} if attempt_id else {}
     return {'checkoutAttempt': {'state': attempt.get('state'), 'sessionId': attempt.get('sessionId')},
             'paymentReferences': [{'reference': key, 'amountMinor': value['amountMinor'], 'currency': value['currency'],
                                    'providerFeeMinor': value.get('providerFeeMinor'), 'providerNetMinor': value.get('providerNetMinor'),
@@ -114,7 +121,14 @@ def settlement_view(db, appointment_id, row):
 
 def worklist(db, actor, cursor=None):
     staff(actor)
-    entries, has_more, next_cursor = chronological_bookings(db, actor, cursor)
+    entries, has_more, next_cursor = chronological_bookings(db, actor, cursor, clinic=actor_clinic(db, actor))
+    appointment_ids = [identity for identity, _, _ in entries]
+    payments = page_history(db, 'appointment_payments', appointment_ids)
+    refunds = page_history(db, 'appointment_refunds', appointment_ids)
+    attempt_ids = {row['checkoutAttemptId'] for _, row, _ in entries if row.get('checkoutAttemptId')}
+    attempt_collection = db.collection('appointment_payment_attempts')
+    attempt_refs = [attempt_collection.document(key) for key in attempt_ids]
+    attempts = {snap.id: snap.to_dict() for snap in db.get_all(attempt_refs) if snap.exists} if attempt_refs else {}
     result = []
     for identity, row, activity_at in entries:
         result.append({'id': identity, 'patientName': row.get('patientName') or row.get('patient') or 'Patient name unavailable',
@@ -124,14 +138,30 @@ def worklist(db, actor, cursor=None):
                        'paymentStatus': row.get('paymentStatus'), 'revision': row.get('revision', 0),
                        'feeQuote': row.get('feeQuote'), 'paymentDueAt': row.get('paymentDueAt'),
                        'financialActivityAt': activity_at,
-                       **settlement_view(db, identity, row)})
+                       **settlement_details(row, payments[identity], refunds[identity], attempts.get(row.get('checkoutAttemptId'), {}))})
     return {'mode': 'sandbox', 'checkoutAvailable': checkout_ready(), 'items': result,
             'hasMore': has_more, 'nextCursor': next_cursor, 'ordering': 'latest-financial-event-desc'}
 
 
+def page_history(db, collection, appointment_ids):
+    """Fetch history for the authorized page with a bounded Firestore query."""
+    grouped = {identity: [] for identity in appointment_ids}
+    if not grouped:
+        return grouped
+    limit = 100
+    query = db.collection(collection).where(filter=FieldFilter('appointmentId', 'in', appointment_ids))
+    for snap in query.limit(len(grouped) * limit + 1).stream():
+        row = snap.to_dict()
+        history = grouped[row['appointmentId']]
+        if len(history) >= limit:
+            raise ClinicalError('This payment history requires administrator review', 409)
+        history.append((snap.id, row))
+    return grouped
+
+
 def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation'):
     staff(actor)
-    _, row = booking(db, appointment_id)
+    _, row = booking(db, appointment_id, actor=actor)
     if kind not in ('patient_cancellation', 'clinic_cancellation'):
         raise ClinicalError('Unsupported refund policy')
     funds = records(db, appointment_id)
@@ -167,14 +197,14 @@ def cancel_and_refund(db, actor, payload):
         preview = cancellation_preview(db, actor, appointment_id, data.get('kind'))
         if type(data.get('expectedRefundMinor')) is not int or data['expectedRefundMinor'] != preview['amountMinor']:
             raise ClinicalError('Refund amount changed. Review it again.', 409)
-        close_pending_checkout(db, appointment_id, data.get('expectedRevision'))
+        close_pending_checkout(db, appointment_id, data.get('expectedRevision'), actor)
     def commit(tx):
         existing = read(op_ref, tx)
+        ref, row = booking(db, appointment_id, tx, actor)
         if existing.exists:
             if existing.to_dict()['kind'] != data.get('kind'):
                 raise ClinicalError('This cancellation was already processed under another policy', 409)
             return existing.to_dict()
-        ref, row = booking(db, appointment_id, tx)
         if row.get('revision', 0) != data.get('expectedRevision'):
             raise ClinicalError('Appointment changed. Refresh before confirming a refund.', 409)
         if row.get('status') in ('completed', 'cancelled', 'declined'):
@@ -215,16 +245,16 @@ def cancel_and_refund(db, actor, payload):
     return result
 
 
-def close_pending_checkout(db, appointment_id, expected_revision):
+def close_pending_checkout(db, appointment_id, expected_revision, actor):
     """Close an unpaid surcharge URL before refunding the original credit."""
-    ref, row = booking(db, appointment_id)
+    _, row = booking(db, appointment_id, actor=actor)
     if row.get('revision', 0) != expected_revision:
         raise ClinicalError('Booking changed. Refresh before cancelling.', 409)
     if row.get('paymentStatus') == 'paid' or not row.get('checkoutAttemptId'):
         return
     attempt_ref = db.collection('appointment_payment_attempts').document(row['checkoutAttemptId'])
     def claim(tx):
-        current = read(ref, tx).to_dict()
+        _, current = booking(db, appointment_id, tx, actor)
         attempt = read(attempt_ref, tx).to_dict() or {}
         if current.get('revision', 0) != expected_revision or current.get('paymentStatus') == 'paid':
             raise ClinicalError('Payment changed. Refresh before cancelling.', 409)
@@ -244,7 +274,7 @@ def close_pending_checkout(db, appointment_id, expected_revision):
     if resource.get('id') != session_id or resource['attributes'].get('livemode') is not False or resource['attributes'].get('status') != 'expired':
         raise ClinicalError('Provider has not confirmed checkout expiry', 409)
     def finish(tx):
-        current = read(ref, tx).to_dict()
+        _, current = booking(db, appointment_id, tx)
         attempt = read(attempt_ref, tx).to_dict()
         if current.get('paymentStatus') == 'paid' or attempt.get('state') == 'paid':
             raise ClinicalError('Payment arrived. Refresh before cancelling.', 409)
@@ -360,6 +390,7 @@ def refresh_refund(db, actor, refund_id, provider_id=None):
     if not snap.exists:
         raise ClinicalError('Refund not found', 404)
     row = snap.to_dict()
+    booking(db, row['appointmentId'], actor=actor)
     value = provider_id or row.get('providerRefundId')
     if value:
         resource = provider.get_refund(value)
@@ -374,6 +405,9 @@ def retry_refund(db, actor, refund_id):
     staff(actor)
     ref = db.collection('appointment_refunds').document(reference(refund_id, 'refund'))
     previous = ref.get().to_dict() or {}
+    if not previous:
+        raise ClinicalError('Refund not found', 404)
+    booking(db, previous['appointmentId'], actor=actor)
     if previous.get('state') == 'retried':
         return previous
     if previous.get('state') != 'failed' or not previous.get('providerRefundId'):
@@ -384,6 +418,7 @@ def retry_refund(db, actor, refund_id):
     apply_refund(db, proof)  # Validate payment, amount, currency and bound provider reference too.
     def retry(tx):
         old = read(ref, tx).to_dict()
+        booking(db, old['appointmentId'], tx, actor)
         if old['state'] == 'retried':
             return old['retryId']
         if old['state'] != 'failed':
@@ -429,7 +464,7 @@ def process_pending_refunds(db, limit=20, budget_seconds=10):
 def reschedule_preview(db, actor, appointment_id, payload):
     staff(actor)
     data = object_payload(payload, {'date', 'time'})
-    _, row = booking(db, appointment_id)
+    _, row = booking(db, appointment_id, actor=actor)
     if row.get('status') != 'confirmed' or row.get('paymentStatus') != 'paid':
         raise ClinicalError('Only a paid confirmed visit can use this reschedule flow', 409)
     if instant(row.get('startsAt')) is None or instant(row['startsAt']) - now() < timedelta(days=row['feeQuote']['cancellationNoticeDays']):
@@ -478,14 +513,16 @@ def reschedule_paid(db, actor, payload):
     def commit(tx):
         existing = read(op_ref, tx)
         if existing.exists:
-            return existing.to_dict()
+            saved = existing.to_dict()
+            booking(db, saved['appointmentId'], tx, actor)
+            return saved
         quote_ref = db.collection('appointment_change_quotes').document(quote_id)
         snapshot = read(quote_ref, tx)
         quote = snapshot.to_dict() if snapshot.exists else {}
         if not quote or quote.get('actorId') != actor['uid'] or quote.get('usedBy') or instant(quote['expiresAt']) <= now():
             raise ClinicalError('Reschedule quote expired or is unavailable', 409)
         appointment_id = quote['appointmentId']
-        ref, old = booking(db, appointment_id, tx)
+        ref, old = booking(db, appointment_id, tx, actor)
         if old.get('revision', 0) != quote['revision'] or old.get('status') != 'confirmed' or old.get('paymentStatus') != 'paid':
             raise ClinicalError('Booking changed. Review a new reschedule quote.', 409)
         if instant(old['startsAt']) - now() < timedelta(days=old['feeQuote']['cancellationNoticeDays']):

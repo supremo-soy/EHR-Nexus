@@ -80,6 +80,8 @@ def sources(db, actor, key):
     snap = db.collection('requests').document(key).get()
     if not snap.exists: raise ClinicalError('Request not found', 404)
     row = snap.to_dict()
+    from services.clinic_registration import require_patient_reference
+    require_patient_reference(db, actor, row.get('patientId'))
     if row.get('type') not in ('Medical Certificate', 'Referral Letter', 'Medical Records', 'Lab Report'):
         return []
     if actor['role'] not in ('Secretary', 'Administrator') and not (actor['role'] == 'Doctor' and row.get('assignedDoctorId') == actor['uid']):
@@ -148,6 +150,8 @@ def generate(db, actor, key, payload, final=False):
     snap = db.collection('requests').document(key).get()
     if not snap.exists: raise ClinicalError('Request not found', 404)
     row = snap.to_dict()
+    from services.clinic_registration import require_patient_reference
+    require_patient_reference(db, actor, row.get('patientId'))
     if row.get('type') not in ('Medical Certificate', 'Referral Letter', 'Medical Records', 'Lab Report'):
         raise ClinicalError('Use a manually reviewed document for this legacy request type')
     if isinstance(data.get('expectedRevision'), bool) or not isinstance(data.get('expectedRevision'), int) or data['expectedRevision'] != (row.get('revision') or 0):

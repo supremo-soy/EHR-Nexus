@@ -9,6 +9,7 @@ import WaitingRoomQueue from '../components/dashboard/WaitingRoomQueue';
 import AiInsightsPanel from '../components/dashboard/AiInsightsPanel';
 import Skeleton from '../components/ui/Skeleton';
 import RequestState from '../components/ui/RequestState';
+import useDashboardRefresh from '../hooks/useDashboardRefresh';
 
 function Overview() {
   const navigate = useNavigate();
@@ -31,6 +32,7 @@ function Overview() {
     finally { pending.current = false; if (active.current) { setLoading(false); setRefreshing(false); } }
   }, [uid]);
   useEffect(() => { active.current = true; load(); return () => { active.current = false; }; }, [load]);
+  useDashboardRefresh(load);
 
   const handleFindPatient = () => navigate('/dashboard/patients');
 

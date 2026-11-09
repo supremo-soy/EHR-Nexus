@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import useDashboardRefresh from '../../hooks/useDashboardRefresh';
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileCheck2, History, LoaderCircle, Pill, RefreshCw, Stethoscope, UserRound, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { FrontendAPI } from '../../services/api';
@@ -19,13 +20,14 @@ function Dashboard(){
  const [sources,setSources]=useState(()=>Object.fromEntries(['appointments','orders','visits'].map(key=>[key,{state:'loading',rows:[],error:''}]))),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(true);
  const owner=useRef(uid);
  useEffect(()=>{
-  const actor=owner;actor.current=uid;let live=true;setBusy(true);setSources(previous=>Object.fromEntries(Object.keys(previous).map(key=>[key,{state:'loading',rows:[],error:''}])));
+  const actor=owner;actor.current=uid;let live=true;setBusy(true);
   if(!uid){setBusy(false);return()=>{live=false;actor.current=undefined;};}
   const read=async(key,operation)=>{try{const rows=await operation();if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'))throw new Error('These records could not be read. Please retry.');if(live&&actor.current===uid)setSources(previous=>({...previous,[key]:{state:'ready',rows,error:''}}));}catch(cause){if(live&&actor.current===uid)setSources(previous=>({...previous,[key]:{state:'error',rows:[],error:cause.message||'Your records are unavailable. Please retry.'}}));}};
   Promise.allSettled([read('appointments',()=>FrontendAPI.getAppointments()),read('orders',()=>FrontendAPI.getOrders()),read('visits',()=>FrontendAPI.getConsultations(uid))]).then(()=>{if(live&&actor.current===uid)setBusy(false);});
   return()=>{live=false;actor.current=undefined;};
  },[uid,attempt]);
- const retry=()=>setAttempt(value=>value+1);
+ const retry=useCallback(()=>setAttempt(value=>value+1),[]);
+ useDashboardRefresh(retry);
  const appts=sortAppointments(sources.appointments.rows.map(row=>presentAppointment({...row,status:String(row.status||'').toLowerCase()==='approved'?'confirmed':row.status})));
  const confirmed=appts.filter(row=>row.statusKey==='confirmed'&&row.dateKey>=today),pending=appts.filter(row=>row.statusKey==='pending'&&row.dateKey>=today);
  const next=confirmed[0]||pending[0];

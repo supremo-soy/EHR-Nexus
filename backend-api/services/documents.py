@@ -34,6 +34,8 @@ def generate_document_job(db, user, order_id):
         job = snap.to_dict()
         if user['role'] != 'Administrator' and job.get('doctorId') != user['uid']:
             raise ClinicalError('Only the signing doctor can generate this document', 403)
+        from services.clinic_registration import require_patient_reference
+        require_patient_reference(db, user, job.get('patientId'), tx)
         if job['status'] == 'ready' and ready_file_available(db, tx, job, order_id):
             return job
         from services.prescription_contract import validate_frozen

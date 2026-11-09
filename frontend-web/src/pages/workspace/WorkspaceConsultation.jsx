@@ -177,16 +177,9 @@ export default function WorkspaceConsultation() {
           <button
             onClick={() => handleSave('diagnostic-engine')}
             disabled={saving || !ready}
-            className="flex min-h-11 items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-300"
-          >
-            AI support (optional)
-          </button>
-          <button
-            onClick={() => handleSave('assessment')}
-            disabled={saving || !ready}
             className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md font-bold"
           >
-            Continue to Assessment
+            Continue to AI Support
             <ArrowRight size={18} />
           </button>
         </div>
@@ -284,7 +277,90 @@ export default function WorkspaceConsultation() {
         </div>
       </div>
 
-      <ClinicalInputs patient={patient} formData={formData} setFormData={setFormData} />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        {/* Subjective */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
+          <div className="flex justify-between items-center mb-2">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Subjective</h2>
+            <span className="text-xs font-bold text-primary bg-primary/10 dark:bg-primary/20 px-2 py-1 rounded-sm">S</span>
+          </div>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Patient's chief complaints and history of present illness.</p>
+
+          {/* Quick Macros Bar */}
+          <div className="flex items-center gap-1.5 flex-wrap mb-3 p-1.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-100 dark:border-slate-700">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Macros:</span>
+            {['.ros', '.htn', '.dm'].map(key => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => insertDotPhrase('subjective', key)}
+                className="px-2 py-0.5 text-xs font-medium rounded-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
+                title={`Insert ${key} template`}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+
+          <RichTextEditor
+            content={formData?.subjective}
+            onChange={(val) => handleRichTextChange('subjective', val)}
+            placeholder="Enter patient symptoms..."
+          />
+        </div>
+
+        {/* Objective */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
+          <div className="flex justify-between items-center mb-2">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Objective</h2>
+            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/30 px-2 py-1 rounded-sm">O</span>
+          </div>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Measurable data, vital signs, physical exam findings.</p>
+
+          {/* Quick Macros Bar */}
+          <div className="flex items-center gap-1.5 flex-wrap mb-3 p-1.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-100 dark:border-slate-700">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Macros:</span>
+            {['.normal', '.exam', '.resp', '.cardio'].map(key => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => insertDotPhrase('objective', key)}
+                className="px-2 py-0.5 text-xs font-medium rounded-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-emerald-600 hover:border-emerald-500 border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
+                title={`Insert ${key} template`}
+              >
+                {key}
+              </button>
+            ))}
+            {patientLabs.length > 0 && !labError && (
+              <button
+                type="button"
+                onClick={handleInsertAllLabsToObjective}
+                className="flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-sm bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-all shadow-2xs ml-auto"
+                title="Insert all lab findings & biomarkers into Objective note"
+              >
+                <FlaskConical size={12} />
+                <span>+ Insert Latest Labs ({patientLabs.length})</span>
+              </button>
+            )}
+          </div>
+
+          <RichTextEditor
+            content={formData?.objective}
+            onChange={(val) => handleRichTextChange('objective', val)}
+            placeholder="Enter objective findings..."
+          />
+        </div>
+      </div>
+
+      </div>
+
+      <ClinicalInputs patient={patient} formData={formData} setFormData={setFormData} readOnlyReason={
+        draft.recoverableDraft ? 'Restore or discard the saved draft above before editing.' :
+        !ready ? 'Resolve the draft status above before editing.' :
+        saving ? 'Saving your draft. Editing will resume when the save finishes.' : ''
+      } />
+
+      <div inert={saving || !ready || undefined}>
 
       {/* Patient Laboratory Findings & OCR Biomarkers */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
@@ -433,80 +509,6 @@ export default function WorkspaceConsultation() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Subjective */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
-          <div className="flex justify-between items-center mb-2">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Subjective</h2>
-            <span className="text-xs font-bold text-primary bg-primary/10 dark:bg-primary/20 px-2 py-1 rounded-sm">S</span>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Patient's chief complaints and history of present illness.</p>
-
-          {/* Quick Macros Bar */}
-          <div className="flex items-center gap-1.5 flex-wrap mb-3 p-1.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-100 dark:border-slate-700">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Macros:</span>
-            {['.ros', '.htn', '.dm'].map(key => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => insertDotPhrase('subjective', key)}
-                className="px-2 py-0.5 text-xs font-medium rounded-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-primary hover:border-primary border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
-                title={`Insert ${key} template`}
-              >
-                {key}
-              </button>
-            ))}
-          </div>
-
-          <RichTextEditor
-            content={formData?.subjective}
-            onChange={(val) => handleRichTextChange('subjective', val)}
-            placeholder="Enter patient symptoms..."
-          />
-        </div>
-
-        {/* Objective */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-colors duration-300">
-          <div className="flex justify-between items-center mb-2">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Objective</h2>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/30 px-2 py-1 rounded-sm">O</span>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Measurable data, vital signs, physical exam findings.</p>
-
-          {/* Quick Macros Bar */}
-          <div className="flex items-center gap-1.5 flex-wrap mb-3 p-1.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-100 dark:border-slate-700">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Macros:</span>
-            {['.normal', '.exam', '.resp', '.cardio'].map(key => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => insertDotPhrase('objective', key)}
-                className="px-2 py-0.5 text-xs font-medium rounded-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-emerald-600 hover:border-emerald-500 border border-slate-200 dark:border-slate-600 transition-all shadow-2xs"
-                title={`Insert ${key} template`}
-              >
-                {key}
-              </button>
-            ))}
-            {patientLabs.length > 0 && !labError && (
-              <button
-                type="button"
-                onClick={handleInsertAllLabsToObjective}
-                className="flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-sm bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition-all shadow-2xs ml-auto"
-                title="Insert all lab findings & biomarkers into Objective note"
-              >
-                <FlaskConical size={12} />
-                <span>+ Insert Latest Labs ({patientLabs.length})</span>
-              </button>
-            )}
-          </div>
-
-          <RichTextEditor
-            content={formData?.objective}
-            onChange={(val) => handleRichTextChange('objective', val)}
-            placeholder="Enter objective findings..."
-          />
-        </div>
-      </div>
       </div>
     </div>
   );

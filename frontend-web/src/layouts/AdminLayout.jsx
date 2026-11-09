@@ -8,15 +8,12 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import NotificationCenter from '../components/notifications/NotificationCenter';
-import { LayoutDashboard, Settings, LogOut, ShieldCheck, Users, MessageSquare, ShieldAlert, CreditCard } from 'lucide-react';
+import { LayoutDashboard, Settings, LogOut, ShieldCheck, Users, ShieldAlert } from 'lucide-react';
 
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/admin/users', label: 'User Management', icon: Users },
-  { path: '/admin/feedback', label: 'AI Feedback', icon: MessageSquare },
-  { path: '/admin/requests', label: 'Record Requests', icon: ShieldCheck },
   { path: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
-  { path: '/admin/payments', label: 'Payments', icon: CreditCard },
 ];
 
 export default function AdminLayout() {

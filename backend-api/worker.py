@@ -123,6 +123,26 @@ def start_payment_worker(db, worker_id):
     thread.start()
     return stop
 
+
+def start_recovery_worker(db):
+    from services.password_recovery import process_pending_delivery
+
+    def run():
+        failed = False
+        while True:
+            if os.getenv('MAINTENANCE_MODE') != 'true':
+                try:
+                    process_pending_delivery(db)
+                    failed = False
+                except Exception as error:
+                    if not failed:
+                        logging.warning('password_recovery_worker_failed error_type=%s', type(error).__name__)
+                    failed = True
+            time.sleep(30 if failed else 5)
+
+    threading.Thread(target=run, daemon=True, name='password-recovery-delivery').start()
+
+
 def main():
     from pathlib import Path
     import sys
@@ -140,6 +160,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     logging.info('worker_started; connecting to the durable calculation and document queue')
     start_payment_worker(db, worker_id)
+    start_recovery_worker(db)
     from services.upload_clearance import start_scan_worker
     start_scan_worker(db)
     last_cleanup = 0

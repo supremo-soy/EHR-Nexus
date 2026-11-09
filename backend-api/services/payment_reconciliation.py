@@ -6,7 +6,12 @@ from uuid import uuid4
 from services.appointment_billing import now, instant, reference
 from services.clinical_contract import ClinicalError, atomic, read, object_payload, CLINIC_TZ
 from services.payment_setup import checkout_ready
+from services.scheduling import actor_clinic, appointment_in_clinic, require_appointment_clinic
 from services import paymongo_checkout as provider
+
+
+def exception_owner(appointment_id):
+    return 'Secretary' if appointment_id else 'Administrator'
 
 
 def issue(db, key, code, appointment_id=None, provider_id=None, open_=True):
@@ -18,7 +23,7 @@ def issue(db, key, code, appointment_id=None, provider_id=None, open_=True):
         row = previous.to_dict() if previous.exists else {}
         tx.set(ref, {**row, 'code': code, 'state': 'open' if open_ else 'resolved',
                      'appointmentId': appointment_id, 'providerReference': provider_id,
-                     'ownerRole': 'Administrator' if code in ('unmatched_event', 'unknown_checkout', 'provider_mismatch') else 'Secretary',
+                     'ownerRole': exception_owner(appointment_id),
                      'mode': 'sandbox', 'firstSeenAt': row.get('firstSeenAt', now().isoformat()), 'checkedAt': now().isoformat()})
     atomic(db, save)
 
@@ -55,13 +60,14 @@ def reconcile_payment_refunds(db, payment_id, deadline=None):
     return count
 
 
-def reconcile_booking(db, appointment_id, deadline=None):
+def reconcile_booking(db, appointment_id, deadline=None, *, clinic=None):
     """Recover missed notifications using saved IDs; never create a new checkout."""
     from services.appointment_payments import apply_provider_session
     ref = db.collection('appointments').document(appointment_id)
     booking = ref.get().to_dict() or {}
     if booking.get('paymentVersion') != 1:
         return
+    require_appointment_clinic(booking, clinic)
     attempt_id = booking.get('checkoutAttemptId')
     attempt = db.collection('appointment_payment_attempts').document(attempt_id).get().to_dict() or {} if attempt_id else {}
     created = instant(attempt.get('createdAt'))
@@ -116,16 +122,18 @@ def reconcile_booking(db, appointment_id, deadline=None):
 
 
 def reconcile_saved_checkout(db, actor, payload):
-    if actor.get('role') != 'Administrator':
-        raise ClinicalError('Administrator reconciliation is required', 403)
+    if actor.get('role') not in ('Secretary', 'Administrator'):
+        raise ClinicalError('Payment staff access required', 403)
     data = object_payload(payload, {'appointmentId'})
     appointment_id = reference(data.get('appointmentId'), 'appointment')
-    if not checkout_ready():
-        raise ClinicalError('Sandbox provider access is not configured', 503)
     row = db.collection('appointments').document(appointment_id).get()
     if not row.exists or row.to_dict().get('paymentVersion') != 1:
         raise ClinicalError('Payment booking not found', 404)
-    reconcile_booking(db, appointment_id)
+    clinic = actor_clinic(db, actor)
+    require_appointment_clinic(row.to_dict(), clinic)
+    if not checkout_ready():
+        raise ClinicalError('Sandbox provider access is not configured', 503)
+    reconcile_booking(db, appointment_id, clinic=clinic)
     return {'checked': True, 'appointmentId': appointment_id, 'mode': 'sandbox'}
 
 
@@ -201,6 +209,21 @@ def reconciliation_status(db, actor):
         raise ClinicalError('Payment staff access required', 403)
     report = db.collection('operations').document('payment_reconciliation').get().to_dict() or {}
     exceptions = list(db.collection('payment_exceptions').where('state', '==', 'open').limit(51).stream())
+    clinic = actor_clinic(db, actor)
+    if clinic is not None:
+        visible = {}
+        scoped = []
+        for snap in exceptions:
+            appointment_id = snap.to_dict().get('appointmentId')
+            if not appointment_id:
+                continue
+            if appointment_id not in visible:
+                row = db.collection('appointments').document(appointment_id).get().to_dict()
+                visible[appointment_id] = bool(row and appointment_in_clinic(row, clinic))
+            if visible[appointment_id]:
+                scoped.append(snap)
+        exceptions = scoped
     return {'mode': 'sandbox', 'report': {k: report.get(k) for k in ('date', 'state', 'checked', 'errors', 'checkedAt')},
             'bankSettlementVerified': False, 'hasMoreExceptions': len(exceptions) > 50,
-            'exceptions': [{'id': s.id, **{k: s.to_dict().get(k) for k in ('code', 'appointmentId', 'providerReference', 'ownerRole', 'checkedAt')}} for s in exceptions[:50]]}
+            'exceptions': [{'id': s.id, **{k: s.to_dict().get(k) for k in ('code', 'appointmentId', 'providerReference', 'checkedAt')},
+                            'ownerRole': exception_owner(s.to_dict().get('appointmentId'))} for s in exceptions[:50]]}

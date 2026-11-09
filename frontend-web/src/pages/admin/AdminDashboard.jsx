@@ -1,11 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import OperationalAlerts from '../../components/ui/OperationalAlerts';
-import {ArrowUpRight,RefreshCw,Users,ShieldCheck,ClipboardCheck,MessageSquare,Server,CheckCircle2,AlertCircle,Clock3} from 'lucide-react';
+import {ArrowUpRight,RefreshCw,Users,ShieldCheck,ClipboardCheck,Server,CheckCircle2,AlertCircle,Clock3} from 'lucide-react';
 import {FrontendAPI} from '../../services/api';
 import {useAuth} from '../../context/AuthContext';
 import {adminPanel,adminButton,adminDate} from '../../utils/adminPresentation';
-const shortcuts=[['/admin/users','User management','Create accounts and manage portal access.',Users],['/admin/requests','Record requests','Review document requests and release status.',ClipboardCheck],['/admin/feedback','AI feedback','Review clinician feedback and recorded outcomes.',MessageSquare],['/admin/audit-logs','Audit logs','Inspect access and administrative activity.',ShieldCheck]];
+const shortcuts=[['/admin/users','User management','Create accounts and manage portal access.',Users],['/admin/audit-logs','Audit logs','Inspect access and administrative activity.',ShieldCheck]];
 export default function AdminDashboard(){
  const {currentUser}=useAuth();const uid=currentUser?.uid;
  const [users,setUsers]=useState(null),[operations,setOperations]=useState(null),[errors,setErrors]=useState({}),[loading,setLoading]=useState(true);

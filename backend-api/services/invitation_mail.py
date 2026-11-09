@@ -28,12 +28,14 @@ def configuration():
         raise ClinicalError('Secretary invitation email is not configured. Ask the administrator to configure secure email delivery.', 503) from None
 
 def send_invitation(recipient, link, activation_url, account_kind='secretary'):
-    if account_kind not in ('secretary', 'patient'): raise ValueError('Unsupported invitation kind')
+    if account_kind not in ('secretary', 'patient', 'doctor'): raise ValueError('Unsupported invitation kind')
     config = configuration()
     message = EmailMessage()
     message['From'], message['To'] = config['sender'], recipient
     message['Subject'] = f'Set up your EHR Nexus {account_kind} account'
-    message.set_content('Your clinic invited you to EHR Nexus. Do not forward this private email.\n\n1. Set your own password using this Firebase setup link:\n'+link+'\n\n2. After setting your password, activate your account here:\n'+activation_url+'\n\nThe clinic invitation expires after 48 hours; Firebase password links may expire sooner. Ask the clinic to resend if needed. If you were not expecting this invitation, ignore it.')
+    next_step = 'Submit your professional details for administrator approval' if account_kind == 'doctor' else 'Activate your account'
+    action_label = 'Continue setup' if account_kind == 'doctor' else 'Activate my account'
+    message.set_content('Your clinic invited you to EHR Nexus. Do not forward this private email.\n\n1. Set your own password using this Firebase setup link:\n'+link+'\n\n2. '+next_step+':\n'+activation_url+'\n\nThe clinic invitation expires after 48 hours; Firebase password links may expire sooner. Ask the clinic to resend if needed. If you were not expecting this invitation, ignore it.')
     local_setup = urlsplit(activation_url).hostname in ('localhost', '127.0.0.1')
     local_note = ('<p style="margin:20px 0 0;padding:14px;background:#fff7ed;border-radius:10px;color:#9a3412;font-size:14px;line-height:1.6"><strong>Local testing</strong><br>Complete activation on the computer running EHR Nexus. The activation link will not work on your phone.</p>' if local_setup else '')
     if local_setup:
@@ -49,8 +51,8 @@ def send_invitation(recipient, link, activation_url, account_kind='secretary'):
 <p style="margin:0 0 24px;color:#475569;font-size:16px;line-height:1.6">Your clinic has invited you to create a {account_kind} account. Complete these two steps to get started.</p>
 <h2 style="margin:0 0 8px;font-size:18px">1. Choose your password</h2><p style="margin:0 0 16px;color:#475569;font-size:15px;line-height:1.6">Create a private password using our secure sign-in service.</p>
 <table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#2563eb" style="border-radius:10px"><a href="{escape(link, quote=True)}" style="display:inline-block;padding:15px 24px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold">Set my password</a></td></tr></table>
-<h2 style="margin:28px 0 8px;font-size:18px">2. Activate your account</h2><p style="margin:0 0 16px;color:#475569;font-size:15px;line-height:1.6">After saving your password, return to this email to activate your clinic access.</p>
-<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0f766e" style="border-radius:10px"><a href="{escape(activation_url, quote=True)}" style="display:inline-block;padding:15px 24px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold">Activate my account</a></td></tr></table>
+<h2 style="margin:28px 0 8px;font-size:18px">2. {next_step}</h2><p style="margin:0 0 16px;color:#475569;font-size:15px;line-height:1.6">After saving your password, return to this email to continue your clinic setup.</p>
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0f766e" style="border-radius:10px"><a href="{escape(activation_url, quote=True)}" style="display:inline-block;padding:15px 24px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold">{action_label}</a></td></tr></table>
 {local_note}
 <p style="margin:24px 0 0;padding-top:20px;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;line-height:1.7">Your clinic invitation expires after 48 hours. The password setup link may expire sooner; contact your clinic for a new invitation if needed.</p>
 <p style="margin:14px 0 0;color:#64748b;font-size:13px;line-height:1.7">This invitation is private. Do not forward it. If you weren't expecting it, you can ignore this email.</p>

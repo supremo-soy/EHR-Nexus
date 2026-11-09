@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from firebase_admin import firestore
 from utils.auth import requires_auth, requires_role, patient_ids_for, STAFF_ROLES, CLINICAL_ROLES
 from services.clinical_contract import clinical_errors
+from services.clinic_registration import require_patient_reference, scoped_patient_rows
 from services.lab_results import lab_view, patient_lab_view, administrative_lab_view, submit_result, review_result, submit_document, document_review, check_intake
 
 def visible_lab(user, data, key, collection='laboratory'):
@@ -20,17 +21,22 @@ def get_laboratory_results():
     db = firestore.client()
     user = request.user
     patient_filter = request.args.get('patientId') or request.args.get('patient_id')
+    if patient_filter:
+        require_patient_reference(db, user, patient_filter)
     from services.patient_identity import record_ids
     ids = patient_ids_for(user) if user['role'] == 'Patient' else (record_ids(db, patient_filter) if patient_filter else None)
     from services.worklist_pages import paged, worklist
     if paged(request.args):
         return jsonify(worklist(db, user, 'laboratory', request.args, patient_filter)), 200
     results = []
+    _, visible = scoped_patient_rows(db, user)
     seen = set()
     for collection in ('laboratory', 'laboratories'):
         col = db.collection(collection)
         docs = list(bounded_rows(col)) if ids is None else [snap for pid in ids for field in ('patientId', 'patient_id') for snap in bounded_rows(col.where(field, '==', pid))]
         for snap in docs:
+            if not visible(snap.to_dict()):
+                continue
             if collection == 'laboratories' and snap.to_dict().get('migratedTo'):
                 target = db.collection('laboratory').document(snap.to_dict()['migratedTo']).get()
                 if target.exists:
@@ -54,6 +60,7 @@ def get_laboratory_result(result_id):
         from services.clinical_contract import ClinicalError
         raise ClinicalError('Result not found', 404)
     row = snap.to_dict()
+    require_patient_reference(db, request.user, row.get('patientId') or row.get('patient_id'))
     if request.user['role'] == 'Patient' and (row.get('patientId') or row.get('patient_id')) not in patient_ids_for(request.user):
         from services.clinical_contract import ClinicalError
         raise ClinicalError('Access denied', 403)

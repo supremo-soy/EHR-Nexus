@@ -211,7 +211,7 @@ export const documentsAPI = {
       throw error;
     }
   },
-  viewDocument: async (url) => {
+  viewDocument: async (url, { inlineError = false } = {}) => {
     // Reserve the tab during the click, before asynchronous authentication/reads.
     const preview = window.open('about:blank', '_blank');
     if (preview) preview.opener = null;
@@ -234,6 +234,7 @@ export const documentsAPI = {
     } catch (error) {
       if (preview && !preview.closed) preview.close();
       reportClientFailure('documents',error);
+      if (inlineError) throw error;
       alert('Failed to open document: ' + error.message);
     }
   }

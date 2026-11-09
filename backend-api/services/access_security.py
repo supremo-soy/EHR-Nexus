@@ -8,8 +8,9 @@ ADMIN = ('Administrator',)
 FINANCE = ('Secretary', 'Administrator')
 SENSITIVE = {
     'admin.create_user': ADMIN, 'admin.update_user': ADMIN,
+    'admin.manage_doctor_invitation': ADMIN, 'admin.assign_doctor_clinic': ADMIN,
     'admin.reconcile_account': ADMIN, 'admin.export_audit_logs': ADMIN,
-    'payments.reconcile': ADMIN, 'payments.check_saved_checkout': ADMIN, 'payments.retry_refund': FINANCE,
+    'payments.reconcile': FINANCE, 'payments.check_saved_checkout': FINANCE, 'payments.retry_refund': FINANCE,
     'payments.request_refund': FINANCE,
     'patients.delete_patient': ADMIN, 'patients.identity_link': ADMIN, 'patients.merge_patient': ADMIN,
     # Resend can recover an unconfirmed account and rotates activation credentials.
@@ -19,6 +20,8 @@ SENSITIVE = {
 
 def sensitive_roles():
     roles = SENSITIVE.get(request.endpoint)
+    if request.method == 'POST' and request.endpoint in ('admin.clinics', 'admin.doctor_invitations'):
+        roles = ADMIN
     data = request.get_json(silent=True)
     data = data if isinstance(data, dict) else {}
     if request.endpoint == 'payments.refresh_refund' and data.get('providerRefundId'):

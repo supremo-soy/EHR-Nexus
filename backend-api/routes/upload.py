@@ -164,7 +164,24 @@ def accessible_upload(db,user,filename):
     except ClinicalError:raise ClinicalError('Upload unavailable',404) from None
     snap=db.collection('uploaded_files').document(filename).get()
     row=snap.to_dict() if snap.exists else {}
-    if user['role'] in STAFF_ROLES or row.get('ownerId')==user['uid']:
+    if user['role'] in STAFF_ROLES:
+        from services.clinic_registration import patient_clinics, patient_reference_visible
+        clinics = patient_clinics(db, user)
+        if clinics is None:
+            return row
+        patient_id = row.get('patientId')
+        if patient_id and patient_reference_visible(db, patient_id, clinics):
+            return row
+        owner_id = row.get('ownerId')
+        if not patient_id and owner_id == user['uid'] and (row.get('state') == 'unattached' or None in clinics):
+            return row
+        if not patient_id and isinstance(owner_id, str) and row.get('state') == 'unattached' and None in clinics:
+            owner = db.collection('users').document(owner_id).get().to_dict() or {}
+            linked = owner.get('patientId')
+            if owner.get('role') == 'Patient' and linked and patient_reference_visible(db, linked, clinics):
+                return row
+        raise ClinicalError('Upload unavailable', 403)
+    if row.get('ownerId')==user['uid']:
         return row
     url='/api/v1/upload/'+filename
     for pid in patient_ids_for(user):
