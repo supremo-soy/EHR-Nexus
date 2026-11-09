@@ -120,6 +120,8 @@ class ClinicalReferenceTests(unittest.TestCase):
             row=correlate_diagnostics(patient,[],current)[0]
             self.assertIsNone(row['probability'])
             self.assertEqual(row['rankingScore'],2)
+            self.assertEqual(len(row['evidence']['independentGroups']), 2)
+            self.assertEqual(row['evidence']['ruleGroupCount'], 2)
             self.assertEqual(row['featureWeights'],[])
             self.assertEqual(row['xaiBreakdown']['labEvidence'],[])
             self.assertIn('report verified',row['reviewedLabContext'][0])
