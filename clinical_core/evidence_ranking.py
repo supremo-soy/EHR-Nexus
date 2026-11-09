@@ -61,6 +61,7 @@ def rank_evidence(rules, mapping, findings, history, policy):
         evidence = {'supporting': supporting, 'conflicting': against, 'historical': historical,
                     'uncertain': [f for f in relevant if f['assertion'] == 'uncertain'], 'missingFindings': missing,
                     'independentGroups': sorted(supporting_groups),
+                    'ruleGroupCount': len(rule_groups[disease]),
                     'scoreBreakdown': {'support': round(support_points, 4), 'absencePenalty': round(penalty, 4), 'historyBonus': round(history_bonus, 4)},
                     'limitation': policy['limitation']}
         if reasons:
