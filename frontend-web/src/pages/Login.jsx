@@ -71,9 +71,15 @@ export default function Login() {
   return (
     <main id="main-content" tabIndex={-1} className="login-page">
       <div className="login-shell">
+        <aside className="login-story" aria-label="EHR Nexus">
+          <BrandLogo className="login-story-logo" />
+          <div className="login-story-copy">
+            <h2>Care starts<br />with connection.</h2>
+            <p>A connected space for patient records, appointments and care.</p>
+          </div>
+        </aside>
         <section className="login-card" aria-labelledby="login-title">
           <header className="login-header">
-            <BrandLogo className="login-logo" />
             <div className="login-eyebrow"><span aria-hidden="true" /> EHR NEXUS PORTAL</div>
             <h1 id="login-title">Welcome!</h1>
             <p>Sign in to access your care workspace.</p>
@@ -129,11 +135,11 @@ export default function Login() {
             <ShieldCheck size={18} aria-hidden="true" />
             <p>For your privacy, sessions end after 15 minutes of inactivity.</p>
           </div>
+          <footer className="login-footer">
+            <span>Authorized access only</span>
+            <p>Protecting patient information starts with you.</p>
+          </footer>
         </section>
-        <footer className="login-footer">
-          <span>Authorized access only</span>
-          <p>Protecting patient information starts with you.</p>
-        </footer>
       </div>
     </main>
   );
