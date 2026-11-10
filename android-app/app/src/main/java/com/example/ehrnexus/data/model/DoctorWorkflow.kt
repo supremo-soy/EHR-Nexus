@@ -19,7 +19,7 @@ data class BookingSaved(val status: String?,val appointment: Appointment?) {
         return row
     }
 }
-data class BookingDoctor(val id: String?,val name: String?,val clinic: String?,val affiliations: List<Affiliation>?) {
+data class BookingDoctor(val id: String?,val name: String?,val clinic: String?,val affiliations: List<Affiliation>?,val specialty: String? = null) {
     fun clinics(): List<String> = affiliations.orEmpty().map {it.name}.filter {!it.isNullOrBlank()}.distinct().ifEmpty {listOf(clinic?.takeIf {it.isNotBlank()}?:"General Clinic")}
 }
 data class BookingDoctors(val status: String?,val data: List<BookingDoctor>?)

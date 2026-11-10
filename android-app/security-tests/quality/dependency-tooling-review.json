@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "owner": "EHR Nexus engineering maintainer",
+  "reviewedAt": "2026-10-17T00:00:00+00:00",
+  "expiresAt": "2026-10-31T00:00:00+00:00",
+  "scope": "Exact security-tests lockfile only; no shipped frontend/API dependency exception",
+  "lockSha256": "136a47ed9276676e173f5cd02a61d86a44b8641efe056ae540e84a355cc65399",
+  "packages": [
+    "@google-cloud/pubsub",
+    "@opentelemetry/core",
+    "firebase-tools",
+    "gaxios",
+    "uuid"
+  ],
+  "exposure": "Moderate advisories in the Firebase CLI Google Cloud/PubSub/telemetry dependency chain. The CLI is test/operator tooling, not shipped in the application or release images. Do not use this review as authorization for cloud operations.",
+  "mitigation": "Keep emulator tests restricted to loopback and demo-ehr-nexus; use synthetic fixtures, no real provider traffic or clinic credentials. Re-audit on every change. A changed lockfile, new package, higher severity, unavailable audit or expired review blocks the gate.",
+  "resolution": "Recheck compatible upstream Firebase CLI updates before 31 October 2026. Avoid untested major replacements of Google auth/HTTP/telemetry libraries."
+}

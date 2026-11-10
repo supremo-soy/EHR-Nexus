@@ -49,7 +49,13 @@ android {
     }
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:5000/api/v1/\"")
+            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL")
+                .orElse("https://gulf-galleria-frown.ngrok-free.dev/api/v1/").get()
+            require(runCatching { val uri=URI(apiUrl)
+                uri.scheme=="https" && !uri.host.isNullOrBlank() && uri.userInfo==null &&
+                    uri.query==null && uri.fragment==null && uri.path=="/api/v1/"
+            }.getOrDefault(false)) { "EHR_API_BASE_URL requires an HTTPS origin and /api/v1/ path" }
+            buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
         }
         release {
             if(clinicSigningConfigured)signingConfig=signingConfigs.getByName("clinicRelease")
@@ -172,6 +178,9 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+
+    // ML Kit Text Recognition (Bundled on-device OCR - works offline on all emulators and devices)
+    implementation("com.google.mlkit:text-recognition:16.0.0")
 
     // Testing & Debug
     testImplementation(libs.junit)

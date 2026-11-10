@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.example.ehrnexus.BuildConfig
-import java.net.URI
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -14,6 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 import com.example.ehrnexus.data.api.AuthStateStore
 import com.example.ehrnexus.data.api.AuthSnapshot
 import com.example.ehrnexus.data.api.RefreshedTokens
+import com.example.ehrnexus.data.api.ApiOriginPolicy
 
 class SessionManager(context: Context) : AuthStateStore {
     private val privateDoctorUploads=java.io.File(context.applicationContext.cacheDir,"doctor_uploads")
@@ -38,6 +38,19 @@ class SessionManager(context: Context) : AuthStateStore {
     init {
         // Legacy plaintext sessions require a fresh sign-in after this update.
         if (prefs.contains("jwt_token") || prefs.contains("server_session_key")) clearSession()
+        // Older builds could automatically save an unverified local endpoint.
+        // Drop it once and invalidate its session before using the configured origin.
+        synchronized(sessionLock) {
+            if (!prefs.getBoolean("configured_api_origin_v1", false)) {
+                val previous = prefs.getString("custom_base_url", null)
+                val previousMatches = previous != null &&
+                    previous.trimEnd('/') == BuildConfig.API_BASE_URL.trimEnd('/')
+                if (!previousMatches && (previous != null || prefs.contains(KEY_TOKEN))) {
+                    clearSession()
+                }
+                prefs.edit().remove("custom_base_url").putBoolean("configured_api_origin_v1", true).commit()
+            }
+        }
     }
 
     private fun encryptionKey(): SecretKey = synchronized(keyLock) {
@@ -169,13 +182,8 @@ class SessionManager(context: Context) : AuthStateStore {
         return if (saved != null && validBaseUrl(saved)) saved else BuildConfig.API_BASE_URL
     }
 
-    private fun validBaseUrl(url: String): Boolean = try {
-        val uri = URI(url)
-        !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null &&
-            uri.path.trimEnd('/')=="/api/v1" &&
-            (if(BuildConfig.DEBUG) uri.scheme=="https" || uri.scheme=="http" && com.example.ehrnexus.data.api.privateDevelopmentHost(uri.host)
-             else uri.scheme=="https" && uri.host==URI(BuildConfig.API_BASE_URL).host && uri.port==URI(BuildConfig.API_BASE_URL).port)
-    } catch (_: Exception) { false }
+    private fun validBaseUrl(url: String): Boolean =
+        ApiOriginPolicy.allows(url, BuildConfig.API_BASE_URL, BuildConfig.DEBUG)
 
     fun serverSnapshot(): Pair<String,Long> = synchronized(sessionLock) {
         getBaseUrl() to prefs.getLong("session_generation",0)
@@ -183,7 +191,7 @@ class SessionManager(context: Context) : AuthStateStore {
 
     fun setBaseUrl(url: String) = synchronized(sessionLock) {
         val cleanUrl = url.trim().let { if (it.endsWith("/")) it else "$it/" }
-        require(validBaseUrl(cleanUrl)) { "Enter a valid HTTPS API URL (HTTP is available only in debug builds)." }
+        require(validBaseUrl(cleanUrl)) { "API origin must match the configured server." }
         if (cleanUrl != getBaseUrl()) clearSession()
         prefs.edit().putString("custom_base_url", cleanUrl).apply()
     }

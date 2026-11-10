@@ -1,5 +1,24 @@
 # Android phone testing with the real Firebase project
 
+## Current connection design
+
+The phone test build is configured by default to use
+`https://gulf-galleria-frown.ngrok-free.dev/api/v1/`. No server settings screen,
+network scan, or local IP selection is needed. Build operators can override this
+with `-PEHR_API_BASE_URL=https://your-domain/api/v1/`; the address must be a
+trusted HTTPS origin. A signed release requires the separate release process.
+
+Start the backend, AI, worker, and ngrok on the laptop and keep them running.
+Verify the forwarding address and test `/api/v1/health` before a phone session.
+If the tunnel address changes, rebuild the APK with the new address. On the
+first launch after this update, an old saved server override is removed. If it
+was different from the configured address, the local session is cleared to
+prevent credentials from being reused against another server; sign in again.
+The API remains bound to loopback by default; the tunnel supplies remote HTTPS.
+
+The build and test notes below are historical and do not establish that the
+current source has been built, installed on a phone, or verified end to end.
+
 **Current APK: 1.3.1-clean-labels (code 7), `.cache/clean-labels/EHR-Nexus-Clean-Labels.apk`; raw database IDs are hidden in Doctor/Patient UI. Previous delivery notes below are historical.**
 
 

@@ -12,8 +12,10 @@ import com.example.ehrnexus.data.api.*
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.*
 import com.example.ehrnexus.ui.state.*
+import com.example.ehrnexus.ui.components.DoctorPanel
 import com.google.gson.*
 import java.io.IOException
+import kotlinx.coroutines.delay
 
 class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):DoctorOwnedState(store,api) {
     var patientId by mutableStateOf("");var patient by mutableStateOf<JsonObject?>(null);private set
@@ -51,19 +53,28 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
     var feedbackReview by remember {mutableStateOf<JsonObject?>(null)}
     LaunchedEffect(model){model.start()}
     LaunchedEffect(currentInput.toString()){model.bind(currentInput)}
+    LaunchedEffect(currentInput.toString(),model.recoveryBlocked) { delay(350);model.analyzeAutomatically() }
+    LaunchedEffect(model.taskId,model.busy,model.inputsMatch,model.automaticState) {
+        if(model.taskId!=null && !model.busy && model.inputsMatch && model.automaticState in listOf("loading","pending"))model.resume()
+    }
     DoctorReadLifecycle(model,{model.pause()})
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("Optional diagnostic evidence",style=MaterialTheme.typography.titleLarge)
-        Text("Rankings are decision support, not probabilities or diagnoses. Missing findings stay unknown; accepted feedback does not prescribe treatment or update a model.")
+        Text("Finding-based suggestions",style=MaterialTheme.typography.titleLarge)
+        Text("Uses Subjective and Objective notes. Your Assessment is preserved separately.")
         WorkflowStatus(model.busy,model.message)
         if(model.recoveryBlocked)Text("Recovery is blocked. No replacement analysis will be submitted from this editor.",color=MaterialTheme.colorScheme.error)
-        Text(if(model.taskId==null)"Analysis task not yet confirmed" else "Analysis task saved")
-        Text("Task state: ${model.task?.text("status")?:if(model.command!=null)"Acceptance/status unconfirmed" else "Not requested"}")
+        OutlinedButton(onClick={model.runAgain()},enabled=!model.busy && !model.recoveryBlocked,modifier=Modifier.fillMaxWidth()){Text(if(model.automaticState=="pending")"Check existing job" else "Run again")}
+        when(model.automaticState) {
+            "loading" -> Text("Analyzing documented findings. You can continue to Assessment & Plan.")
+            "pending" -> Text("Calculation is still queued or running. The existing job is being checked.")
+            "missing-findings" -> DoctorPanel("Add findings to use diagnostic support") {
+                Text("An Assessment alone does not generate a ranking. Record symptoms and examination findings in Clinical Notes (S&O), or continue with your own assessment.")
+            }
+            "error" -> Text("Analysis could not complete. Review the notes, then run it again.",color=MaterialTheme.colorScheme.error)
+            "historical" -> Text("The displayed result is based on earlier inputs. Update the notes and run a fresh analysis.",color=MaterialTheme.colorScheme.error)
+        }
         if(model.command!=null && !model.inputsMatch)Text("The retained task uses earlier inputs. Its evidence is historical and review controls are disabled.",color=MaterialTheme.colorScheme.error)
-        Button(onClick={confirm="new"},enabled=model.mayStart){Text(if(model.command==null)"Review inputs and request analysis" else "Explicitly request fresh analysis")}
         if(model.command!=null){
-            OutlinedButton(onClick={model.check()},enabled=!model.busy && !model.recoveryBlocked){Text("Check existing task and current context")}
-            TextButton(onClick={model.resume()},enabled=!model.busy && model.inputsMatch && !model.recoveryBlocked){Text("Resume bounded polling of same task")}
             if(model.taskId==null)TextButton(onClick={confirm="retry"},enabled=!model.busy && !model.recoveryBlocked){Text("Retry exact retained submission")}
         }
         model.context?.let {RecordFields(it,listOf("contextCurrent","engineCurrent","inputFingerprint","policy"))}
@@ -72,14 +83,16 @@ class DiagnosticPatientInputState(store:SessionManager,api:EhrApiService):Doctor
         if(model.pendingReview!=null){Text("Finding correction is unconfirmed; exact correction and request key are retained.");TextButton(onClick={confirm="finding"},enabled=!model.busy){Text("Retry exact finding correction")}}
         if(model.pendingFeedback!=null){Text("Feedback is unconfirmed; exact prediction-linked request is retained.");TextButton(onClick={confirm="feedback"},enabled=!model.busy){Text("Retry exact feedback")}}
         model.results?.let {results->
-            if(results.size()==0)Text("The stored task returned no diagnostic suggestions. This does not exclude disease.")
-            results.forEachIndexed {index,value->if(value.isJsonObject){val prediction=value.asJsonObject
+            val ranked=results.filter {it.isJsonObject && it.asJsonObject["rankingScore"]?.isJsonNull==false}
+            if(model.automaticState=="success" && ranked.isEmpty())DoctorPanel("Analysis complete: no supported finding matches") {Text("The current rules did not produce a ranking from the documented findings. This does not rule out a condition. Continue with clinician assessment or revise the notes.")}
+            ranked.forEachIndexed {index,value->if(value.isJsonObject){val prediction=value.asJsonObject
                 OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text(prediction.text("condition")?:"Diagnostic result ${index+1}",style=MaterialTheme.typography.titleMedium)
-                    Text(if(model.resultCurrent)"Context checked; clinician review required" else "Historical / context not confirmed")
-                    RecordFields(prediction,listOf("predictionId","contextHash","taskId","notesHash","summary","rankingScore","source","coverage","evidence","historicalFindingEvidence","reviewedLabContext","labCorrelations","laboratoryProvenance","news2Risk","qsofaRisk","ascvdRisk","riskScores","riskAssessment","limitations","provenance","findingReviews"))
+                    Text("Ranking score ${prediction["rankingScore"]}; not a probability${prediction.text("icd10Code")?.let {" / ICD-10 $it"}.orEmpty()}")
+                    Text(prediction.text("summary")?:"No summary returned.")
+                    prediction["evidence"]?.let {Text("Evidence: ${recordDisplayText(it)}",style=MaterialTheme.typography.bodySmall)}
                     var full by remember(model.taskId,index){mutableStateOf(false)}
-                    TextButton(onClick={full=!full}){Text(if(full)"Hide full stored result" else "Read full stored result and provenance")}
+                    TextButton(onClick={full=!full}){Text(if(full)"Hide evidence and calculator details" else "Evidence and calculator details")}
                     if(full)Text(recordDisplayText(prediction))
                     if(index==0)prediction["findingEvidence"]?.takeIf {it.isJsonArray}?.asJsonArray?.forEach {item->if(item.isJsonObject){val finding=item.asJsonObject
                         Text(recordDisplayText(finding))

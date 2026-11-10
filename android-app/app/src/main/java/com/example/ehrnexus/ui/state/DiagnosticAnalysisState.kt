@@ -31,11 +31,15 @@ class DiagnosticAnalysisState(store:SessionManager,api:EhrApiService,private val
     var feedbackAction by mutableStateOf("accepted");var feedbackNotes by mutableStateOf("")
     var outcome by mutableStateOf("");var outcomeReason by mutableStateOf("")
     var rejectedOperation by mutableStateOf<String?>(null);private set
+    var automaticState by mutableStateOf("idle");private set
+    private fun hasFindings()=listOf(input.text("subjective"),input.text("objective")).any { value->
+        !value.orEmpty().replace(Regex("<[^>]*>|&nbsp;|&#160;")," ").trim().isEmpty()
+    }
     val inputsMatch get()=command?.get("current")?.takeIf {it.isJsonObject}?.asJsonObject?.deepCopy()?.apply {remove("findingReviewIds")}?.let {WorkspaceDraft.same(it,input)}==true
     val resultCurrent get()=current() && inputsMatch && listOf("contextCurrent","engineCurrent").all {key->context?.get(key)?.let {runCatching {it.asBoolean}.getOrDefault(false)}==true} && task?.text("status")=="SUCCESS"
     val results get()=task?.get("result")?.takeIf {it.isJsonArray}?.asJsonArray
     val mayStart get()=current() && initialized && !busy && !recoveryBlocked && pendingReview==null && pendingFeedback==null && input.keySet().isNotEmpty() && (command==null || task?.text("status") in listOf("SUCCESS","FAILED"))
-    fun bind(value:JsonObject){if(!WorkspaceDraft.same(input,value)){input=value.deepCopy();context=null;finding=null;selectedPrediction=null;reason="";if(!inputsMatch)reviewIds=JsonArray();pause()}}
+    fun bind(value:JsonObject){if(!WorkspaceDraft.same(input,value)){input=value.deepCopy();context=null;finding=null;selectedPrediction=null;reason="";automaticState=if(hasFindings())"loading" else "missing-findings";if(!inputsMatch)reviewIds=JsonArray();pause()}}
     private fun envelope()=JsonObject().apply {
         command?.let {add("command",it.deepCopy())};taskId?.let {addProperty("taskId",it)};add("reviewIds",reviewIds.deepCopy())
         pendingReview?.let {add("pendingReview",it.deepCopy())};pendingFeedback?.let {add("pendingFeedback",it.deepCopy())}
@@ -54,7 +58,24 @@ class DiagnosticAnalysisState(store:SessionManager,api:EhrApiService,private val
         require(proposed.toString().toByteArray().size<=128*1024)
         val old=command;val oldTask=taskId;command=proposed;taskId=null
         try {retain()}catch(e:Exception){command=old;taskId=oldTask;throw e}
-        task=null;context=null;sendRetained()
+        task=null;context=null;automaticState="loading";sendRetained();resume()
+    }
+    /** Mirrors the web workspace's debounced, finding-driven analysis request. */
+    fun analyzeAutomatically(){
+        if(!current() || busy || recoveryBlocked)return
+        if(!hasFindings()){automaticState="missing-findings";return}
+        if(command==null){newAnalysis();return}
+        if(inputsMatch){
+            automaticState=when(task?.text("status")){"SUCCESS"->"success";"FAILED"->"error";else->"pending"}
+            if(task?.text("status") !in listOf("SUCCESS","FAILED"))resume()
+            return
+        }
+        if(task?.text("status") in listOf("SUCCESS","FAILED")){newAnalysis()}
+        else automaticState="pending"
+    }
+    fun runAgain(){
+        if(!current() || busy || recoveryBlocked)return
+        if(command==null || task?.text("status") in listOf("SUCCESS","FAILED"))newAnalysis() else check()
     }
     private suspend fun sendRetained(){
         rejectedOperation=null
@@ -80,7 +101,8 @@ class DiagnosticAnalysisState(store:SessionManager,api:EhrApiService,private val
             require(checked.text("status")=="success" && checked.text("taskId")==id && checked.text("patientId")==patientId && checked["contextCurrent"]?.takeIf {it.isJsonPrimitive}?.asJsonPrimitive?.isBoolean==true && checked.text("inputFingerprint")?.matches(Regex("[a-f0-9]{64}"))==true)
             context=checked
         }
-        message=when(result.text("status")){"SUCCESS"->if(resultCurrent)"Stored result loaded against current authorized context. Review its evidence and limitations." else "Historical result only: inputs, chart, verified sources or signed amendments changed. Review current inputs before a fresh analysis.";"FAILED"->"The existing task failed. Review its status and inputs before explicitly requesting a fresh analysis.";else->"The existing task is still pending or running. Continue checking the same task."}
+        automaticState=when(result.text("status")){"SUCCESS"->if(resultCurrent)"success" else "historical";"FAILED"->"error";else->"pending"}
+        message=when(result.text("status")){"SUCCESS"->if(resultCurrent)"Diagnostic support updated from the current Subjective and Objective notes." else "Historical result only: inputs, chart, verified sources or signed amendments changed. Review current inputs before a fresh analysis.";"FAILED"->"The diagnostic calculation failed. Run it again after reviewing the notes.";else->"Calculation is still queued or running."}
     }
     fun check()=act {require(command!=null && !recoveryBlocked);readTask()}
     fun resume(){if(!current() || poll?.isActive==true || command==null || recoveryBlocked)return
@@ -92,7 +114,7 @@ class DiagnosticAnalysisState(store:SessionManager,api:EhrApiService,private val
                 try {readTask()}catch(e:CancellationException){throw e}catch(e:Exception){if(current())message=safeFailureMessage(e,"Task status could not be checked. The same request remains retained.");return@launch}finally {if(current())busy=false}
                 if(task?.text("status") in listOf("SUCCESS","FAILED"))return@launch
             }
-            if(current())message="Polling paused after its bounded window. Check or resume this same task; no replacement was submitted."
+            if(current()){automaticState="pending";message="Calculation is still queued or running. Run again to check the same task."}
         }
     }
     fun pause(){poll?.cancel();poll=null;cancelReadAction();context=null}

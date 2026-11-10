@@ -48,6 +48,8 @@ interface EhrApiService {
     suspend fun getPatientMedicationPage(@Path("id") id:String,@Query("cursor") cursor:String?=null,@Query("paging") paging:String="cursor",@Query("pageSize") size:Int=50):Response<RecordPage<com.google.gson.JsonObject>>
     @Multipart @POST("upload/")
     suspend fun uploadPatientOriginal(@Header("X-Upload-Request-ID") requestId:String,@Part file:okhttp3.MultipartBody.Part):Response<com.google.gson.JsonObject>
+    @Multipart @POST("upload/")
+    suspend fun uploadFile(@Part file:okhttp3.MultipartBody.Part):Response<com.google.gson.JsonObject>
     @POST("upload/request-status")
     suspend fun getPatientUploadReceipt(@Body body:okhttp3.RequestBody):Response<com.google.gson.JsonObject>
     @POST("upload/{filename}/scan")
@@ -285,6 +287,10 @@ interface EhrApiService {
     @POST("orders/{id}/document")
     suspend fun generateOrderDocument(@Path("id") id: String): Response<DocumentGenerationResponse>
 
+    @Streaming
+    @GET("orders/{id}/prescription-preview.pdf")
+    suspend fun readPrescriptionPreview(@Path("id") id: String): Response<okhttp3.ResponseBody>
+
     @POST("consultations/")
     suspend fun createConsultation(@Body request: CreateConsultationRequest): Response<CreateConsultationResponse>
 
@@ -320,6 +326,12 @@ interface EhrApiService {
     @POST("laboratory")
     suspend fun uploadLabResult(@Body lab: CreateLabRequest): Response<CreateLabResponse>
 
+    @POST("laboratory")
+    suspend fun submitLaboratoryResult(@Body body: okhttp3.RequestBody): Response<com.google.gson.JsonObject>
+
+    @POST("upload/extract-labs")
+    suspend fun extractLabs(@Body body: okhttp3.RequestBody): Response<com.google.gson.JsonObject>
+
     // --- AI Engine & CDS Hooks ---
     @POST("ai/correlate")
     suspend fun correlateDiagnostics(
@@ -352,6 +364,12 @@ interface FirebaseAuthService {
         @Query("key") apiKey: String,
         @Body request: FirebaseLoginRequest
     ): Response<FirebaseLoginResponse>
+
+    @POST("v1/accounts:update")
+    suspend fun updatePassword(
+        @Query("key") apiKey: String,
+        @Body request: FirebaseUpdatePasswordRequest
+    ): Response<FirebaseUpdatePasswordResponse>
 }
 
 data class FirebaseRefreshResponse(val id_token: String, val refresh_token: String)

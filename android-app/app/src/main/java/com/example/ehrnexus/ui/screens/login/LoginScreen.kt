@@ -62,11 +62,6 @@ private fun LoginContent(onLoginSuccess:(String)->Unit) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showRecovery by remember { mutableStateOf(false) }
 
-    // Server Configuration state
-    var showServerConfig by remember { mutableStateOf(false) }
-    var serverUrl by remember { mutableStateOf(sessionManager.getBaseUrl()) }
-    var serverError by remember { mutableStateOf<String?>(null) }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -239,7 +234,7 @@ private fun LoginContent(onLoginSuccess:(String)->Unit) {
                                 } catch (e: Exception) {
                                     attemptGeneration?.let { sessionManager.clearIfCurrent(it) }
                                     isLoading = false
-                                    errorMessage = "Connection error: Could not reach backend server. Tap 'Server Settings' below to configure server IP."
+                                    errorMessage = "Connection error: Could not reach backend server. Please verify your connection."
                                 }
                             }
                         },
@@ -258,62 +253,6 @@ private fun LoginContent(onLoginSuccess:(String)->Unit) {
                             )
                         } else {
                             Text("Sign In", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Server Settings Toggle (Useful for Emulator vs Real Phone testing)
-            TextButton(
-                onClick = { serverError=null;showServerConfig = !showServerConfig },enabled = !isLoading
-            ) {
-                Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (showServerConfig) "Hide Server Settings" else "Server Settings (Host IP)")
-            }
-
-            if (showServerConfig) {
-                ModalBottomSheet(onDismissRequest={showServerConfig=false}) {
-                    Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=16.dp)) {
-                        Text("Connect to your clinic",style=MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(16.dp))
-                        Text("Backend API URL", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Use your clinic's HTTPS API address ending in /api/v1/.",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = serverUrl,
-                            enabled = !isLoading,
-                            onValueChange = { serverUrl = it;serverError=null },
-                            label={Text("API address")},
-                            isError=serverError!=null,
-                            supportingText={serverError?.let {Text(it)}},
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,autoCorrect=false,capitalization=KeyboardCapitalization.None),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            enabled = !isLoading,
-                            onClick = {
-                                try {
-                                    sessionManager.setBaseUrl(serverUrl)
-                                    errorMessage=null;serverError=null;focusManager.clearFocus()
-                                    showServerConfig = false
-                                } catch (e: IllegalArgumentException) {
-                                    serverError = "Use an HTTPS API URL ending in /api/v1/."
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Save Server URL")
                         }
                     }
                 }

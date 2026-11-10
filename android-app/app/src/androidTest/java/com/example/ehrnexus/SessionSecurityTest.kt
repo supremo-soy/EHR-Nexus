@@ -62,6 +62,33 @@ class SessionSecurityTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun oldDiscoveredLanServerIsDiscardedBeforeSignIn() {
+        prefs.edit().putString("custom_base_url", "http://192.168.1.100:5000/api/v1/")
+            .remove("configured_api_origin_v1").commit()
+        val session = SessionManager(context)
+        assertEquals(BuildConfig.API_BASE_URL, session.getBaseUrl())
+        assertFalse(prefs.contains("custom_base_url"))
+        session.saveAuthSession("synthetic-token", "synthetic-refresh")
+        assertNotNull(session.pendingSessionKey())
+        assertEquals("synthetic-token", session.getAuthToken())
+    }
+
+    @Test fun untrustedLanServerCannotBeSelected() {
+        try {
+            SessionManager(context).setBaseUrl("http://192.168.1.100:5000/api/v1/")
+            fail("Unverified network hosts must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun oldSessionWithUnknownOriginMustSignInAgain() {
+        val old = SessionManager(context)
+        old.saveAuthSession("synthetic-old-token", "synthetic-old-refresh")
+        prefs.edit().remove("custom_base_url").remove("configured_api_origin_v1").commit()
+        val migrated = SessionManager(context)
+        assertNull(migrated.getAuthToken())
+        assertNull(migrated.pendingSessionKey())
+    }
+
     @Test fun lateRefreshCannotRestoreAnOldOrSignedOutAccount() {
         val session=SessionManager(context)
         session.saveAuthSession("synthetic-old","synthetic-old-refresh");val old=session.snapshot()

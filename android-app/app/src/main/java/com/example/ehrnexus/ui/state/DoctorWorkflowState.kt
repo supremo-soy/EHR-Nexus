@@ -36,6 +36,7 @@ open class PatientOwnedState(store:SessionManager,api:EhrApiService):AccountOwne
 
 class DoctorDirectoryState(store:SessionManager,api:EhrApiService): DoctorOwnedState(store,api) {
     var search by mutableStateOf("");var status by mutableStateOf("All");var gender by mutableStateOf("All")
+    var savingId by mutableStateOf<String?>(null); private set
     private var selected=Triple("","All","All")
     val pager=ScopedPager<Patient>(identity.copy(filter="[\"\",\"All\",\"All\"]"),{it.id}) {scope,cursor ->
         val filter=com.google.gson.Gson().fromJson(scope.filter,Array<String>::class.java)
@@ -47,26 +48,50 @@ class DoctorDirectoryState(store:SessionManager,api:EhrApiService): DoctorOwnedS
     fun more(){if(read?.isActive!=true)read=viewModelScope.launch {pager.loadNext()}}
     fun pause(){read?.cancel();pager.cancelRead()}
     fun apply(){pause();selected=Triple(search.trim(),status,gender);pager.reset(identity.copy(filter=com.google.gson.Gson().toJson(listOf(selected.first,selected.second,selected.third))));read=null;more()}
+    fun clearFilters(){search="";status="All";gender="All";apply()}
     fun start(){if(!started){started=true;apply()}}
-    override fun onCleared(){pause();pager.clear();search=""}
+    fun updateStatus(patient: Patient, next: String, onResult: (Boolean, String?) -> Unit) = act {
+        if (savingId != null || next !in listOf("Active", "Critical", "Inactive")) return@act
+        savingId = patient.id
+        try {
+            val payload = mutableMapOf<String, Any?>("status" to next)
+            patient.version?.let { if (it.isNotBlank()) payload["expectedVersion"] = it }
+            val res = api.editChartPatient(patient.id, payload)
+            if (res.isSuccessful) {
+                apply()
+                onResult(true, null)
+            } else {
+                onResult(false, "Status could not be saved. The recorded status is unchanged.")
+            }
+        } catch (e: Exception) {
+            onResult(false, safeFailureMessage(e, "Status could not be saved. The recorded status is unchanged."))
+        } finally {
+            savingId = null
+        }
+    }
+    override fun onCleared(){pause();pager.clear();search="";savingId=null}
 }
 
 data class QueueEntry(val key:String,val appointment:ConsultationQueueRow?=null,val draft:OwnedDraftSummary?=null,val sourceCursor:String?=null)
 class DoctorQueueState(store:SessionManager,api:EhrApiService,private val pageSize:Int=50):DoctorOwnedState(store,api) {
     var clinicDay by mutableStateOf<String?>(null);private set
+    var completedToday by mutableStateOf<Int?>(null);private set
+    var search by mutableStateOf("")
+    var statusFilter by mutableStateOf("all")
     private var epoch=0L;private var read:Job?=null
     private var firstPageLoadedAt:Long?=null
     val pager=ScopedPager<QueueEntry>(identity,{it.key}) {_,cursor ->
         val run=epoch;val value=api.getNativeConsultationQueue(cursor,pageSize).requiredBody().validate();guard()
         if(run!=epoch || clinicDay!=null && clinicDay!=value.clinicDate)throw PageContractException()
         clinicDay=value.clinicDate
-        if(cursor==null) firstPageLoadedAt=android.os.SystemClock.elapsedRealtime()
+        completedToday=value.completedToday
+        if(cursor==null)firstPageLoadedAt=android.os.SystemClock.elapsedRealtime()
         PageSlice(value.appointments!!.map {QueueEntry("appointment:${it.id}",appointment=it,sourceCursor=cursor)}+
             value.drafts!!.map {QueueEntry("draft:${it.id}",draft=it,sourceCursor=cursor)},value.hasMore!!,value.nextCursor)
     }
     fun more(){if(read?.isActive!=true)read=viewModelScope.launch {pager.loadNext()}}
     fun pause(){read?.cancel();pager.cancelRead();cancelReadAction()}
-    fun refresh(){pause();epoch++;clinicDay=null;firstPageLoadedAt=null;pager.reset(identity);read=null;more()}
+    fun refresh(){pause();epoch++;clinicDay=null;completedToday=null;firstPageLoadedAt=null;pager.reset(identity);read=null;more()}
     fun refreshIfStale(){
         if(read?.isActive==true)return
         if(firstPageLoadedAt?.let {android.os.SystemClock.elapsedRealtime()-it<60_000L}!=true)refresh()
@@ -84,7 +109,7 @@ class DoctorQueueState(store:SessionManager,api:EhrApiService,private val pageSi
             navigate(requireNotNull(current.patientId),current.patientName?:"Patient",current.appointmentId)
         }
     }
-    override fun onCleared(){pause();epoch++;pager.clear();clinicDay=null}
+    override fun onCleared(){pause();epoch++;pager.clear();clinicDay=null;completedToday=null;search="";statusFilter="all"}
 }
 
 class DoctorChartState(store:SessionManager,api:EhrApiService,private val requestedId:String):DoctorOwnedState(store,api) {

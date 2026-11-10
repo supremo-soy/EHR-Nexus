@@ -139,7 +139,9 @@ Set-Location 'D:\EHR NEXUS'
 
 You can also double-click `START_NEXUS.bat` in File Explorer. It checks AI imports/configuration and opens the four core service terminals plus ngrok when needed. Leave them open. The launcher finishing does not establish readiness; check section 4.
 
-Open **http://localhost:5173** and sign in. Use a fresh sign-in after the required-session upgrade. Sessions have a 15-minute idle limit and eight-hour absolute sign-in limit; the reauthentication prompt lets you recover while retaining unsaved work.
+Open **http://localhost:5173** and sign in. Use a fresh sign-in after the required-session upgrade. By default, sessions have a 15-minute idle limit and eight-hour absolute sign-in limit; the reauthentication prompt lets you recover while retaining unsaved work. Selecting Disabled in Screen timeout removes both time limits for that account, while authentication, explicit sign-out and revocation remain enforced.
+
+All four web portals provide **Settings > Security > Screen timeout**. Choose 5, 10 or 15 minutes (default), or **Disable screen and server session timeouts**. Timed choices retain the default 15-minute server idle and eight-hour absolute limits; 30- and 60-minute choices remain unavailable. Disabled removes browser inactivity locking and both server expiration limits for that account's currently valid sessions. Session records store explicit null deadlines with a server-owned disabled-policy flag, rather than a guessed future expiry. Expired or revoked sessions are not revived. Re-enabling a timed choice restores the original sign-in deadline; an older-than-eight-hours sign-in must be confirmed again. A one-minute warning offers **Stay signed in** for timed sessions; forms remain mounted during confirmation. Preference changes apply to the current tab from the authenticated save response and synchronize across tabs through a server-confirmed policy refresh. Invalid tokens, explicit sign-out, role/access changes, fresh-session bootstrap rules and sensitive-action password confirmation remain enforced. These preferences do not configure the native Android app's screen lock. After updating the backend, refresh and confirm an already-expired session once to adopt the new policy; no live account settings are changed by updating the source.
 
 If some services are already running, start only the missing one. Each command below runs in its own terminal:
 
@@ -569,3 +571,12 @@ Latest Android APK: **1.3.0-clinic-preview** (code 6), with matching Doctor and 
 
 
 Current Android APK: **1.3.1-clean-labels** (code 7), `.cache/clean-labels/EHR-Nexus-Clean-Labels.apk`, with internal IDs hidden from visible Doctor/Patient records and name/MRN patient selection. Verified **146 JVM / 56 emulator tests passed**. See [phone setup](MD%20FILES/ANDROID_PHONE_TESTING.md).
+
+
+## Patient date defaults and secretary financial ordering
+
+New patient document uploads default Report date to today's Asia/Manila calendar date. The date picker remains editable and optional. A replacement or resumed upload with a recorded report date retains that date; validation errors, upload retries and file changes do not reset a user's selection. New appointment requests also default to today in Asia/Manila. Selecting the clinic and doctor loads availability for that date; no-slot days remain selected until the patient chooses another day. Date changes clear the selected time, and stale availability responses cannot replace the current day's choices. Existing scheduling and server booking checks remain in force.
+
+Secretary payment/refund histories sort newest first using the payment transaction/creation timestamp and refund request creation timestamp. Legacy payment rows may use their original ledger verification timestamp when neither transaction nor creation time was retained. Refund scheduling/status-update timestamps and appointment dates do not control financial order. Unknown dates appear last, with record IDs breaking ties. The combined booking worklist is ordered by each booking's latest payment or refund-request event before selecting cursor pages. It labels that financial timestamp separately from the visit date.
+
+Worklist pagination reads projected transaction metadata across the ledger on each request and retains each appointment's latest event plus the next page. This supports mixed legacy date formats without a live backfill or a new composite index; read cost grows with ledger size. Pages and detail reads remain staff authorized, and all monetary calculations, refund reservations and provider actions are unchanged. No data migration, live payment/refund operation or deployment was performed for this update.

@@ -17,6 +17,21 @@ data class FirebaseLoginResponse(
     val localId: String
 )
 
+data class FirebaseUpdatePasswordRequest(
+    val idToken: String,
+    val password: String,
+    val returnSecureToken: Boolean = true
+)
+
+data class FirebaseUpdatePasswordResponse(
+    val localId: String? = null,
+    val email: String? = null,
+    val passwordHash: String? = null,
+    val idToken: String? = null,
+    val refreshToken: String? = null,
+    val expiresIn: String? = null
+)
+
 data class DoctorAffiliation(
     val id: Any? = null,
     val name: String? = null,
@@ -364,7 +379,7 @@ data class ClinicalOrder(
     val pdfUrl: String? = null,
     val documentStatus: String? = null,
     val signatureUrl: String? = null,
-    @SerializedName("created_at") val createdAt: Any? = null,
+    @SerializedName(value = "created_at", alternate = ["createdAt", "timestamp", "encounterDate"]) val createdAt: Any? = null,
     val revision: Int? = null,
     val resultId: String? = null,
     val resultUrl: String? = null,

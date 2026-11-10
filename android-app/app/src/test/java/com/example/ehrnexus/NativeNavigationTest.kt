@@ -7,7 +7,7 @@ import org.junit.Test
 class NativeNavigationTest {
     @Test fun doctorHasFiveStableBrowsingTabsAndClinicToolsInMore() {
         assertEquals(listOf("doctor_dashboard","patient_list","scheduling","orders","more"),NativeNavigation.tabs("Doctor").map {it.route})
-        assertTrue(NativeNavigation.more("Doctor").any {it.route=="staff"})
+        assertFalse(NativeNavigation.more("Doctor").any {it.route=="staff"})
         assertEquals("more",NativeNavigation.selected("Doctor","document_approvals"))
     }
     @Test fun patientHasOwnCareTabsAndNoDoctorClinicTools() {

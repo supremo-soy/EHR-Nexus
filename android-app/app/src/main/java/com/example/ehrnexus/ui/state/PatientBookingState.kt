@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.ehrnexus.data.api.*
 import com.example.ehrnexus.data.local.SessionManager
 import com.example.ehrnexus.data.model.*
+import com.example.ehrnexus.ui.screens.patient.clinicToday
 import com.google.gson.*
 import kotlinx.coroutines.*
 import java.io.IOException
@@ -13,10 +14,115 @@ import java.util.UUID
 class PatientVisitListState(store:SessionManager,api:EhrApiService):PatientOwnedState(store,api) {
     val pager=ScopedPager<Appointment>(identity,{it.id}) {_,cursor->api.getAppointmentsPage(cursor=cursor,pageSize=50).requiredBody().checkedPage()}
     private var job:Job?=null;private var started=false
+
+    var search by mutableStateOf("")
+    var view by mutableStateOf("upcoming") // "upcoming", "history", "all"
+    var statusFilter by mutableStateOf("")
+
+    var rescheduleApt by mutableStateOf<Appointment?>(null)
+    var rescheduleDate by mutableStateOf("")
+    var rescheduleTime by mutableStateOf("")
+    var rescheduleSlots by mutableStateOf<List<String>>(emptyList())
+    var loadingRescheduleSlots by mutableStateOf(false)
+    var actionError by mutableStateOf<String?>(null)
+    var isSubmittingAction by mutableStateOf(false)
+
     fun start(){if(!started){started=true;more()}}
     fun more(){if(job?.isActive!=true)job=viewModelScope.launch {pager.loadNext()}}
     fun pause(){job?.cancel();pager.cancelRead()}
     fun refresh(){pause();pager.reset(identity);job=null;more()}
+
+    fun startReschedule(apt: Appointment) {
+        rescheduleApt = apt
+        rescheduleDate = apt.displayDate
+        rescheduleTime = apt.time.orEmpty()
+        rescheduleSlots = emptyList()
+        actionError = null
+        if (apt.doctorId != null && DoctorBookingPolicy.date(rescheduleDate)) {
+            loadRescheduleSlots(apt.doctorId, rescheduleDate, apt.clinicName ?: "General Clinic", apt.id)
+        }
+    }
+
+    fun onRescheduleDateChanged(newDate: String) {
+        rescheduleDate = newDate
+        rescheduleTime = ""
+        rescheduleSlots = emptyList()
+        val docId = rescheduleApt?.doctorId ?: return
+        if (DoctorBookingPolicy.date(newDate)) {
+            loadRescheduleSlots(docId, newDate, rescheduleApt?.clinicName ?: "General Clinic", rescheduleApt?.id)
+        }
+    }
+
+    fun loadRescheduleSlots(doctorId: String, date: String, clinic: String, appointmentId: String?) {
+        viewModelScope.launch {
+            loadingRescheduleSlots = true
+            actionError = null
+            try {
+                val duration = rescheduleApt?.durationMinutes ?: 30
+                val result = api.getBookingSlots(doctorId, date, duration, clinic, appointmentId).requiredBody().checked()
+                rescheduleSlots = result
+                if (rescheduleTime !in result) {
+                    rescheduleTime = ""
+                }
+            } catch (_: Exception) {
+                rescheduleSlots = emptyList()
+                actionError = "Available times could not be loaded. Please retry."
+            } finally {
+                loadingRescheduleSlots = false
+            }
+        }
+    }
+
+    fun submitReschedule(onSuccess: () -> Unit) {
+        val apt = rescheduleApt ?: return
+        val id = apt.id ?: return
+        if (rescheduleDate.isBlank() || rescheduleTime.isBlank() || isSubmittingAction) return
+        viewModelScope.launch {
+            isSubmittingAction = true
+            actionError = null
+            try {
+                val body = JsonObject().apply {
+                    addProperty("expectedRevision", apt.revision ?: 0)
+                    addProperty("date", rescheduleDate)
+                    addProperty("time", rescheduleTime)
+                    addProperty("reason", apt.reason.orEmpty())
+                }
+                val response = api.changePatientBooking(id, WorkspaceDraft.body(body)).requiredBody()
+                if (response.text("status") != "success") throw IOException("Reschedule failed")
+                rescheduleApt = null
+                refresh()
+                onSuccess()
+            } catch (e: Exception) {
+                actionError = e.message ?: "The reschedule could not be confirmed. Refresh your appointments before retrying."
+            } finally {
+                isSubmittingAction = false
+            }
+        }
+    }
+
+    fun submitCancel(apt: Appointment, onSuccess: () -> Unit) {
+        val id = apt.id ?: return
+        if (isSubmittingAction) return
+        viewModelScope.launch {
+            isSubmittingAction = true
+            actionError = null
+            try {
+                val body = JsonObject().apply {
+                    addProperty("expectedRevision", apt.revision ?: 0)
+                    addProperty("status", "cancelled")
+                }
+                val response = api.changePatientBooking(id, WorkspaceDraft.body(body)).requiredBody()
+                if (response.text("status") != "success") throw IOException("Cancellation failed")
+                refresh()
+                onSuccess()
+            } catch (e: Exception) {
+                actionError = e.message ?: "Failed to cancel appointment."
+            } finally {
+                isSubmittingAction = false
+            }
+        }
+    }
+
     override fun onCleared(){pause();pager.clear()}
 }
 
@@ -38,8 +144,15 @@ class PatientRequestState(store:SessionManager,api:EhrApiService):PatientOwnedSt
     var recoveryBlocked by mutableStateOf(false);private set
     var ready by mutableStateOf(false);private set
     var rejected by mutableStateOf(false);private set
+    var step by mutableStateOf(0) // 0: Visit details, 1: Review request
+    var policyOpen by mutableStateOf(false)
+    var loadingSlots by mutableStateOf(false);private set
+    var slotsError by mutableStateOf<String?>(null);private set
+    var feeError by mutableStateOf<String?>(null);private set
+
     private var started=false
     val editable get()=current() && ready && !busy && pending==null && saved==null && !recoveryBlocked
+
     fun start(){if(!started){started=true;load()}}
     fun load()=act {
         require(!ready)
@@ -49,28 +162,99 @@ class PatientRequestState(store:SessionManager,api:EhrApiService):PatientOwnedSt
         doctors=response.data;ready=true
         if(pending!=null)message="An exact appointment request is retained. Check its saved status before retrying; do not request a second booking."
     }
-    fun field(key:String,value:String){if(!editable)return
-        when(key){"doctor"->{doctor=value;clinic=""};"clinic"->clinic=value;"date"->date=value;"duration"->duration=value;"time"->time=value;"reason"->reason=value;else->return}
-        accepted=false;quote=null
-        if(key in listOf("doctor","clinic"))preview=null
-        if(key in listOf("doctor","clinic","date","duration")){slots=emptyList();time=""}
+
+    fun onDoctorSelected(newDoctor: String) {
+        if(!editable) return
+        doctor = newDoctor
+        val doc = doctors.firstOrNull { it.id == newDoctor }
+        val clinics = doc?.clinics().orEmpty()
+        clinic = if (clinics.size == 1) clinics.first() else ""
+        date = ""
+        time = ""
+        slots = emptyList()
+        preview = null
+        quote = null
+        accepted = false
+        if (clinic.isNotBlank()) {
+            loadFeeAndSlots()
+        }
     }
+
+    fun onClinicSelected(newClinic: String) {
+        if(!editable) return
+        clinic = newClinic
+        date = ""
+        time = ""
+        slots = emptyList()
+        preview = null
+        quote = null
+        accepted = false
+        if (doctor.isNotBlank()) {
+            loadFeeAndSlots()
+        }
+    }
+
+    fun onDateSelected(newDate: String) {
+        if(!editable) return
+        date = newDate
+        time = ""
+        slots = emptyList()
+        if (doctor.isNotBlank() && clinic.isNotBlank() && DoctorBookingPolicy.date(newDate)) {
+            loadFeeAndSlots()
+        }
+    }
+
+    fun onTimeSelected(newTime: String) {
+        if(!editable) return
+        time = newTime
+    }
+
+    fun onReasonChanged(newReason: String) {
+        if(!editable) return
+        if (newReason.length <= 20000) reason = newReason
+    }
+
     fun loadFeeAndSlots()=act {
         require(ready && pending==null && saved==null && !recoveryBlocked)
         require(doctors.any {it.id==doctor && clinic in it.clinics()})
-        val fee=api.getPatientFee(doctor,clinic).requiredBody();guard()
-        require(fee.text("status")=="success");preview=PatientBooking.fee(fee.getAsJsonObject("data")?:throw IOException(),doctor,clinic)
+        feeError = null
+        try {
+            val fee=api.getPatientFee(doctor,clinic).requiredBody();guard()
+            require(fee.text("status")=="success");preview=PatientBooking.fee(fee.getAsJsonObject("data")?:throw IOException(),doctor,clinic)
+        } catch (_: Exception) {
+            feeError = "The consultation fee could not be loaded. Retry before continuing."
+        }
         quote=null;accepted=false;slots=emptyList();time=""
-        if(DoctorBookingPolicy.date(date) && date>=preview!!.text("clinicDate").orEmpty() && duration.toIntOrNull()?.let {it in 5..240}==true){slots=api.getBookingSlots(doctor,date,duration.toInt(),clinic).requiredBody().checked();guard()}
-        message=if(slots.isEmpty())"Fee loaded; no available times returned for the selected valid date/duration. Review the date or choose another time." else "Select one returned slot, then prepare the fee and policy review."
+        if(DoctorBookingPolicy.date(date) && date>=clinicToday() && duration.toIntOrNull()?.let {it in 5..240}==true){
+            loadingSlots = true
+            slotsError = null
+            try {
+                slots=api.getBookingSlots(doctor,date,duration.toInt(),clinic).requiredBody().checked()
+                guard()
+            } catch (_: Exception) {
+                slotsError = "Available times could not be loaded. Please retry."
+            } finally {
+                loadingSlots = false
+            }
+        }
     }
-    fun prepareQuote()=act {
-        require(pending==null && ready && !recoveryBlocked && saved==null && time in slots && duration.toIntOrNull()?.let {it in 5..240}==true && preview!=null)
+
+    fun proceedToReview()=act {
+        require(pending==null && ready && !recoveryBlocked && saved==null && time in slots && preview!=null)
         PatientBooking.fee(requireNotNull(preview),doctor,clinic)
         val response=api.createPatientQuote(mapOf("patientId" to requireNotNull(patient?.recordId()),"doctorId" to doctor,"clinicName" to clinic,"serviceId" to "consultation")).requiredBody();guard()
-        require(response.text("status")=="success");quote=PatientBooking.fee(response.getAsJsonObject("data")?:throw IOException(),doctor,clinic,true);accepted=false
+        require(response.text("status")=="success")
+        quote=PatientBooking.fee(response.getAsJsonObject("data")?:throw IOException(),doctor,clinic,true)
+        accepted=false
+        step=1
         message="Review the immutable quoted fee and policy. Approval is required before payment; this quote alone is not a booking."
     }
+
+    fun backToDetails() {
+        step = 0
+        accepted = false
+    }
+
     private suspend fun receipt():JsonObject? {
         val command=requireNotNull(pending)
         val response=api.getPatientBookingRequest(WorkspaceDraft.body(JsonObject().apply {add("command",command.deepCopy())})).requiredBody();guard()
@@ -78,8 +262,17 @@ class PatientRequestState(store:SessionManager,api:EhrApiService):PatientOwnedSt
         if(response.text("state")=="unconfirmed")return null
         return PatientBooking.appointment(response.getAsJsonObject("appointment")?:throw IOException())
     }
-    private fun finish(row:JsonObject){guard();saved=row.deepCopy();store.savePatientOperation("booking-request",null);pending=null;message="Saved request confirmed. Review its current booking and payment states below; this does not imply clinic approval or payment."}
+
+    private fun finish(row:JsonObject){
+        guard()
+        saved=row.deepCopy()
+        store.savePatientOperation("booking-request",null)
+        pending=null
+        message="Saved request confirmed. Review its current booking and payment states below; this does not imply clinic approval or payment."
+    }
+
     fun check()=act {val row=receipt();if(row!=null)finish(row) else message="No saved request is confirmed yet. The exact request remains retained; absence is not proof of failure."}
+
     fun submit()=act {
         require(ready && !recoveryBlocked && saved==null)
         if(pending==null){
@@ -93,11 +286,21 @@ class PatientRequestState(store:SessionManager,api:EhrApiService):PatientOwnedSt
             val result=api.requestPatientBooking(WorkspaceDraft.body(requireNotNull(pending))).requiredBody();guard();require(result.text("status")=="success")
             PatientBooking.appointment(result.getAsJsonObject("appointment")?:throw IOException())
             finish(receipt()?:throw IOException())
-        }catch(e:SafeApiException){rejected=e.status in setOf(400,403,404,422);throw e}
+        }catch(e:SafeApiException){
+            rejected=e.status in setOf(400,403,404,422)
+            if (e.status == 409) {
+                step = 0
+                accepted = false
+                time = ""
+                loadFeeAndSlots()
+            }
+            throw e
+        }
     }
-    fun releaseRejected()=act {require(rejected && pending!=null);val row=receipt();if(row!=null){finish(row);return@act};store.savePatientOperation("booking-request",null);pending=null;rejected=false;quote=null;accepted=false;message="Known rejected request released. Obtain and accept a fresh quote before requesting another booking."}
-    fun another(){if(current() && !busy && saved!=null && pending==null){saved=null;quote=null;accepted=false;slots=emptyList();date="";time="";reason=""}}
-    override fun onCleared(){patient=null;doctors=emptyList();reason="";pending=null;saved=null;quote=null;preview=null}
+
+    fun releaseRejected()=act {require(rejected && pending!=null);val row=receipt();if(row!=null){finish(row);return@act};store.savePatientOperation("booking-request",null);pending=null;rejected=false;quote=null;accepted=false;step=0;message="Known rejected request released. Obtain and accept a fresh quote before requesting another booking."}
+    fun another(){if(current() && !busy && saved!=null && pending==null){saved=null;quote=null;accepted=false;slots=emptyList();date="";time="";reason="";step=0}}
+    override fun onCleared(){patient=null;doctors=emptyList();reason="";pending=null;saved=null;quote=null;preview=null;step=0}
 }
 
 class PatientVisitDetailState(store:SessionManager,api:EhrApiService,private val id:String):PatientOwnedState(store,api) {

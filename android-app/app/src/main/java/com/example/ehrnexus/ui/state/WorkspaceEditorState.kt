@@ -17,7 +17,42 @@ class WorkspaceEditorState(store:SessionManager,api:EhrApiService,private val re
     var initialized=false;private set
     var initializedComplete by mutableStateOf(false);private set
     private var localRecoveryRead=false
-    var step by mutableStateOf("Notes")
+    var step by mutableStateOf("Overview")
+    var visits by mutableStateOf<List<ConsultationHistoryItem>>(emptyList());private set
+    var historyLoaded by mutableStateOf(false);private set
+    var labReports by mutableStateOf<List<JsonObject>>(emptyList());private set
+    var labsLoaded by mutableStateOf(false);private set
+    fun laboratory()=act {
+        labReports=completePages {cursor->api.getChartDocuments(pid,cursor)}.requiredBody();guard();labsLoaded=true
+    }
+    fun insertLabs(rows:List<JsonObject>) {
+        if(!editable)return
+        fun escape(value:String)=value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\n","<br/>")
+        val existing=WorkspaceDraft.value(form,"objective")
+        val reports=rows.joinToString("") {row->"<p>"+escape(clinicalText(row))+"</p>"}
+        val original=if(Regex("<[^>]*>").containsMatchIn(existing))existing else escape(existing)
+        if(original.length+reports.length>20000){message="Objective exceeds 20,000 characters. Insert fewer reports.";return}
+        text("objective",original+reports)
+    }
+    fun history()=act {
+        visits=api.loadConsultations(pid).requiredBody();guard();historyLoaded=true
+    }
+    fun navigate(destination:String)=act(true) {
+        if(dirty) {
+            require(ready && recoverable==null && pending==null && !recoveryBlocked)
+            val retained=WorkspaceDraft.withPatientContext(form,patient);saveValue(retained);form=retained
+        }
+        step=destination
+    }
+    fun followInterval(value:String)=act {
+        require(ready && pending==null && recoverable==null && !recoveryBlocked)
+        val today=java.time.LocalDate.parse(api.getNativeConsultationQueue().requiredBody().validate().clinicDate!!);guard()
+        val date=when(value){"1w"->today.plusDays(7);"2w"->today.plusDays(14);"1m"->today.plusMonths(1);"3m"->today.plusMonths(3);else->null}
+        // Persist an explicit date so the existing immutable signing contract is unchanged.
+        form=WorkspaceDraft.edit(form,"followUpInterval",if(value.isBlank())null else JsonPrimitive("custom"))
+        form=WorkspaceDraft.edit(form,"followUpDate",date?.let {JsonPrimitive(it.toString())})
+        form=WorkspaceDraft.edit(form,"followUpTime",null);followSlotKey=null;followSlots=emptyList();dirty=true
+    }
     var report by mutableStateOf<JsonObject?>(null);private set
     var coverage by mutableStateOf(false);var unknownAllergy by mutableStateOf(false)
     var overrides by mutableStateOf<Set<String>>(emptySet());var rationale by mutableStateOf("")
@@ -102,7 +137,7 @@ class WorkspaceEditorState(store:SessionManager,api:EhrApiService,private val re
     }
     fun text(key:String,value:String){set(key,if(value.isEmpty() && key !in listOf("allergies","problems"))null else JsonPrimitive(value))}
     fun putArray(key:String,value:JsonArray){set(key,value)}
-    fun beginMedication(index:Int?=null){if(!editable)return;editingMedicationIndex=index;editingMedication=if(index==null)JsonObject().apply {addProperty("id",java.util.UUID.randomUUID().toString())} else form.getAsJsonArray("ordersMeds")[index].asJsonObject.deepCopy()}
+    fun beginMedication(index:Int?=null){if(!editable)return;editingMedicationIndex=index;editingMedication=if(index==null)JsonObject().apply {addProperty("id",java.util.UUID.randomUUID().toString());addProperty("frequency","Once daily");addProperty("duration","30 days")} else form.getAsJsonArray("ordersMeds")[index].asJsonObject.deepCopy()}
     fun medicationField(key:String,value:JsonElement?){if(!editable)return;editingMedication=editingMedication?.deepCopy()?.apply {if(value==null)remove(key) else add(key,value)}}
     fun acceptMedication(){
         if(!editable)return
@@ -234,5 +269,5 @@ class WorkspaceEditorState(store:SessionManager,api:EhrApiService,private val re
         saveValue(editable);store.savePendingCompletion(requested,null);form=editable;knownRejected=false;report=null;ready=true;reviewRequired=false;dirty=false
         message="The rejected signing request was released after receipt review. Review the edited visit and obtain a fresh prescribing review before signing."
     }
-    override fun onCleared(){form=JsonObject();patient=null;recoverable=null;report=null;rationale="";confirmed=null;editingMedication=null;labName="";allergySubstance="";allergyReaction=""}
+    override fun onCleared(){form=JsonObject();patient=null;visits=emptyList();labReports=emptyList();recoverable=null;report=null;rationale="";confirmed=null;editingMedication=null;labName="";allergySubstance="";allergyReaction=""}
 }

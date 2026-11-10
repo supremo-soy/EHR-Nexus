@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.ehrnexus.data.api.RetrofitClient
+import com.example.ehrnexus.ui.components.LocalDoctorDrawerOpen
 import com.example.ehrnexus.data.model.*
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.async
@@ -169,8 +170,9 @@ private fun LegacyConsultationListScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = PrimaryBlue)
+                    val openDrawer = LocalDoctorDrawerOpen.current
+                    IconButton(onClick = { openDrawer?.invoke() ?: onBack() }) {
+                        Icon(if (LocalDoctorDrawerOpen.current != null) Icons.Default.Menu else Icons.Default.ArrowBack, contentDescription = "Navigation menu", tint = PrimaryBlue)
                     }
                 },
                 actions = {
@@ -250,7 +252,7 @@ private fun LegacyConsultationListScreen(
                             Text(
                                 text = "History",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 10.sp,
                                 color = if (activeTab == 1) PrimaryBlue else TextMuted
                             )
                             if (historyList.isNotEmpty()) {

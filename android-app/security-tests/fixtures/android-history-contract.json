@@ -1,0 +1,8 @@
+{
+  "path": "/consultations/history",
+  "query": {
+    "paging": "cursor",
+    "pageSize": "50"
+  },
+  "expectedPageSize": 50
+}

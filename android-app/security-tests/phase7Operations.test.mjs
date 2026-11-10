@@ -1,0 +1,18 @@
+import {beforeEach,afterEach,test,expect,vi} from 'vitest';
+import React,{act} from '../frontend-web/node_modules/react/index.js';
+import {createRoot} from '../frontend-web/node_modules/react-dom/client.js';
+const mocks=vi.hoisted(()=>({read:vi.fn(),ack:vi.fn()}));
+vi.mock('../frontend-web/src/services/api',()=>({FrontendAPI:{adminGetOperationalAlerts:mocks.read,adminAcknowledgeOperationalAlert:mocks.ack}}));
+import OperationalAlerts from '../frontend-web/src/components/ui/OperationalAlerts';
+let root,host;
+const incident={id:'worker',label:'Calculation/document worker heartbeat missing',revision:1,active:true};
+const data={monitorFresh:false,alerts:[incident],lastVerifiedBackupAt:null};
+beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.read.mockResolvedValue(structuredClone(data));mocks.ack.mockResolvedValue({acknowledged:true,active:true});host=document.createElement('div');document.body.append(host);root=createRoot(host);});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
+const render=key=>act(async()=>root.render(React.createElement(OperationalAlerts,{key})));
+const click=label=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label).click());
+test('missing or stale monitoring and backup are explicit rather than a healthy claim',async()=>{await render();expect(host.textContent).toContain('missing or stale');expect(host.textContent).toContain('Not recorded');expect(host.textContent).not.toContain('Local monitor is reporting.');});
+test('acknowledgement retains the incident and uses its current revision',async()=>{await render();mocks.read.mockResolvedValue({...data,monitorFresh:true,alerts:[{...incident,acknowledgedAt:'2026-10-16T00:00:00Z'}]});await click('Acknowledge');expect(mocks.ack).toHaveBeenCalledWith('worker',1);expect(host.textContent).toContain('Acknowledged; issue remains active');expect(host.textContent).toContain(incident.label);});
+test('failed acknowledgement preserves recorded incidents and requires refresh before retry',async()=>{await render();mocks.ack.mockRejectedValueOnce(new Error('Alert changed; refresh'));await click('Acknowledge');expect(host.textContent).toContain(incident.label);expect(host.textContent).toContain('previously recorded incidents');expect([...host.querySelectorAll('button')].find(b=>b.textContent==='Acknowledge').disabled).toBe(true);});
+test('failed or malformed initial reads cannot imply a successful empty inbox',async()=>{mocks.read.mockResolvedValue({monitorFresh:true});await render();expect(host.querySelector('[role="alert"]')).not.toBeNull();expect(host.textContent).not.toContain('No active incidents recorded');});
+test('late previous account reads cannot replace the next accounts alerts',async()=>{let finish;mocks.read.mockImplementationOnce(()=>new Promise(r=>finish=r));await render('previous');mocks.read.mockResolvedValue({...data,alerts:[{...incident,label:'Next account incident'}]});await render('next');await act(async()=>finish({...data,alerts:[{...incident,label:'Previous private alert'}]}));expect(host.textContent).toContain('Next account incident');expect(host.textContent).not.toContain('Previous private alert');});

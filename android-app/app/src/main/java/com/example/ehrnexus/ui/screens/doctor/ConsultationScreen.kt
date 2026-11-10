@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import androidx.activity.compose.BackHandler
 import com.example.ehrnexus.data.api.loadConsultations
 
 import android.widget.Toast
@@ -245,6 +246,53 @@ private fun LegacyConsultationScreen(
         )
     }
 
+    var showExitConfirmDialog by remember { mutableStateOf(false) }
+
+    fun attemptConsultationExit() {
+        val hasUnsavedWork = currentStep > 0 ||
+                subjective.isNotBlank() ||
+                objective.isNotBlank() ||
+                assessment.isNotBlank() ||
+                plan.isNotBlank() ||
+                finalDiagnosis.isNotBlank() ||
+                prescriptions.isNotEmpty() ||
+                labRequests.isNotEmpty()
+        if (hasUnsavedWork) {
+            showExitConfirmDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = true) {
+        if (currentStep > 0) {
+            currentStep -= 1
+        } else {
+            attemptConsultationExit()
+        }
+    }
+
+    if (showExitConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmDialog = false },
+            title = { Text("Leave active consultation?") },
+            text = { Text("Your unsaved encounter notes and selections on this device will be discarded if you leave without finalizing.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitConfirmDialog = false
+                    onBack()
+                }) {
+                    Text("Discard and leave", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirmDialog = false }) {
+                    Text("Keep editing")
+                }
+            }
+        )
+    }
+
     val stepTitles = listOf(
         "Overview",
         "Notes (S&O)",
@@ -274,7 +322,7 @@ private fun LegacyConsultationScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { attemptConsultationExit() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = PrimaryBlue)
                     }
                 },

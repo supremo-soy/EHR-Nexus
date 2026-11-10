@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import React, { act } from '../frontend-web/node_modules/react/index.js';
+import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
+const mocks = vi.hoisted(() => ({ user: { uid: 'synthetic-staff' }, role: 'Secretary', create: vi.fn(), get: vi.fn(), directory: vi.fn(), toast: vi.fn(), close: vi.fn(), saved: vi.fn() }));
+vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user, userRole: mocks.role }) }));
+vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { createPatient: mocks.create, getPatient: mocks.get, getPatients: mocks.directory } }));
+import NewPatientModal from '../frontend-web/src/components/patients/NewPatientModal.jsx';
+import SecretaryPatients from '../frontend-web/src/pages/secretary/SecretaryPatients.jsx';
+import { confirmedRegistration, emptyRegistration, registrationErrors, registrationName, registrationPayload, validRegistrationPhone } from '../frontend-web/src/utils/patientRegistration';
+let host, root;
+const result = payload => ({ status: 'success', patient: { ...payload, name: registrationName(payload) } });
+beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.user = { uid: 'synthetic-staff' }; mocks.role = 'Secretary'; vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'synthetic-stable-id') }); mocks.create.mockImplementation(async payload => result(payload)); mocks.directory.mockResolvedValue({ patients: [], hasMore: false, nextCursor: null }); mocks.get.mockRejectedValue({ status: 404, message: 'Not found' }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+const render = (open = true) => act(async () => root.render(React.createElement(NewPatientModal, { isOpen: open, onClose: mocks.close, onPatientCreated: mocks.saved })));
+const dialog = () => document.querySelector('[role="dialog"]');
+const button = label => [...(dialog() || document).querySelectorAll('button')].find(node => node.textContent.trim() === label || node.getAttribute('aria-label') === label);
+const click = label => act(async () => button(label).click());
+const change = (label, value) => act(async () => { const node = document.querySelector(`[aria-label="${label}"]`); const prototype = node.tagName === 'SELECT' ? HTMLSelectElement.prototype : node.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value); node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); });
+const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); };
+
+test('required names accept Unicode and punctuation while rejecting blank names and markup', () => {
+  expect(registrationErrors({ ...emptyRegistration(), firstName: ' María-José ', lastName: 'O’Neill' })).toEqual({});
+  expect(registrationErrors({ ...emptyRegistration(), firstName: '   ', lastName: '<p>Rivera</p>' })).toMatchObject({ firstName: expect.any(String), lastName: expect.any(String) });
+});
+test('birth dates reject impossible dates, future dates and unsupported ages without fabricating unknown ages', () => {
+  for (const dob of ['2026-02-30', '2026-10-16', '1800-01-01']) expect(registrationErrors({ ...emptyRegistration(), firstName: 'Alex', lastName: 'Rivera', dob }, '2026-10-15')).toHaveProperty('dob');
+  expect(registrationErrors({ ...emptyRegistration(), firstName: 'Alex', lastName: 'Rivera', dob: '2024-02-29' }, '2026-10-15')).not.toHaveProperty('dob');
+});
+test('telephone validation accepts local, international and extension formats without rewriting leading zeroes', () => {
+  for (const value of ['', '0917 123 4567', '+63 917 123 4567', '(02) 8123-4567 ext. 102', '555-0101']) expect(validRegistrationPhone(value)).toBe(true);
+  for (const value of ['abc', '+', '123', '1234567890123456', '09hello123']) expect(validRegistrationPhone(value)).toBe(false);
+});
+test('initial form has accessible labels, optional unknowns and collapsed additional sections', async () => {
+  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Gender"]').value).toBe('unknown'); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Only first and last name are required');
+});
+
+test('portal setup is offered only after the patient record is confirmed and never recreates that record', async () => {
+  await render(); await names(); await change('Email address', 'patient@example.test');
+  await act(async () => document.querySelector('input[type="checkbox"]').click());
+  await click('Register patient');
+  expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.saved).toHaveBeenCalledOnce(); expect(mocks.close).not.toHaveBeenCalled();
+  expect(dialog().textContent).toContain('The patient record is saved.');
+  expect(dialog().textContent).toContain('Patient portal access');
+  await click('Done'); expect(mocks.close).toHaveBeenCalledOnce();
+});
+test('name-only registration sends canonical fields and confirmed server data, without inventing DOB or allergies', async () => {
+  await render(); await names(); await click('Register patient'); const payload = mocks.create.mock.calls[0][0];
+  expect(payload).toMatchObject({ id: 'registration-synthetic-stable-id', f_name: 'Alex', l_name: 'Rivera', dob: null, gender: 'unknown', contactNumber: '', email: '', status: 'Active' });
+  expect(payload).not.toHaveProperty('age'); expect(payload).not.toHaveProperty('allergies'); expect(payload).not.toHaveProperty('uid'); expect(mocks.saved).toHaveBeenCalledWith(result(payload).patient); expect(mocks.close).toHaveBeenCalledOnce(); expect(mocks.toast).toHaveBeenCalledWith('Patient registered successfully.', 'success');
+});
+test('middle name, suffix and additional details round-trip through supported patient fields', async () => {
+  await render(); await names(); for (const [label, value] of [['Middle name', ' de la Cruz '], ['Suffix', 'Jr.'], ['Date of birth', '2000-02-29'], ['Gender', 'male'], ['Phone number', '0917 123 4567'], ['Email address', 'alex@example.test'], ['Home address', 'Synthetic street'], ['Parent / guardian name', 'Sample Guardian'], ['Emergency contact name', 'Jamie Cruz'], ['Emergency contact phone', '+63 917 000 0000'], ['Relationship', 'Sibling'], ['Insurance provider', 'Sample HMO'], ['Policy / member number', 'SYNTHETIC-001']]) await change(label, value);
+  await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ m_name: 'de la Cruz', suffixName: 'Jr.', dob: '2000-02-29', contactNumber: '0917 123 4567', guardianName: 'Sample Guardian', emergencyContact: { name: 'Jamie Cruz', phone: '+63 917 000 0000', relationship: 'Sibling' }, insuranceProvider: 'Sample HMO', policyNumber: 'SYNTHETIC-001' })); expect(mocks.saved.mock.calls[0][0].name).toBe('Alex de la Cruz Rivera Jr.');
+});
+test('validation errors are inline, linked to inputs, and stop requests', async () => {
+  await render(); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(document.querySelector('[aria-label="First name"]').getAttribute('aria-invalid')).toBe('true'); expect(document.querySelector('[role="alert"]').textContent).toContain('highlighted'); await names(); await change('Phone number', 'abc'); await change('Email address', 'bad email'); await change('Date of birth', '2099-01-01'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('cannot be in the future'); expect(dialog().textContent).toContain('Enter 7–15 digits');
+});
+test('partial emergency contacts are revealed for correction and do not create incomplete records', async () => {
+  await render(); await names(); await change('Emergency contact name', 'Jamie Cruz'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect([...document.querySelectorAll('details')].find(node => node.textContent.includes('Emergency contact')).open).toBe(true); expect(document.querySelector('[aria-label="Emergency contact phone"]').getAttribute('aria-invalid')).toBe('true'); await change('Emergency contact phone', '09170000000'); await click('Register patient'); expect(mocks.create).toHaveBeenCalledOnce();
+});
+test('known server validation failures preserve entries and allow correction', async () => {
+  mocks.create.mockRejectedValueOnce({ status: 400, message: 'Synthetic rejected details' }); await render(); await names(); await click('Register patient'); expect(document.querySelector('[role="alert"]').textContent).toContain('Synthetic rejected details'); expect(document.querySelector('[aria-label="First name"]').value).toBe('  Alex  '); expect(document.querySelector('[aria-label="First name"]').disabled).toBe(false); expect(mocks.close).not.toHaveBeenCalled(); await change('Middle name', 'Sample'); await click('Register patient'); expect(mocks.saved).toHaveBeenCalledOnce();
+});
+test('submission locks double clicks, dismissal and all patient inputs until resolved', async () => {
+  let finish; mocks.create.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await render(); await names(); await act(async () => { button('Register patient').click(); document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect(mocks.create).toHaveBeenCalledOnce(); expect(document.querySelector('[aria-label="First name"]').disabled || document.querySelector('[aria-label="First name"]').closest('fieldset').disabled).toBe(true); expect(mocks.close).not.toHaveBeenCalled(); await act(async () => finish(result(mocks.create.mock.calls[0][0]))); expect(mocks.saved).toHaveBeenCalledOnce();
+});
+test('uncertain submissions can be safely retried with the same immutable payload and record ID', async () => {
+  mocks.create.mockRejectedValueOnce({ status: 408, message: 'Timeout' }); await render(); await names(); await click('Register patient'); const payload = mocks.create.mock.calls[0][0]; expect(button('Register patient').disabled).toBe(true); expect(document.querySelector('[aria-label="First name"]').closest('fieldset').disabled).toBe(true); await click('Check registration status'); expect(mocks.get).toHaveBeenCalledWith(payload.id); expect(document.querySelector('[role="alert"]').textContent).toContain('not confirmed yet'); await click('Retry registration'); expect(mocks.create.mock.calls[1][0]).toEqual(payload); expect(mocks.saved).toHaveBeenCalledOnce();
+});
+test('retry after a completed but lost create looks up the same existing record instead of adding a duplicate', async () => {
+  mocks.create.mockRejectedValueOnce({ status: 0, message: 'Offline' }).mockRejectedValueOnce({ status: 409, message: 'Patient ID already exists' }); await render(); await names(); await click('Register patient'); const payload = mocks.create.mock.calls[0][0]; mocks.get.mockResolvedValue(result(payload).patient); await click('Retry registration'); expect(mocks.get).toHaveBeenCalledWith(payload.id); expect(mocks.saved).toHaveBeenCalledWith(result(payload).patient); expect(mocks.toast).toHaveBeenCalledOnce();
+});
+test('checking registration status recovers a saved result without another create', async () => {
+  mocks.create.mockRejectedValueOnce({ status: 500, message: 'Synthetic outage' }); await render(); await names(); await click('Register patient'); mocks.get.mockResolvedValue(result(mocks.create.mock.calls[0][0]).patient); await click('Check registration status'); expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.saved).toHaveBeenCalledOnce();
+});
+test('malformed successes and mismatched records cannot fabricate local registration success', async () => {
+  mocks.create.mockResolvedValue({ status: 'success', patient: { id: 'wrong-id', name: 'Alex Rivera' } }); await render(); await names(); await click('Register patient'); expect(mocks.saved).not.toHaveBeenCalled(); expect(mocks.toast).not.toHaveBeenCalled(); expect(button('Register patient').disabled).toBe(true); const payload = mocks.create.mock.calls[0][0]; expect(() => confirmedRegistration({ ...result(payload).patient, dob: '1999-01-01' }, payload)).toThrow('could not be confirmed');
+});
+test('closing and reopening clears patient details; account changes ignore late saves', async () => {
+  await render(); await names(); await render(false); await render(); expect(document.querySelector('[aria-label="First name"]').value).toBe(''); await names(); let finish; mocks.create.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await click('Register patient'); const payload = mocks.create.mock.calls[0][0]; mocks.user = { uid: 'other-staff' }; await render(); expect(document.querySelector('[aria-label="First name"]').value).toBe(''); await act(async () => finish(result(payload))); expect(mocks.saved).not.toHaveBeenCalled(); expect(mocks.toast).not.toHaveBeenCalled();
+});
+test('secretary registration uses the shared inputs and refreshes canonical directory data', async () => {
+  await act(async () => root.render(React.createElement(SecretaryPatients))); await click('Register patient'); await names(); await change('Middle name', 'Sample'); await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ f_name: 'Alex', m_name: 'Sample', l_name: 'Rivera' })); expect(dialog()).toBeNull(); expect(mocks.directory).toHaveBeenCalledTimes(2); expect(mocks.toast).toHaveBeenCalledOnce();
+});

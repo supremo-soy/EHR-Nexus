@@ -12,8 +12,16 @@ enum class NativeOrderKind(val label: String, val apiValue: String) {
     IMAGING("Imaging / Radiology", "Imaging"),
     REFERRAL("Specialist Referral", "Referral");
     companion object {
-        fun fromLabel(label: String) = values().firstOrNull { it.label == label }
-            ?: throw IllegalArgumentException("Choose a supported order type.")
+        fun fromLabel(label: String): NativeOrderKind {
+            val clean = label.trim().lowercase()
+            return values().firstOrNull {
+                it.label.equals(clean, ignoreCase = true) ||
+                    it.apiValue.equals(clean, ignoreCase = true) ||
+                    (it == IMAGING && clean in listOf("imaging", "radiology", "imaging / radiology", "imaging/radiology", "imaging request")) ||
+                    (it == LABORATORY && clean in listOf("laboratory", "laboratory request", "lab", "lab test")) ||
+                    (it == REFERRAL && clean in listOf("referral", "specialist referral"))
+            } ?: throw IllegalArgumentException("Choose a supported order type.")
+        }
     }
 }
 
