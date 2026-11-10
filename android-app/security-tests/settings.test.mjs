@@ -25,7 +25,7 @@ test('doctor shortcuts navigate to the existing review and staff pages and close
   await render(Harness); expect(document.querySelector('[role="dialog"]').textContent).toContain('Workspace tools');
   await click(button('Workspace tools')); await click(button('AI Feedback Review')); expect(host.querySelector('#path').textContent).toBe('/dashboard/feedback'); expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
-test.each([['Doctor','Staff Management','/dashboard/staff'], ['Administrator','AI Feedback Review','/admin/feedback'], ['Administrator','User Management','/admin/users']])('%s opens %s from settings', async (role, label, path) => {
+test.each([['Doctor','Staff Management','/dashboard/staff'], ['Administrator','User Management','/admin/users']])('%s opens %s from settings', async (role, label, path) => {
   mocks.role = role; await render(Harness); await click(button('Workspace tools')); await click(button(label)); expect(host.querySelector('#path').textContent).toBe(path);
 });
 test.each(['Patient','Secretary'])('%s does not receive staff or AI-review tools', async role => {
@@ -93,9 +93,11 @@ test('doctor main navigation is simplified while settings still contains both mo
 test('administrator has direct navigation while settings retains workspace shortcuts', async () => {
   mocks.role = 'Administrator'; await render(AdminLayout); const sidebar = host.querySelector('aside');
   expect(sidebar.querySelector('a[href="/admin/users"]')).not.toBeNull();
-  expect(sidebar.querySelector('a[href="/admin/feedback"]')).not.toBeNull();
+  for (const path of ['feedback', 'requests', 'payments']) {
+    expect(sidebar.querySelector(`a[href="/admin/${path}"]`)).toBeNull();
+  }
   await click([...sidebar.querySelectorAll('button')].find(node => node.textContent.trim() === 'Settings'));
-  await click(button('Workspace tools')); expect(button('User Management')).toBeTruthy(); expect(button('AI Feedback Review')).toBeTruthy();
+  await click(button('Workspace tools')); expect(button('User Management')).toBeTruthy(); expect(button('AI Feedback Review')).toBeUndefined();
 });
 
 test.each(['Doctor','Administrator','Secretary','Patient'])('%s has all common settings and no two-factor option', async role => {

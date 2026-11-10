@@ -14,6 +14,14 @@ import javax.crypto.spec.GCMParameterSpec
 import com.example.ehrnexus.data.api.AuthStateStore
 import com.example.ehrnexus.data.api.AuthSnapshot
 import com.example.ehrnexus.data.api.RefreshedTokens
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import java.util.concurrent.TimeUnit
 
 class SessionManager(context: Context) : AuthStateStore {
     private val privateDoctorUploads=java.io.File(context.applicationContext.cacheDir,"doctor_uploads")
@@ -186,6 +194,121 @@ class SessionManager(context: Context) : AuthStateStore {
         require(validBaseUrl(cleanUrl)) { "Enter a valid HTTPS API URL (HTTP is available only in debug builds)." }
         if (cleanUrl != getBaseUrl()) clearSession()
         prefs.edit().putString("custom_base_url", cleanUrl).apply()
+    }
+
+    fun getCandidateUrls(): List<String> {
+        val list = mutableListOf<String>()
+        val saved = prefs.getString("custom_base_url", null)
+        if (saved != null && validBaseUrl(saved)) list.add(saved)
+        // USB debugging with adb reverse
+        list.add("http://127.0.0.1:5000/api/v1/")
+        // Android Emulator
+        list.add("http://10.0.2.2:5000/api/v1/")
+        // Host PC LAN IP resolved during build (for APK on physical phone over Wi-Fi)
+        val devIp = runCatching {
+            val field = BuildConfig::class.java.getField("DEV_HOST_IP")
+            field.get(null) as? String
+        }.getOrNull()
+        if (!devIp.isNullOrBlank() && devIp != "10.0.2.2" && devIp != "127.0.0.1") {
+            list.add("http://$devIp:5000/api/v1/")
+        }
+        list.add("http://localhost:5000/api/v1/")
+        return list.filter { validBaseUrl(it) }.distinct()
+    }
+
+    private fun checkHealth(baseUrl: String): Boolean {
+        return try {
+            val probeClient = OkHttpClient.Builder()
+                .connectTimeout(1200, TimeUnit.MILLISECONDS)
+                .readTimeout(1200, TimeUnit.MILLISECONDS)
+                .callTimeout(1500, TimeUnit.MILLISECONDS)
+                .retryOnConnectionFailure(false)
+                .followRedirects(false)
+                .build()
+            val healthUrl = baseUrl.trimEnd('/') + "/health"
+            val request = Request.Builder()
+                .url(healthUrl)
+                .header("Cache-Control", "no-store")
+                .get()
+                .build()
+            probeClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string().orEmpty()
+                    body.contains("EHR Nexus API") || body.contains("success")
+                } else false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun detectSubnetCandidates(): List<String> {
+        val candidates = mutableListOf<String>()
+        try {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (iface.isLoopback || !iface.isUp) continue
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is java.net.Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        val parts = ip.split('.')
+                        if (parts.size == 4) {
+                            val prefix = "${parts[0]}.${parts[1]}.${parts[2]}"
+                            candidates.add("http://$prefix.1:5000/api/v1/")
+                            for (i in 100..115) {
+                                candidates.add("http://$prefix.$i:5000/api/v1/")
+                            }
+                            for (i in 2..15) {
+                                candidates.add("http://$prefix.$i:5000/api/v1/")
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return candidates.distinct().filter { validBaseUrl(it) }
+    }
+
+    suspend fun autoDetectServerUrl(): String? = withContext(Dispatchers.IO) {
+        val current = getBaseUrl()
+        if (checkHealth(current)) return@withContext current
+
+        val candidates = getCandidateUrls().filter { it != current }
+        if (candidates.isNotEmpty()) {
+            val discovered = coroutineScope {
+                val deferreds = candidates.map { url ->
+                    async {
+                        if (checkHealth(url)) url else null
+                    }
+                }
+                deferreds.awaitAll().filterNotNull().firstOrNull()
+            }
+            if (discovered != null) {
+                setBaseUrl(discovered)
+                return@withContext discovered
+            }
+        }
+
+        val subnetCandidates = detectSubnetCandidates().filter { it != current && !candidates.contains(it) }
+        if (subnetCandidates.isNotEmpty()) {
+            val subnetDiscovered = coroutineScope {
+                val deferreds = subnetCandidates.map { url ->
+                    async {
+                        if (checkHealth(url)) url else null
+                    }
+                }
+                deferreds.awaitAll().filterNotNull().firstOrNull()
+            }
+            if (subnetDiscovered != null) {
+                setBaseUrl(subnetDiscovered)
+                return@withContext subnetDiscovered
+            }
+        }
+
+        null
     }
 
     fun clearSession() = synchronized(sessionLock) {

@@ -80,15 +80,15 @@ test('marking one notification read keeps the panel open without navigation', as
   expect(trigger().getAttribute('aria-label')).toBe('Notifications');
 });
 
-test.each([['Patient','/patient/records'], ['Secretary','/secretary/requests'], ['Doctor','/dashboard/requests'], ['Administrator','/admin/requests']])('%s opens its own document update and closes the shared panel', async (role, href) => {
+test.each([['Patient','/patient/records'], ['Secretary','/secretary/requests'], ['Doctor','/dashboard/requests']])('%s opens its own document update and closes the shared panel', async (role, href) => {
   mocks.role = role; mocks.load.mockResolvedValue([{ ...notification, href }]);
   await render(); await open();
   await click([...document.querySelectorAll('[role="dialog"] button')].find(node => node.textContent.includes('Medical Records: Your document is ready.')));
   expect(host.querySelector('#route').textContent).toBe(href); expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
-test('unsupported role panel supports system notifications without following unsupported request links', async () => {
-  mocks.role = 'Unknown'; mocks.load.mockResolvedValue([notification]); await render(); await open();
+test.each([['Unknown', '/patient/records'], ['Administrator', '/admin/requests']])('%s can read a record request notification without opening its link', async (role, href) => {
+  mocks.role = role; mocks.load.mockResolvedValue([{ ...notification, href }]); await render(); await open();
   await click([...document.querySelectorAll('[role="dialog"] button')].find(node => node.textContent.includes('Medical Records: Your document is ready.')));
   expect(host.querySelector('#route').textContent).toBe('/');
 });

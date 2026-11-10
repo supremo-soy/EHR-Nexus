@@ -72,7 +72,7 @@ test('all seven steps share one draft, preserve the appointment, and publish the
   await enterNotes();
   await click('Insert All to Objective');
   expect(document.querySelector('[aria-label="Enter objective findings..."]').value).toContain('Source status: Verified');
-  await click('AI support (optional)');
+  await click('Continue to AI Support');
   await waitFor(() => Boolean(button('Accept')));
   expect(mocks.api.correlateDiagnostics.mock.calls[0][2]).toMatchObject({ subjective: 'Synthetic symptoms documented', bp: '118/76' });
   expect(mocks.api.correlateDiagnostics.mock.calls[0][2].objective).toContain('Synthetic source panel');
@@ -112,8 +112,10 @@ test('all seven steps share one draft, preserve the appointment, and publish the
 });
 
 test('AI can be skipped and leaving a completed AI job resumes it without creating a second job', async () => {
-  await render(); await enterNotes(); await click('Continue to Assessment');
-  expect(router.state.location.pathname).toMatch(/\/assessment$/); expect(mocks.api.correlateDiagnostics).not.toHaveBeenCalled();
+  await render(); await enterNotes(); await click('Continue to AI Support');
+  expect(router.state.location.pathname).toMatch(/\/diagnostic-engine$/);
+  await click('Skip AI and go to Assessment & Plan');
+  expect(router.state.location.pathname).toMatch(/\/assessment$/);
   await nav('AI support (optional)'); await waitFor(() => Boolean(button('Accept')));
   expect(mocks.api.correlateDiagnostics).toHaveBeenCalledOnce();
   await nav('Assessment & Plan'); await nav('AI support (optional)'); await waitFor(() => Boolean(button('Accept')));
@@ -166,9 +168,24 @@ test('a saved draft for another appointment cannot be restored into the current 
   expect(host.textContent).toContain('Scheduled encounter');
 });
 
+test('optional clinical sections can be opened while a saved draft awaits restoration', async () => {
+  mocks.savedDraft = { appointmentId: 'synthetic-booking', rr: '18' };
+  await render('/workspace/synthetic-patient/consultation?appointmentId=synthetic-booking');
+  const summary = [...host.querySelectorAll('summary')].find(node => node.textContent.includes('Additional assessment'));
+  expect(summary.closest('[inert]')).toBeNull();
+  expect(host.textContent).toContain('Restore or discard the saved draft above before editing.');
+  await act(async () => summary.click());
+  expect(summary.parentElement.open).toBe(true);
+  const input = summary.parentElement.querySelector('input');
+  expect(input.closest('fieldset').disabled).toBe(true);
+  await click('Restore');
+  expect(input.closest('fieldset').disabled).toBe(false);
+  expect(input.value).toBe('18');
+});
+
 test('saved finding corrections stay connected when navigating away from AI support and returning', async () => {
   mocks.api.getTaskStatus.mockResolvedValue({ status: 'SUCCESS', result: [{ condition: 'Synthetic finding match', rankingScore: 1, contextHash: 'synthetic-context', findingEvidence: [{ findingId: 'finding-1', concept: 'fever', source: 'subjective', sourceText: 'Synthetic source mention', assertion: 'affirmed', temporality: 'current', experiencer: 'patient' }] }] });
-  await render(); await enterNotes(); await click('AI support (optional)');
+  await render(); await enterNotes(); await click('Continue to AI Support');
   await waitFor(() => Boolean(button('Correct fever mention 1')));
   await click('Correct fever mention 1'); await change(document.querySelector('[aria-label="Finding status"]'), 'negated');
   await change(document.querySelector('[aria-label="Reason for correction"]'), 'Synthetic documented correction for testing');
