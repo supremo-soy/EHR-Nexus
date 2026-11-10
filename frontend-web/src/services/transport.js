@@ -1,5 +1,5 @@
 import { auth } from '../lib/firebase';
-import { resolveApiBaseUrl } from './apiBaseUrl';
+import { resolveApiBaseUrl, isNgrokApiRequest } from './apiBaseUrl';
 import { browserSessionHeader } from './browserSessions';
 import { requestRecentAuthentication } from './recentAuth';
 
@@ -100,7 +100,12 @@ export const requestJson = async (url, options = {}) => {
   if (mutation && url.startsWith(`${BASE_URL}/requests/`)) pendingRequestQueues.clear();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs || (mutation ? 60000 : 20000));
   try {
-    let response = await fetch(url, { ...options, signal: controller.signal });
+    let headers = options.headers;
+    if (isNgrokApiRequest(url, BASE_URL, window.location.href)) {
+      headers = new Headers(headers);
+      headers.set('ngrok-skip-browser-warning', '1');
+    }
+    let response = await fetch(url, { ...options, headers, signal: controller.signal });
     if(response.status===401&&requestOwner&&auth.currentUser===requestOwner&&sentSession===browserSessionHeader(requestOwner.uid)&&url!==`${BASE_URL}/account/sessions`){
       window.dispatchEvent(new CustomEvent('ehr-session-expired',{detail:{uid:requestOwner.uid}}));
     }

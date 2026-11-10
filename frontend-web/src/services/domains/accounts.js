@@ -26,7 +26,7 @@ export const accountsAPI = {
     const owner = auth.currentUser; const key = browserSessionHeader(owner?.uid);
     if (!owner || !key) return;
     const token = await owner.getIdToken();
-    return checkedJson(await requestJson(`${BASE_URL}/account/sessions/current`, { method: 'DELETE', timeoutMs: 5000, headers: { Authorization: `Bearer ${token}`, 'X-Web-Session': key } }));
+    return checkedJson(await requestJson(`${BASE_URL}/account/sessions/current`, { method: 'DELETE', timeoutMs: 15000, headers: { Authorization: `Bearer ${token}`, 'X-Web-Session': key } }));
   },
   reportProblem: async data => checkedJson(await requestJson(`${BASE_URL}/account/issues`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),
   getProblemReports: async () => checkedJson(await requestJson(`${BASE_URL}/account/issues`, { headers: await getAuthHeaders() })),

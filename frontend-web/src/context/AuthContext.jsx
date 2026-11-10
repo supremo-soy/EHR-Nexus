@@ -56,7 +56,9 @@ export const AuthProvider = ({ children }) => {
     // A delayed sign-out acknowledgement must not clear a replacement account.
     if(auth.currentUser!==owner)return;
     clearLegacyClinicalDrafts();
-    if(unconfirmed)setSignInError('Signed out locally. Server session revocation was not confirmed. Review active sessions after signing in again.');
+    if(unconfirmed)setSignInError(previous => previous
+      ? `${previous} Server session revocation was not confirmed.`
+      : 'Signed out locally. Server session revocation was not confirmed. Review active sessions after signing in again.');
     resetBrowserSession(); applyReadingPreferences();
     try { if (owner?.uid) localStorage.removeItem(screenSyncKey(owner.uid)); } catch { /* In-memory sign-out still completes. */ }
     return signOut(auth);

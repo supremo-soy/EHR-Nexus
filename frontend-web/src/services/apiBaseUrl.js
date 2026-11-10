@@ -14,3 +14,16 @@ export function resolveApiBaseUrl(configured, development = false) {
   }
   return configured || 'http://localhost:5000/api/v1';
 }
+
+// ngrok's free development tunnel may return an interstitial instead of API
+// JSON. Send its documented client header only to the configured tunnel.
+export function isNgrokApiRequest(requestUrl, apiBaseUrl, pageUrl) {
+  try {
+    const api = new URL(apiBaseUrl, pageUrl);
+    const request = new URL(requestUrl, pageUrl);
+    return api.protocol === 'https:' && request.origin === api.origin
+      && /\.(?:ngrok-free\.(?:app|dev)|ngrok\.(?:app|io))$/i.test(api.hostname);
+  } catch {
+    return false;
+  }
+}
