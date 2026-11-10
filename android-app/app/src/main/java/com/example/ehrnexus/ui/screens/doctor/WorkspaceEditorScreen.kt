@@ -397,59 +397,6 @@ fun ConsultationScreen(
             // STEP 1: OVERVIEW (Matching WorkspaceOverview.jsx)
             // -----------------------------------------------------------------
             if (model.step == "Overview") {
-                item {
-                    // Header Card with Primary Action
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, CardBorder)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "PATIENT CONTEXT",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = WebBlue,
-                                    letterSpacing = 1.sp
-                                )
-                                Text(
-                                    text = "Patient Overview",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Review signed visits and recorded history, then continue this consultation.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SlateMuted
-                                )
-                            }
-                            Button(
-                                onClick = { model.navigate("Notes") },
-                                enabled = !model.busy,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = WebBlue)
-                            ) {
-                                Text(
-                                    text = if (activeDraft) "Continue notes" else "Begin visit",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
-
                 // 2 Context Cards: Allergy History & Recorded Problems
                 item {
                     Row(
@@ -529,23 +476,33 @@ fun ConsultationScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Icon(Icons.Default.CalendarToday, null, tint = WebBlue, modifier = Modifier.size(20.dp))
                                     Column {
                                         Text("Clinical History", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         Text("Signed consultations with doctor & clinic date", style = MaterialTheme.typography.bodySmall, color = SlateMuted)
                                     }
                                 }
-                                OutlinedButton(
+                                Surface(
                                     onClick = { model.history() },
                                     enabled = !model.busy,
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    border = BorderStroke(1.dp, CardBorder)
+                                    border = BorderStroke(1.dp, CardBorder),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(Icons.Default.Refresh, null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Refresh", fontSize = 12.sp)
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = "Refresh history",
+                                            tint = WebBlue,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
 
@@ -853,19 +810,6 @@ fun ConsultationScreen(
                                 "workspace:${appointmentId.orEmpty()}"
                             )
                         }
-                    }
-                }
-
-                item {
-                    OutlinedButton(
-                        onClick = onDiagnostics,
-                        enabled = !model.busy,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Science, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Open source documents in Diagnostics (retaining draft)")
                     }
                 }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -425,19 +427,21 @@ fun VitalsMeasurementGrid(
                 }
             }
 
-            // Grid: 2 columns
-            Row(
+            // Vertically aligned, compact vital measurement inputs
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Blood Pressure (mmHg)
+                // 1. Blood Pressure (mmHg)
                 OutlinedTextField(
                     value = bp,
                     onValueChange = onBpChange,
                     enabled = enabled,
-                    label = { Text("BP (mmHg)") },
-                    placeholder = { Text("120/80") },
+                    label = { Text("BP (mmHg)", fontSize = 12.sp) },
+                    placeholder = { Text("120/80", fontSize = 13.sp) },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     leadingIcon = {
                         Icon(
                             Icons.Default.Favorite,
@@ -446,18 +450,20 @@ fun VitalsMeasurementGrid(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 )
 
-                // Heart Rate (bpm)
+                // 2. Heart Rate (bpm)
                 OutlinedTextField(
                     value = hr,
                     onValueChange = onHrChange,
                     enabled = enabled,
-                    label = { Text("Heart Rate (bpm)") },
-                    placeholder = { Text("72") },
+                    label = { Text("Heart Rate (bpm)", fontSize = 12.sp) },
+                    placeholder = { Text("72", fontSize = 13.sp) },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     leadingIcon = {
                         Icon(
                             Icons.Default.FavoriteBorder,
@@ -466,79 +472,77 @@ fun VitalsMeasurementGrid(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                )
-            }
-
-            // Temperature with Unit Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = temp,
-                    onValueChange = onTempChange,
-                    enabled = enabled,
-                    label = { Text("Temperature") },
-                    placeholder = { Text(if (tempUnit == "F") "98.6" else "36.8") },
-                    singleLine = true,
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Thermostat,
-                            contentDescription = null,
-                            tint = Color(0xFFF97316),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 )
 
-                // Temperature unit toggle (°C / °F)
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, CardBorderColor),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                // 3. Temperature with Unit Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    OutlinedTextField(
+                        value = temp,
+                        onValueChange = onTempChange,
+                        enabled = enabled,
+                        label = { Text("Temperature", fontSize = 12.sp) },
+                        placeholder = { Text(if (tempUnit == "F") "98.6" else "36.8", fontSize = 13.sp) },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Thermostat,
+                                contentDescription = null,
+                                tint = Color(0xFFF97316),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+
+                    // Temperature unit toggle (°C / °F)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CardBorderColor),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     ) {
-                        listOf("C" to "°C", "F" to "°F").forEach { (unit, label) ->
-                            val isSelected = tempUnit == unit
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) WebBlue else Color.Transparent,
-                                modifier = Modifier.clickable(enabled = enabled) { onTempUnitChange(unit) }
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else SlateMuted,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
+                        Row(
+                            modifier = Modifier.padding(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            listOf("C" to "°C", "F" to "°F").forEach { (unit, label) ->
+                                val isSelected = tempUnit == unit
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isSelected) WebBlue else Color.Transparent,
+                                    modifier = Modifier.clickable(enabled = enabled) { onTempUnitChange(unit) }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else SlateMuted,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Weight & Height Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Weight (kg)
+                // 4. Weight (kg)
                 OutlinedTextField(
                     value = weight,
                     onValueChange = onWeightChange,
                     enabled = enabled,
-                    label = { Text("Weight (kg)") },
-                    placeholder = { Text("70.0") },
+                    label = { Text("Weight (kg)", fontSize = 12.sp) },
+                    placeholder = { Text("70.0", fontSize = 13.sp) },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     leadingIcon = {
                         Icon(
                             Icons.Default.Scale,
@@ -547,18 +551,20 @@ fun VitalsMeasurementGrid(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 )
 
-                // Height (cm)
+                // 5. Height (cm)
                 OutlinedTextField(
                     value = height,
                     onValueChange = onHeightChange,
                     enabled = enabled,
-                    label = { Text("Height (cm)") },
-                    placeholder = { Text("170.0") },
+                    label = { Text("Height (cm)", fontSize = 12.sp) },
+                    placeholder = { Text("170.0", fontSize = 13.sp) },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     leadingIcon = {
                         Icon(
                             Icons.Default.Straighten,
@@ -567,7 +573,7 @@ fun VitalsMeasurementGrid(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 )
             }
