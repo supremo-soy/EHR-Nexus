@@ -19,6 +19,10 @@ export default function NotificationCenter() {
     const top = Math.min(rect.bottom + 12, Math.max(12, window.innerHeight - 300));
     setPosition({ top, left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)), width, maxHeight: Math.max(180, window.innerHeight - top - 12) });
   }, []);
+  const toggle = () => {
+    if (open) close();
+    else { locate(); state.refresh(); }
+  };
   useEffect(() => {
     if (!open) return;
     panel.current?.querySelector('button')?.focus();
@@ -31,7 +35,7 @@ export default function NotificationCenter() {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); document.removeEventListener('keydown', escape); window.removeEventListener('resize', locate); };
   }, [open, close, locate]);
   return <>
-    <button ref={trigger} type="button" aria-label={state.unreadCount ? `Notifications, ${state.unreadCount} unread` : 'Notifications'} title="Notifications" aria-haspopup="dialog" aria-expanded={Boolean(position)} aria-controls={position ? panelId : undefined} onClick={() => position ? close() : locate()} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${position ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white'}`}><Bell size={22} aria-hidden="true" />{state.unreadCount > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-800">{state.unreadCount > 99 ? '99+' : state.unreadCount}</span>}</button>
+    <button ref={trigger} type="button" aria-label={state.unreadCount ? `Notifications, ${state.unreadCount} unread` : 'Notifications'} title="Notifications" aria-haspopup="dialog" aria-expanded={Boolean(position)} aria-controls={position ? panelId : undefined} onClick={toggle} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${position ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white'}`}><Bell size={22} aria-hidden="true" />{state.unreadCount > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-800">{state.unreadCount > 99 ? '99+' : state.unreadCount}</span>}</button>
     {position && createPortal(<div ref={panel} id={panelId} role="dialog" aria-labelledby={headingId} style={position} className="fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-800 dark:[color-scheme:dark]"><NotificationPanel {...state} headingId={headingId} onClose={close} onRefresh={state.refresh} onReadAll={state.markAllRead} onRead={item => state.markAsRead(item.id, { open: false })} onOpen={async item => { if (await state.markAsRead(item.id)) close(); }} /></div>, document.body)}
   </>;
 }

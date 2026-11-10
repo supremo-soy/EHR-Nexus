@@ -1440,7 +1440,7 @@ import kotlinx.coroutines.*
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun NotificationsScreen(onBack: ()->Unit,onNavigate: (String)->Unit,onUnreadChanged: (Int)->Unit = {}) {
+@Composable fun NotificationsScreen(onBack: ()->Unit,onNavigate: (String)->Unit,onBadgeSnapshot: (Int,String?)->Unit = {_,_->}) {
     val context=LocalContext.current;val store=remember{SessionManager(context)}
     val owner=store.getUserId() ?: return;val role=store.getUserRole()
     if(role !in listOf("Doctor","Patient") || !store.isLoggedIn())return
@@ -1448,7 +1448,9 @@ import kotlinx.coroutines.*
     val model=ownedModel(store,"notifications"){NotificationViewModel(scope,RetrofitClient.getInstance(context).getApiService())}
     if(store.snapshot().generation!=scope.generation || store.getUserId()!=owner)return
     val page by model.pager.pages.collectAsState()
-    LaunchedEffect(page.items,page.started) { if(page.started)onUnreadChanged(page.items.take(50).count {!it.read}) }
+    LaunchedEffect(page.items,page.started) {
+        if(page.started && page.error == null) onBadgeSnapshot(page.items.take(50).count {!it.read},page.items.firstOrNull()?.id)
+    }
     val spacing=if(NativeAppearance.preferences.collectAsState().value.density=="compact")8.dp else 16.dp
     val lifecycle=LocalLifecycleOwner.current
     DisposableEffect(model,lifecycle) {

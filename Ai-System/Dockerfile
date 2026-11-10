@@ -3,7 +3,7 @@ ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNB
 WORKDIR /app
 COPY Ai-System/requirements.lock.txt /app/requirements.lock.txt
 RUN pip install --no-cache-dir -r requirements.lock.txt
-COPY Ai-System/main.py Ai-System/schemas.py /app/
+COPY Ai-System/main.py Ai-System/schemas.py Ai-System/safe_errors.py /app/
 COPY Ai-System/services /app/services/
 COPY Ai-System/models /app/models/
 COPY clinical_core /clinical_core/

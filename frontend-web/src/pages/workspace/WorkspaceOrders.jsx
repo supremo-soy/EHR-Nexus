@@ -1,5 +1,5 @@
 import {reportClientFailure} from '../../services/clientDiagnostics';
-import { completionPatientUpdate, diagnosticScoreLabel } from '../../utils/clinicalCommands';
+import { completionPatientUpdate } from '../../utils/clinicalCommands';
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { Pill, Microscope, ClipboardCheck, Plus, Trash2, ShieldAlert, BrainCircuit, FileText } from 'lucide-react';
@@ -78,7 +78,7 @@ const AiInsights = ({ patient, formData }) => {
           <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700/60 shadow-xs text-sm transition-all hover:shadow-md">
             <div className="flex justify-between items-center mb-2">
               <span className="font-bold text-slate-800 dark:text-slate-100 text-base">{corr.condition}</span>
-              <span className={`text-xs px-2 py-1 rounded-full font-bold ${corr.confidence === 'High' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{diagnosticScoreLabel(corr)}</span>
+              {corr.source === 'clinician-selection' && <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Clinician selection</span>}
             </div>
             <p className="text-slate-600 dark:text-slate-300 mb-3">{corr.summary}</p>
             {corr.recommendedMeds && corr.recommendedMeds.length > 0 && (

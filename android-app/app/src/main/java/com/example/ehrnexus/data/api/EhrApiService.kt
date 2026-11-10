@@ -203,7 +203,8 @@ interface EhrApiService {
 
     @GET("notifications")
     suspend fun getNotificationPage(@Query("cursor") cursor: String? = null,
-        @Query("pageSize") pageSize: Int = 50): Response<NativeNotificationPage>
+        @Query("pageSize") pageSize: Int = 50,
+        @Query("newerThan") newerThan: String? = null): Response<NativeNotificationPage>
 
     @GET("consultations/queue")
     suspend fun getNativeConsultationQueue(@Query("cursor") cursor: String? = null,

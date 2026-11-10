@@ -107,12 +107,12 @@ class DiagnosticAnalysisState(store:SessionManager,api:EhrApiService,private val
     fun check()=act {require(command!=null && !recoveryBlocked);readTask()}
     fun resume(){if(!current() || poll?.isActive==true || command==null || recoveryBlocked)return
         poll=viewModelScope.launch {
-            repeat(60){
+            for (wait in listOf(0L, 4_000L, 6_000L, 8_000L)) {
+                if(wait>0)delay(wait)
                 if(!current() || !inputsMatch || busy)return@launch
                 busy=true
                 try {readTask()}catch(e:CancellationException){throw e}catch(e:Exception){if(current())message=safeFailureMessage(e,"Task status could not be checked. The same request remains retained.");return@launch}finally {if(current())busy=false}
                 if(task?.text("status") in listOf("SUCCESS","FAILED"))return@launch
-                delay(2000)
             }
             if(current()){automaticState="pending";message="Calculation is still queued or running. Run again to check the same task."}
         }

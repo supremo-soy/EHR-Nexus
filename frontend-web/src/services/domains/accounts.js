@@ -34,7 +34,7 @@ export const accountsAPI = {
   getNotifications: async (options) => {
     try {
       const headers = await getAuthHeaders();
-      const query = options ? `?${new URLSearchParams({pageSize: String(options.pageSize || 50), ...(options.cursor ? {cursor:options.cursor} : {})})}` : '';
+      const query = options ? `?${new URLSearchParams({pageSize: String(options.pageSize || 50), ...(options.cursor ? {cursor:options.cursor} : {}), ...(options.newerThan ? {newerThan:options.newerThan} : {})})}` : '';
       const response = await requestJson(`${BASE_URL}/notifications${query}`, { headers });
       return await checkedJson(response);
     } catch (error) {

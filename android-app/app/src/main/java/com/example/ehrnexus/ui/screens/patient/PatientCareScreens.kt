@@ -154,6 +154,7 @@ class PatientDashboardState(store: SessionManager, api: EhrApiService) : Patient
     var error by mutableStateOf<String?>(null); private set
 
     private var started = false
+    private var lastLoadedAt: Long? = null
 
 
 
@@ -190,6 +191,7 @@ class PatientDashboardState(store: SessionManager, api: EhrApiService) : Patient
             orders = ordersRes.requiredBody()
 
             consultations = consultsRes?.requiredBody() ?: emptyList()
+            lastLoadedAt = android.os.SystemClock.elapsedRealtime()
 
         } catch (_: Exception) {
 
@@ -209,6 +211,11 @@ class PatientDashboardState(store: SessionManager, api: EhrApiService) : Patient
 
         load()
 
+    }
+
+    fun refreshIfStale() {
+        val elapsed = lastLoadedAt?.let { android.os.SystemClock.elapsedRealtime() - it }
+        if (elapsed == null || elapsed >= 60_000L) load()
     }
 
 }
@@ -235,7 +242,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
     LaunchedEffect(model) { model.start() }
 
-    PatientResume(model, { model.refresh() })
+    PatientResume(model, { model.refreshIfStale() })
 
     val owner = store.getUserId()
     val role = store.getUserRole() ?: "Patient"

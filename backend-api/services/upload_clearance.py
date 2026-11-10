@@ -166,17 +166,22 @@ def retry(db,name,actor,root=None):
     atomic(db,reset)
 
 def scan_loop(db,stop):
+    delay = 5
     while not stop.is_set():
         if os.getenv('MAINTENANCE_MODE')!='true':
             try:
                 query=db.collection('uploaded_files').where('nextScanAt','<=',datetime.now(timezone.utc)).order_by('nextScanAt').limit(20)
+                found_work = False
                 for snap in query.stream():
                     if stop.is_set(): return
+                    found_work = True
                     process_one(db,snap.id)
+                delay = 5 if found_work else min(30, delay * 2)
             except Exception:
                 import logging
                 logging.getLogger('operations').warning('upload_scan_cycle_unavailable')
-        stop.wait(5)
+                delay = 30
+        stop.wait(delay)
 
 def start_scan_worker(db):
     stop=threading.Event(); threading.Thread(target=scan_loop,args=(db,stop),daemon=True,name='upload-security-scanner').start()

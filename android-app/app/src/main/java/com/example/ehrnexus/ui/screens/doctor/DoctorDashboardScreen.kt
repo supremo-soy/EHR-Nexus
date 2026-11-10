@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,11 @@ import com.example.ehrnexus.ui.state.NotificationViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+class DoctorDashboardCache {
+    internal var stats: DashboardStats? = null
+    internal var refreshedAt: Long? = null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DoctorDashboardScreen(
@@ -50,12 +56,15 @@ fun DoctorDashboardScreen(
     onOpenWorklistRecord: (String, String, String) -> Unit,
     onLogout: () -> Unit,
     unreadNotifications: Int? = null,
-    onNavigateToNotifications: () -> Unit = {}
+    onNavigateToNotifications: () -> Unit = {},
+    cache: DoctorDashboardCache? = null
 ) {
     val context = LocalContext.current
     val store = remember { SessionManager(context) }
     val scope = rememberCoroutineScope()
-    var stats by remember { mutableStateOf<DashboardStats?>(null) }
+    val fallbackCache = remember(store.snapshot().generation) { DoctorDashboardCache() }
+    val dashboardCache = cache ?: fallbackCache
+    var stats by remember(dashboardCache) { mutableStateOf(dashboardCache.stats) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var worklistFilter by remember { mutableStateOf("all") } // "all", "document", "order"
@@ -78,16 +87,19 @@ fun DoctorDashboardScreen(
     var showNotificationMenu by remember { mutableStateOf(false) }
     var notifFilter by remember { mutableStateOf("all") }
 
-    fun load() {
-        if (busy) return
+    fun load(force: Boolean = false) {
+        if (busy || (!force && dashboardCache.refreshedAt?.let { SystemClock.elapsedRealtime() - it < 60_000L } == true)) return
         busy = true
         val owner = store.getUserId()
         val server = store.serverSnapshot()
-        fun current() = store.isLoggedIn() && store.getUserId() == owner && store.serverSnapshot() == server
+        val generation = store.snapshot().generation
+        fun current() = store.isLoggedIn() && store.getUserId() == owner && store.serverSnapshot() == server && store.snapshot().generation == generation
         scope.launch {
             try {
                 val result = RetrofitClient.getInstance(context).getApiService().getDashboardStats().requiredBody()
                 if (current()) {
+                    dashboardCache.stats = result
+                    dashboardCache.refreshedAt = SystemClock.elapsedRealtime()
                     stats = result
                     error = null
                 }
@@ -110,7 +122,7 @@ fun DoctorDashboardScreen(
         topBar = {
             NativeAppBar(
                 title = "Clinical overview",
-                onRefresh = { load() },
+                onRefresh = { load(force = true) },
                 actions = {
                     Box {
                         val unreadCount = if (notifPage.started) notifPage.items.count { !it.read } else (unreadNotifications ?: 0)

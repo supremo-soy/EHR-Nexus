@@ -53,7 +53,7 @@ def calculate(connection, kind, args):
     finally:
         connection.close()
 
-def execute(job, timeout=90):
+def execute(job, timeout=90, heartbeat=None):
     args=job['args']
     if job['kind']=='lab-read':
         from firebase_admin import firestore
@@ -66,9 +66,18 @@ def execute(job, timeout=90):
     try:
         child.start(); started = True
         writer.close()
-        if reader.poll(timeout):
-            return reader.recv()
-        return False, None
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = max(0, deadline - time.monotonic())
+            if reader.poll(min(remaining, 30) if heartbeat else remaining):
+                return reader.recv()
+            if time.monotonic() >= deadline:
+                return False, None
+            if heartbeat:
+                try:
+                    heartbeat()
+                except Exception as error:
+                    logging.warning('worker_job_heartbeat_failed error_type=%s', type(error).__name__)
     except (EOFError, OSError) as error:
         logging.warning('worker_child_communication_failed exception_type=%s', type(error).__name__)
         return False, None
@@ -85,6 +94,8 @@ def payment_loop(db, worker_id, stop=None):
     """Independent bounded maintenance; OCR never occupies this execution lane."""
     stop = stop or threading.Event()
     last_failures = {}
+    completed_reconciliation_day = None
+    from services.clinical_contract import CLINIC_TZ
     from services.appointment_payments import expire_due_reservations
     from services.payment_operations import process_pending_refunds
     from services.payment_reconciliation import process_pending_checkouts, daily_reconciliation
@@ -101,20 +112,28 @@ def payment_loop(db, worker_id, stop=None):
                                      ('payment_notification_delivery', process_pending_notifications),
                                      ('workflow_notification_delivery', process_workflow_notifications)):
                 try:
-                    operation(db)
+                    if stage == 'payment_daily_reconciliation':
+                        today = datetime.now(CLINIC_TZ).date()
+                        if completed_reconciliation_day == today:
+                            continue
+                        result = operation(db)
+                        if result.get('state') == 'complete':
+                            completed_reconciliation_day = today
+                    else:
+                        operation(db)
                     if last_failures.pop(stage, None): logging.info('payment_stage_recovered stage=%s', stage)
                 except Exception as error:
                     healthy = False
                     cause, instruction = failure_details(error, stage)
                     signature = (type(error).__name__, cause)
                     if last_failures.get(stage) != signature:
-                        logging.error('payment_cycle_failed stage=%s error_type=%s cause=%s next_retry_seconds=30 instruction=%s',
+                        logging.error('payment_cycle_failed stage=%s error_type=%s cause=%s next_retry_seconds=60 instruction=%s',
                                       stage, type(error).__name__, cause, instruction)
                     last_failures[stage] = signature
             if healthy:
                 try: db.collection('payment_worker_heartbeats').document(worker_id).set({'at': datetime.now(timezone.utc)})
                 except Exception: logging.warning('payment_heartbeat_failed')
-        stop.wait(30)
+        stop.wait(60)
 
 
 def start_payment_worker(db, worker_id):
@@ -129,16 +148,18 @@ def start_recovery_worker(db):
 
     def run():
         failed = False
+        delay = 5
         while True:
             if os.getenv('MAINTENANCE_MODE') != 'true':
                 try:
-                    process_pending_delivery(db)
+                    found_work = process_pending_delivery(db)
                     failed = False
+                    delay = 5 if found_work else min(60, delay * 2)
                 except Exception as error:
                     if not failed:
                         logging.warning('password_recovery_worker_failed error_type=%s', type(error).__name__)
                     failed = True
-            time.sleep(30 if failed else 5)
+            time.sleep(60 if failed else delay)
 
     threading.Thread(target=run, daemon=True, name='password-recovery-delivery').start()
 
@@ -166,19 +187,30 @@ def main():
     last_cleanup = 0
     last_failure = None
     announced_ready = False
+    idle_delay = 2
+    last_heartbeat = None
+
+    def heartbeat():
+        nonlocal last_heartbeat
+        now = time.monotonic()
+        if last_heartbeat is None or now - last_heartbeat >= 60:
+            db.collection('worker_heartbeats').document(worker_id).set(
+                {'at': datetime.now(timezone.utc)}, timeout=5, retry=None)
+            last_heartbeat = now
+
     while True:
         stage = 'queue_poll'
         try:
             if os.getenv('MAINTENANCE_MODE') == 'true':
                 time.sleep(2)
                 continue
-            candidates = queue.candidates()[:1]
+            candidates = queue.candidates(limit=1)[:1]
             for task_id in candidates:
                 stage = 'claim'
                 job = queue.claim(task_id)
                 if job:
                     stage = 'execution'
-                    success, result = execute(job, timeout=300 if job['kind'] == 'lab-read' else 90)
+                    success, result = execute(job, timeout=300 if job['kind'] == 'lab-read' else 90, heartbeat=heartbeat)
                     stage = 'completion'
                     queue.finish(job, result, failed=not success)
             if time.monotonic() - last_cleanup > 300:
@@ -186,7 +218,7 @@ def main():
                 queue.purge_expired()
                 last_cleanup = time.monotonic()
             stage = 'heartbeat'
-            db.collection('worker_heartbeats').document(worker_id).set({'at': datetime.now(timezone.utc)})
+            heartbeat()
             if not announced_ready:
                 logging.info('worker_ready; waiting for calculation and document jobs')
                 announced_ready = True
@@ -199,8 +231,14 @@ def main():
                 logging.error('worker_cycle_failed stage=%s error_type=%s cause=%s next_retry_seconds=30 instruction=%s',
                               stage, type(error).__name__, cause, instruction)
             last_failure = signature
+            last_heartbeat = None
+            idle_delay = 2
             time.sleep(30)
             continue
-        time.sleep(2)
+        if candidates:
+            idle_delay = 2
+        time.sleep(idle_delay)
+        if not candidates:
+            idle_delay = min(30, idle_delay * 2)
 
 if __name__ == '__main__': main()

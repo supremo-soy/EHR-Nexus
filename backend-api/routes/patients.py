@@ -1,6 +1,9 @@
 import logging
+import re
+from hashlib import sha256
 from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 import datetime
 from utils.auth import requires_auth, requires_role, patient_access_error, STAFF_ROLES
 from services.clinical_contract import clinical_errors, patient_input, patient_view, canonical_patient_id, ClinicalError
@@ -143,19 +146,68 @@ def create_patient():
     ref = db.collection('patients').document(supplied_id)
     from google.api_core.exceptions import AlreadyExists
     try:
-        from services.clinical_contract import atomic
+        from services.clinical_contract import atomic, read
         def create(tx):
             clinics = patient_clinics(db, request.user, tx)
             if clinics is not None:
                 if not clinics:
                     raise ClinicalError('An active clinic affiliation is required', 403)
                 row['clinic'] = clinics[0]
+            if read(ref, tx).exists:
+                raise ClinicalError('Patient ID already exists', 409)
+            name = ' '.join(row['name'].casefold().split())
+            dob = row.get('dob')
+            email = str(row.get('email') or '').strip().casefold()
+            phone = re.sub(r'\D', '', str(row.get('contactNumber') or ''))
+            guard = db.collection('patient_registration_guards').document(sha256(name.encode()).hexdigest())
+            read(guard, tx)
+            filters = [('name_lowercase', row['name'].lower()), ('name', row['name'])]
+            if dob:
+                filters.extend([('dob', dob), ('birthdate', dob)])
+            target_clinics = (row['clinic'],) if row.get('clinic') else ('General Clinic',)
+            if clinics is not None:
+                profile = read(db.collection('users').document(request.user['uid']), tx).to_dict() or {}
+                clinic_ids = [item.get('id') for item in profile.get('affiliations', [])
+                              if isinstance(item, dict) and item.get('name') == row['clinic']]
+                if request.user['role'] == 'Secretary':
+                    clinic_ids.append(profile.get('clinicId'))
+                target_clinics += tuple(value for value in clinic_ids if value and value in clinics)
+            for field, value in filters:
+                matches = db.collection('patients').where(filter=FieldFilter(field, '==', value))
+                for snapshot in matches.stream(transaction=tx):
+                    existing = snapshot.to_dict()
+                    if existing.get('mergedInto') or not patient_in_clinics(existing, target_clinics):
+                        continue
+                    if ' '.join(str(existing.get('name') or '').casefold().split()) != name:
+                        continue
+                    existing_dob = existing.get('dob') or existing.get('birthdate')
+                    same_email = email and email == str(existing.get('email') or '').strip().casefold()
+                    existing_phone = existing.get('contactNumber') or existing.get('phone') or existing.get('mobileNumber')
+                    same_phone = phone and phone == re.sub(r'\D', '', str(existing_phone or ''))
+                    if (dob and dob == existing_dob) or (not (dob and existing_dob) and (same_email or same_phone)):
+                        error = ClinicalError('A matching patient record already exists in your clinic. Search the directory, including archived records.', 409)
+                        error.code = 'DUPLICATE_PATIENT'
+                        raise error
+            tx.set(guard, {'updatedAt': firestore.SERVER_TIMESTAMP})
             tx.create(ref, row)
         atomic(db, create)
     except AlreadyExists:
         raise ClinicalError('Patient ID already exists', 409)
     response = {k: v for k, v in row.items() if k not in ('created_at', 'updated_at')}
-    return jsonify(status='success', patient=patient_view(response, ref.id)), 201
+    invitation_status = 'no-email'
+    if row.get('email'):
+        from services import patient_invitations
+        try:
+            invitation = patient_invitations.create(db, request.user, ref.id)
+            invitation_status = 'sent' if invitation.get('deliveryState') == 'sent' else 'unconfirmed'
+            if invitation_status == 'sent' and invitation.get('clinicLink'):
+                invitation_status = 'clinic-link-sent'
+        except ClinicalError:
+            invitation_status = 'needs-review'
+        except Exception as exc:
+            logging.warning('Automatic patient invitation could not be confirmed: %s', type(exc).__name__)
+            invitation_status = 'unconfirmed'
+    return jsonify(status='success', patient=patient_view(response, ref.id), invitationStatus=invitation_status), 201
 
 @patients_bp.route('/<patient_id>', methods=['GET'])
 @requires_auth

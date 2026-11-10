@@ -25,14 +25,17 @@ function RegistrationForm({ onClose, onPatientCreated }) {
   const { addToast } = useToast();
   const [form, setForm] = useState(emptyRegistration), [errors, setErrors] = useState({}), [error, setError] = useState('');
   const [busy, setBusy] = useState(''), [uncertain, setUncertain] = useState(false), [expanded, setExpanded] = useState({});
-  const [offerPortal,setOfferPortal]=useState(false),[registered,setRegistered]=useState(null);
+  const [registered, setRegistered] = useState(null);
   const prefix = useId(), formRef = useRef(null), active = useRef(false), locked = useRef(false), requestId = useRef(null), attempt = useRef(null);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
-  const finish = patient => {
+  const finish = (patient, invitationStatus) => {
     if (!active.current) return;
     addToast('Patient registered successfully.', 'success');
     onPatientCreated?.(patient);
-    if(offerPortal&&patient.email)setRegistered(patient);else onClose();
+    if (invitationStatus === 'sent') addToast('Patient portal invitation sent.', 'success');
+    if (invitationStatus === 'clinic-link-sent') addToast('Clinic link sent. Verify the patient’s identity so they can accept.', 'success');
+    if (patient.email && invitationStatus !== 'sent') setRegistered(patient);
+    else onClose();
   };
   const close = () => { if (!locked.current) onClose(); };
   const check = async () => {
@@ -46,18 +49,19 @@ function RegistrationForm({ onClose, onPatientCreated }) {
     if (locked.current) return;
     locked.current = true; setBusy('saving'); setError('');
     try {
-      let patient;
+      let patient, invitationStatus;
       try {
         const result = await FrontendAPI.createPatient(payload);
         if (result?.status !== 'success') throw new Error('Registration could not be confirmed.');
         patient = confirmedRegistration(result.patient, payload);
+        invitationStatus = result.invitationStatus;
       } catch (cause) {
-        if (cause.status !== 409) throw cause;
+        if (cause.status !== 409 || cause.code === 'DUPLICATE_PATIENT') throw cause;
         // A retry uses the same record ID. A prior successful create returns 409.
         try { patient = confirmedRegistration(await FrontendAPI.getPatient(payload.id), payload); }
         catch (lookupError) { throw Object.assign(new Error(lookupError.message || 'Check registration status before trying again.'), { status: 0 }); }
       }
-      finish(patient);
+      finish(patient, invitationStatus);
     } catch (cause) {
       if (active.current) {
         const unknown = !cause.status || cause.status === 408 || cause.status >= 500;
@@ -92,7 +96,7 @@ function RegistrationForm({ onClose, onPatientCreated }) {
   };
   const fullName = registrationName(registrationPayload(form, 'preview'));
   const hasEmergencyContact = [form.emergencyName, form.emergencyPhone, form.relationship].some(value => cleanRegistrationText(value));
-  if(registered)return <Modal isOpen onClose={close} title="Patient registered" width="max-w-2xl"><div className="space-y-4 p-6"><p className="font-semibold">The patient record is saved. Send the portal invitation below.</p><PatientPortalInvitation key={registered.id} patient={registered}/><button type="button" className={quiet} onClick={close}>Done</button></div></Modal>;
+  if(registered)return <Modal isOpen onClose={close} title="Patient registered" width="max-w-2xl"><div className="space-y-4 p-6"><p className="font-semibold">The patient record is saved. Check the invitation status below.</p><PatientPortalInvitation key={registered.id} patient={registered}/><button type="button" className={quiet} onClick={close}>Done</button></div></Modal>;
   return <Modal isOpen onClose={close} title="Register new patient" width="max-w-2xl" bodyClassName="flex min-h-0 flex-col overflow-hidden">
     <form ref={formRef} onSubmit={submit} noValidate className="flex min-h-0 flex-col">
       <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
@@ -105,7 +109,7 @@ function RegistrationForm({ onClose, onPatientCreated }) {
           </div><div className="grid gap-4 sm:grid-cols-2">
             {field('dob', 'Date of birth', { type: 'date', hint: 'Leave blank if unknown. Age is calculated from this date.' })}{field('gender', 'Gender', { select: [['unknown', 'Not recorded'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other']] })}
           </div></Section>
-          <div className="border-t border-slate-100 pt-5 dark:border-slate-700"><Section icon={Phone} title="Contact details" description="Use a reachable contact number, including a parent or guardian’s number when appropriate."><div className="grid gap-4 sm:grid-cols-2">{field('phone', 'Phone number', { type: 'tel', maxLength: 40, placeholder: 'e.g. 0917 123 4567', hint: 'Local or international format.' })}{field('email', 'Email address', { type: 'email', maxLength: 254, placeholder: 'e.g. patient@example.com' })}</div><label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={offerPortal} disabled={!form.email.trim()} onChange={event=>setOfferPortal(event.target.checked)}/>Set up a patient portal invitation after registration. The patient will choose their own password.</label></Section></div>
+          <div className="border-t border-slate-100 pt-5 dark:border-slate-700"><Section icon={Phone} title="Contact details" description="Use a reachable contact number, including a parent or guardian’s number when appropriate."><div className="grid gap-4 sm:grid-cols-2">{field('phone', 'Phone number', { type: 'tel', maxLength: 40, placeholder: 'e.g. 0917 123 4567', hint: 'Local or international format.' })}{field('email', 'Patient email address', { type: 'email', maxLength: 254, placeholder: 'e.g. patient@example.com', hint: 'Use the patient’s own email. Saving sends their portal invitation automatically.' })}</div></Section></div>
           <div className="space-y-3">
             <OptionalSection icon={MapPin} title="Address & guardian" filled={Boolean(cleanRegistrationText(form.address) || cleanRegistrationText(form.guardian))} open={expanded.address}>{field('address', 'Home address', { multiline: true, maxLength: 500, placeholder: 'Street, barangay, city / municipality, province' })}{field('guardian', 'Parent / guardian name', { maxLength: 150, placeholder: 'Full name, if applicable' })}</OptionalSection>
             <OptionalSection icon={HeartHandshake} title="Emergency contact" filled={Boolean(form.emergencyName || form.emergencyPhone)} open={expanded.emergency}><p className={`text-xs ${muted}`}>If adding a contact, include both their name and phone number.</p>{field('emergencyName', 'Emergency contact name', { required: hasEmergencyContact, maxLength: 150, placeholder: 'Full name' })}<div className="grid gap-4 sm:grid-cols-2">{field('emergencyPhone', 'Emergency contact phone', { required: hasEmergencyContact, type: 'tel', maxLength: 40, placeholder: 'Contact number' })}{field('relationship', 'Relationship', { maxLength: 60, placeholder: 'e.g. Parent, spouse, sibling' })}</div></OptionalSection>

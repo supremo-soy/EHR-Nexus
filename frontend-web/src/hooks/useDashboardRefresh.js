@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 
-const REFRESH_INTERVAL = 30_000;
+const MIN_FOCUS_REFRESH_INTERVAL = 60_000;
 
 export default function useDashboardRefresh(refresh) {
   const { currentUser, sessionBlocked } = useAuth();
@@ -13,21 +13,23 @@ export default function useDashboardRefresh(refresh) {
     wasBlocked.current = Boolean(sessionBlocked);
     if (!uid || sessionBlocked) return;
 
-    let lastRefresh = -Infinity;
-    const refreshVisibleDashboard = () => {
+    let lastRefresh = Date.now();
+    const refreshVisibleDashboard = (force = false) => {
       const now = Date.now();
-      if (document.hidden || now - lastRefresh < 1000) return;
+      if (document.hidden || (!force && now - lastRefresh < MIN_FOCUS_REFRESH_INTERVAL)) return;
       lastRefresh = now;
       refresh();
     };
-    if (resumed) refreshVisibleDashboard();
-    const timer = window.setInterval(refreshVisibleDashboard, REFRESH_INTERVAL);
-    window.addEventListener('focus', refreshVisibleDashboard);
-    document.addEventListener('visibilitychange', refreshVisibleDashboard);
+    const onReturn = () => refreshVisibleDashboard();
+    const onPatientChange = () => refreshVisibleDashboard(true);
+    if (resumed) refreshVisibleDashboard(true);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('ehr-patients-changed', onPatientChange);
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refreshVisibleDashboard);
-      document.removeEventListener('visibilitychange', refreshVisibleDashboard);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('ehr-patients-changed', onPatientChange);
     };
   }, [uid, sessionBlocked, refresh]);
 }

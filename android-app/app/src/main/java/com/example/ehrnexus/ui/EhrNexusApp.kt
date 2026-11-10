@@ -118,6 +118,8 @@ import androidx.compose.runtime.DisposableEffect
 
 import androidx.compose.runtime.rememberCoroutineScope
 
+import androidx.compose.runtime.rememberUpdatedState
+
 
 
 import androidx.compose.runtime.mutableStateOf
@@ -133,6 +135,16 @@ import androidx.compose.runtime.setValue
 
 
 import kotlinx.coroutines.launch
+
+import kotlinx.coroutines.delay
+
+import kotlinx.coroutines.CancellationException
+
+import androidx.lifecycle.Lifecycle
+
+import androidx.lifecycle.repeatOnLifecycle
+
+import android.os.SystemClock
 
 
 
@@ -242,6 +254,8 @@ import com.example.ehrnexus.ui.screens.doctor.DiagnosticsScreen
 
 import com.example.ehrnexus.ui.screens.doctor.DoctorDashboardScreen
 
+import com.example.ehrnexus.ui.screens.doctor.DoctorDashboardCache
+
 
 
 import com.example.ehrnexus.ui.screens.doctor.PatientListScreen
@@ -346,7 +360,19 @@ fun EhrNexusApp() {
 
 
 
-    var unread by remember { mutableStateOf<Int?>(null) }
+    val generation = sessionManager.snapshot().generation
+
+    val signedIn = currentRoute != null && currentRoute != "login" && sessionManager.isLoggedIn()
+
+    var unread by remember(generation, signedIn) { mutableStateOf<Int?>(null) }
+
+    val notificationPanelOpen by rememberUpdatedState(currentRoute == "notifications")
+
+    var latestNotification by remember(generation, signedIn) { mutableStateOf<String?>(null) }
+
+    var lastBadgeCheck by remember(generation, signedIn) { mutableStateOf<Long?>(null) }
+
+    val dashboardCache = remember(generation, signedIn) { DoctorDashboardCache() }
 
 
 
@@ -402,43 +428,41 @@ fun EhrNexusApp() {
 
 
 
-    LaunchedEffect(currentRoute) {
-
-
-
-        unread=null
-
-
-
-        if(currentRoute!=null && currentRoute!="login" && sessionManager.isLoggedIn() && sessionManager.getUserRole() in listOf("Doctor","Patient")) {
-
-
-
-            val generation=sessionManager.snapshot().generation
-
-
-
-            runCatching { RetrofitClient.getInstance(context).getApiService().getNotificationPage(pageSize=50).requiredBody().checkedPage() }.getOrNull()?.let {
-
-
-
-                if(sessionManager.snapshot().generation==generation)unread=it.items.count { item -> !item.read }
-
-
-
-            }
-
-
-
-        }
-
-
-
-    }
-
-
-
     val lifecycle=androidx.compose.ui.platform.LocalLifecycleOwner.current
+
+    LaunchedEffect(lifecycle, generation, signedIn) {
+        if (!signedIn || sessionManager.getUserRole() !in listOf("Doctor", "Patient")) return@LaunchedEffect
+        lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (sessionManager.snapshot().generation == generation) {
+                val elapsed = lastBadgeCheck?.let { SystemClock.elapsedRealtime() - it } ?: 60_000L
+                if (elapsed < 60_000L) delay(60_000L - elapsed)
+                if (sessionManager.snapshot().generation != generation) break
+                lastBadgeCheck = SystemClock.elapsedRealtime()
+                if (notificationPanelOpen) continue
+                val anchor = latestNotification
+                try {
+                    val response = RetrofitClient.getInstance(context).getApiService()
+                        .getNotificationPage(pageSize = if (anchor == null) 10 else 50, newerThan = anchor)
+                    if (sessionManager.snapshot().generation != generation || notificationPanelOpen || latestNotification != anchor) continue
+                    if (anchor != null && response.code() == 400) {
+                        latestNotification = null
+                        continue
+                    }
+                    val page = response.requiredBody().checkedPage()
+                    if (anchor == null || page.hasMore) unread = page.items.count { !it.read }
+                    else if (page.items.isNotEmpty()) {
+                        val newItems = page.items.takeWhile { it.id != anchor }
+                        unread = ((unread ?: 0) + newItems.count { !it.read }).coerceAtMost(100)
+                    }
+                    page.items.firstOrNull()?.id?.let { latestNotification = it }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // Keep the last badge during transient failures.
+                }
+            }
+        }
+    }
 
 
 
@@ -764,7 +788,9 @@ fun EhrNexusApp() {
 
 
 
-            composable("notifications") { NotificationsScreen(onBack={navController.popBackStack()},onUnreadChanged={unread=it},onNavigate={route ->
+            composable("notifications") { NotificationsScreen(onBack={navController.popBackStack()},onBadgeSnapshot={count, anchor ->
+                unread=count; latestNotification=anchor; lastBadgeCheck=SystemClock.elapsedRealtime()
+            },onNavigate={route ->
 
 
 
@@ -969,6 +995,8 @@ fun EhrNexusApp() {
 
 
                 DoctorDashboardScreen(
+
+                    cache = dashboardCache,
 
 
 

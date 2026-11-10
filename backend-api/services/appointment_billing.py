@@ -43,6 +43,12 @@ def clinic_selection(db, doctor_id, clinic, tx=None):
     return 'clinic-' + hashlib.sha256(clinic.encode()).hexdigest()[:24]
 
 
+def require_booking_record_clinic(db, actor, patient, clinic, tx=None):
+    profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
+    if profile.get('lastClinicLinkAt') and clinic != (patient.get('clinicName') or patient.get('clinic') or 'General Clinic'):
+        raise ClinicalError('Choose the patient record for this clinic before booking.', 409)
+
+
 def create_quote(db, actor, payload):
     data = object_payload(payload, {'doctorId', 'clinicName', 'serviceId', 'patientId'})
     if actor['role'] != 'Patient':
@@ -51,8 +57,9 @@ def create_quote(db, actor, payload):
     pid = data.get('patientId') or actor.get('patientId') or actor['uid']
     if pid not in patient_ids_for(actor):
         raise ClinicalError('Access denied', 403)
-    pid, _ = canonical_patient_id(db, pid)
+    pid, patient = canonical_patient_id(db, pid)
     clinic_id = clinic_selection(db, data.get('doctorId'), data.get('clinicName'))
+    require_booking_record_clinic(db, actor, patient, data['clinicName'])
     if data.get('serviceId', 'consultation') != 'consultation':
         raise ClinicalError('Unsupported consultation service')
     row = payment_preview(data['doctorId'], data['clinicName'])
@@ -79,6 +86,8 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
     if data.get('acceptedPolicyVersion') != quote['policyVersion']:
         raise ClinicalError('Accept the current demo appointment policy')
     clinic_selection(db, row['doctorId'], quote['clinicName'], tx)
+    _, patient = canonical_patient_id(db, row['patientId'], tx)
+    require_booking_record_clinic(db, actor, patient, quote['clinicName'], tx)
     if row['startsAt'] <= now():
         raise ClinicalError('Choose a future visit time', 409)
     hold = min(now() + timedelta(hours=24), row['startsAt'])

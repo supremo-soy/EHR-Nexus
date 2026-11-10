@@ -13,24 +13,50 @@ from .model_loader import ModelLoader
 from .nlp import extract_findings, finding_map, eligible_finding, mark_conflicts, NLP_VERSION
 from .constants import VOCABULARY_MAPPINGS
 from .evidence_ranking import load_policy, rank_evidence
-from .finding_review import identify_findings, apply_reviews, notes_hash
+from .finding_review import REVIEW_FIELDS, identify_findings, apply_reviews, notes_hash
 from .risk_scores import calculate_news2_score, calculate_qsofa_score, calculate_ascvd_risk, systolic
+from .input_validation import vital_issues, ClinicalInputError
 
 def plain(value):
     return re.sub(r'<[^>]+>', ' ', str(value or '')).lower()
 
+def object_context(value, label):
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ClinicalInputError(f'{label} must be an object.')
+    return value
+
+
+def context_rows(value, label):
+    if value is None:
+        return []
+    if not isinstance(value, list) or any(not isinstance(row, dict) for row in value):
+        raise ClinicalInputError(f'{label} must be a list of objects.')
+    return value
+
+
 def correlate_diagnostics(patient_info, history, current):
-    patient, current = patient_info or {}, current or {}
-    from .input_validation import vital_issues, ClinicalInputError
-    if current.get('vitals') is not None and not isinstance(current['vitals'], dict):
-        raise ClinicalInputError('Vitals must be an object.')
-    issues = vital_issues({**(current.get('vitals') or {}), **current})
+    patient = object_context(patient_info, 'Patient context')
+    current = object_context(current, 'Current consultation')
+    vitals = object_context(current.get('vitals'), 'Vitals')
+    issues = vital_issues({**vitals, **current})
     if issues:
         raise ClinicalInputError('; '.join(issue['message'] for issue in issues))
-    context = current.get('clinicalContext') or {}
+    context = object_context(current.get('clinicalContext'), 'Clinical context')
     # No database client exists in this module: remote and local receive identical facts.
-    labs = context.get('laboratories') or []
-    labs = [lab for lab in labs if lab.get('state') == 'verified' and lab.get('patientId') in context.get('patientIds', [patient.get('id')])]
+    labs = context_rows(context.get('laboratories'), 'Laboratory reports')
+    patient_ids = context.get('patientIds', [patient.get('id')])
+    if not isinstance(patient_ids, list):
+        raise ClinicalInputError('Patient IDs must be a list.')
+    labs = [{**lab, 'biomarkers': context_rows(lab.get('biomarkers'), 'Laboratory biomarkers')}
+            for lab in labs if lab.get('state') == 'verified' and lab.get('patientId') in patient_ids]
+    if history is not None and not isinstance(history, (list, tuple)):
+        raise ClinicalInputError('Consultation history must be a list.')
+    history = history or []
+    for row in history:
+        if isinstance(row, dict):
+            object_context(row.get('soap'), 'Historical SOAP note')
     loader = ModelLoader()
     loaded = loader.load_models()
     rules = loader.disease_symptoms
@@ -46,7 +72,15 @@ def correlate_diagnostics(patient_info, history, current):
                            for item in extract_findings((row.get('soap') or row).get(field), mapping,
                                source=f"history:{row.get('id', index)}:{field}", historical=True)]
     policy = load_policy()
-    findings = apply_reviews(identify_findings(findings, current), context.get('findingReviews', []))
+    reviews = context_rows(context.get('findingReviews'), 'Finding reviews')
+    for review in reviews:
+        if (not isinstance(review.get('id'), str) or not isinstance(review.get('findingId'), str)
+                or not isinstance(review.get('original'), dict) or not isinstance(review.get('corrected'), dict)
+                or set(review['original']) != set(REVIEW_FIELDS) or set(review['corrected']) != set(REVIEW_FIELDS)
+                or any(review[version][field] not in allowed for version in ('original', 'corrected')
+                       for field, allowed in REVIEW_FIELDS.items())):
+            raise ClinicalInputError('Finding review is malformed.')
+    findings = apply_reviews(identify_findings(findings, current), reviews)
     ranked, coverage = rank_evidence(rules, mapping, findings, historical_findings, policy)
     coverage = {**coverage, 'historicalAmendmentReviewRequired': bool(amended_notes),
                 'amendedNoteIds': amended_notes, 'amendedHistoryPolicy': 'exclude-from-ranking-pending-clinician-review'}
@@ -63,12 +97,13 @@ def correlate_diagnostics(patient_info, history, current):
     # Only explicitly reviewed report flags, with a source unit, supply abnormal findings.
     lab_evidence = [f"{bm.get('name')}: {bm.get('value')} {bm.get('unit')} ({bm.get('status')}) [report {lab.get('id')}]"
                     for lab in labs for bm in lab.get('biomarkers', []) if bm.get('unit') and str(bm.get('status')).lower() in ('high', 'low', 'abnormal')]
-    v = {**(current.get('vitals') or {}), **current}
+    v = {**vitals, **current}
     v.update(age=patient.get('age'), isPregnant=current.get('isPregnant', patient.get('isPregnant')))
     news = calculate_news2_score(v)
     qsofa = calculate_qsofa_score(v, current.get('mentalStatus'))
     age = patient.get('age')
-    factors = {**(patient.get('cardiovascularInputs') or {}), **(current.get('cardiovascularInputs') or {})}
+    factors = {**object_context(patient.get('cardiovascularInputs'), 'Patient cardiovascular inputs'),
+               **object_context(current.get('cardiovascularInputs'), 'Current cardiovascular inputs')}
     lipid_values, lipid_source = {}, None
     for lab in sorted(labs, key=lambda l: (str(l.get('collectedAt') or l.get('reportedAt') or l.get('date') or ''), l.get('id', ''))):
         panel = {}

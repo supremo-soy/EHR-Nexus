@@ -4,7 +4,7 @@ import {FrontendAPI} from '../../services/api';
 import {adminButton, adminInput} from '../../utils/adminPresentation';
 
 const blankClinic = {name: '', address: '', contact: ''};
-const blankDoctor = {f_name: '', l_name: '', email: ''};
+const blankDoctor = {f_name: '', m_name: '', l_name: '', email: ''};
 const stateLabel = {
   preparing: 'Preparing invitation', pending: 'Waiting for doctor setup',
   'awaiting-approval': 'Ready for administrator review', active: 'Approved',
@@ -22,15 +22,15 @@ const deliveryLabel = {'not-sent': 'Email not sent', sending: 'Email sending', s
   unconfirmed: 'Email delivery unconfirmed', 'existing-account': 'Existing account'};
 
 function Fields({fields, value, onChange}) {
-  return fields.map(([name, label, maxLength, type = 'text']) => <label key={name} className="block text-sm font-medium">
+  return fields.map(([name, label, maxLength, type = 'text', required = true]) => <label key={name} className="block text-sm font-medium">
     {label}
-    <input required name={name} type={type} maxLength={maxLength} className={adminInput+' mt-1 w-full'} value={value[name]}
+    <input required={required} name={name} type={type} maxLength={maxLength} className={adminInput+' mt-1 w-full'} value={value[name]}
       onChange={event => onChange({...value, [name]: event.target.value})}/>
   </label>);
 }
 
 const clinicFields = [['name', 'Clinic name', 150], ['address', 'Address', 250], ['contact', 'Contact details', 100]];
-const doctorFields = [['f_name', 'First name', 150], ['l_name', 'Last name', 150], ['email', 'Doctor email', 254, 'email']];
+const doctorFields = [['f_name', 'First name', 150], ['m_name', 'Middle name (optional)', 150, 'text', false], ['l_name', 'Last name', 150], ['email', 'Doctor email', 254, 'email']];
 
 export default function ClinicOnboarding({users, onChanged}) {
   const [mode, setMode] = useState('invite');
@@ -166,7 +166,7 @@ export default function ClinicOnboarding({users, onChanged}) {
           <button type="button" className="mt-1 min-h-9 font-semibold text-blue-700 underline dark:text-blue-300" onClick={() => setMode('clinic')}>Go to clinic registration</button>
         </div>}
         {mode === 'clinic' && <Fields fields={clinicFields} value={clinic} onChange={setClinic}/>}
-        {(mode === 'invite' || mode === 'solo') && <div className="grid gap-3 sm:grid-cols-2 [&>label:last-child]:sm:col-span-2"><Fields fields={doctorFields} value={doctor} onChange={setDoctor}/></div>}
+        {(mode === 'invite' || mode === 'solo') && <div className="grid gap-3 sm:grid-cols-3 [&>label:last-child]:sm:col-span-3"><Fields fields={doctorFields} value={doctor} onChange={setDoctor}/></div>}
         {mode === 'assign' && <label className="block text-sm font-medium">Existing doctor
           <select required className={adminInput+' mt-1 w-full'} value={doctorId} onChange={event => setDoctorId(event.target.value)}>
             <option value="">Choose a doctor</option>

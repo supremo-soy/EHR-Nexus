@@ -585,10 +585,13 @@ private fun PatientDirectoryItemCard(
     onOpenPatientChart:((String)->Unit)?=null
 ) {
     val store=doctorStore()?:return;val context=LocalContext.current
-    val model=doctorModel(store,"clinical-queue"){DoctorQueueState(store,RetrofitClient.getInstance(context).getApiService())}
+    val preview=onFullQueue!=null
+    val model=doctorModel(store,if(preview)"clinical-queue-preview" else "clinical-queue"){
+        DoctorQueueState(store,RetrofitClient.getInstance(context).getApiService(),if(preview)5 else 50)
+    }
     if(!model.current())return
     val page by model.pager.pages.collectAsState()
-    LaunchedEffect(model){model.refresh()};DoctorReadLifecycle(model,{model.pause()},{model.refresh()})
+    LaunchedEffect(model){model.refreshIfStale()};DoctorReadLifecycle(model,{model.pause()},{model.refreshIfStale()})
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
