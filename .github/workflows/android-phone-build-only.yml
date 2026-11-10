@@ -22,10 +22,15 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d
       - name: Build phone APK
         working-directory: android-app
-        run: bash ./gradlew :app:assembleDebug -PEHR_VERSION_CODE=9 -PEHR_VERSION_NAME=1.4.1-phone-test --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+        run: |
+          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          bash ./gradlew :app:assembleDebug -PEHR_VERSION_CODE=9 -PEHR_VERSION_NAME=1.4.1-phone-test --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Package APK
         run: |
           mkdir -p phone-apk

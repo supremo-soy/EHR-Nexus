@@ -1,4 +1,6 @@
 import java.net.URI
+import java.net.NetworkInterface
+import java.net.Inet4Address
 import groovy.json.JsonSlurper
 import java.security.MessageDigest
 plugins {
@@ -19,6 +21,33 @@ val clinicFirebaseProject=providers.gradleProperty("EHR_FIREBASE_PROJECT_ID").or
 val clinicSourceDigest=providers.gradleProperty("EHR_SOURCE_DIGEST").orNull
 val clinicFirebaseConfigSha=providers.gradleProperty("EHR_FIREBASE_CONFIG_SHA256").orNull
 val releaseEvidenceAssets=layout.buildDirectory.dir("generated/clinicReleaseAssets")
+
+fun resolveDevHostIp(): String {
+    return runCatching {
+        val interfaces = NetworkInterface.getNetworkInterfaces()
+        val preferred = mutableListOf<String>()
+        val fallback = mutableListOf<String>()
+        while (interfaces.hasMoreElements()) {
+            val iface = interfaces.nextElement()
+            if (iface.isLoopback || !iface.isUp) continue
+            val addrs = iface.inetAddresses
+            while (addrs.hasMoreElements()) {
+                val addr = addrs.nextElement()
+                if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                    val host = addr.hostAddress
+                    if (host.startsWith("192.168.56.")) {
+                        fallback.add(host)
+                    } else if (host.startsWith("192.168.") || host.startsWith("10.") || host.startsWith("172.")) {
+                        preferred.add(host)
+                    } else {
+                        fallback.add(host)
+                    }
+                }
+            }
+        }
+        preferred.firstOrNull() ?: fallback.firstOrNull() ?: "10.0.2.2"
+    }.getOrDefault("10.0.2.2")
+}
 
 android {
     namespace = "com.example.ehrnexus"
@@ -49,21 +78,19 @@ android {
     }
     buildTypes {
         debug {
-            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL")
-                .orElse("https://gulf-galleria-frown.ngrok-free.dev/api/v1/").get()
-            require(runCatching { val uri=URI(apiUrl)
-                uri.scheme=="https" && !uri.host.isNullOrBlank() && uri.userInfo==null &&
-                    uri.query==null && uri.fragment==null && uri.path=="/api/v1/"
-            }.getOrDefault(false)) { "EHR_API_BASE_URL requires an HTTPS origin and /api/v1/ path" }
-            buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
+            val devIp = providers.gradleProperty("EHR_DEV_HOST_IP").orElse(resolveDevHostIp()).get()
+            buildConfigField("String", "DEV_HOST_IP", "\"$devIp\"")
+            val defaultApi = providers.gradleProperty("EHR_API_BASE_URL").orElse("https://gulf-galleria-frown.ngrok-free.dev/api/v1/").get()
+            buildConfigField("String", "API_BASE_URL", "\"$defaultApi\"")
         }
         release {
             if(clinicSigningConfigured)signingConfig=signingConfigs.getByName("clinicRelease")
-            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL").orElse("").get()
+            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL").orElse("https://gulf-galleria-frown.ngrok-free.dev/api/v1/").get()
             require(apiUrl.isEmpty() || runCatching {
                 val uri=URI(apiUrl)
                 uri.scheme=="https" && !uri.host.isNullOrBlank() && uri.userInfo==null && uri.query==null && uri.fragment==null && uri.path.trimEnd('/')=="/api/v1"
             }.getOrDefault(false)) { "EHR_API_BASE_URL requires an HTTPS API origin and /api/v1/ path without credentials or query parameters" }
+            buildConfigField("String", "DEV_HOST_IP", "\"\"")
             buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
             isMinifyEnabled = false
             proguardFiles(

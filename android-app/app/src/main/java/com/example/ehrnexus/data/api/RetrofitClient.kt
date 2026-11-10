@@ -9,13 +9,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-/** The development tunnel's browser warning must not replace API JSON responses. */
-private val tunnelHeader = Interceptor { chain ->
-    val request = chain.request()
-    val tunnel = request.url.isHttps && request.url.host.endsWith(".ngrok-free.dev")
-    chain.proceed(if (tunnel) request.newBuilder().header("ngrok-skip-browser-warning", "1").build() else request)
-}
-
 class RetrofitClient private constructor(context: Context) {
 
     val firebaseApiKey: String = context.getString(com.example.ehrnexus.R.string.google_api_key).also {require(it.isNotBlank())}
@@ -44,7 +37,12 @@ class RetrofitClient private constructor(context: Context) {
     private val authInterceptor = BoundSessionInterceptor(sessionManager)
 
     private val okHttpClient = OkHttpClient.Builder()
-        .addInterceptor(tunnelHeader)
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("ngrok-skip-browser-warning", "true")
+                .build()
+            chain.proceed(request)
+        }
         .addInterceptor(authInterceptor)
         .authenticator(authenticator)
         .retryOnConnectionFailure(false)
@@ -59,9 +57,11 @@ class RetrofitClient private constructor(context: Context) {
     fun getPublicApiService(token: String? = null, sessionKey: String? = null): EhrApiService {
         val (baseUrl,generation) = sessionManager.serverSnapshot()
         val client = OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
-            .connectTimeout(30,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).addInterceptor(tunnelHeader).addInterceptor { chain ->
+            .connectTimeout(30,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).addInterceptor { chain ->
                 if(sessionManager.serverSnapshot() != Pair(baseUrl,generation)) throw SessionChangedException()
-                val request = chain.request().newBuilder().header("Cache-Control","no-store")
+                val request = chain.request().newBuilder()
+                    .header("Cache-Control","no-store")
+                    .header("ngrok-skip-browser-warning", "true")
                 token?.let { request.header("Authorization","Bearer $it") };sessionKey?.let { request.header("X-Web-Session",it) }
                 val response = chain.proceed(request.build())
                 if(sessionManager.serverSnapshot() != Pair(baseUrl,generation)) { response.close();throw SessionChangedException() }
