@@ -1,10 +1,10 @@
 package com.example.ehrnexus.ui.components
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,6 +28,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ehrnexus.data.api.RetrofitClient
 import com.example.ehrnexus.data.model.CreatePatientRequest
 import com.example.ehrnexus.data.model.Patient
+import com.example.ehrnexus.data.model.PatientRegistrationValidation
 import com.example.ehrnexus.ui.theme.*
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -49,12 +51,11 @@ fun NewPatientDialog(
     var lastName by remember { mutableStateOf("") }
     var suffix by remember { mutableStateOf("") }
     var dob by remember { mutableStateOf("") }
-    var selectedGender by remember { mutableStateOf("Male") }
+    var selectedGender by remember { mutableStateOf("") }
 
     // Section 2: Contact Details
     var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
-    var offerPortal by remember { mutableStateOf(false) }
 
     // Section 3: Address & Guardian (Optional)
     var address by remember { mutableStateOf("") }
@@ -76,13 +77,14 @@ fun NewPatientDialog(
     var showDatePicker by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showRequiredErrors by remember { mutableStateOf(false) }
     var registeredPatient by remember { mutableStateOf<Patient?>(null) }
+    var invitationStatus by remember { mutableStateOf<String?>(null) }
 
     val genderOptions = listOf(
         "Male" to "male",
         "Female" to "female",
-        "Other" to "other",
-        "Not recorded" to "unknown"
+        "Other" to "other"
     )
 
     val fullNamePreview = listOf(
@@ -129,7 +131,12 @@ fun NewPatientDialog(
     }
 
     Dialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        onDismissRequest = {
+            if (!isSubmitting) {
+                registeredPatient?.let(onPatientCreated)
+                onDismiss()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnBackPress = !isSubmitting,
@@ -144,7 +151,7 @@ fun NewPatientDialog(
             color = SurfaceWhite,
             shadowElevation = 8.dp
         ) {
-            // Post-registration view if portal invitation was requested
+            // The backend attempts the invitation when the patient is registered.
             if (registeredPatient != null) {
                 Column(
                     modifier = Modifier
@@ -192,7 +199,7 @@ fun NewPatientDialog(
                         HorizontalDivider(color = BorderSlate)
 
                         Text(
-                            text = "The patient record is saved. Send the portal invitation below.",
+                            text = "The patient record has been saved.",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextDark
@@ -215,7 +222,12 @@ fun NewPatientDialog(
                                     color = TextDark
                                 )
                                 Text(
-                                    text = "Email a private setup link to ${registeredPatient?.email.orEmpty()}. The patient will choose their own password.",
+                                    text = when (invitationStatus) {
+                                        "sent" -> "A private setup invitation was sent to ${registeredPatient?.email.orEmpty()}. The patient chooses their own password."
+                                        "clinic-link-sent" -> "A clinic-link invitation was sent to ${registeredPatient?.email.orEmpty()}. Follow the identity verification steps before access is activated."
+                                        "needs-review" -> "The invitation needs review. Check the patient's portal access before trying again."
+                                        else -> "Invitation delivery could not be confirmed. Check the patient's portal access before retrying."
+                                    },
                                     fontSize = 12.sp,
                                     color = SecondarySlate,
                                     lineHeight = 18.sp
@@ -225,7 +237,11 @@ fun NewPatientDialog(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = "Setup ready · ${registeredPatient?.email.orEmpty()}",
+                                        text = when (invitationStatus) {
+                                            "sent", "clinic-link-sent" -> "Invitation sent"
+                                            "needs-review" -> "Review needed"
+                                            else -> "Delivery not confirmed"
+                                        },
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MedicalBlueDark,
@@ -322,7 +338,7 @@ fun NewPatientDialog(
                 ) {
                     // Subtitle guidance matching web
                     Text(
-                        text = "Create a record for appointments and consultations. Only first and last name are required.",
+                        text = "Create a record for appointments and consultations. Fields marked * are required.",
                         fontSize = 12.sp,
                         color = TextMuted,
                         lineHeight = 16.sp
@@ -442,7 +458,7 @@ fun NewPatientDialog(
                     // Gender (on its own line, un-squeezed)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Gender",
+                            text = "Gender *",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextMuted
@@ -457,7 +473,9 @@ fun NewPatientDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable { selectedGender = label },
+                                        .selectable(selected = isSelected, role = Role.RadioButton) {
+                                            selectedGender = label; errorMessage = null
+                                        },
                                     color = if (isSelected) PrimaryBlue else PrimaryLight,
                                     shape = RoundedCornerShape(8.dp),
                                     border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)
@@ -478,6 +496,9 @@ fun NewPatientDialog(
                                 }
                             }
                         }
+                        if (showRequiredErrors && !PatientRegistrationValidation.gender(selectedGender)) {
+                            Text("Select a gender.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
                     }
 
                     HorizontalDivider(color = BorderSlate.copy(alpha = 0.6f))
@@ -491,12 +512,16 @@ fun NewPatientDialog(
 
                     OutlinedTextField(
                         value = phone,
-                        onValueChange = { phone = it; errorMessage = null },
-                        label = { Text("Phone number") },
+                        onValueChange = { if (it.length <= 40) phone = it; errorMessage = null },
+                        label = { Text("Phone number *") },
                         placeholder = { Text("e.g. 0917 123 4567") },
                         supportingText = {
-                            Text("Local or international format (7–15 digits).", fontSize = 11.sp, color = TextMuted)
+                            val invalid = showRequiredErrors && PatientRegistrationValidation.philippinesPhone(phone) == null
+                            Text(if (invalid) "Enter a Philippine number, such as 0917 123 4567 or +63 917 123 4567."
+                                else "Philippine mobile or landline number, including area code.", fontSize = 11.sp,
+                                color = if (invalid) MaterialTheme.colorScheme.error else TextMuted)
                         },
+                        isError = showRequiredErrors && PatientRegistrationValidation.philippinesPhone(phone) == null,
                         leadingIcon = {
                             Icon(Icons.Default.Phone, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
                         },
@@ -509,12 +534,17 @@ fun NewPatientDialog(
                     OutlinedTextField(
                         value = email,
                         onValueChange = {
-                            email = it
+                            if (it.length <= 254) email = it
                             errorMessage = null
-                            if (it.isBlank()) offerPortal = false
                         },
-                        label = { Text("Email address") },
+                        label = { Text("Email address *") },
                         placeholder = { Text("e.g. patient@example.com") },
+                        isError = showRequiredErrors && !PatientRegistrationValidation.email(email),
+                        supportingText = {
+                            if (showRequiredErrors && !PatientRegistrationValidation.email(email)) {
+                                Text("Enter a valid email address.", color = MaterialTheme.colorScheme.error)
+                            }
+                        },
                         leadingIcon = {
                             Icon(Icons.Default.Email, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
                         },
@@ -524,29 +554,8 @@ fun NewPatientDialog(
                         shape = RoundedCornerShape(10.dp)
                     )
 
-                    // Checkbox matching web: Set up patient portal invitation
-                    val isEmailProvided = email.trim().isNotBlank()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = isEmailProvided) { offerPortal = !offerPortal }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = offerPortal && isEmailProvided,
-                            onCheckedChange = { if (isEmailProvided) offerPortal = it },
-                            enabled = isEmailProvided
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Set up a patient portal invitation after registration. The patient will choose their own password.",
-                            fontSize = 12.sp,
-                            color = if (isEmailProvided) TextDark else TextMuted,
-                            lineHeight = 16.sp
-                        )
-                    }
+                    Text("The system will attempt to send a private portal invitation after registration. The patient chooses their own password.",
+                        fontSize = 12.sp, color = TextMuted, lineHeight = 16.sp)
 
                     // --- SECTION 3: Optional Expandable Sections ---
 
@@ -679,6 +688,11 @@ fun NewPatientDialog(
                     color = BorderSlate
                 )
 
+                errorMessage?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                }
+
                 // Footer (Sticky action bar with live name preview)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -718,6 +732,7 @@ fun NewPatientDialog(
 
                         Button(
                             onClick = {
+                                showRequiredErrors = true
                                 val trimmedFirst = firstName.trim()
                                 val trimmedLast = lastName.trim()
                                 val trimmedSuffix = suffix.trim()
@@ -750,21 +765,21 @@ fun NewPatientDialog(
                                     }
                                 }
 
-                                // Validate Email if entered
-                                val trimmedEmail = email.trim()
-                                if (trimmedEmail.isNotEmpty() && !android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
-                                    errorMessage = "Enter a valid email address, or leave it blank."
+                                if (!PatientRegistrationValidation.gender(selectedGender)) {
+                                    errorMessage = "Select a gender."
                                     return@Button
                                 }
 
-                                // Validate Phone if entered
-                                val trimmedPhone = phone.trim()
-                                if (trimmedPhone.isNotEmpty()) {
-                                    val digits = trimmedPhone.filter { it.isDigit() }
-                                    if (digits.length !in 7..15) {
-                                        errorMessage = "Enter 7–15 digits for contact number."
-                                        return@Button
-                                    }
+                                val trimmedEmail = email.trim()
+                                if (!PatientRegistrationValidation.email(trimmedEmail)) {
+                                    errorMessage = "Enter a valid email address."
+                                    return@Button
+                                }
+
+                                val trimmedPhone = PatientRegistrationValidation.philippinesPhone(phone)
+                                if (trimmedPhone == null) {
+                                    errorMessage = "Enter a valid Philippine phone number."
+                                    return@Button
                                 }
 
                                 // Validate Emergency Contact if any field was touched
@@ -829,8 +844,8 @@ fun NewPatientDialog(
                                             lastName = fullLastName,
                                             dob = trimmedDob.ifBlank { null },
                                             gender = genderValue,
-                                            contactNumber = trimmedPhone.ifBlank { null },
-                                            email = trimmedEmail.ifBlank { null },
+                                            contactNumber = trimmedPhone,
+                                            email = trimmedEmail,
                                             address = fullAddress,
                                             insuranceProvider = insuranceProvider.trim().ifBlank { null },
                                             policyNumber = policyNumber.trim().ifBlank { null },
@@ -839,14 +854,9 @@ fun NewPatientDialog(
 
                                         val response = api.createPatient(request)
                                         if (response.isSuccessful && response.body()?.patient != null) {
-                                            val created = response.body()!!.patient!!
-                                            Toast.makeText(context, "Patient registered successfully!", Toast.LENGTH_SHORT).show()
-                                            if (offerPortal && created.email?.isNotBlank() == true) {
-                                                registeredPatient = created
-                                            } else {
-                                                onPatientCreated(created)
-                                                onDismiss()
-                                            }
+                                            val result = response.body()!!
+                                            invitationStatus = result.invitationStatus
+                                            registeredPatient = result.patient!!
                                         } else {
                                             errorMessage = com.example.ehrnexus.data.api.SafeApiException(
                                                 response.code(),

@@ -429,7 +429,7 @@ data class CreateConsultationRequest(
     val soap: SoapNotes = SoapNotes()
 )
 
-data class CreatePatientResponse(val status: String?, val patient: Patient?)
+data class CreatePatientResponse(val status: String?, val patient: Patient?, val invitationStatus: String? = null)
 data class CompleteEncounterRequest(
     val idempotencyKey: String,
     val appointmentId: String? = null,

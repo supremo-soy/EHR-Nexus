@@ -27,6 +27,12 @@ class Phase2ContractTest {
         assertEquals("unknown", response.patient?.allergyStatus)
     }
 
+    @Test fun patientCreationPreservesInvitationDeliveryStatus() {
+        val response = gson.fromJson("""{"status":"success","patient":{"id":"p"},"invitationStatus":"needs-review"}""", CreatePatientResponse::class.java)
+        assertEquals("needs-review", response.invitationStatus)
+        assertEquals("p", response.patient?.id)
+    }
+
     @Test fun generalConsultationCreationDefaultsToDraft() {
         val request = CreateConsultationRequest("p")
         assertEquals("Draft", request.status)
