@@ -40,6 +40,7 @@ const PatientMedications = lazy(() => import('./pages/patient/PatientMedications
 const SecretaryLayout = lazy(() => import('./layouts/SecretaryLayout'));
 const SecretaryDashboard = lazy(() => import('./pages/secretary/SecretaryDashboard'));
 const SecretaryAppointments = lazy(() => import('./pages/secretary/SecretaryAppointments'));
+const SecretaryRequests = lazy(() => import('./pages/secretary/SecretaryRequests'));
 const SecretaryPatients = lazy(() => import('./pages/secretary/SecretaryPatients'));
 const SecretaryDocuments = lazy(() => import('./pages/secretary/SecretaryDocuments'));
 const SecretaryPayments = lazy(() => import('./pages/secretary/SecretaryPayments'));
@@ -131,6 +132,7 @@ const router = createBrowserRouter(createRoutesFromElements(
           }>
             <Route index element={<SecretaryDashboard />} />
             <Route path="appointments" element={<ResourceBoundary key="SecretaryAppointments" operations={['getAppointments']}><SecretaryAppointments /></ResourceBoundary>} />
+            <Route path="requests" element={<SecretaryRequests />} />
             <Route path="patients" element={<ResourceBoundary key="SecretaryPatients" operations={['getPatients']}><SecretaryPatients /></ResourceBoundary>} />
             <Route path="documents" element={<SecretaryDocuments />} />
             <Route path="payments" element={<SecretaryPayments />} />

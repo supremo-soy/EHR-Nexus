@@ -89,7 +89,7 @@ export function useNotifications() {
       generation.current++;
       setLoading(false);
       setNotifications(previous => previous.map(item => item.id === id ? { ...item, read: true } : item));
-      const path = { Patient: '/patient/records', Doctor: '/dashboard/requests' }[userRole];
+      const path = { Patient: '/patient/records', Secretary: '/secretary/requests', Doctor: '/dashboard/requests' }[userRole];
       if (open && path && notification.kind === 'record-request' && notification.href === path) navigate(path);
       const appointmentPath = {Patient:'/patient/appointments',Doctor:'/dashboard/appointments',Secretary:'/secretary/appointments'}[userRole];
       if (open && appointmentPath && notification.kind === 'appointment-update' && notification.href === appointmentPath) navigate(appointmentPath);
