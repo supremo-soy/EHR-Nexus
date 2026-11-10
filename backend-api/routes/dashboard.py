@@ -49,14 +49,34 @@ def get_dashboard_stats():
                     raise ValueError('Dashboard identity cohort requires an aggregate migration')
                 known.update(missing)
                 patients.extend({**doc.to_dict(), 'id': doc.id} for doc in db.get_all([db.collection('patients').document(pid) for pid in missing]) if doc.exists)
-            from services.patient_identity import record_ids
-            for row in list(patients):
-                if visible_patient(row) and (not clinic_id or row.get('clinicId') == clinic_id):
-                    aliases = record_ids(db, row['id']) - known
-                    if len(known) + len(aliases) > int(os.getenv('LEGACY_QUERY_LIMIT', '1000')):
-                        raise ValueError('Dashboard identity cohort requires an aggregate migration')
-                    known.update(aliases)
-                    patients.extend({**doc.to_dict(), 'id': doc.id} for doc in db.get_all([db.collection('patients').document(pid) for pid in sorted(aliases)]) if doc.exists)
+            # Fetch reverse merge links in batches rather than re-reading every
+            # patient and issuing a separate query for each identity.
+            roots = [row['id'] for row in patients if visible_patient(row) and (not clinic_id or row.get('clinicId') == clinic_id)]
+            owners = {pid: pid for pid in roots}
+            counts = {pid: 1 for pid in roots}
+            pending = roots
+            expanded = set()
+            while pending:
+                targets = sorted(set(pending) - expanded)
+                pending = []
+                expanded.update(targets)
+                for start in range(0, len(targets), 30):
+                    query = db.collection('patients').where('mergedInto', 'in', targets[start:start + 30])
+                    for doc in bounded_rows(query):
+                        row = {**doc.to_dict(), 'id': doc.id}
+                        owner = owners[row['mergedInto']]
+                        if doc.id not in owners:
+                            owners[doc.id] = owner
+                            counts[owner] += 1
+                            if counts[owner] > 100:
+                                raise ValueError('Patient merge history needs administrative review')
+                        if doc.id not in expanded:
+                            pending.append(doc.id)
+                        if doc.id not in known:
+                            known.add(doc.id)
+                            if len(known) > int(os.getenv('LEGACY_QUERY_LIMIT', '1000')):
+                                raise ValueError('Dashboard identity cohort requires an aggregate migration')
+                            patients.append(row)
             cohort = sorted(known)
             labs = []
             for start in range(0, len(cohort), 30):
@@ -67,6 +87,24 @@ def get_dashboard_stats():
         else:
             patients, labs = rows('patients'), rows('laboratory')
         if clinics is not None:
+            if request.user['role'] == 'Doctor':
+                # The cohort above already loaded these patient documents.
+                # Resolve their clinic from that request-local snapshot instead
+                # of fetching the same patient once more for every record.
+                by_id = {row['id']: row for row in patients}
+                check_visible = visible
+                def visible(row):
+                    pid = row.get('patientId') or row.get('patient_id')
+                    seen = set()
+                    for _ in range(10):
+                        if not isinstance(pid, str) or pid not in by_id or pid in seen:
+                            return check_visible(row)
+                        seen.add(pid)
+                        patient = by_id[pid]
+                        if not patient.get('mergedInto'):
+                            return patient_in_clinics(patient, clinics)
+                        pid = patient['mergedInto']
+                    return check_visible(row)
             patients = [row for row in patients if patient_in_clinics(row, clinics)]
             appointments, consultations, labs, orders = (
                 [row for row in collection if visible(row)] for collection in (appointments, consultations, labs, orders))
