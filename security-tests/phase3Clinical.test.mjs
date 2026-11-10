@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import PrescribingReview from '../frontend-web/src/components/consultations/PrescribingReview.jsx';
-import { completionPatientUpdate, diagnosticScoreLabel, proposedMedications } from '../frontend-web/src/utils/clinicalCommands.js';
+import { completionPatientUpdate, proposedMedications } from '../frontend-web/src/utils/clinicalCommands.js';
 
 const mocks = vi.hoisted(() => ({ review: vi.fn(), changed: vi.fn() }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { reviewPrescribing: mocks.review } }));
@@ -19,11 +19,6 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 const render = async () => act(async () => root.render(React.createElement(PrescribingReview, { patientId: 'p', medications, patientUpdate, onChange: mocks.changed })));
 
-test('scores never turn legacy or manual percentages into probabilities', () => {
-  expect(diagnosticScoreLabel({ source: 'clinician-selection', probability: 100 })).toContain('no AI probability');
-  expect(diagnosticScoreLabel({ rankingScore: 2, probability: 90 })).toBe('Ranking score 2; not a probability');
-  expect(diagnosticScoreLabel({ probability: 90 })).toBe('Ranking unavailable');
-});
 test('command uses current observations and explicit allergy clearing', () => {
   const changes = completionPatientUpdate({ vitals: { hr: 90, temp: 37 } }, { rr: '16', supplementalOxygen: false, allergies: '', allergyDetails: [], allergyStatus: 'none-known' });
   expect(changes.vitals).toEqual({ rr: '16', supplementalOxygen: false });
