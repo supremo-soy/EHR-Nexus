@@ -198,13 +198,20 @@ class SessionManager(context: Context) : AuthStateStore {
 
     fun getCandidateUrls(): List<String> {
         val list = mutableListOf<String>()
+        // 1. Primary configured URL from BuildConfig (e.g. ngrok domain)
+        if (validBaseUrl(BuildConfig.API_BASE_URL)) {
+            list.add(BuildConfig.API_BASE_URL)
+        }
         val saved = prefs.getString("custom_base_url", null)
         if (saved != null && validBaseUrl(saved)) list.add(saved)
-        // USB debugging with adb reverse
+        // 2. Explicit ngrok domain
+        val ngrokUrl = "https://gulf-galleria-frown.ngrok-free.dev/api/v1/"
+        if (validBaseUrl(ngrokUrl)) list.add(ngrokUrl)
+        // 3. USB debugging with adb reverse
         list.add("http://127.0.0.1:5000/api/v1/")
-        // Android Emulator
+        // 4. Android Emulator
         list.add("http://10.0.2.2:5000/api/v1/")
-        // Host PC LAN IP resolved during build (for APK on physical phone over Wi-Fi)
+        // 5. Host PC LAN IP resolved during build (for APK on physical phone over Wi-Fi)
         val devIp = runCatching {
             val field = BuildConfig::class.java.getField("DEV_HOST_IP")
             field.get(null) as? String
@@ -219,9 +226,9 @@ class SessionManager(context: Context) : AuthStateStore {
     private fun checkHealth(baseUrl: String): Boolean {
         return try {
             val probeClient = OkHttpClient.Builder()
-                .connectTimeout(1200, TimeUnit.MILLISECONDS)
-                .readTimeout(1200, TimeUnit.MILLISECONDS)
-                .callTimeout(1500, TimeUnit.MILLISECONDS)
+                .connectTimeout(2500, TimeUnit.MILLISECONDS)
+                .readTimeout(2500, TimeUnit.MILLISECONDS)
+                .callTimeout(3000, TimeUnit.MILLISECONDS)
                 .retryOnConnectionFailure(false)
                 .followRedirects(false)
                 .build()
@@ -229,6 +236,7 @@ class SessionManager(context: Context) : AuthStateStore {
             val request = Request.Builder()
                 .url(healthUrl)
                 .header("Cache-Control", "no-store")
+                .header("ngrok-skip-browser-warning", "true")
                 .get()
                 .build()
             probeClient.newCall(request).execute().use { response ->

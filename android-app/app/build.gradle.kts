@@ -80,11 +80,12 @@ android {
         debug {
             val devIp = providers.gradleProperty("EHR_DEV_HOST_IP").orElse(resolveDevHostIp()).get()
             buildConfigField("String", "DEV_HOST_IP", "\"$devIp\"")
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:5000/api/v1/\"")
+            val defaultApi = providers.gradleProperty("EHR_API_BASE_URL").orElse("https://gulf-galleria-frown.ngrok-free.dev/api/v1/").get()
+            buildConfigField("String", "API_BASE_URL", "\"$defaultApi\"")
         }
         release {
             if(clinicSigningConfigured)signingConfig=signingConfigs.getByName("clinicRelease")
-            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL").orElse("").get()
+            val apiUrl = providers.gradleProperty("EHR_API_BASE_URL").orElse("https://gulf-galleria-frown.ngrok-free.dev/api/v1/").get()
             require(apiUrl.isEmpty() || runCatching {
                 val uri=URI(apiUrl)
                 uri.scheme=="https" && !uri.host.isNullOrBlank() && uri.userInfo==null && uri.query==null && uri.fragment==null && uri.path.trimEnd('/')=="/api/v1"
