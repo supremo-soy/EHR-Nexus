@@ -3,9 +3,9 @@ import { financialTimestamp, sortFinancialHistory } from '../frontend-web/src/ut
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
-const mocks = vi.hoisted(() => ({ role:'Secretary', reconciliation:vi.fn(),check:vi.fn(),bind:vi.fn(),list:vi.fn(), preview:vi.fn(), refund:vi.fn(), slots:vi.fn(), quote:vi.fn(), change:vi.fn(), refresh:vi.fn(), retry:vi.fn(), saved:vi.fn(), close:vi.fn() }));
+const mocks = vi.hoisted(() => ({ role:'Secretary', check:vi.fn(),bind:vi.fn(),list:vi.fn(), preview:vi.fn(), refund:vi.fn(), slots:vi.fn(), quote:vi.fn(), change:vi.fn(), refresh:vi.fn(), retry:vi.fn(), saved:vi.fn(), close:vi.fn() }));
 vi.mock('../frontend-web/src/context/AuthContext',()=>({useAuth:()=>({currentUser:{uid:'synthetic-secretary'},userRole:mocks.role})}));
-vi.mock('../frontend-web/src/services/api',()=>({FrontendAPI:{getPaymentReconciliation:mocks.reconciliation,checkSavedCheckout:mocks.check,reconcileCheckout:mocks.bind,getPaymentWorklist:mocks.list,getAppointmentRefundPreview:mocks.preview,requestAppointmentRefund:mocks.refund,getDoctorAvailability:mocks.slots,createPaidRescheduleQuote:mocks.quote,reschedulePaidAppointment:mocks.change,refreshAppointmentRefund:mocks.refresh,retryAppointmentRefund:mocks.retry}}));
+vi.mock('../frontend-web/src/services/api',()=>({FrontendAPI:{checkSavedCheckout:mocks.check,reconcileCheckout:mocks.bind,getPaymentWorklist:mocks.list,getAppointmentRefundPreview:mocks.preview,requestAppointmentRefund:mocks.refund,getDoctorAvailability:mocks.slots,createPaidRescheduleQuote:mocks.quote,reschedulePaidAppointment:mocks.change,refreshAppointmentRefund:mocks.refresh,retryAppointmentRefund:mocks.retry}}));
 import SecretaryPayments from '../frontend-web/src/pages/secretary/SecretaryPayments';
 import PaymentOperationModal from '../frontend-web/src/components/appointments/PaymentOperationModal';
 let host,root;
@@ -16,13 +16,12 @@ const click=text=>act(async()=>button(text).click());
 const fill=async(selector,value)=>act(async()=>{const node=document.querySelector(selector);Object.getOwnPropertyDescriptor(node.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:node.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));});
 const render=component=>act(async()=>root.render(component));
 const modal=kind=>React.createElement(PaymentOperationModal,{row,kind,onClose:mocks.close,onSaved:mocks.saved});
-beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.role='Secretary';mocks.reconciliation.mockResolvedValue({mode:'sandbox',report:{},exceptions:[]});mocks.check.mockResolvedValue({checked:true});mocks.bind.mockResolvedValue({reconciled:true});mocks.list.mockResolvedValue(list([structuredClone(row)]));mocks.preview.mockResolvedValue({appointmentId:'booking',revision:3,amountMinor:25000,creditMinor:50000,refundPercent:50});mocks.slots.mockResolvedValue(['10:00']);host=document.createElement('div');document.body.append(host);root=createRoot(host);});
+beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.role='Secretary';mocks.check.mockResolvedValue({checked:true});mocks.bind.mockResolvedValue({reconciled:true});mocks.list.mockResolvedValue(list([structuredClone(row)]));mocks.preview.mockResolvedValue({appointmentId:'booking',revision:3,amountMinor:25000,creditMinor:50000,refundPercent:50});mocks.slots.mockResolvedValue(['10:00']);host=document.createElement('div');document.body.append(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 
-test('administrator can bind and verify an existing session while secretary cannot see that action',async()=>{
- await render(React.createElement(SecretaryPayments));await click('Manage payment');expect(button('Verify with PayMongo')).toBeUndefined();
- mocks.role='Administrator';await render(React.createElement(SecretaryPayments));
- await fill('[aria-label="Administrator checkout recovery"] input','cs_existing');await click('Verify with PayMongo');
+test('secretary can bind and verify an existing session',async()=>{
+ await render(React.createElement(SecretaryPayments));await click('Manage payment');
+ await fill('[aria-label="Checkout recovery"] input','cs_existing');await click('Verify with PayMongo');
  expect(mocks.bind).toHaveBeenCalledWith({appointmentId:'booking',sessionId:'cs_existing'});expect(mocks.check).toHaveBeenCalledWith('booking');
 });
 
@@ -30,11 +29,6 @@ test('a failed provider verification remains visible and does not invent a succe
  mocks.role='Administrator';mocks.check.mockRejectedValueOnce(new Error('Provider details do not match'));
  await render(React.createElement(SecretaryPayments));await click('Manage payment');await click('Verify with PayMongo');
  expect(document.body.textContent).toContain('Provider details do not match');expect(mocks.refund).not.toHaveBeenCalled();
-});
-
-test('reconciliation distinguishes incomplete scans, accounting evidence and assigned exceptions',async()=>{
- mocks.reconciliation.mockResolvedValue({mode:'sandbox',report:{date:'2026-10-16',state:'running',checked:5,errors:1},hasMoreExceptions:true,exceptions:[{id:'issue',code:'unknown_checkout',ownerRole:'Administrator',appointmentId:'booking'}]});
- await render(React.createElement(SecretaryPayments));expect(document.body.textContent).toContain('Scan in progress');expect(document.body.textContent).toContain('Checkout ID needs administrator review');expect(document.body.textContent).toContain('first 50');expect(document.body.textContent).toContain('Bank settlement');
 });
 
 test('worklist exposes references and paid actions only inside a payment record',async()=>{

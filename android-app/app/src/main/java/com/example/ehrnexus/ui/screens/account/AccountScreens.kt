@@ -316,17 +316,7 @@ import kotlinx.coroutines.*
                     )
                 }
 
-                // 5. Help
-                item {
-                    SettingsChoiceCard(
-                        title = "Help",
-                        description = "Report a problem and system assistance",
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        onClick = { selectedSection = "Help" }
-                    )
-                }
-
-                // 6. Workspace tools (Doctor only)
+                // 5. Workspace tools (Doctor only)
                 if (model.role == "Doctor") {
                     item {
                         SettingsChoiceCard(
@@ -1389,23 +1379,6 @@ import kotlinx.coroutines.*
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
-                        }
-                    }
-                }
-            }
-            if(tab=="Help") item {
-                DoctorCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Report a problem", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Do not include passwords, private links or patient clinical details. This report goes to system administrators.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Choices("Category", model.category, listOf("Interface", "Loading", "Account", "Other"), enabled) { model.category = it }
-                        Field("Problem description", model.description, { model.description = it }, enabled, 2000)
-                        Button(
-                            onClick = { model.report() },
-                            enabled = enabled && model.description.trim().isNotEmpty(),
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text("Send problem report")
                         }
                     }
                 }

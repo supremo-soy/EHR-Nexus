@@ -45,6 +45,11 @@ start "EHR Nexus Worker" cmd /d /k call "%~f0" --worker
 echo [5/5] Starting ngrok for sandbox payment callbacks...
 call :launch_ngrok
 
+where adb >nul 2>nul
+if not errorlevel 1 (
+    adb reverse tcp:5000 tcp:5000 >nul 2>nul
+)
+
 echo.
 echo Services launched. Verify readiness before use:
 echo   Frontend: http://localhost:5173

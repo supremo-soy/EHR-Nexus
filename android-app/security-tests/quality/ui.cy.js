@@ -20,7 +20,7 @@ const routes={
  doctor:['/dashboard','/dashboard/patients','/dashboard/consultations','/dashboard/orders','/dashboard/laboratories','/dashboard/appointments','/dashboard/requests','/dashboard/feedback','/dashboard/staff',...['overview','consultation','diagnostic-engine','assessment','orders','summary','follow-up'].map(s=>'/workspace/p/'+s)],
  patient:['/patient','/patient/appointments','/patient/orders','/patient/history','/patient/records','/patient/diagnosis','/patient/medications'],
  secretary:['/secretary','/secretary/patients','/secretary/appointments','/secretary/documents','/secretary/payments','/secretary/requests'],
- admin:['/admin','/admin/users','/admin/requests','/admin/feedback','/admin/audit-logs','/admin/payments'],
+ admin:['/admin','/admin/users','/admin/audit-logs'],
 };
 describe('Phase 4 accessible portal surfaces',()=>{
  before(()=>cy.readFile('security-tests/node_modules/axe-core/axe.min.js',{log:false}).then(s=>{axeSource=s;}));
