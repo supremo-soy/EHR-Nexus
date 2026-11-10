@@ -83,7 +83,7 @@ export const checkedJson = async response => consumeResponse(response, async () 
     const supplied=typeof result?.message==='string'?result.message:'';
     const unsafe=/-----BEGIN |(?:sk|pk)_(?:test|live)_|whsk_|Bearer\s|https?:\/\/|[A-Z]:[\\/]|Traceback/i.test(supplied);
     const message=response.status>=500?'Service unavailable. Refresh records before retrying; a submitted change may already have completed.':!unsafe&&supplied.length<=600&&supplied?supplied:'Request failed. Please retry.';
-    throw new ApiError(message,response.status,result?.requestId||headerId);
+    throw Object.assign(new ApiError(message,response.status,result?.requestId||headerId), { code: result?.code });
   }
   return result;
 });

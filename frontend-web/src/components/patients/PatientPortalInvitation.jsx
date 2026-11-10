@@ -20,7 +20,7 @@ export default function PatientPortalInvitation({patient}){
   try{
    if(action==='refresh'){await load();return;}
    const result=action==='send'?await FrontendAPI.sendPatientInvitation(patient.id):await FrontendAPI.managePatientInvitation(patient.id,{action,expectedRevision:data.invitation.revision});
-   if(alive.current)setNotice(action==='revoke'?'Invitation cancelled.':result.invitation?.deliveryState==='sent'?'Invitation sent. The patient can set their own password.':'Invitation delivery is unconfirmed. Refresh before resending.');
+   if(alive.current)setNotice(action==='verify-identity'?'Identity verification recorded. The patient can now accept the clinic link.':action==='revoke'?'Invitation cancelled.':result.invitation?.deliveryState==='sent'?'Invitation sent.':'Invitation delivery is unconfirmed. Refresh before resending.');
    await load();
   }catch(cause){if(alive.current){setError(cause.message||'Result unconfirmed. Refresh before retrying.');try{await load();}catch{/* Preserve the original error and last confirmed state. */}}}
   finally{lock.current=false;if(alive.current)setBusy(false);}
@@ -35,6 +35,7 @@ export default function PatientPortalInvitation({patient}){
    {row&&<p className="text-sm">{labels[row.state]||'Needs review'} · {row.email} · Email: {row.deliveryState==='sent'?'sent':row.deliveryState==='sending'?'processing':row.deliveryState==='unconfirmed'?'delivery unconfirmed':'not sent'}</p>}
    {data&&!data.emailConfigured&&<p className="text-sm text-amber-800 dark:text-amber-300">Invitation email delivery needs server configuration.</p>}
    <div className="flex flex-wrap gap-2">
+    {row?.canVerifyIdentity&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Confirm that you verified the patient’s identity and that this email belongs to them.'))run('verify-identity');}} className={button}>{row.identityVerified?'Verify identity again':'Confirm patient identity verified'}</button>}
     {data&&!row&&<button type="button" disabled={busy||!data.emailConfigured||!patient.email} onClick={()=>run('send')} className={button+' bg-blue-600 text-white'}>Send patient invitation</button>}
     {row?.canResend&&<button type="button" disabled={busy||!data.emailConfigured} onClick={()=>run('resend')} className={button}>Resend invitation</button>}
     {row?.canRevoke&&<button type="button" disabled={busy} onClick={()=>run('revoke')} className={button+' text-red-700 dark:text-red-300'}>Cancel invitation</button>}

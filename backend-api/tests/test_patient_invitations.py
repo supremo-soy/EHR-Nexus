@@ -16,6 +16,11 @@ class PatientInvitationTests(unittest.TestCase):
         def get(uid):
             if uid not in self.records: raise invitations.auth.UserNotFoundError('Synthetic absent')
             return self.records[uid]
+        def get_by_email(email):
+            for record in self.records.values():
+                if record.email == email:
+                    return record
+            raise invitations.auth.UserNotFoundError('Synthetic absent')
         def create(**data):
             self.assertNotIn('password', data)
             if any(row.email == data['email'] for row in self.records.values()): raise invitations.auth.EmailAlreadyExistsError('Synthetic duplicate', None, None)
@@ -25,9 +30,12 @@ class PatientInvitationTests(unittest.TestCase):
             self.links.append(settings.url); return 'https://synthetic.example.test/password'
         for manager in [patch.object(invitations, 'atomic', side_effect=fixtures.memory_atomic),
                         patch.object(invitations.auth, 'get_user', side_effect=get), patch.object(invitations.auth, 'create_user', side_effect=create),
+                        patch.object(invitations.auth, 'get_user_by_email', side_effect=get_by_email),
                         patch.object(invitations.auth, 'generate_password_reset_link', side_effect=link),
                         patch.object(invitations.invitation_mail, 'configuration', return_value={'origin':'https://clinic.example.test'}),
-                        patch.object(invitations.invitation_mail, 'send_invitation')]:
+                        patch.object(invitations.invitation_mail, 'send_invitation'),
+                        patch.object(invitations.invitation_mail, 'send_patient_clinic_link',
+                                     side_effect=lambda email, url, clinic, config: self.links.append(url))]:
             manager.start(); self.addCleanup(manager.stop)
 
     def send(self, actor='secretary', pid='record-b'):
@@ -122,6 +130,26 @@ class PatientInvitationTests(unittest.TestCase):
         self.assertEqual(self.send().status_code, 409)
         self.assertNotIn('uid', self.db.data['patients']['record-b'])
         self.assertNotIn('existing', self.db.data['users'])
+
+    def test_existing_patient_links_second_clinic_only_after_staff_review_and_acceptance(self):
+        self.records['patient-a'] = SimpleNamespace(uid='patient-a', email='shared@example.test', disabled=False)
+        self.db.data['patients']['record-a']['clinic'] = 'First Clinic'
+        sent = self.send()
+        self.assertEqual(sent.status_code, 201, sent.json)
+        invitation = sent.json['invitation']
+        self.assertTrue(invitation['clinicLink'])
+        proof, identity = self.proof()
+        self.assertEqual(self.activate(proof, identity).status_code, 409)
+        self.assertNotIn('uid', self.db.data['patients']['record-b'])
+        reviewed = self.fixture.call('secretary', 'put', '/patients/record-b/portal-invitation',
+                                     json={'action':'verify-identity', 'expectedRevision':invitation['revision']})
+        self.assertEqual(reviewed.status_code, 200, reviewed.json)
+        for _ in range(2):
+            accepted = self.activate(proof, identity)
+            self.assertEqual(accepted.status_code, 200, accepted.json)
+            self.assertEqual(accepted.json['data']['state'], 'linked')
+        self.assertEqual(self.db.data['users']['patient-a']['patientId'], 'record-a')
+        self.assertEqual(self.db.data['patients']['record-b']['uid'], 'patient-a')
 
     def test_wrong_email_role_or_patient_changes_block_activation(self):
         self.send(); proof, identity = self.proof()

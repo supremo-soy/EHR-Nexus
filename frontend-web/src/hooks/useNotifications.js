@@ -12,7 +12,7 @@ function notificationPage(value) {
 }
 
 export function useNotifications() {
-  const { currentUser, userRole, userProfile } = useAuth();
+  const { currentUser, userRole, userProfile, sessionBlocked } = useAuth();
   const navigate = useNavigate();
   const uid = currentUser?.uid;
   const owner = useRef(uid);
@@ -23,29 +23,51 @@ export function useNotifications() {
   const [nextCursor, setNextCursor] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const paging = useRef(false);
-  const historyLoaded = useRef(false);
-  const fetchNotifications = useCallback(async (reset = true) => {
-    if (!uid || paging.current) return;
+  const latest = useRef(null);
+  const fetching = useRef(null);
+  const fetchNotifications = useCallback(async (history = true) => {
+    if (!uid || paging.current || (!history && fetching.current)) return;
     const run = ++generation.current;
+    fetching.current = run;
+    if (history) setLoading(true);
+    const anchor = history ? null : latest.current;
     try {
-      const data = notificationPage(await FrontendAPI.getNotifications({pageSize:50}));
+      const data = notificationPage(await FrontendAPI.getNotifications({
+        pageSize: history || anchor ? 50 : 10,
+        ...(anchor ? { newerThan: anchor } : {}),
+      }));
       if (owner.current !== uid || generation.current !== run) return;
       setError(null);
-      if (reset || !historyLoaded.current) {
-        setNotifications(data.notifications); setNextCursor(data.nextCursor); historyLoaded.current=false;
-      } else {
-        setNotifications(previous => [...new Map([...previous,...data.notifications].map(item=>[item.id,item])).values()]);
+      if (data.notifications.length || !anchor) latest.current = data.notifications[0]?.id ?? null;
+      if (!anchor || data.nextCursor) {
+        setNotifications(data.notifications);
+        setNextCursor(data.nextCursor);
+      } else if (data.notifications.length) {
+        const newIds = new Set(data.notifications.map(item => item.id));
+        setNotifications(previous => [...data.notifications, ...previous.filter(item => !newIds.has(item.id))]);
       }
-    } catch (cause) { if (owner.current === uid && generation.current === run) setError(cause); }
-    finally { if (owner.current === uid && generation.current === run) setLoading(false); }
+    } catch (cause) {
+      if (owner.current === uid && generation.current === run) {
+        if (anchor && cause.status === 400) latest.current = null;
+        else setError(cause);
+      }
+    } finally {
+      if (fetching.current === run) fetching.current = null;
+      if (owner.current === uid && generation.current === run) setLoading(false);
+    }
   }, [uid]);
   useEffect(() => {
     const actor = owner, requests = generation;
-    actor.current = uid; paging.current=false; historyLoaded.current=false; setNextCursor(null); setLoadingMore(false); setNotifications([]); setError(null); setLoading(Boolean(uid));
-    fetchNotifications();
-    const interval = setInterval(() => fetchNotifications(false), 30000);
-    return () => { actor.current = undefined; requests.current++; clearInterval(interval); };
+    actor.current = uid; paging.current=false; fetching.current=null; latest.current=null; setNextCursor(null); setLoadingMore(false); setNotifications([]); setError(null); setLoading(Boolean(uid));
+    return () => { actor.current = undefined; requests.current++; };
   }, [uid, fetchNotifications]);
+  useEffect(() => {
+    if (!uid || sessionBlocked) return;
+    const poll = () => { if (!document.hidden) fetchNotifications(false); };
+    poll();
+    const interval = setInterval(poll, 60000);
+    return () => clearInterval(interval);
+  }, [uid, sessionBlocked, fetchNotifications]);
   const loadMore = async () => {
     if (!uid || !nextCursor || paging.current) return;
     const run=++generation.current;
@@ -54,7 +76,7 @@ export function useNotifications() {
       const page=notificationPage(await FrontendAPI.getNotifications({pageSize:50,cursor:nextCursor}));
       if (owner.current !== uid || generation.current !== run) return;
       setNotifications(previous=>[...new Map([...previous,...page.notifications].map(item=>[item.id,item])).values()]);
-      setNextCursor(page.nextCursor); setError(null); historyLoaded.current=true;
+      setNextCursor(page.nextCursor); setError(null);
     } catch(cause) { if(owner.current===uid && generation.current===run)setError(cause); }
     finally { if(owner.current===uid && paging.current===run) {paging.current=false;setLoadingMore(false);} }
   };
@@ -65,6 +87,7 @@ export function useNotifications() {
       if (!notification.read) await FrontendAPI.markNotificationRead(id);
       if (owner.current !== uid) return false;
       generation.current++;
+      setLoading(false);
       setNotifications(previous => previous.map(item => item.id === id ? { ...item, read: true } : item));
       const path = { Patient: '/patient/records', Secretary: '/secretary/requests', Doctor: '/dashboard/requests' }[userRole];
       if (open && path && notification.kind === 'record-request' && notification.href === path) navigate(path);

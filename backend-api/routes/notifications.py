@@ -15,7 +15,8 @@ def get_notifications():
     """Read a bounded, newest-first page owned by the current account."""
     try:
         uid = request.user['uid']
-        paginated = 'pageSize' in request.args or 'cursor' in request.args
+        newer_than = request.args.get('newerThan')
+        paginated = 'pageSize' in request.args or 'cursor' in request.args or 'newerThan' in request.args
         try:
             size = int(request.args.get('pageSize', 50 if paginated else 200))
             if not 1 <= size <= 200: raise ValueError()
@@ -24,6 +25,15 @@ def get_notifications():
         collection = db.collection('notifications')
         query = collection.where(filter=FieldFilter('recipientId', '==', uid)).order_by('timestamp', direction=firestore.Query.DESCENDING).order_by('__name__', direction=firestore.Query.DESCENDING)
         cursor = request.args.get('cursor')
+        if newer_than and cursor:
+            raise ClinicalError('Choose either newer notifications or a history page.', 400)
+        if newer_than:
+            document_id(newer_than, 'notification anchor')
+            anchor = collection.document(newer_than).get()
+            if not anchor.exists or anchor.to_dict().get('recipientId') != uid:
+                raise ClinicalError('Notification page is unavailable. Refresh notifications.', 400)
+            record_reads(1)
+            query = query.end_before(anchor)
         if cursor:
             document_id(cursor, 'cursor')
             snapshot = collection.document(cursor).get()

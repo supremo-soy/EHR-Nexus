@@ -1,5 +1,6 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,29 +20,42 @@ import com.example.ehrnexus.ui.components.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+class DoctorDashboardCache {
+    internal var stats: DashboardStats? = null
+    internal var refreshedAt: Long? = null
+}
+
 @Composable
 fun DoctorDashboardScreen(
     onNavigateToPatients:()->Unit,onNavigateToConsultations:()->Unit,onNavigateToOrders:()->Unit,
     onNavigateToDiagnostics:()->Unit,onNavigateToScheduling:()->Unit,onNavigateToStaff:()->Unit,
     onNavigateToApprovals:()->Unit,onStartConsultation:(String,String,String?)->Unit,
-    onOpenPatientChart:(String)->Unit,onOpenWorklistRecord:(String,String,String)->Unit,onLogout:()->Unit
+    onOpenPatientChart:(String)->Unit,onOpenWorklistRecord:(String,String,String)->Unit,onLogout:()->Unit,
+    cache:DoctorDashboardCache? = null
 ) {
     val context=LocalContext.current
     val store=remember {SessionManager(context)}
     val scope=rememberCoroutineScope()
-    var stats by remember {mutableStateOf<DashboardStats?>(null)}
+    val fallbackCache = remember(store.snapshot().generation) { DoctorDashboardCache() }
+    val dashboardCache = cache ?: fallbackCache
+    var stats by remember(dashboardCache) {mutableStateOf(dashboardCache.stats)}
     var busy by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
-    fun load() {
-        if(busy)return
+    fun load(force:Boolean = false) {
+        if (busy || (!force && dashboardCache.refreshedAt?.let { SystemClock.elapsedRealtime() - it < 60_000L } == true)) return
         busy=true
         val owner=store.getUserId()
         val server=store.serverSnapshot()
-        fun current()=store.isLoggedIn() && store.getUserId()==owner && store.serverSnapshot()==server
+        val generation=store.snapshot().generation
+        fun current()=store.isLoggedIn() && store.getUserId()==owner && store.serverSnapshot()==server && store.snapshot().generation==generation
         scope.launch {
             try {
                 val result=RetrofitClient.getInstance(context).getApiService().getDashboardStats().requiredBody()
-                if(current()){stats=result;error=null}
+                if(current()){
+                    dashboardCache.stats=result
+                    dashboardCache.refreshedAt=SystemClock.elapsedRealtime()
+                    stats=result;error=null
+                }
             }catch(cancel:CancellationException){throw cancel}
             catch(failure:Exception){if(current())error=safeFailureMessage(failure,"Your overview could not load. Refresh to try again.")}
             finally {busy=false}
@@ -49,7 +63,7 @@ fun DoctorDashboardScreen(
     }
     LaunchedEffect(Unit){load()}
     DoctorReadLifecycle(store,{}, {load()})
-    Scaffold(topBar={NativeAppBar("Today",onRefresh={load()})},
+    Scaffold(topBar={NativeAppBar("Today",onRefresh={load(force=true)})},
         floatingActionButton={ExtendedFloatingActionButton(onClick=onNavigateToPatients,icon={Icon(Icons.Default.Add,null)},text={Text("New visit")})}) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=96.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             item {CareWelcome(store.getUserName(),"YOUR CLINICAL WORKSPACE",stats?.clinicDate?.let {"$it | ${stats?.timezone?:"Asia/Manila"}"}?:"Thoughtful care starts here.")}

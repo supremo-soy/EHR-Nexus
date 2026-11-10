@@ -198,7 +198,7 @@ function Appointments() {
       {payApt && <AppointmentCheckoutModal key={payApt.id} appointmentId={payApt.id} onClose={() => setPayApt(null)} onUpdated={fetchAppointments} />}
 
       {isModalOpen && <RequestAppointmentModal doctors={doctors} doctorError={doctorError} onRetryDoctors={fetchDoctors}
-        patientId={userProfile?.patientId || currentUser?.uid} onClose={() => setIsModalOpen(false)}
+        patientId={userProfile?.patientId || currentUser?.uid} clinicRecords={userProfile?.clinicRecords} onClose={() => setIsModalOpen(false)}
         onCreated={() => { setIsModalOpen(false); addToast('Appointment request submitted successfully!', 'success'); fetchAppointments(); }} />}
 
       {/* Reschedule Modal */}

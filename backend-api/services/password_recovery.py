@@ -53,7 +53,9 @@ def process_pending_delivery(db, limit=2):
     """Lease a bounded batch. Only the worker reads recipient addresses."""
     at = datetime.now(timezone.utc)
     query = db.collection(QUEUE).where(filter=FieldFilter('availableAt', '<=', at))
+    found_work = False
     for snap in query.order_by('availableAt').limit(limit).stream():
+        found_work = True
         ref = db.collection(QUEUE).document(snap.id)
         token = uuid4().hex
         def claim(tx):
@@ -77,6 +79,7 @@ def process_pending_delivery(db, limit=2):
             if row.get('lease') == token:
                 tx.delete(ref)
         atomic(db, finish)
+    return found_work
 
 
 def deliver(email, config):

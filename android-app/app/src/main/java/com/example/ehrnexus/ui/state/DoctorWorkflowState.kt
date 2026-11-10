@@ -40,7 +40,7 @@ class DoctorDirectoryState(store:SessionManager,api:EhrApiService): DoctorOwnedS
     val pager=ScopedPager<Patient>(identity.copy(filter="[\"\",\"All\",\"All\"]"),{it.id}) {scope,cursor ->
         val filter=com.google.gson.Gson().fromJson(scope.filter,Array<String>::class.java)
         api.getPatientDirectoryPage(search=filter[0].takeIf {it.isNotBlank()},status=filter[1].takeUnless {it=="All"},gender=filter[2].takeUnless {it=="All"},
-            cursor=cursor,includeArchived=if(filter[1]=="Archived")"true" else null).requiredBody().checkedPage()
+            cursor=cursor,pageSize=20,includeArchived=if(filter[1]=="Archived")"true" else null).requiredBody().checkedPage()
     }
     private var read:Job?=null
     private var started=false
@@ -52,22 +52,28 @@ class DoctorDirectoryState(store:SessionManager,api:EhrApiService): DoctorOwnedS
 }
 
 data class QueueEntry(val key:String,val appointment:ConsultationQueueRow?=null,val draft:OwnedDraftSummary?=null,val sourceCursor:String?=null)
-class DoctorQueueState(store:SessionManager,api:EhrApiService):DoctorOwnedState(store,api) {
+class DoctorQueueState(store:SessionManager,api:EhrApiService,private val pageSize:Int=50):DoctorOwnedState(store,api) {
     var clinicDay by mutableStateOf<String?>(null);private set
     private var epoch=0L;private var read:Job?=null
+    private var firstPageLoadedAt:Long?=null
     val pager=ScopedPager<QueueEntry>(identity,{it.key}) {_,cursor ->
-        val run=epoch;val value=api.getNativeConsultationQueue(cursor).requiredBody().validate();guard()
+        val run=epoch;val value=api.getNativeConsultationQueue(cursor,pageSize).requiredBody().validate();guard()
         if(run!=epoch || clinicDay!=null && clinicDay!=value.clinicDate)throw PageContractException()
         clinicDay=value.clinicDate
+        if(cursor==null) firstPageLoadedAt=android.os.SystemClock.elapsedRealtime()
         PageSlice(value.appointments!!.map {QueueEntry("appointment:${it.id}",appointment=it,sourceCursor=cursor)}+
             value.drafts!!.map {QueueEntry("draft:${it.id}",draft=it,sourceCursor=cursor)},value.hasMore!!,value.nextCursor)
     }
     fun more(){if(read?.isActive!=true)read=viewModelScope.launch {pager.loadNext()}}
     fun pause(){read?.cancel();pager.cancelRead();cancelReadAction()}
-    fun refresh(){pause();epoch++;clinicDay=null;pager.reset(identity);read=null;more()}
+    fun refresh(){pause();epoch++;clinicDay=null;firstPageLoadedAt=null;pager.reset(identity);read=null;more()}
+    fun refreshIfStale(){
+        if(read?.isActive==true)return
+        if(firstPageLoadedAt?.let {android.os.SystemClock.elapsedRealtime()-it<60_000L}!=true)refresh()
+    }
     fun open(entry:QueueEntry,navigate:(String,String,String?)->Unit)=act {
         // Re-read the exact source page at action time, including server day and eligibility.
-        val page=api.getNativeConsultationQueue(entry.sourceCursor).requiredBody().validate();guard();currentCoroutineContext().ensureActive()
+        val page=api.getNativeConsultationQueue(entry.sourceCursor,pageSize).requiredBody().validate();guard();currentCoroutineContext().ensureActive()
         if(entry.appointment!=null){
             val current=page.appointments!!.singleOrNull {it.id==entry.appointment.id && it.patientId==entry.appointment.patientId}
             if(current?.canStart!=true)throw IOException()

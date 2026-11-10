@@ -163,13 +163,14 @@ def daily_reconciliation(db, limit=5, budget_seconds=10):
     today = now().astimezone(CLINIC_TZ).date().isoformat()
     def claim(tx):
         row = read(ref, tx).to_dict() or {}
+        if row.get('date') == today and row.get('state') == 'complete': return 'complete'
         if instant(row.get('leaseUntil')) and instant(row['leaseUntil']) > now(): return None
-        if row.get('date') == today and row.get('state') == 'complete': return None
         state = row if row.get('date') == today else {'date': today, 'cursor': None, 'checked': 0, 'errors': 0}
         state = {**state, 'state': 'running', 'lease': token, 'leaseUntil': (now() + timedelta(minutes=5)).isoformat(), 'mode': 'sandbox'}
         tx.set(ref, state)
         return state
     state = atomic(db, claim)
+    if state == 'complete': return {'state': 'complete'}
     if state is None: return {'state': 'already_running_or_complete'}
     query = db.collection('appointments').where('paymentVersion', '==', 1).order_by('__name__')
     if state.get('cursor'):

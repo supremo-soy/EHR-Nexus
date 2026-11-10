@@ -61,6 +61,19 @@ def send_invitation(recipient, link, activation_url, account_kind='secretary'):
     deliver_message(message, config)
 
 
+def send_patient_clinic_link(recipient, activation_url, clinic, config):
+    message = EmailMessage()
+    message['From'], message['To'] = config['sender'], recipient
+    message['Subject'] = 'Connect a clinic to your EHR Nexus account'
+    message.set_content(
+        f'{clinic} invited you to connect your clinic record to your EHR Nexus account.\n\n'
+        f'Sign in with your current password and accept the request here:\n{activation_url}\n\n'
+        'The clinic must verify your identity before you can accept. This link expires in 48 hours. '
+        'Keep the link private and ignore this message if you did not expect it.'
+    )
+    deliver_message(message, config)
+
+
 def deliver_message(message, config):
     """Shared TLS transport; callers never log message content or credentials."""
     context = ssl.create_default_context()

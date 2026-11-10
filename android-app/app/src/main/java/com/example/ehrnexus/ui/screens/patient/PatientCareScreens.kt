@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 internal val patientCareRoutes=mapOf("Orders" to "patient_orders","Diagnoses" to "patient_diagnoses","Visits" to "patient_history","Medications" to "patient_medications","Documents" to "patient_documents","Requests" to "patient_records")
 
 @Composable fun PatientDashboardScreen(onNavigate:(String)->Unit,onLogout:()->Unit) {
-    val store=patientStore()?:return;val context=LocalContext.current
+    val store=patientStore()?:return
     Scaffold(topBar={NativeAppBar("My health")},containerColor=MaterialTheme.colorScheme.background) {padding->
         LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             item {CareWelcome(store.getUserName())}
@@ -34,16 +34,11 @@ internal val patientCareRoutes=mapOf("Orders" to "patient_orders","Diagnoses" to
             items(PatientRecords.sections.chunked(2),key={it.joinToString()}) {sections->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     sections.forEach {section->
-                        val model=patientModel(store,"patient-overview:$section"){PatientRecordsState(store,RetrofitClient.getInstance(context).getApiService(),section)}
-                        val page by model.pager.pages.collectAsState();LaunchedEffect(model){model.start()};PatientResume(model,{model.refresh()},{model.pause()})
-                        val count=when(section){"Diagnoses"->page.items.count {PatientRecords.diagnosis(it)!=null};"Visits"->page.items.count {it.text("status")=="Finalized"};"Orders"->page.items.count {PatientRecords.visibleOrder(it)};else->page.loadedCount}
-                        val detail=page.error?:if(page.busy && !page.started)"Loading records..." else if(!page.started)"Records not yet confirmed" else "$count ${if(page.hasMore)"loaded; more available" else if(count==1)"record" else "records"}"
-                        CareRecordTile(section,detail,careSectionIcon(section),PatientRecords.sections.indexOf(section),{onNavigate(requireNotNull(patientCareRoutes[section]))},Modifier.weight(1f))
+                        CareRecordTile(section,"Open records",careSectionIcon(section),PatientRecords.sections.indexOf(section),{onNavigate(requireNotNull(patientCareRoutes[section]))},Modifier.weight(1f))
                     }
                     if(sections.size==1)Spacer(Modifier.weight(1f))
                 }
             }
-            item {Text("Counts describe loaded records. Open a section for more pages.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         }
     }
 }

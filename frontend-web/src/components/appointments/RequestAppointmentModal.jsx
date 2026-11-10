@@ -12,7 +12,7 @@ const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-
 const muted = 'text-sm text-slate-500 dark:text-slate-400';
 const errorStyle = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200';
 
-export default function RequestAppointmentModal({ doctors, doctorError, onRetryDoctors, patientId, onClose, onCreated }) {
+export default function RequestAppointmentModal({ doctors, doctorError, onRetryDoctors, patientId: primaryPatientId, clinicRecords, onClose, onCreated }) {
   const [form, setForm] = useState(() => ({ clinic: '', doctorId: '', date: clinicToday(), time: '', reason: '' }));
   const [step, setStep] = useState(0);
   const [touched, setTouched] = useState(false);
@@ -33,12 +33,14 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
   const mutation = useRef(false);
   const reviewHeading = useRef(null);
   const today = clinicToday();
-  const clinics = [...new Set(doctors.flatMap(doctorClinics))];
+  const clinics = [...new Set(doctors.flatMap(doctorClinics))]
+    .filter(clinic => !clinicRecords || clinicRecords.some(record => record.clinic === clinic));
+  const patientId = clinicRecords ? clinicRecords.find(record => record.clinic === form.clinic)?.id : primaryPatientId;
   const choices = doctors.filter(row => doctorClinics(row).includes(form.clinic));
   const doctor = choices.find(row => row.id === form.doctorId);
   const currentFee = validPaymentPreview(fee, form.doctorId, form.clinic) ? fee : null;
   const dateValid = Boolean(appointmentDate(form.date) && form.date >= today);
-  const valid = Boolean(doctor && dateValid && form.time && slots.includes(form.time) && !loadingSlots && !slotsError && currentFee);
+  const valid = Boolean(patientId && doctor && dateValid && form.time && slots.includes(form.time) && !loadingSlots && !slotsError && currentFee);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { if (step === 1) reviewHeading.current?.focus(); }, [step]);
 
