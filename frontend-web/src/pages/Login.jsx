@@ -75,7 +75,7 @@ export default function Login() {
           <header className="login-header">
             <BrandLogo className="login-logo" />
             <div className="login-eyebrow"><span aria-hidden="true" /> EHR NEXUS PORTAL</div>
-            <h1 id="login-title">Welcome back</h1>
+            <h1 id="login-title">Welcome</h1>
             <p>Sign in to access your care workspace.</p>
           </header>
 
