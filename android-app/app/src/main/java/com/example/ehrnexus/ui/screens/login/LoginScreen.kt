@@ -62,10 +62,6 @@ private fun LoginContent(onLoginSuccess:(String)->Unit) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showRecovery by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        sessionManager.autoDetectServerUrl()
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -212,7 +208,6 @@ private fun LoginContent(onLoginSuccess:(String)->Unit) {
                                     attemptGeneration=generation
 
                                     // Register the bounded application session before protected reads.
-                                    sessionManager.autoDetectServerUrl()
                                     val api=client.getApiService()
                                     api.registerMobileSession(mapOf("sessionKey" to requireNotNull(sessionManager.pendingSessionKey()))).requiredBody().confirmed()
                                     if(!sessionManager.activateServerSession(generation)) return@launch

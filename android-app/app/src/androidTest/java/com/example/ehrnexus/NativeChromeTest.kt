@@ -93,13 +93,10 @@ class NativeChromeTest {
         rule.onNodeWithText("confirmed").assertDoesNotExist()
     }
 
-    @Test fun serverSheetShowsInvalidAddressBesideTheFieldWithoutSigningIn() {
-        rule.setContent {EhrNexusTheme {LoginScreen {error("Server configuration must not sign in")}}}
-        rule.onNodeWithText("Server Settings (Host IP)").performScrollTo().performClick()
-        rule.onNodeWithText("API address").performTextReplacement("http://external.example.test/api/v1/")
-        rule.onNodeWithText("Save Server URL").performScrollTo().performClick()
-        rule.onNodeWithText("Use an HTTPS API URL ending in /api/v1/.").assertIsDisplayed()
-        rule.onNodeWithText("Connect to your clinic").assertIsDisplayed()
+    @Test fun loginUsesConfiguredServerWithoutAskingTesterToConfigureIt() {
+        rule.setContent {EhrNexusTheme {LoginScreen {error("No sign-in expected")}}}
+        rule.onNodeWithText("Email Address").assertIsDisplayed()
+        rule.onNodeWithText("Server Settings (Host IP)").assertDoesNotExist()
     }
 
     @Test fun loginStaysLightInsideADarkParentAndHasNoWhiteLogoBacking() {
