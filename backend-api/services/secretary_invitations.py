@@ -5,7 +5,7 @@ import json
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlencode, urlsplit, parse_qs
+from urllib.parse import urlencode
 from firebase_admin import auth
 from services.clinical_contract import ClinicalError, object_payload, text, read, atomic
 from services import invitation_mail
@@ -203,14 +203,11 @@ def deliver(db, actor, key, expected, config=None, role='Secretary'):
         continuation = config['origin']+path+urlencode({'invitation': key, 'token': token,
                                                        **({'solo': '1'} if row.get('soloPractice') else {})})
         link = auth.generate_password_reset_link(row['email'], auth.ActionCodeSettings(url=continuation))
+        direct = invitation_mail.direct_setup_url(link, continuation)
         if role == 'Doctor':
-            codes = parse_qs(urlsplit(link).query).get('oobCode', [])
-            if len(codes) != 1 or not 1 <= len(codes[0]) <= 2048:
-                raise ValueError('Password setup code is unavailable')
-            direct = continuation + '&' + urlencode({'oobCode': codes[0]})
             invitation_mail.send_invitation(row['email'], link, direct, account_kind='doctor')
         else:
-            invitation_mail.send_invitation(row['email'], link, continuation)
+            invitation_mail.send_invitation(row['email'], link, direct)
         outcome = 'sent'
     except Exception:
         # SMTP may accept before a lost acknowledgement: never automatically
@@ -228,13 +225,13 @@ def deliver(db, actor, key, expected, config=None, role='Secretary'):
         raise ClinicalError('Invitation delivery is unconfirmed. Refresh its status before resending.', 503) from None
     return view(saved, key)
 
-def check_doctor_setup(db, payload):
+def check_staff_setup(db, payload, role):
     data = object_payload(payload, {'invitationId', 'token'})
     key = reference(data.get('invitationId'))
     token = data.get('token')
     if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}', token):
         raise ClinicalError('Invitation is expired, changed or unavailable.', 403)
-    snap = db.collection('doctor_invitations').document(key).get()
+    snap = db.collection(collection(role)).document(key).get()
     row = snap.to_dict() if snap.exists else {}
     if (row.get('state') != 'pending' or row.get('expiresAt', now()) <= now()
             or not hmac.compare_digest(row.get('tokenHash') or '', fingerprint(token))):

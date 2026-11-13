@@ -27,7 +27,7 @@ class PatientInvitationTests(unittest.TestCase):
             row = SimpleNamespace(uid=data['uid'], email=data['email'], disabled=data['disabled']); self.records[row.uid] = row
             return row
         def link(email, settings):
-            self.links.append(settings.url); return 'https://synthetic.example.test/password'
+            self.links.append(settings.url); return 'https://synthetic.example.test/password?oobCode=synthetic-code'
         for manager in [patch.object(invitations, 'atomic', side_effect=fixtures.memory_atomic),
                         patch.object(invitations.auth, 'get_user', side_effect=get), patch.object(invitations.auth, 'create_user', side_effect=create),
                         patch.object(invitations.auth, 'get_user_by_email', side_effect=get_by_email),
@@ -59,6 +59,25 @@ class PatientInvitationTests(unittest.TestCase):
         self.assertNotIn('uid', self.db.data['patients']['record-b'])
         self.assertEqual(self.fixture.call(identity['uid'], 'get', '/profile').status_code, 403)
         self.assertEqual(self.send().status_code, 201); self.assertEqual(len(self.links), 1)
+
+    def test_new_patient_setup_link_checks_pending_invitation(self):
+        self.assertEqual(self.send().status_code, 201)
+        args = invitations.invitation_mail.send_invitation.call_args.args
+        params = parse_qs(urlsplit(args[2]).fragment)
+        self.assertEqual(params['oobCode'], ['synthetic-code'])
+        proof = {'invitationId': params['invitation'][0], 'token': params['token'][0]}
+        check = lambda data: self.fixture.client.post('/api/v1/patients/portal-invitations/check-setup', json=data)
+        self.assertEqual(check(proof).status_code, 200)
+        self.assertEqual(check({**proof, 'token': 'z'*43}).status_code, 403)
+        row = self.db.data['patient_invitations'][proof['invitationId']]
+        row['expiresAt'] = invitations.now() - timedelta(seconds=1)
+        self.assertEqual(check(proof).status_code, 403)
+        row['expiresAt'] = invitations.now() + timedelta(days=1)
+        row['clinicLink'] = True
+        self.assertEqual(check(proof).status_code, 403)
+        row['clinicLink'] = False
+        row['state'] = 'revoked'
+        self.assertEqual(check(proof).status_code, 403)
 
     def test_activation_links_only_invited_record_and_replay_is_idempotent(self):
         self.send(); proof, identity = self.proof()

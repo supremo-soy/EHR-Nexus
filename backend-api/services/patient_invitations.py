@@ -194,7 +194,8 @@ def send(db, actor, key, expected, config=None):
             invitation_mail.send_patient_clinic_link(row['email'], continuation, row['clinic'], config)
         else:
             link = auth.generate_password_reset_link(row['email'], auth.ActionCodeSettings(url=continuation))
-            invitation_mail.send_invitation(row['email'], link, continuation, account_kind='patient')
+            direct = invitation_mail.direct_setup_url(link, continuation)
+            invitation_mail.send_invitation(row['email'], link, direct, account_kind='patient')
         outcome = 'sent'
     except Exception:
         pass  # Never replay ambiguous SMTP delivery or store the raw proof.
@@ -205,6 +206,19 @@ def send(db, actor, key, expected, config=None):
         tx.update(ref, changes); audit(tx, db, actor, key, 'DELIVERY_RESULT')
         return {**current, **changes}
     return patient_invitation_view(atomic(db, finish), key)
+
+def check_setup(db, payload):
+    data = object_payload(payload, {'invitationId', 'token'})
+    key = reference(data.get('invitationId'))
+    token = data.get('token')
+    if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}', token):
+        raise ClinicalError('Invitation is expired, changed or unavailable.', 403)
+    snap = db.collection('patient_invitations').document(key).get()
+    row = snap.to_dict() if snap.exists else {}
+    if (row.get('clinicLink') or row.get('state') != 'pending' or row.get('expiresAt', now()) <= now()
+            or not hmac.compare_digest(row.get('tokenHash') or '', fingerprint(token))):
+        raise ClinicalError('Invitation is expired, changed or unavailable.', 403)
+    return {'valid': True}
 
 
 def convert_unsent_invitation(db, actor, ref, key, expected, account):

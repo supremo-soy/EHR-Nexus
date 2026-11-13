@@ -48,6 +48,12 @@ def activate_patient_invitation():
     request.user = {'uid': decoded.get('uid') or decoded.get('user_id'), 'role': 'Patient'}
     return jsonify(status='success', data=activate(db, decoded, request.get_json(silent=True)))
 
+@patients_bp.post('/portal-invitations/check-setup')
+@clinical_errors
+def check_patient_invitation_setup():
+    from services.patient_invitations import check_setup
+    return jsonify(status='success', data=check_setup(db, request.get_json(silent=True)))
+
 @patients_bp.route('/', methods=['GET'])
 @requires_auth
 @requires_role(STAFF_ROLES)

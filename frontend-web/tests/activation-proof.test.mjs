@@ -16,9 +16,19 @@ test('doctor setup code stays in tab storage until password setup, then is remov
   assert.deepEqual(readActivationProof('doctor'), {});
 });
 
-test('other account types do not retain a password setup code', () => {
+test('secretary and patient setup links retain their setup code', () => {
   const storage = new Map();
   globalThis.sessionStorage = {setItem: (k, v) => storage.set(k, v), getItem: k => storage.get(k) ?? null, removeItem: k => storage.delete(k)};
   globalThis.window = {location: {hash: `#invitation=${'a'.repeat(64)}&token=${'b'.repeat(43)}&oobCode=synthetic-code`}};
-  assert.equal(readActivationProof('secretary').passwordSetupCode, undefined);
+  assert.equal(readActivationProof('secretary').passwordSetupCode, 'synthetic-code');
+  assert.equal(readActivationProof('patient').passwordSetupCode, 'synthetic-code');
+});
+
+test('existing patient clinic links never use a password setup code', () => {
+  const storage = new Map();
+  globalThis.sessionStorage = {setItem: (k, v) => storage.set(k, v), getItem: k => storage.get(k) ?? null, removeItem: k => storage.delete(k)};
+  globalThis.window = {location: {hash: `#invitation=${'a'.repeat(64)}&token=${'b'.repeat(43)}&clinicLink=true&oobCode=synthetic-code`}};
+  const proof = readActivationProof('patient');
+  assert.equal(proof.clinicLink, true);
+  assert.equal(proof.passwordSetupCode, undefined);
 });

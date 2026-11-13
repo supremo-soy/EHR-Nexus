@@ -260,8 +260,14 @@ def activate_doctor_invitation():
 @doctors_bp.post('/doctor-invitations/check-setup')
 @clinical_errors
 def check_doctor_invitation_setup():
-    from services.secretary_invitations import check_doctor_setup
-    return jsonify(status='success', data=check_doctor_setup(db, request.get_json(silent=True)))
+    from services.secretary_invitations import check_staff_setup
+    return jsonify(status='success', data=check_staff_setup(db, request.get_json(silent=True), 'Doctor'))
+
+@doctors_bp.post('/secretary-invitations/check-setup')
+@clinical_errors
+def check_secretary_invitation_setup():
+    from services.secretary_invitations import check_staff_setup
+    return jsonify(status='success', data=check_staff_setup(db, request.get_json(silent=True), 'Secretary'))
 
 def activate_staff_invitation(role):
     # Restricted bootstrap: ordinary API auth must reject pending profiles.

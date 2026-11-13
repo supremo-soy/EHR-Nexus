@@ -8,8 +8,9 @@ export async function activateSecretary({email,password,invitationId,token,speci
  const isolated=initializeAuth(temporary,{persistence:inMemoryPersistence});
  try{
   if(auth.emulatorConfig)connectAuthEmulator(isolated,`http://${auth.emulatorConfig.host}:${auth.emulatorConfig.port}`,{disableWarnings:true});
-  if(accountKind==='doctor' && passwordSetupCode){
-   await checkedJson(await requestJson(BASE_URL+'/doctors/doctor-invitations/check-setup',{
+  if(passwordSetupCode){
+   const checkEndpoint={doctor:'/doctors/doctor-invitations/check-setup',secretary:'/doctors/secretary-invitations/check-setup',patient:'/patients/portal-invitations/check-setup'}[accountKind];
+   await checkedJson(await requestJson(BASE_URL+checkEndpoint,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({invitationId,token})
    }));
    const invitedEmail=await verifyPasswordResetCode(isolated,passwordSetupCode);

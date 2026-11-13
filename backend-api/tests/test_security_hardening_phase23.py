@@ -210,6 +210,22 @@ class SecurityPhase23Tests(unittest.TestCase):
         row['state'] = 'revoked'
         self.assertEqual(check(proof).status_code, 403)
 
+    def test_secretary_setup_link_checks_pending_invitation(self):
+        self.assertEqual(self.create().status_code, 201)
+        args = self.mocks[-1].call_args.args
+        params = parse_qs(urlsplit(args[2]).fragment)
+        self.assertEqual(params['oobCode'], ['synthetic-code'])
+        proof = {'invitationId': params['invitation'][0], 'token': params['token'][0]}
+        check = lambda data: self.fixture.client.post('/api/v1/doctors/secretary-invitations/check-setup', json=data)
+        self.assertEqual(check(proof).status_code, 200)
+        self.assertEqual(check({**proof, 'token': 'z'*43}).status_code, 403)
+        row = self.db.data['secretary_invitations'][proof['invitationId']]
+        row['expiresAt'] = invitations.now() - timedelta(seconds=1)
+        self.assertEqual(check(proof).status_code, 403)
+        row['expiresAt'] = invitations.now() + timedelta(days=1)
+        row['state'] = 'revoked'
+        self.assertEqual(check(proof).status_code, 403)
+
     def test_cancelled_doctor_invitation_can_be_replaced_without_creating_another_auth_account(self):
         body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
         call = self.fixture.call
@@ -427,11 +443,11 @@ class InvitationMailTests(unittest.TestCase):
                 mail.send_invitation('invited@example.test','https://synthetic.test/setup','https://synthetic.test/activate')
                 message=client.send_message.call_args.args[0]
                 self.assertEqual(message['To'],'invited@example.test');self.assertNotIn('Bcc',message)
-                self.assertIn('https://synthetic.test/setup',message.get_body(preferencelist=('plain',)).get_content())
+                self.assertIn('https://synthetic.test/activate',message.get_body(preferencelist=('plain',)).get_content())
                 html=message.get_body(preferencelist=('html',)).get_content()
-                self.assertIn('Set my password',html)
-                self.assertIn('Activate my account',html)
-                self.assertIn('href="https://synthetic.test/setup"',html)
+                self.assertIn('Set up my account',html)
+                self.assertIn('href="https://synthetic.test/activate"',html)
+                self.assertNotIn('https://synthetic.test/setup',html)
                 self.assertNotIn('Local testing',html)
                 if port=='587':client.starttls.assert_called_once();self.assertTrue(client.starttls.call_args.kwargs['context'].check_hostname)
                 else:self.assertTrue(connection.call_args.kwargs['context'].check_hostname)
