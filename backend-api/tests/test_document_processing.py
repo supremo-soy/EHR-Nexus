@@ -198,3 +198,27 @@ class LocalDocumentReaderTests(unittest.TestCase):
         words=[{'text':'Red','x':0,'y':20,'w':15,'h':10},{'text':'Blood','x':20,'y':20,'w':25,'h':10},
                {'text':'Cell','x':50,'y':20,'w':15,'h':10},{'text':'3.06','x':200,'y':21,'w':25,'h':10}]
         self.assertEqual(positioned_rows(words),'Red Blood Cell\t3.06')
+
+    def test_rotation_retry_recovers_only_an_unambiguous_reading(self):
+        from PIL import Image
+        from services.document_processing import read_image_page
+
+        engine = {'engineIdentity': {'implementation': 'native-tesseract'}, 'quality': 'review-required'}
+        unreadable = ('Unreadable scan', {**engine, 'quality': 'unclear'})
+        wbc = ('WBC 8.2 K/uL ref 4-11', engine)
+        conflicting = ('WBC 82 K/uL ref 4-11', engine)
+        with Image.new('RGB', (200, 100), 'white') as image:
+            with patch('services.document_processing.ocr_image', side_effect=[unreadable, unreadable, unreadable, wbc]) as ocr:
+                text, metadata, retries = read_image_page(image, 6)
+                self.assertEqual(text, wbc[0])
+                self.assertEqual(metadata['rotationDegrees'], 270)
+                self.assertEqual(retries, 3)
+                self.assertEqual(ocr.call_count, 4)
+            with patch('services.document_processing.ocr_image', side_effect=[unreadable, conflicting, unreadable, wbc]):
+                text, metadata, _ = read_image_page(image, 6)
+                self.assertEqual(text, unreadable[0])
+                self.assertTrue(metadata['orientationAmbiguous'])
+                self.assertEqual(metadata['quality'], 'needs-review')
+            with patch('services.document_processing.ocr_image', return_value=unreadable) as ocr:
+                self.assertEqual(read_image_page(image, 0)[0], unreadable[0])
+                ocr.assert_called_once()

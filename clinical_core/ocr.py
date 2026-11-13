@@ -3,7 +3,7 @@ import re
 import csv
 from .constants import PANEL_DEFS
 
-PARSER_VERSION = '2.3.0'
+PARSER_VERSION = '2.4.0'
 EXTRA_PANELS = [
     ('Red Blood Cell (RBC)', ['rbc', 'red blood cell', 'red blood cells']),
     ('Hematocrit (Hct)', ['hematocrit', 'haematocrit', 'hct']),
@@ -39,11 +39,21 @@ PANELS = [(p['name'], p['keys']) for p in PANEL_DEFS if p['name'] != 'Fasting Bl
 ALIASES = sorted(((alias, name) for name, keys in PANELS for alias in keys), key=lambda pair: -len(pair[0]))
 NAME_PATTERN = re.compile(r'(?<![\w])(?:' + '|'.join(re.escape(alias) for alias, _ in ALIASES) + r')(?![\w])', re.I)
 NAMES = {alias.casefold(): name for alias, name in ALIASES}
-NUMBER = r'[+-]?(?:\d+(?:[.,]\d+)?|\.\d+)'
-UNIT = r'(?:mL/min(?:/1\.73m[²2])?|(?:x\s*)?10\s*(?:\^\s*)?(?:12|[³⁶⁹369])/(?:[uµμ]L|L)|(?:mg|mmol|[uµμ]mol|g|ng|pg|mEq|mIU|IU|U)/(?:dL|L|mL)|(?:K|M)/[uµμ]L|cells?/[uµμ]L|Seconds?\(s\)|seconds?|sec|fL|pg|%)'
-VALUE = re.compile(r'^\s*(?P<value>(?:[<>]=?\s*)?' + NUMBER + r'|negative|positive|non-reactive|reactive|trace|not detected)(?![\w.]|,\d)', re.I)
+NUMBER = r'[+−-]?(?:\d+(?:[.,]\d+)?|\.\d+)'
+COMPARATOR = r'(?:[<>]=?|[≤≥])\s*'
+RANGE_SEPARATOR = r'[-–—−]'
+UNIT = r'(?:mL/min(?:/1\.73m[²2])?|(?:[x×]\s*)?10\s*(?:\^\s*)?(?:12|¹²|[³⁶⁹369])\s*/\s*(?:[uµμ]L|L)|(?:mg|mmol|[uµμ]mol|g|ng|pg|mEq|mIU|IU|U)/(?:dL|L|mL)|(?:K|M)/[uµμ]L|cells?/[uµμ]L|Seconds?\(s\)|seconds?|sec|fL|pg|%)'
+VALUE = re.compile(r'^\s*(?P<value>(?:' + COMPARATOR + r')?' + NUMBER + r'|negative|positive|non-reactive|reactive|trace|not detected)(?![\w.]|,\d)', re.I)
 UNIT_PATTERN = re.compile(UNIT + r'(?!\w)', re.I)
-RANGE = re.compile(r'(?P<range>' + NUMBER + r'\s*[-–—]\s*' + NUMBER + r'|[<>]=?\s*' + NUMBER + r'|(?:less than|greater than)\s+' + NUMBER + r')', re.I)
+RANGE = re.compile(r'(?P<range>' + NUMBER + r'\s*' + RANGE_SEPARATOR + r'\s*' + NUMBER + r'|' + COMPARATOR + NUMBER + r'|(?:less than|greater than)\s+' + NUMBER + r')', re.I)
+RANGE_TAIL = re.compile(r'^\s*' + RANGE_SEPARATOR + r'\s*\d')
+EXTRA_NUMBER = re.compile(r'^[\s|,)]*(?:' + COMPARATOR + r')?' + NUMBER + r'(?![\w.]|,\d)')
+REFERENCE_LABEL = r'ref(?:erence)?(?:\s+(?:range|interval))?\b\s*[:=]?\s*'
+TRAILING_RANGE = re.compile(r'^(?:' + REFERENCE_LABEL + r'|range\b\s*[:=]?\s*)?[\s|,(:]*' + RANGE.pattern, re.I)
+LABELED_RANGE_AFTER_UNKNOWN_UNIT = re.compile(
+    r'^[^\d<>≤≥]{1,40}?\s+' + REFERENCE_LABEL + RANGE.pattern,
+    re.I,
+)
 
 
 def parse_and_extract_lab_document(text_content):
@@ -123,13 +133,13 @@ def parse_and_extract_lab_document(text_content):
                 unresolved.append({'line': index + 1, 'page': page, 'name': NAMES[match[0].casefold()], 'sourceText': source}); continue
             raw = value_match['value'].strip()
             remaining = tail[value_match.end():]
-            if re.match(r'^\s*[-–—]\s*\d', remaining):
+            if RANGE_TAIL.match(remaining):
                 unresolved.append({'line': index + 1, 'page': page, 'name': NAMES[match[0].casefold()], 'sourceText': source}); continue
             issues = list(table_issues)
             value = raw
             if re.fullmatch(NUMBER, raw):
                 if ',' in raw: issues.append('Comma-formatted value: confirm decimal or thousands separator.')
-                else: value = float(raw)
+                else: value = float(raw.replace('−', '-'))
             flag = re.match(r'^\s*(?:\(?\s*(high|low|normal|H|L)\s*\)?)(?=\s|$|\|)', remaining, re.I)
             status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}.get(flag[1].lower(), 'uninterpreted') if flag else 'uninterpreted'
             if flag: remaining = remaining[flag.end():]
@@ -140,11 +150,24 @@ def parse_and_extract_lab_document(text_content):
             if after_flag:
                 status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}[after_flag[1].lower()]
                 remaining = remaining[after_flag.end():]
-            range_match = re.match(r'^\s*(?:[|,(:]\s*|ref(?:erence)?(?:\s+range)?\s*[:=]?\s*|range\s*[:=]?\s*)*(' + RANGE.pattern + r')', remaining, re.I)
+            range_source = remaining.lstrip(' \t|,(:')
+            range_match = TRAILING_RANGE.match(range_source)
+            if not range_match and unit is None and table_reference is None:
+                # An explicit reference label can identify the range even when
+                # the preceding unit text cannot be interpreted safely.
+                range_match = LABELED_RANGE_AFTER_UNKNOWN_UNIT.match(range_source)
             reference = table_reference or (range_match['range'] if range_match else None)
-            if range_match and status == 'uninterpreted':
-                final_flag = re.match(r'^\s*[|,)]?\s*\(?(high|low|normal|H|L)\)?(?=\s|$)', remaining[range_match.end():], re.I)
-                if final_flag: status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}[final_flag[1].lower()]
+            if range_match:
+                remaining = range_source[range_match.end():]
+                final_flag = re.match(r'^\s*[|,)]?\s*\(?(high|low|normal|H|L)\)?(?=\s|$|\|)', remaining, re.I)
+                if final_flag:
+                    if status == 'uninterpreted':
+                        status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}[final_flag[1].lower()]
+                    remaining = remaining[final_flag.end():]
+            if EXTRA_NUMBER.match(remaining):
+                unresolved.append({'line':index+1, 'page':page, 'name':NAMES[match[0].casefold()],
+                                   'sourceText':source, 'reason':'Additional number after the result; check the source columns.'})
+                continue
             if unit is None: issues.append('Unit not recognized in source; confirm manually.')
             if reference is None: issues.append('Reference interval not recognized in source.')
             biomarkers.append({'name': NAMES[match[0].casefold()], 'value': value, 'unit': unit,

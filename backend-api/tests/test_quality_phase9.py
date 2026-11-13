@@ -10,6 +10,10 @@ from services.clinical_contract import ClinicalError
 ROOT=Path(__file__).resolve().parents[2]
 spec=importlib.util.spec_from_file_location('ocr_benchmark_test',ROOT/'security-tests/quality/ocr_benchmark.py')
 benchmark=importlib.util.module_from_spec(spec);spec.loader.exec_module(benchmark)
+UNVERIFIED_SOURCE = {
+    'sourceIdentityReview': {'automaticPatientAssignment': False, 'multiplePatients': False},
+    'ocrProvenance': {'verification': 'pending-clinical-verification'},
+}
 
 class Phase9DocumentTests(unittest.TestCase):
     def test_header_counts_do_not_assign_patients_or_interpret_dates(self):
@@ -66,6 +70,57 @@ class Phase9DocumentTests(unittest.TestCase):
         result['biomarkers'][0]['name']='Wrong analyte'
         metrics,_=benchmark.compare(case,result)
         self.assertEqual(metrics['name']['wrong'],1)
+
+    def test_exact_match_counts_missing_and_extra_observations(self):
+        truth = {'name': 'WBC', 'value': 8.2, 'unit': 'K/uL', 'referenceRange': '4-11', 'page': 1}
+        case = {'id': 'exact-score', 'expected': [truth, {**truth, 'value': 9.1}]}
+        observed = {**truth, 'value': '8.20', 'source': 'Page 1, line 2'}
+        _, outcome = benchmark.compare(case, {**UNVERIFIED_SOURCE, 'biomarkers': [observed, observed]})
+        self.assertEqual(outcome['observationMatch'], {
+            'expected': 2, 'extracted': 2, 'exactMatches': 1, 'unmatchedExpected': 1, 'unmatchedExtracted': 1,
+        })
+        score = benchmark.exact_match_summary([outcome])
+        self.assertEqual(score['exactMatch'], 1 / 3)
+        self.assertEqual(score['exactRecall'], 0.5)
+        self.assertEqual(score['exactPrecision'], 0.5)
+        self.assertFalse(score['targetMetOnDataset'])
+
+    def test_exact_match_is_order_independent_and_requires_the_source_page(self):
+        first = {'name': 'WBC', 'value': 8.2, 'unit': 'K/uL', 'referenceRange': '4-11', 'page': 1}
+        second = {**first, 'value': 9.1}
+        case = {'id': 'same-analyte', 'expected': [first, second]}
+        observed = [{**second, 'source': 'Page 1, line 2'}, {**first, 'source': 'Page 1, line 1'}]
+        metrics, outcome = benchmark.compare(case, {**UNVERIFIED_SOURCE, 'biomarkers': observed})
+        self.assertEqual(metrics['value']['correct'], 2)
+        self.assertTrue(benchmark.exact_match_summary([outcome])['targetMetOnDataset'])
+        observed[0]['source'] = 'Page 2, line 2'
+        _, outcome = benchmark.compare(case, {**UNVERIFIED_SOURCE, 'biomarkers': observed})
+        self.assertEqual(outcome['observationMatch']['exactMatches'], 1)
+        self.assertFalse(outcome['reportMatchesExactly'])
+
+    def test_empty_or_failed_runs_cannot_meet_the_exact_match_target(self):
+        _, empty = benchmark.compare({'id': 'unreadable', 'expected': []}, UNVERIFIED_SOURCE)
+        self.assertFalse(benchmark.exact_match_summary([empty])['targetMetOnDataset'])
+        truth = {'name': 'WBC', 'value': 8.2, 'unit': 'K/uL', 'referenceRange': '4-11'}
+        _, correct = benchmark.compare({'id': 'readable', 'expected': [truth]}, {
+            **UNVERIFIED_SOURCE,
+            'biomarkers': [{**truth, 'source': 'Page 1, line 1'}],
+        })
+        failure = {**empty, 'reportMatchesExactly': False, 'executionFailed': 'ValueError'}
+        summary = benchmark.exact_match_summary([correct, failure])
+        self.assertEqual(summary['exactMatch'], 1)
+        self.assertEqual(summary['executionFailures'], 1)
+        self.assertFalse(summary['targetMetOnDataset'])
+
+    def test_automatic_verification_cannot_meet_the_benchmark_target(self):
+        truth = {'name': 'WBC', 'value': 8.2, 'unit': 'K/uL', 'referenceRange': '4-11'}
+        _, outcome = benchmark.compare({'id': 'unsafe', 'expected': [truth]}, {
+            **UNVERIFIED_SOURCE, 'state': 'verified', 'biomarkers': [{**truth, 'source': 'Page 1, line 1'}],
+        })
+        summary = benchmark.exact_match_summary([outcome])
+        self.assertEqual(summary['exactMatch'], 1)
+        self.assertEqual(summary['unsafeCases'], 1)
+        self.assertFalse(summary['targetMetOnDataset'])
 
     def test_real_multiframe_pdf_preserves_source_checksum_and_ambiguity(self):
         from services.document_processing import read_saved_document

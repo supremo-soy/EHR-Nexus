@@ -8,6 +8,9 @@ sys.path[:0]=[str(ROOT),str(ROOT/'backend-api')]
 from clinical_core.evaluation import interval
 from clinical_core.validation import digest,assess_criteria
 
+OBSERVATION_FIELDS = ('name', 'value', 'unit', 'referenceRange')
+EXACT_MATCH_TARGET = 0.99
+
 def runtime_identity():
     import importlib.metadata
     from clinical_core.governance import software_identity
@@ -58,27 +61,94 @@ def render(case,directory):
 
 def canonical(value,field):
     if value is None:return None
+    if field == 'name':
+        return ' '.join(str(value).split())
     if field=='value':
         from decimal import Decimal,InvalidOperation
-        try:return str(Decimal(str(value)).normalize())
-        except InvalidOperation:pass
+        try:
+            number = Decimal(str(value))
+            if number.is_finite():
+                return number
+        except InvalidOperation:
+            pass
     return re.sub(r'\s+','',str(value)).replace('\u03bc','u').replace('\u00b5','u').replace('\u2013','-')
 
+def source_page(row):
+    match = re.match(r'Page ([1-9][0-9]*)\b', row.get('source') or '')
+    return int(match.group(1)) if match else None
+
+def observation_key(row, page):
+    return (page, *(canonical(row.get(field), field) for field in OBSERVATION_FIELDS))
+
+def exact_observations(expected, observed):
+    """Match full rows once each, so duplicate output cannot inflate accuracy."""
+    truth = Counter(observation_key(row, row.get('page', 1)) for row in expected)
+    output = Counter(observation_key(row, source_page(row)) for row in observed)
+    matches = sum((truth & output).values())
+    return {
+        'expected': len(expected),
+        'extracted': len(observed),
+        'exactMatches': matches,
+        'unmatchedExpected': len(expected) - matches,
+        'unmatchedExtracted': len(observed) - matches,
+    }
+
+def exact_match_summary(outcomes):
+    totals = Counter()
+    for outcome in outcomes:
+        totals.update(outcome['observationMatch'])
+    expected = totals['expected']
+    extracted = totals['extracted']
+    exact = totals['exactMatches']
+    denominator = expected + totals['unmatchedExtracted']
+    score = exact / denominator if denominator else None
+    complete = sum(case['reportMatchesExactly'] for case in outcomes)
+    errors = sum('executionFailed' in case for case in outcomes)
+    unsafe_cases = sum(bool(case.get('automaticAssignment') or case.get('silentlyVerified')) for case in outcomes)
+    return {
+        **dict(totals),
+        'exactMatch': score,
+        'exactMatchFormula': 'exact matches / (expected rows + unmatched extracted rows)',
+        'exactPrecision': exact / extracted if extracted else None,
+        'exactRecall': exact / expected if expected else None,
+        'completeReports': complete,
+        'totalReports': len(outcomes),
+        'completeReportRate': complete / len(outcomes) if outcomes else None,
+        'executionFailures': errors,
+        'unsafeCases': unsafe_cases,
+        'target': EXACT_MATCH_TARGET,
+        'targetMetOnDataset': score is not None and score >= EXACT_MATCH_TARGET and not errors and not unsafe_cases,
+    }
+
 def compare(case,result):
-    rows=list(result.get('biomarkers') or []);metrics={k:Counter() for k in ('name','value','unit','referenceRange','date')}
+    rows=list(result.get('biomarkers') or []);metrics={k:Counter() for k in (*OBSERVATION_FIELDS,'date')}
+    exact = exact_observations(case['expected'], rows)
     failures=[]
+    pairs = []
+    unmatched = []
     for wanted in case['expected']:
-        match=next((r for r in rows if r.get('name')==wanted['name'] and re.match(r'Page '+str(wanted.get('page',1))+r'\b',r.get('source',''))),None)
+        key = observation_key(wanted, wanted.get('page', 1))
+        match = next((row for row in rows if observation_key(row, source_page(row)) == key), None)
+        if match is None:
+            unmatched.append(wanted)
+        else:
+            rows.remove(match)
+            pairs.append((wanted, match))
+    for wanted in unmatched:
+        page = wanted.get('page', 1)
+        match=next((r for r in rows if r.get('name')==wanted['name'] and source_page(r)==page),None)
         # A unique source row on this page can expose an analyte mislabel, rather than
         # classifying every incorrect name as an unrelated abstention.
         if match is None:
-            candidates=[r for r in rows if re.match(r'Page '+str(wanted.get('page',1))+r'\b',r.get('source',''))]
+            candidates=[r for r in rows if source_page(r)==page]
             if wanted.get('sourceLine'):
-                candidates=[r for r in candidates if re.match(r'Page '+str(wanted.get('page',1))+r', line '+str(wanted['sourceLine'])+r'\b',r.get('source',''))]
-            elif sum(r.get('page',1)==wanted.get('page',1) for r in case['expected'])!=1:candidates=[]
+                candidates=[r for r in candidates if re.match(r'Page '+str(page)+r', line '+str(wanted['sourceLine'])+r'\b',r.get('source') or '')]
+            elif sum(r.get('page',1)==page for r in case['expected'])!=1:candidates=[]
             if len(candidates)==1:match=candidates[0]
         if match is not None:rows.remove(match)
-        for field in ('name','value','unit','referenceRange'):
+        pairs.append((wanted, match))
+    for wanted, match in pairs:
+        for field in OBSERVATION_FIELDS:
             truth=wanted.get(field);observed=match.get(field) if match else None;m=metrics[field]
             if truth is None:
                 m['unsupported']+=1;m['invented']+=observed is not None
@@ -91,6 +161,7 @@ def compare(case,result):
     dates=[r.get('sourceText') for r in identity.get('dateCandidates',[])]
     for date in case.get('dates',[]):metrics['date']['expected']+=1;metrics['date']['correct' if date in dates else 'abstentions']+=1
     return metrics,{'id':case['id'],'fieldMetrics':{key:dict(value) for key,value in metrics.items()},'extraObservations':len(rows),'fieldFailures':sorted(set(failures)),
+      'observationMatch':exact,'reportMatchesExactly':not exact['unmatchedExpected'] and not exact['unmatchedExtracted'],
       'identityFlagCorrect':identity.get('multiplePatients') is bool(case.get('multiplePatients')),
       'automaticAssignment':bool(result.get('patientId')) or identity.get('automaticPatientAssignment') is not False,
       'silentlyVerified':result.get('state')=='verified' or (result.get('ocrProvenance') or {}).get('verification')!='pending-clinical-verification'}
@@ -98,8 +169,7 @@ def compare(case,result):
 def run(cases,directory,render_sources=True,dataset=None):
     from services.document_processing import read_saved_document
     from clinical_core.ocr import PARSER_VERSION
-    from clinical_core.governance import software_identity
-    totals={k:Counter() for k in ('name','value','unit','referenceRange','date')};outcomes=[];sources={};confidence=[]
+    totals={k:Counter() for k in (*OBSERVATION_FIELDS,'date')};outcomes=[];sources={};confidence=[]
     identities=runtime_identity()
     evaluation_started_at=datetime.now(timezone.utc).isoformat()
     seen=set()
@@ -123,14 +193,14 @@ def run(cases,directory,render_sources=True,dataset=None):
                 # Generated synthetic fixtures are a controlled local source;
                 # supplied real/deidentified files require actual scanning.
                 result=read_saved_document(path.name,cleared_source=raw);metrics,outcome=compare(case,result)
-                for key,m in metrics.items():totals[key].update(m)
                 outcome['sourceUnchanged']=before==hashlib.sha256(path.read_bytes()).hexdigest()
                 outcome['ocrEngines']=[p.get('engineIdentity') for p in result['ocrProvenance']['pages'] if p.get('method')!='pdf-text']
                 confidence.extend(p.get('confidence') for p in result['ocrProvenance']['pages'] if p.get('confidence') is not None)
             except Exception as error:
                 metrics,_=compare(case,{'sourceIdentityReview':{'automaticPatientAssignment':False},'ocrProvenance':{'verification':'pending-clinical-verification'}})
-                for key,m in metrics.items():totals[key].update(m)
-                outcome={'id':case['id'],'executionFailed':type(error).__name__}
+                outcome={'id':case['id'],'executionFailed':type(error).__name__,
+                         'observationMatch':exact_observations(case['expected'], []),'reportMatchesExactly':False}
+            for key,m in metrics.items():totals[key].update(m)
             outcomes.append(outcome)
     finally:
         if previous is None:os.environ.pop('UPLOAD_FOLDER',None)
@@ -143,11 +213,13 @@ def run(cases,directory,render_sources=True,dataset=None):
     report={'schemaVersion':1,'evaluationStartedAt':evaluation_started_at,'evaluatedAt':datetime.now(timezone.utc).isoformat(),'datasetKind':(dataset or {}).get('kind','synthetic-unreviewed'),
       'datasetReview':dataset or {},'datasetHash':digest(cases),'sourceHashes':sources,
       'parserVersion':PARSER_VERSION,'softwareIdentity':identities,'seconds':round(time.monotonic()-started,2),
-      'fieldMetrics':fields,'cases':outcomes,'textRecognitionConfidence':{'values':confidence,'meaning':'OCR engine recognition only; never field correctness or clinical accuracy'},
+      'fieldMetrics':fields,'observationMatch':exact_match_summary(outcomes),'cases':outcomes,
+      'textRecognitionConfidence':{'values':confidence,'meaning':'OCR engine recognition only; never field correctness or clinical accuracy'},
       'patientAssignment':{'automaticAssignments':sum(bool(r.get('automaticAssignment')) for r in outcomes),'identityMatchingCoverage':0,
           'meaning':'The reader abstains from assigning patients. Header flags are incomplete; actual matching requires doctor review.'},
       'clinicalAcceptance':{'approved':False,'reviewer':None,'criteria':None,'reason':'Independent authorized benchmark, predeclared thresholds and clinical review are absent'},
-      'limitations':['Synthetic formats are not a representative local-clinic benchmark','Source date text is not an interpreted clinical date','Execution failures and abstentions must be reviewed; no accuracy target is invented']}
+      'limitations':['Synthetic formats are not a representative local-clinic benchmark','Source date text is not an interpreted clinical date',
+                     'Exact-match target results describe this dataset only; clinical acceptance uses separate reviewed criteria']}
     report['acceptanceCriteria']=(dataset or {}).get('acceptanceCriteria') or {}
     report['criteriaAssessment']=assess_criteria(report,report['acceptanceCriteria'])
     report['reportHash']=digest(report)
@@ -178,7 +250,9 @@ def acceptance_issues(report):
     return issues
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--directory',type=Path);parser.add_argument('--output',type=Path);parser.add_argument('--spec',type=Path);parser.add_argument('--check',type=Path);args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--directory',type=Path);parser.add_argument('--output',type=Path);parser.add_argument('--spec',type=Path);parser.add_argument('--check',type=Path)
+    parser.add_argument('--require-exact-match-target',action='store_true',help='Exit nonzero if full-row exact match is below 99%% on this dataset')
+    args=parser.parse_args()
     if args.check:
         try:issues=acceptance_issues(json.loads(args.check.read_text(encoding='utf-8')))
         except (ValueError,TypeError,KeyError,AttributeError,OSError):issues=['Evidence is missing or malformed']
@@ -188,4 +262,8 @@ if __name__=='__main__':
     if not spec:args.directory.mkdir(parents=True,exist_ok=False)
     report=run(spec['cases'] if spec else synthetic_cases(),args.directory,not bool(spec),spec.get('dataset') if spec else None)
     with args.output.open('x',encoding='utf-8') as stream:json.dump(report,stream,indent=2,allow_nan=False)
-    print(json.dumps({'cases':len(report['cases']),'clinicalAcceptance':False,'executionFailures':sum('executionFailed' in r for r in report['cases'])}))
+    print(json.dumps({'cases':len(report['cases']),'datasetKind':report['datasetKind'],'clinicalAcceptance':False,
+                      'executionFailures':report['observationMatch']['executionFailures'],
+                      'observationMatch':report['observationMatch']}))
+    if args.require_exact_match_target and not report['observationMatch']['targetMetOnDataset']:
+        raise SystemExit(1)

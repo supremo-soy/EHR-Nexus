@@ -23,6 +23,7 @@ from .safety import (
     generate_clinical_alerts as local_generate_alerts
 )
 from .ocr import (
+    PARSER_VERSION,
     parse_and_extract_lab_document as local_parse_lab
 )
 from .risk_scores import (
@@ -153,7 +154,7 @@ def parse_and_extract_lab_document(text_content):
         res = _post_json("/api/v1/ai/parse-lab-document", {
             "text_content": text_content or ""
         })
-        if res.get("status") == "success" and res.get("contractVersion") == 3 and res.get('parserVersion') == '2.1.0':
+        if res.get("status") == "success" and res.get("contractVersion") == 3 and res.get('parserVersion') == PARSER_VERSION:
             return {key: res.get(key) for key in ('biomarkers', 'detectedCount', 'summary', 'parserVersion', 'warnings', 'unresolvedLines')}
     except Exception:
         pass

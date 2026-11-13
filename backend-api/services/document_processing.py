@@ -9,6 +9,10 @@ import subprocess
 import tempfile
 from services.clinical_contract import ClinicalError, atomic, read, object_payload
 
+ROTATION_RETRIES_PER_REPORT = 6
+ROTATION_RETRY_TIMEOUT_SECONDS = 8
+ALTERNATE_ROTATIONS = (90, 180, 270)
+
 def create_read_job(tx, db, report, report_id, generation=1, now=None):
     from services.upload_clearance import require_clean
     require_clean(db,report['filename'],tx)
@@ -106,7 +110,7 @@ def positioned_rows(words):
         output.append(''.join(('\t' if word['x']-ordered[i-1]['x']-ordered[i-1]['w'] > height*1.5 else ' ') + word['text'] if i else word['text'] for i,word in enumerate(ordered)))
     return '\n'.join(output)
 
-def ocr_image(image):
+def ocr_image(image, *, timeout=60):
     recognized_text = None
     engine_identity=None
     command = os.getenv('TESSERACT_CMD') or shutil.which('tesseract')
@@ -114,7 +118,7 @@ def ocr_image(image):
         import pytesseract
         pytesseract.pytesseract.tesseract_cmd = command
         data = pytesseract.image_to_data(image, config='--psm 3 -c preserve_interword_spaces=1',
-                                        output_type=pytesseract.Output.DICT, timeout=60)
+                                        output_type=pytesseract.Output.DICT, timeout=timeout)
         language=Path(os.getenv('TESSDATA_PREFIX') or Path(command).parent/'tessdata')/'eng.traineddata'
         language_hash=None
         if language.is_file():
@@ -163,6 +167,39 @@ def ocr_image(image):
         'lowConfidenceNumericTokens': sum(w['confidence'] < 70 for w in numeric),
         'quality': 'unclear' if confidence < 65 else 'needs-review' if any(w['confidence'] < 70 for w in numeric) else 'review-required'}
 
+def read_image_page(image, remaining_retries):
+    from services.ai.ocr import parse_and_extract_lab_document
+
+    text, metadata = ocr_image(image)
+    engine = metadata.get('engineIdentity') or {}
+    retry_count = len(ALTERNATE_ROTATIONS)
+    if (remaining_retries < retry_count or engine.get('implementation') != 'native-tesseract'
+            or len(text) > 200000 or parse_and_extract_lab_document(text)['biomarkers']):
+        return text, metadata, remaining_retries
+
+    # Read each alternate orientation before choosing. Confidence alone cannot
+    # establish which value is correct when two orientations produce results.
+    candidates = {}
+    remaining_retries -= retry_count
+    for angle in ALTERNATE_ROTATIONS:
+        try:
+            with image.rotate(angle, expand=True, fillcolor='white') as rotated:
+                candidate, reading = ocr_image(rotated, timeout=ROTATION_RETRY_TIMEOUT_SECONDS)
+        except RuntimeError:
+            return text, metadata, remaining_retries
+        if len(candidate) > 200000:
+            continue
+        if parse_and_extract_lab_document(candidate)['biomarkers']:
+            candidates.setdefault(candidate, (angle, reading))
+
+    if len(candidates) == 1:
+        candidate, (angle, reading) = next(iter(candidates.items()))
+        if reading.get('quality') == 'review-required':
+            return candidate, {**reading, 'rotationDegrees': angle}, remaining_retries
+    if len(candidates) > 1:
+        metadata = {**metadata, 'quality': 'needs-review', 'orientationAmbiguous': True}
+    return text, metadata, remaining_retries
+
 def read_saved_document(filename, cleared_source=None):
     """Runs in the bounded worker child, never in an HTTP request or a browser."""
     from PIL import Image, ImageOps
@@ -179,6 +216,7 @@ def read_saved_document(filename, cleared_source=None):
         with path.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
     checksum=hashlib.sha256(raw).hexdigest()
     pages, chunks = [], []
+    remaining_retries = ROTATION_RETRIES_PER_REPORT
     if path.suffix.lower() == '.pdf':
         with fitz.open(stream=raw,filetype='pdf') as document:
             if document.is_encrypted or not 0 < len(document) <= 20:
@@ -194,7 +232,7 @@ def read_saved_document(filename, cleared_source=None):
                     scale = min(3, 2000/max(page.rect.width, page.rect.height))
                     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
                     with Image.frombytes('RGB', (pix.width,pix.height), pix.samples) as image:
-                        text, metadata = ocr_image(image)
+                        text, metadata, remaining_retries = read_image_page(image, remaining_retries)
                     del pix
                     metadata['method'] = 'scanned-pdf-ocr'
                 chunks.append(f'--- Page {n+1} ---\n{text}')
@@ -208,9 +246,9 @@ def read_saved_document(filename, cleared_source=None):
             image = ImageOps.exif_transpose(original).convert('RGB')
             scale = min(3000/max(image.size), max(1,1600/image.width))
             with image:
-                resized = image.resize((max(1,round(image.width*scale)),max(1,round(image.height*scale))))
+                resized = image.resize((max(1,round(image.width*scale)),max(1,round(image.height*scale))), Image.Resampling.LANCZOS)
                 with resized:
-                    text, metadata = ocr_image(resized)
+                    text, metadata, _ = read_image_page(resized, remaining_retries)
             chunks.append('--- Page 1 ---\n'+text)
             pages.append({'page':1, 'method':'image-ocr', **metadata})
     text = '\n\n'.join(chunks)

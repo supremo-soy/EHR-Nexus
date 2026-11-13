@@ -78,6 +78,35 @@ class LabParserTests(unittest.TestCase):
         self.assertIn('Comma-formatted',rows[1]['reviewIssues'][0])
         self.assertEqual(rows[2]['value'],'negative')
 
+    def test_printed_comparators_and_scientific_count_units_are_preserved(self):
+        result = parse('Troponin I ≤ 0.01 ng/mL ref ≤ 0.04\n'
+                       'RBC 4.81 × 10¹²/L 4.50−5.90\n'
+                       'WBC 7.2 × 10⁹ / L 4.0–11.0')
+        self.assertEqual(result['unresolvedLines'], [])
+        self.assertEqual(
+            [(row['value'], row['unit'], row['referenceRange']) for row in result['biomarkers']],
+            [('≤ 0.01', 'ng/mL', '≤ 0.04'), (4.81, '× 10¹²/L', '4.50−5.90'),
+             (7.2, '× 10⁹ / L', '4.0–11.0')],
+        )
+        self.assertTrue(all(not row['reviewIssues'] for row in result['biomarkers']))
+
+    def test_additional_numeric_cells_never_become_a_single_result(self):
+        result = parse('TEST NAME RESULT UNIT REFERENCE RANGE\n'
+                       'Glucose 95 mg/dL 70-100 96\n'
+                       'WBC 1 234 K/uL 4-11\n'
+                       'Hemoglobin 150 g/L 140-165 | H | 155\n'
+                       'MCV 88 fL 80-100')
+        self.assertEqual([row['value'] for row in result['biomarkers']], [88])
+        self.assertEqual([row['line'] for row in result['unresolvedLines']], [2, 3, 4])
+
+    def test_unknown_unit_requires_review_and_preserves_only_labeled_range(self):
+        rows = parse('WBC 8.2 turtles ref 4-11\nHemoglobin 150 unsupported 140-165\n'
+                     'MCV 88 fL reference interval: 80-100')['biomarkers']
+        self.assertEqual([row['value'] for row in rows], [8.2, 150, 88])
+        self.assertEqual([row['unit'] for row in rows], [None, None, 'fL'])
+        self.assertEqual([row['referenceRange'] for row in rows], ['4-11', None, '80-100'])
+        self.assertTrue(all('Unit not recognized' in row['reviewIssues'][0] for row in rows[:2]))
+
     def test_unreadable_reference_only_and_headers_do_not_become_results(self):
         result=parse('Glucose ref 70-100\nWBC 4-11\nPatient 123\nMCHC Result Unit Range\nLe Fs [=]')
         self.assertEqual(result['detectedCount'],0)
@@ -135,10 +164,10 @@ class ParserGatewayTests(unittest.TestCase):
         self.assertEqual(self.fixture.call('patient-a','post','/upload/extract-labs',json={'text':'WBC 8 K/uL'}).status_code,403)
         for value in ([], {'text':55}, {'text':'a'*200001}):
             self.assertEqual(self.fixture.call('doctor-a','post','/upload/extract-labs',json=value).status_code,400)
-        with patch('services.ai.ai_client._post_json',return_value={'status':'success','contractVersion':3,'biomarkers':[]}):
+        with patch('services.ai.ai_client._post_json',return_value={'status':'success','contractVersion':3,'parserVersion':'2.1.0','biomarkers':[]}):
             response=self.fixture.call('doctor-a','post','/upload/extract-labs',json={'text':'WBC 8 K/uL'})
         self.assertEqual(response.status_code,200,response.json)
-        self.assertEqual(response.json['extracted']['parserVersion'],'2.3.0')
+        self.assertEqual(response.json['extracted']['parserVersion'],'2.4.0')
         self.assertEqual(response.json['extracted']['detectedCount'],1)
 
 
