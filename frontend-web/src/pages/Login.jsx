@@ -72,10 +72,12 @@ export default function Login() {
     <main id="main-content" tabIndex={-1} className="login-page">
       <div className="login-shell">
         <aside className="login-story" aria-label="EHR Nexus">
-          <BrandLogo className="login-story-logo" />
-          <div className="login-story-copy">
-            <h2>Care starts<br />with connection.</h2>
-            <p>A connected space for patient records, appointments and care.</p>
+          <div className="login-story-content">
+            <BrandLogo onDark className="login-story-logo" />
+            <div className="login-story-copy">
+              <h2>Care starts with connection.</h2>
+              <p>A connected space for patient records, appointments and care.</p>
+            </div>
           </div>
         </aside>
         <section className="login-card" aria-labelledby="login-title">
