@@ -39,9 +39,10 @@ def main():
     with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=20, context=ssl.create_default_context()) as smtp:
         smtp.login(sender, password)
     secret = environment.parent / 'invitation-gmail.key'
+    existing_origin = dotenv_values(environment).get('STAFF_INVITATION_ORIGIN') or 'http://localhost:5173'
     settings = {
         'STAFF_INVITATIONS_ENABLED': 'true',
-        'STAFF_INVITATION_ORIGIN': 'http://localhost:5173',
+        'STAFF_INVITATION_ORIGIN': existing_origin,
         'INVITATION_SMTP_HOST': 'smtp.gmail.com',
         'INVITATION_SMTP_PORT': '465',
         'INVITATION_SMTP_USER': sender,
@@ -56,7 +57,7 @@ def main():
     atomic_write(environment, '\n'.join(lines) + '\n' + '\n'.join(f'{key}="{value}"' for key, value in settings.items()) + '\n')
     print('Gmail authenticated. Private configuration saved.')
     print('Restart EHR Nexus, then refresh Staff management.')
-    print('Setup links currently use localhost:5173 and must be opened on this computer.')
+    print('Invitation links use the existing STAFF_INVITATION_ORIGIN; check it for your deployment.')
 
 
 if __name__ == '__main__':

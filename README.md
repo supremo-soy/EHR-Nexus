@@ -236,11 +236,11 @@ Ordinary local portal use does not need ngrok. For payment callback tests, keep 
    PAYMENTS_SANDBOX_ENABLED=true
    PAYMONGO_SECRET_KEY=YOUR_PAYMONGO_TEST_SECRET_KEY
    PAYMONGO_WEBHOOK_SECRET=YOUR_TEST_WEBHOOK_SIGNING_SECRET
-   PAYMENTS_RETURN_ORIGIN=http://localhost:5173
+   PAYMENTS_RETURN_ORIGIN=https://YOUR-DEPLOYED-WEB-DOMAIN
    PAYMENTS_WEBHOOK_ORIGIN=https://YOUR-NGROK-DOMAIN
    ```
 
-   Replace all placeholders. The secret API key must be a real `sk_test_` key. The public key is optional for hosted checkout; if configured, use the matching `pk_test_` key. Live mode and live API keys are rejected by this release.
+   Replace all placeholders. Use the publicly reachable frontend origin for `PAYMENTS_RETURN_ORIGIN` when patients use the deployed site; use `http://localhost:5173` only for tests on the server computer. The secret API key must be a real `sk_test_` key. The public key is optional for hosted checkout; if configured, use the matching `pk_test_` key. Live mode and live API keys are rejected by this release. Previously created checkout sessions retain their original return URLs.
 
 4. Restart the API and background worker to load settings. If ngrok later shows a different address, update the provider endpoint and configured origin.
 5. Request an appointment as a patient. The clinic approves it first; then the patient opens payment and continues to hosted sandbox checkout. Use provider test wallets/cards only. Returning from checkout does not mark the appointment paid: verified provider confirmation is required.

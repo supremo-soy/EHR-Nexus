@@ -26,6 +26,14 @@ class PaymentSetupTests(unittest.TestCase):
         self.assertIn('no real charges', attrs['description'])
         self.assertNotIn('Private', json.dumps(attrs))
 
+    def test_checkout_returns_to_configured_deployed_site(self):
+        from services.paymongo_checkout import create_checkout
+        with patch('services.paymongo_checkout.provider_request') as request, patch.dict('os.environ', {'PAYMENTS_RETURN_ORIGIN': 'https://example.test'}):
+            create_checkout('a' * 64, {'amountMinor': 50000, 'currency': 'PHP'})
+        attrs = request.call_args.args[2]['data']['attributes']
+        self.assertEqual(attrs['success_url'], 'https://example.test/patient/appointments?checkout=returned')
+        self.assertEqual(attrs['cancel_url'], 'https://example.test/patient/appointments?checkout=cancelled')
+
     def test_keys_are_optional_but_live_and_mixed_keys_are_rejected(self):
         validate_payment_environment({})
         validate_payment_environment({'PAYMENTS_MODE': 'sandbox', 'PAYMONGO_SECRET_KEY': 'sk_test_synthetic'})

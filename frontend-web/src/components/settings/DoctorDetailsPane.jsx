@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Building2, FileBadge, LoaderCircle, PenLine, Plus, RefreshCw, Save, Stethoscope, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
+import { resolveApiBaseUrl } from '../../services/apiBaseUrl';
 import SignaturePad from '../SignaturePad';
 import { quietButton, settingButton, settingInput } from './CommonSettingsPanes';
 
@@ -15,7 +16,7 @@ function initial(value) {
 function check(value) { if (!value || typeof value.version !== 'string' || !Array.isArray(value.affiliations)) throw new Error('Professional details could not be read. Please reload.'); return value; }
 function signatureSource(value) {
   if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) return value;
-  const base = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/api\/v1\/?$/, '');
+  const base = resolveApiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.DEV).replace(/\/api\/v1\/?$/, '');
   try { const api = new URL(base || '/', window.location.origin); const url = new URL(value, api); return value && url.origin === api.origin && /^\/uploads\//.test(url.pathname) ? url.href : ''; } catch { return ''; }
 }
 export default function DoctorDetailsPane({ busy, run }) {
