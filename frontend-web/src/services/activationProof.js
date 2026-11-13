@@ -1,4 +1,5 @@
-// Short-lived, tab-only recovery. Never store a password or account token here.
+// Short-lived, tab-only recovery for sensitive invitation and setup proofs.
+// Never store passwords or signed-in session tokens here.
 const lifetime = 10 * 60 * 1000;
 const keyFor = kind => `ehr-invitation-proof:${kind}`;
 const valid = value => /^[a-f0-9]{64}$/.test(value?.invitationId || '') && /^[A-Za-z0-9_-]{43}$/.test(value?.token || '');
@@ -10,6 +11,7 @@ export function readActivationProof(kind) {
   if (window.location.hash) {
     const proof = {invitationId:params.get('invitation') || '',token:params.get('token') || '',expiresAt:Date.now()+lifetime};
     if (kind === 'doctor' && params.get('solo') === '1') proof.soloPractice = true;
+    if (kind === 'doctor' && params.get('oobCode') && params.get('oobCode').length <= 2048) proof.passwordSetupCode = params.get('oobCode');
     if (kind === 'patient' && params.get('clinicLink') === 'true') proof.clinicLink = true;
     clearActivationProof(kind);
     if (!valid(proof)) return {};
@@ -22,4 +24,10 @@ export function readActivationProof(kind) {
   } catch { /* Ignore unavailable or malformed storage. */ }
   clearActivationProof(kind);
   return {};
+}
+export function markPasswordConfigured(kind) {
+  try {
+    const proof = JSON.parse(sessionStorage.getItem(keyFor(kind)) || 'null');
+    if (valid(proof)) { delete proof.passwordSetupCode; proof.passwordConfigured = true; sessionStorage.setItem(keyFor(kind), JSON.stringify(proof)); }
+  } catch { /* Continue in this tab even if storage is unavailable. */ }
 }

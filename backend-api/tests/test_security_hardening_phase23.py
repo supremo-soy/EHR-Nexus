@@ -27,7 +27,7 @@ class SecurityPhase23Tests(unittest.TestCase):
             return record
         def link(email,settings):
             self.links.append((email,settings.url))
-            return 'https://synthetic.example.test/private-setup-marker'
+            return 'https://synthetic.example.test/private-setup-marker?oobCode=synthetic-code'
         patches=[patch.object(invitations,'atomic',side_effect=fixtures.memory_atomic),
             patch.object(invitations.auth,'get_user',side_effect=get),patch.object(invitations.auth,'create_user',side_effect=create),
             patch.object(invitations.auth,'generate_password_reset_link',side_effect=link),
@@ -190,6 +190,25 @@ class SecurityPhase23Tests(unittest.TestCase):
                 added = call('admin', 'post', f'/admin/doctors/{uid}/clinics', json={'clinicId': second['id']})
                 self.assertEqual(added.status_code, 200, added.json)
             self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first['id'], second['id']])
+
+    def test_doctor_setup_link_checks_invitation_before_password_setup(self):
+        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
+        result = self.fixture.call('admin', 'post', '/admin/doctor-invitations', json=body)
+        self.assertEqual(result.status_code, 201, result.json)
+        args, kwargs = self.mocks[-1].call_args
+        self.assertEqual(kwargs['account_kind'], 'doctor')
+        params = parse_qs(urlsplit(args[2]).fragment)
+        self.assertEqual(params['oobCode'], ['synthetic-code'])
+        proof = {'invitationId': params['invitation'][0], 'token': params['token'][0]}
+        check = lambda data: self.fixture.client.post('/api/v1/doctors/doctor-invitations/check-setup', json=data)
+        self.assertEqual(check(proof).status_code, 200)
+        self.assertEqual(check({**proof, 'token': 'z'*43}).status_code, 403)
+        row = self.db.data['doctor_invitations'][proof['invitationId']]
+        row['expiresAt'] = invitations.now() - timedelta(seconds=1)
+        self.assertEqual(check(proof).status_code, 403)
+        row['expiresAt'] = invitations.now() + timedelta(days=1)
+        row['state'] = 'revoked'
+        self.assertEqual(check(proof).status_code, 403)
 
     def test_cancelled_doctor_invitation_can_be_replaced_without_creating_another_auth_account(self):
         body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
@@ -384,6 +403,19 @@ class InvitationMailTests(unittest.TestCase):
         import os
         for override in ({'STAFF_INVITATION_ORIGIN':'http://clinic.example.test'},{'STAFF_INVITATION_ORIGIN':'https://clinic.example.test/path'},{'INVITATION_SMTP_PORT':'25'},{'STAFF_INVITATIONS_ENABLED':'false'},{'STAFF_INVITATION_ORIGIN':'https://name:password@clinic.example.test'},{'INVITATION_SMTP_USER':'synthetic-user'},{'INVITATION_SMTP_USER':'synthetic-user','INVITATION_SMTP_PASSWORD_FILE':'/synthetic/nonexistent/password'}):
             with self.subTest(override=override),patch.dict(os.environ,{**self.config,**override},clear=True),self.assertRaises(ClinicalError):mail.configuration()
+
+    def test_doctor_mail_uses_one_direct_setup_link(self):
+        from services import invitation_mail as mail
+        import os
+        with patch.dict(os.environ, self.config, clear=True), patch.object(mail, 'deliver_message') as send:
+            mail.send_invitation('doctor@example.test', 'https://firebase.example.test/reset',
+                                 'https://clinic.example.test/doctor/activate#invitation=synthetic&oobCode=code',
+                                 account_kind='doctor')
+        message = send.call_args.args[0]
+        html = message.get_body(preferencelist=('html',)).get_content()
+        self.assertIn('Set up my account', html)
+        self.assertIn('/doctor/activate#invitation=synthetic&amp;oobCode=code', html)
+        self.assertNotIn('https://firebase.example.test/reset', html)
 
     def test_mail_uses_verified_tls_and_sends_links_only_to_recipient(self):
         from services import invitation_mail as mail

@@ -33,6 +33,14 @@ def send_invitation(recipient, link, activation_url, account_kind='secretary'):
     message = EmailMessage()
     message['From'], message['To'] = config['sender'], recipient
     message['Subject'] = f'Set up your EHR Nexus {account_kind} account'
+    if account_kind == 'doctor':
+        message.set_content('Your clinic invited you to EHR Nexus. Do not forward this private email.\n\n'
+            'Set your password and submit your professional details for administrator approval:\n'
+            + activation_url + '\n\nYour invitation and password setup link expire. '
+            'If you did not expect this invitation, ignore this email.')
+        message.add_alternative(f'''<!doctype html><html lang="en"><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a"><div style="max-width:560px;margin:auto;background:white;border-radius:16px;overflow:hidden"><div style="padding:24px;background:#134e4a;color:white;font-weight:bold;font-size:20px">EHR Nexus</div><div style="padding:28px"><h1>Set up your doctor account</h1><p>Your clinic has invited you to EHR Nexus. Choose your password and submit your professional details for administrator approval.</p><p><a href="{escape(activation_url, quote=True)}" style="display:inline-block;padding:15px 24px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:bold">Set up my account</a></p><p style="color:#64748b;font-size:13px">This invitation is private and expires. If you did not expect it, ignore this email.</p></div></div></body></html>''', subtype='html')
+        deliver_message(message, config)
+        return
     next_step = 'Submit your professional details for administrator approval' if account_kind == 'doctor' else 'Activate your account'
     action_label = 'Continue setup' if account_kind == 'doctor' else 'Activate my account'
     message.set_content('Your clinic invited you to EHR Nexus. Do not forward this private email.\n\n1. Set your own password using this Firebase setup link:\n'+link+'\n\n2. '+next_step+':\n'+activation_url+'\n\nThe clinic invitation expires after 48 hours; Firebase password links may expire sooner. Ask the clinic to resend if needed. If you were not expecting this invitation, ignore it.')

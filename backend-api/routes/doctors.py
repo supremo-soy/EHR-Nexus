@@ -257,6 +257,12 @@ def activate_secretary_invitation():
 def activate_doctor_invitation():
     return activate_staff_invitation('Doctor')
 
+@doctors_bp.post('/doctor-invitations/check-setup')
+@clinical_errors
+def check_doctor_invitation_setup():
+    from services.secretary_invitations import check_doctor_setup
+    return jsonify(status='success', data=check_doctor_setup(db, request.get_json(silent=True)))
+
 def activate_staff_invitation(role):
     # Restricted bootstrap: ordinary API auth must reject pending profiles.
     # A verified Firebase password sign-in plus the emailed proof permits ONLY
