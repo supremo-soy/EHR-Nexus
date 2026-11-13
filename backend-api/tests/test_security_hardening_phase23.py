@@ -315,6 +315,17 @@ class SecurityPhase23Tests(unittest.TestCase):
         for method in ('get', 'post', 'put'):
             self.assertEqual(call('secretary', method, '/patients/record-b/portal-invitation', json={}).status_code, 403)
 
+    def test_patient_registration_uses_secretary_clinic_id_and_rejects_foreign_clinic(self):
+        self.db.data['clinics'] = {'clinic-a': {'name': 'Synthetic Clinic A'}, 'clinic-b': {'name': 'Synthetic Clinic B'}}
+        self.db.data['users']['secretary'].update(clinic='Synthetic Clinic A', clinicId='clinic-a')
+        body = {'f_name': 'Synthetic', 'l_name': 'Assigned'}
+        result = self.fixture.call('secretary', 'post', '/patients/', json=body)
+        self.assertEqual(result.status_code, 201, result.json)
+        saved = self.db.data['patients'][result.json['patient']['id']]
+        self.assertEqual((saved['clinic'], saved['clinicId']), ('Synthetic Clinic A', 'clinic-a'))
+        foreign = self.fixture.call('secretary', 'post', '/patients/', json={**body, 'clinic': 'Synthetic Clinic B'})
+        self.assertEqual(foreign.status_code, 400)
+
     def test_secretary_cannot_exclude_a_foreign_appointment_from_availability(self):
         self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
         self.db.data['users']['doctor-b']['affiliations'] = [{'name': 'Synthetic Clinic B', 'type': 'Clinic'}]

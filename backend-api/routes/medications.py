@@ -26,6 +26,10 @@ def get_medications(patient_id):
         meds_ref = db.collection('medications')
         from services.patient_identity import record_ids
         patient_ids = patient_ids_for(user) if role == 'Patient' else record_ids(db, patient_id)
+        if role in ('Doctor', 'Secretary'):
+            from services.clinic_registration import patient_clinics, patient_reference_visible
+            clinics = patient_clinics(db, user)
+            patient_ids = [pid for pid in patient_ids if patient_reference_visible(db, pid, clinics)]
         from services.worklist_pages import paged, worklist
         if paged(request.args):
             result = worklist(db, user, 'medications', request.args, patient_id)
@@ -44,7 +48,8 @@ def get_medications(patient_id):
         meds_list.sort(key=lambda x: x.get('created_at', 0).timestamp() if hasattr(x.get('created_at'), 'timestamp') else 0, reverse=True)
             
         log_action(uid, user.get('email'), role, 'READ_MEDICATIONS', f"medications/patient/{patient_id}")
-        return jsonify(meds_list), 200
+        from services.clinician_names import fill_missing_clinician_names
+        return jsonify(fill_missing_clinician_names(db, meds_list)), 200
     except ClinicalError as exc:
         from services.public_errors import expected_error
         return expected_error(exc)

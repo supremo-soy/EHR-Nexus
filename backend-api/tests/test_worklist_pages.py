@@ -45,6 +45,19 @@ class WorklistPageTests(unittest.TestCase):
             params['cursor'] = result['nextCursor']
         self.fail('Continuation did not terminate')
 
+    def test_patient_paged_records_resolve_only_missing_clinician_names(self):
+        self.db.data['users']['doctor-a']['name'] = 'Synthetic Doctor'
+        self.db.data['appointments']['a']['doctorId'] = 'doctor-a'
+        self.db.data['consultations']['a']['doctorId'] = 'doctor-a'
+        user = {'uid': 'patient-a', 'role': 'Patient', 'patientId': 'record-a'}
+        with self.fixture.client.application.test_request_context():
+            from flask import request
+            request.user = user
+            for kind in ('appointments', 'consultations'):
+                row = next(item for item in self.collect(kind, user, patient_id='record-a') if item['id'] == 'a')
+                self.assertEqual(row['doctorName'], 'Synthetic Doctor')
+                self.assertEqual(row['doctorNameSource'], 'current-profile')
+
     def test_requests_continue_after_1001_closed_and_filter_scope_is_bound(self):
         self.db.data['requests'] = {f'a-{i:04}': {'status': 'Released', 'patientId': 'record-a'} for i in range(1001)}
         self.db.data['requests']['z-open'] = {'status': 'Processing', 'patientId': 'record-a'}

@@ -159,6 +159,11 @@ def create_patient():
                 if not clinics:
                     raise ClinicalError('An active clinic affiliation is required', 403)
                 row['clinic'] = clinics[0]
+                if request.user['role'] == 'Secretary':
+                    profile = read(db.collection('users').document(request.user['uid']), tx).to_dict() or {}
+                    clinic_id = profile.get('clinicId')
+                    if clinic_id and clinic_id in clinics:
+                        row['clinicId'] = clinic_id
             if read(ref, tx).exists:
                 raise ClinicalError('Patient ID already exists', 409)
             name = ' '.join(row['name'].casefold().split())

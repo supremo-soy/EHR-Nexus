@@ -73,7 +73,8 @@ def get_appointments():
             
         log_action(uid, user.get('email'), role, 'READ_APPOINTMENTS', 'appointments')
             
-        return jsonify(appointments), 200
+        from services.clinician_names import fill_missing_clinician_names
+        return jsonify(fill_missing_clinician_names(db, appointments)), 200
     except ClinicalError: raise
     except Exception:
         return jsonify(status='error', message='Appointments could not be loaded. Please retry.'), 503

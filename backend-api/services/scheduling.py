@@ -122,6 +122,9 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
             doctor = read(db.collection('users').document(doctor_id), tx)
             if not doctor.exists or doctor.to_dict().get('role') != 'Doctor' or not doctor.to_dict().get('isActive', True):
                 raise ClinicalError('An active doctor must be selected')
+            if not old or old.get('doctorId') != doctor_id:
+                from services.clinician_names import clinician_name
+                row['doctorName'] = clinician_name(doctor.to_dict(), doctor_id)
             avail = doctor.to_dict().get('availability') or {}
             working = avail.get('workingDays', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
             if row['date'] in avail.get('blockedDates', []) or date_value(row['date']).strftime('%A') not in working:

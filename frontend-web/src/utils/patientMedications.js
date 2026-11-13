@@ -7,7 +7,7 @@ export function medicationRecords(rows) {
     const names = [row.prescribedBy, row.doctorName, row.doctor].filter(value => typeof value === 'string' && !value.includes('@'));
     let clinician = 'Clinician not recorded';
     for (const name of names) {
-      const label = presentAppointment({ doctorName: name, doctorId: row.doctorId }).doctorLabel;
+      const label = presentAppointment({ doctorName: name, doctorId: row.doctorId, doctorNameSource: row.doctorNameSource }).doctorLabel;
       if (label !== 'Clinician not recorded') { clinician = formatDoctorName(label); break; }
     }
     const status = String(row.status || '').trim().toLowerCase();

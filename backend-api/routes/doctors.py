@@ -12,9 +12,12 @@ db = firestore.client()
 
 @doctors_bp.route('/', methods=['GET'])
 @requires_auth
+@clinical_errors
 def get_doctors():
     """Retrieve all active doctors for patient selection."""
     try:
+        from services.scheduling import actor_clinic
+        secretary_clinic = actor_clinic(db, request.user)
         users_ref = db.collection('users')
         docs = bounded_rows(users_ref.where('role', '==', 'Doctor'))
         
@@ -23,9 +26,15 @@ def get_doctors():
             doc_data = doc.to_dict()
             if doc_data.get('isActive', True) is not True:
                 continue
+            if secretary_clinic is not None:
+                affiliations = [row.get('name') for row in (doc_data.get('affiliations') or [])
+                                if isinstance(row, dict) and row.get('name')]
+                if secretary_clinic not in (affiliations or [doc_data.get('clinic') or 'General Clinic']):
+                    continue
+            from services.clinician_names import clinician_name
             doctors.append({
                 "id": doc.id,
-                "name": doc_data.get('name', 'Unnamed Doctor'),
+                "name": clinician_name(doc_data, doc.id) or 'Clinician not recorded',
                 "clinic": doc_data.get('clinic', 'General Clinic'),
                 "affiliations": doc_data.get('affiliations', []),
                 "specialty": doc_data.get('specialty') or doc_data.get('specialization') or 'General Practice'
@@ -35,6 +44,8 @@ def get_doctors():
             "status": "success",
             "data": doctors
         }), 200
+    except ClinicalError:
+        raise
     except Exception as e:
 
         logging.getLogger('operations').error('operation_failed')

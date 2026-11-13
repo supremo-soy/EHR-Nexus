@@ -84,7 +84,9 @@ def get_orders():
         log_action(uid, user.get('email'), role, 'READ_ORDERS', 'orders')
 
         _, visible = scoped_patient_rows(db, user)
-        return jsonify([{key: value for key, value in row.items() if key != 'commandFingerprint'} for row in orders if visible(row)]), 200
+        from services.clinician_names import fill_missing_clinician_names
+        allowed = [{key: value for key, value in row.items() if key != 'commandFingerprint'} for row in orders if visible(row)]
+        return jsonify(fill_missing_clinician_names(db, allowed)), 200
     except ClinicalError:
         raise
     except Exception:

@@ -149,4 +149,8 @@ def worklist(db, user, kind, params, patient_id=None, appointment_clinic=None):
         scope.append(appointment_clinic)
     if clinics is not None:
         scope.append(clinics)
-    return page(db, sources, params, scope, view, accept)
+    result = page(db, sources, params, scope, view, accept)
+    if kind in ('appointments', 'consultations', 'orders', 'medications'):
+        from services.clinician_names import fill_missing_clinician_names
+        fill_missing_clinician_names(db, result['items'])
+    return result

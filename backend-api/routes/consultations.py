@@ -22,7 +22,9 @@ def patient_signed_record(consultation_id):
     row=snap.to_dict()
     if row.get('patientId') not in patient_ids_for(request.user):raise ClinicalError('Access denied',403)
     if row.get('status')!='Finalized':raise ClinicalError('This encounter is not finalized',409)
-    allowed=('date','encounterDate','doctorName','status','finalizedAt','revision','soap','finalDiagnosis','clinicalSnapshot','encounterAge','ageProvenance','vitalSnapshotSource')
+    from services.clinician_names import fill_missing_clinician_names
+    fill_missing_clinician_names(db, [row])
+    allowed=('date','encounterDate','doctorName','doctorNameSource','status','finalizedAt','revision','soap','finalDiagnosis','clinicalSnapshot','encounterAge','ageProvenance','vitalSnapshotSource')
     from services.clinical_context import signed_addenda
     from routes.orders import order_view
     record={key:row[key] for key in allowed if key in row}
@@ -108,7 +110,8 @@ def get_consultations(patient_id):
 
         log_action(uid, user.get('email'), role, 'READ_CONSULTATIONS', f"consultations?patientId={patient_id}")
 
-        return jsonify(consultations), 200
+        from services.clinician_names import fill_missing_clinician_names
+        return jsonify(fill_missing_clinician_names(db, consultations)), 200
     except ClinicalError:
         raise
     except Exception:
