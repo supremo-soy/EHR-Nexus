@@ -350,3 +350,14 @@ class Phase2WorkflowTests(unittest.TestCase):
         expected = {'name': 'Booked Clinic', 'address': '', 'contact': ''}
         self.assertEqual(order['prescriptionSnapshot']['clinic'], expected)
         self.assertEqual(next(iter(self.db.data['document_jobs'].values()))['clinic'], expected)
+
+    def test_prescription_freezes_the_registered_booking_clinic(self):
+        key = 'a' * 64
+        self.db.data['clinics'] = {key: {'name': 'Booked Clinic', 'address': 'Registered address', 'contact': 'Registered contact'}}
+        self.db.data['users']['doctor-a'].update(managedClinicIds=[key], affiliations=[{'id': key, 'name': 'Booked Clinic'}])
+        self.db.data['appointments'][self.command['appointmentId']]['clinicName'] = 'Booked Clinic'
+        self.db.data['patients'][self.command['patientId']]['clinic'] = 'Booked Clinic'
+        response = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(response.status_code, 200, response.json)
+        order = next(row for row in self.db.data['orders'].values() if row['type'] == 'Prescription')
+        self.assertEqual(order['prescriptionSnapshot']['clinic'], {'name': 'Booked Clinic', 'address': 'Registered address', 'contact': 'Registered contact'})

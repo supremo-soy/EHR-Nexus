@@ -185,11 +185,25 @@ class SecurityPhase23Tests(unittest.TestCase):
             self.fixture.seed_session(uid, force=True)
             self.assertEqual(call(uid, 'get', '/account').status_code, 200)
             first = call('admin', 'get', '/admin/clinics').json['data'][0]
+            self.assertEqual(self.db.data['clinics'][first['id']]['administratorDoctorId'], uid)
             second = call('admin', 'post', '/admin/clinics', json={**clinic, 'name': 'Synthetic Second Clinic'}).json['data']
             for _ in range(2):
                 added = call('admin', 'post', f'/admin/doctors/{uid}/clinics', json={'clinicId': second['id']})
                 self.assertEqual(added.status_code, 200, added.json)
             self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first['id'], second['id']])
+
+    def test_first_invitation_is_reserved_for_new_clinic_admin(self):
+        call = self.fixture.call
+        with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
+            created = call('admin', 'post', '/admin/clinics', json={'name': 'New Clinic', 'address': 'Address', 'contact': 'Contact'})
+            self.assertEqual(created.status_code, 201, created.json)
+            key = created.json['data']['id']
+            body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'clinicId': key}
+            first = call('admin', 'post', '/admin/doctor-invitations', json=body)
+            self.assertEqual(first.status_code, 201, first.json)
+            second = call('admin', 'post', '/admin/doctor-invitations', json={**body, 'email': 'second@example.test', 'idempotencyKey': 'second-invitation-12345'})
+            self.assertEqual(second.status_code, 201, second.json)
+            self.assertEqual(self.db.data['clinics'][key]['firstDoctorInvitationId'], first.json['data']['id'])
 
     def test_doctor_setup_link_checks_invitation_before_password_setup(self):
         body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}

@@ -2,6 +2,8 @@ import {reportClientFailure} from '../clientDiagnostics';
 // accounts endpoints. Transport, session identity and response checks are shared.
 import {BASE_URL,getAuthHeaders,requestJson,checkedJson,ApiError,auth,browserSessionHeader} from '../transport';
 export const accountsAPI = {
+  getClinicDetails: async () => (await checkedJson(await requestJson(BASE_URL + '/profile/clinic-details', { headers: await getAuthHeaders() }))).data,
+  saveClinicDetails: async (id, data) => (await checkedJson(await requestJson(BASE_URL + '/profile/clinic-details/' + encodeURIComponent(id), { method: 'PUT', headers: await getAuthHeaders(), body: JSON.stringify(data) }))).data,
   getPatientSettings: async () => checkedJson(await requestJson(BASE_URL + '/profile/patient-details', { headers: await getAuthHeaders() })),
   getDoctorSettings: async () => checkedJson(await requestJson(BASE_URL + '/profile/doctor-details', { headers: await getAuthHeaders() })),
   saveDoctorSettings: async data => checkedJson(await requestJson(BASE_URL + '/profile/doctor-details', { method: 'PUT', headers: await getAuthHeaders(), body: JSON.stringify(data) })),

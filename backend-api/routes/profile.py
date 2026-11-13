@@ -55,6 +55,24 @@ def get_profile():
 
 from services.clinical_contract import clinical_errors, atomic, read, patient_input, canonical_patient_id, ClinicalError
 
+@profile_bp.route('/clinic-details', methods=['GET'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def get_clinic_details():
+    from services.clinic_registration import doctor_clinic_details
+    return jsonify(data=doctor_clinic_details(firestore.client(), request.user))
+
+@profile_bp.route('/clinic-details/<key>', methods=['PUT'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def save_clinic_details(key):
+    from services.clinic_registration import doctor_clinic_details, update_doctor_clinic
+    db = firestore.client()
+    update_doctor_clinic(db, request.user, key, request.get_json(silent=True))
+    return jsonify(data=doctor_clinic_details(db, request.user))
+
 @profile_bp.route('', methods=['POST'])
 @profile_bp.route('/', methods=['POST'])
 @requires_auth

@@ -119,12 +119,21 @@ def create_invitation(db, actor, payload, role='Secretary'):
                     raise ClinicalError('The previous account needs administrator review.', 409)
         if budget.get('count', 0) >= 10: raise ClinicalError('Invitation limit reached. Try again next hour.', 429)
         selected_clinic = clinic
+        first_clinic_invitation = False
         if is_doctor:
-            selected_clinic = 'Solo practice details pending' if solo else registration.clinic_view(read(clinic_ref, tx))['name']
+            if solo:
+                selected_clinic = 'Solo practice details pending'
+            else:
+                clinic_snap = read(clinic_ref, tx)
+                selected_clinic = registration.clinic_view(clinic_snap)['name']
+                clinic_row = clinic_snap.to_dict() or {}
+                first_clinic_invitation = clinic_row.get('administratorAssignmentEligible') is True and not clinic_row.get('firstDoctorInvitationId') and not clinic_row.get('administratorDoctorId')
         row = {**content, 'clinic': selected_clinic, 'name': ' '.join(v for v in fields.values() if v), 'uid': invite_uid, 'inviterId': actor['uid'],
                'requestHash': request_hash, 'state': 'preparing', 'deliveryState': 'not-sent', 'revision': 0,
                'deliveryCount': 0, 'createdAt': at, 'expiresAt': at+timedelta(hours=48)}
         tx.create(ref, row)
+        if first_clinic_invitation:
+            tx.update(clinic_ref, {'firstDoctorInvitationId': identity})
         tx.set(email_ref, {'invitationId': identity})
         if pending_profile is not None and pending_profile.exists:
             tx.update(user_ref, {**fields, 'name': row['name'], 'clinic': selected_clinic, 'pendingInvitationId': identity})
@@ -272,8 +281,12 @@ def manage(db, actor, key, payload, role='Secretary'):
                 raise ClinicalError('Pending account needs administrator review', 409)
             changes = {'state': 'active', 'revision': row['revision']+1, 'activatedAt': now()}
             tx.update(ref, changes)
+            clinic_changes = {}
             if clinic_snap.to_dict().get('pendingDoctorInvitation') == key:
-                tx.update(clinic_ref, {'pendingDoctorInvitation': None})
+                clinic_changes['pendingDoctorInvitation'] = None
+            if clinic_snap.to_dict().get('firstDoctorInvitationId') == key and not clinic_snap.to_dict().get('administratorDoctorId'):
+                clinic_changes.update(administratorDoctorId=row['uid'], administratorAssignmentEligible=False)
+            if clinic_changes: tx.update(clinic_ref, clinic_changes)
             tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
                       'accessRevision': user.get('accessRevision', 0)+1, 'specialty': row['specialty'],
                       'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True, 'affiliations': [registration.affiliation(clinic)],
@@ -353,7 +366,7 @@ def activate(db, decoded, payload, role='Secretary'):
                 clinic_ref = registration.clinic_ref(db, clinic_id)
                 if read(clinic_ref, tx).exists:
                     raise ClinicalError('A clinic with this name already exists. Ask the administrator to use the registered clinic.', 409)
-                tx.create(clinic_ref, {**new_clinic, 'pendingDoctorInvitation': key})
+                tx.create(clinic_ref, {**new_clinic, 'pendingDoctorInvitation': key, 'firstDoctorInvitationId': key, 'administratorAssignmentEligible': True})
                 clinic_changes = {'clinicId': clinic_id, 'clinic': new_clinic['name'],
                                   'practiceRequestHash': fingerprint(new_clinic),
                                   'practiceAddress': new_clinic['address'], 'practiceContact': new_clinic['contact']}

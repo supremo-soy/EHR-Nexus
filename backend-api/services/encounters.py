@@ -118,8 +118,19 @@ def complete_encounter(db, user, payload, consultation_id=None):
         snapshot['vitals'] = dict(update.get('vitals') or {})
         from flask import current_app
         clinic_snapshot = dict(current_app.config.get('CLINIC_DOCUMENT_INFO') or {'name': 'Clinic details not recorded', 'address': '', 'contact': ''})
-        if isinstance(appointment_clinic, str) and appointment_clinic.strip():
-            name = appointment_clinic.strip()
+        selected_clinic = appointment_clinic or patient.get('clinicName') or patient.get('clinic') or ''
+        managed_ids = doctor_snapshot.get('managedClinicIds') or []
+        matched_registered = False
+        for clinic_id in managed_ids:
+            from services.clinic_registration import clinic_ref
+            registered = read(clinic_ref(db, clinic_id), tx)
+            clinic_row = registered.to_dict() if registered.exists else {}
+            if not clinic_row.get('pendingDoctorInvitation') and ((selected_clinic and selected_clinic in (clinic_row.get('name'), clinic_id)) or (not selected_clinic and len(managed_ids) == 1)):
+                clinic_snapshot = {field: clinic_row.get(field, '') for field in ('name', 'address', 'contact')}
+                matched_registered = True
+                break
+        if not matched_registered and isinstance(selected_clinic, str) and selected_clinic.strip():
+            name = selected_clinic.strip()
             if str(clinic_snapshot.get('name') or '').strip().casefold() != name.casefold():
                 clinic_snapshot = {'name': name, 'address': '', 'contact': ''}
         prescription_snapshot = {'doctor': {field: doctor_snapshot.get(field, '') for field in

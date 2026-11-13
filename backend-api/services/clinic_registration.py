@@ -55,7 +55,7 @@ def create_clinic(db, actor, payload):
             if clinic_view(previous) != {'id': key, **row}:
                 raise ClinicalError('A clinic with this name already exists. Select it from the clinic list.', 409)
             return
-        tx.create(ref, row)
+        tx.create(ref, {**row, 'administratorAssignmentEligible': True})
         tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_REGISTER', ['clinics/'+key], 'success'))
     atomic(db, create)
     return {'id': key, **row}
@@ -66,6 +66,38 @@ def list_clinics(db, actor):
     return sorted((clinic_view(snap) for snap in bounded_rows(db.collection('clinics'))
                    if not snap.to_dict().get('pendingDoctorInvitation')),
                   key=lambda row: row['name'].casefold())
+
+def doctor_clinic_details(db, actor):
+    profile = read(db.collection('users').document(actor['uid'])).to_dict() or {}
+    if actor.get('role') != 'Doctor' or profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId'):
+        raise ClinicalError('Doctor access changed. Sign in again.', 403)
+    result = []
+    for key in profile.get('managedClinicIds') or []:
+        snap = read(clinic_ref(db, key))
+        if not snap.exists: continue
+        row = snap.to_dict() or {}
+        if row.get('pendingDoctorInvitation'): continue
+        result.append({'id': key, 'name': row.get('name', ''), 'address': row.get('address', ''),
+                       'contact': row.get('contact', ''), 'canEdit': row.get('administratorDoctorId') == actor['uid'],
+                       'revision': row.get('detailsRevision', 0)})
+    return result
+
+def update_doctor_clinic(db, actor, key, payload):
+    data = object_payload(payload, {'address', 'contact', 'expectedRevision'})
+    address = bounded_text(data.get('address'), 'Clinic address', 250, True)
+    contact = bounded_text(data.get('contact'), 'Clinic contact', 100, True)
+    if type(data.get('expectedRevision')) is not int: raise ClinicalError('Reload clinic details before saving.', 409)
+    ref = clinic_ref(db, key)
+    def update(tx):
+        profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
+        snap = read(ref, tx); row = snap.to_dict() if snap.exists else {}
+        if actor.get('role') != 'Doctor' or profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId') or key not in (profile.get('managedClinicIds') or []) or row.get('administratorDoctorId') != actor['uid'] or row.get('pendingDoctorInvitation'):
+            raise ClinicalError('Only the assigned clinic administrator can edit clinic details.', 403)
+        revision = row.get('detailsRevision', 0)
+        if revision != data['expectedRevision']: raise ClinicalError('Clinic details changed. Reload before saving.', 409)
+        tx.update(ref, {'address': address, 'contact': contact, 'detailsRevision': revision + 1})
+        tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_DETAILS_UPDATE', [ref.path], 'success'))
+    atomic(db, update)
 
 
 def affiliation(clinic):
