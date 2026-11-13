@@ -31,12 +31,12 @@ function displayName(values, ids, fallback) {
   return values.find(value => typeof value === 'string' && value.trim() && !ids.includes(value)
     && !/^[A-Za-z0-9_-]{20,}$/.test(value.trim()) && !['unknown', 'none', 'unknown doctor', 'unknown patient'].includes(value.trim().toLowerCase()))?.trim() || fallback;
 }
-export function presentAppointment(row) {
+export function presentAppointment(row, { showProfileSource = true } = {}) {
   const status = String(row.status || '').toLowerCase().trim();
   const doctorLabel = displayName([row.doctorName, row.doctor], [row.doctorId], 'Clinician not recorded');
   return { ...row, dateKey: appointmentDate(row.date), clock: appointmentTime(row.time),
     patientLabel: displayName([row.patientName, row.patient], [row.patientId, row.uid], 'Patient name unavailable'),
-    doctorLabel: row.doctorNameSource === 'current-profile' && doctorLabel !== 'Clinician not recorded' ? `${doctorLabel} (current profile)` : doctorLabel,
+    doctorLabel: showProfileSource && row.doctorNameSource === 'current-profile' && doctorLabel !== 'Clinician not recorded' ? `${doctorLabel} (current profile)` : doctorLabel,
     statusKey: status === 'pending approval' ? 'pending' : status,
     typeLabel: typeof row.type === 'string' && row.type.trim() ? row.type : 'Consultation' };
 }

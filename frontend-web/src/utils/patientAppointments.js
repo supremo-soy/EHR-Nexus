@@ -1,7 +1,7 @@
-import { appointmentDate, presentAppointment, sortAppointments } from './appointmentPresentation';
+import { appointmentDate, presentAppointment, sortAppointments } from './appointmentPresentation.js';
 
 export function patientAppointment(row) {
-  const item = presentAppointment(row);
+  const item = presentAppointment(row, { showProfileSource: false });
   return { ...item, statusKey: ({ approved: 'confirmed', canceled: 'cancelled', 'awaiting payment': 'awaiting_payment' })[item.statusKey] || item.statusKey };
 }
 export function isUpcomingAppointment(item, today) {
