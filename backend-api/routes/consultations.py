@@ -76,6 +76,10 @@ def get_consultations(patient_id):
             return denied
         from services.patient_identity import record_ids
         patient_ids = patient_ids_for(user) if role == 'Patient' else record_ids(db, patient_id)
+        if role in ('Doctor', 'Secretary'):
+            from services.clinic_registration import patient_clinics, patient_reference_visible
+            clinics = patient_clinics(db, user)
+            patient_ids = [pid for pid in patient_ids if patient_reference_visible(db, pid, clinics)]
 
         from services.worklist_pages import paged, worklist
         if paged(request.args):

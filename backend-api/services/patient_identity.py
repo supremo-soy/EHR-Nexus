@@ -67,6 +67,21 @@ def merge_patients(db, source_id, target_id, payload, actor_id):
         target_id_resolved, target = canonical_patient_id(db, target_id, tx)
         if target_id_resolved == source_id:
             raise ClinicalError('Merge would create a cycle')
+        # Patient identities do not grant access across clinics. Require a
+        # shared, non-conflicting clinic before merging registered records.
+        def clinic_parts(row):
+            return (str(row.get('clinicId') or '').strip(),
+                    str(row.get('clinic') or row.get('clinicName') or '').strip().casefold())
+        source_id_scope, source_name = clinic_parts(old)
+        target_id_scope, target_name = clinic_parts(target)
+        mismatched = ((source_id_scope and target_id_scope and source_id_scope != target_id_scope)
+                      or (source_name and target_name and source_name != target_name))
+        matched = ((source_id_scope and source_id_scope == target_id_scope)
+                   or (source_name and source_name == target_name))
+        unpartitioned = (not any((source_id_scope, source_name, target_id_scope, target_name))
+                         and not any(db.collection('clinics').limit(1).stream(transaction=tx)))
+        if mismatched or not (matched or unpartitioned):
+            raise ClinicalError('Patient records must belong to the same clinic before merging', 409)
         if old.get('uid') and target.get('uid') and old['uid'] != target['uid']:
             raise ClinicalError('Different account identities require separate identity review', 409)
         account_ids = {value for value in (old.get('uid'), target.get('uid')) if value}

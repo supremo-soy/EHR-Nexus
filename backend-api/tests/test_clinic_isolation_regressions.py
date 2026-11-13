@@ -1,0 +1,48 @@
+"""Regression coverage for clinic boundaries using synthetic records only."""
+import unittest
+
+import test_phase1_access as fixtures
+from services.clinic_registration import patient_clinics, patient_reference_visible
+
+
+class ClinicIsolationRegressionTests(unittest.TestCase):
+    setUp = fixtures.Phase1AccessTests.setUp
+    call = fixtures.Phase1AccessTests.call
+
+    def test_consultation_history_excludes_foreign_merged_identity(self):
+        self.db.data['users']['doctor-a'].update(managedClinicIds=['clinic-a'], affiliations=[{'id': 'clinic-a', 'name': 'Clinic A'}])
+        self.db.data['patients']['record-a']['clinic'] = 'Clinic A'
+        self.db.data['patients']['record-b'].update(clinic='Clinic B', mergedInto='record-a')
+        self.db.data['patients']['same-clinic'] = {'clinic': 'Clinic A', 'mergedInto': 'record-a'}
+        self.db.data['consultations'] = {
+            'foreign': {'patientId': 'record-b', 'doctorId': 'doctor-a', 'status': 'Finalized', 'soap': {'subjective': 'foreign'}},
+            'local': {'patientId': 'same-clinic', 'doctorId': 'doctor-a', 'status': 'Finalized', 'soap': {'subjective': 'local'}},
+        }
+        response = self.call('doctor-a', 'get', '/consultations/record-a')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({record['id'] for record in response.json}, {'local'})
+
+    def test_legacy_doctor_cannot_see_unassigned_patients_in_multiclinic_setup(self):
+        self.db.data['users']['doctor-a'] = {'role': 'Doctor'}
+        self.db.data['clinics'] = {'clinic-b': {'name': 'Clinic B'}}
+        self.db.data['patients']['unassigned'] = {'name': 'Synthetic'}
+        actor = {'uid': 'doctor-a', 'role': 'Doctor'}
+        self.assertFalse(patient_reference_visible(self.db, 'unassigned', patient_clinics(self.db, actor)))
+        self.db.data['clinics'] = {}
+        self.assertTrue(patient_reference_visible(self.db, 'unassigned', patient_clinics(self.db, actor)))
+
+    def test_merge_rejects_different_clinics(self):
+        self.db.data['patients']['record-a']['clinic'] = 'Clinic A'
+        self.db.data['patients']['record-b']['clinic'] = 'Clinic B'
+        source = self.call('admin', 'get', '/patients/record-b').json
+        target = self.call('admin', 'get', '/patients/record-a').json
+        response = self.call('admin', 'post', '/patients/record-b/merge/record-a', json={
+            'reason': 'Synthetic duplicate review', 'expectedSourceVersion': source['version'],
+            'expectedTargetVersion': target['version'], 'reviewedPatient': {},
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn('mergedInto', self.db.data['patients']['record-b'])
+
+
+if __name__ == '__main__':
+    unittest.main()

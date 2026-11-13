@@ -118,9 +118,10 @@ def patient_clinics(db, actor, tx=None):
     managed = profile.get('managedClinicIds')
     if not managed:
         clinic = profile.get('clinic') or 'General Clinic'
-        # Legacy General Clinic workflows include unassigned queue entries.
-        # The sentinel permits these entries, never a tagged foreign patient.
-        return (clinic,) + legacy_id + ((None,) if clinic == 'General Clinic' and not legacy_id else ())
+        # Untagged records are safe only in the original single-clinic setup.
+        legacy_unassigned = (clinic == 'General Clinic' and not legacy_id
+                             and not any(db.collection('clinics').limit(1).stream(transaction=tx)))
+        return (clinic,) + legacy_id + ((None,) if legacy_unassigned else ())
     if profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId'):
         raise ClinicalError('Doctor access changed. Sign in again.', 403)
     names = {aff['name'] for aff in profile.get('affiliations', []) if aff.get('id') in managed and aff.get('name')}
