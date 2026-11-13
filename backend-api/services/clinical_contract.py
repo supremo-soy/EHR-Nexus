@@ -243,7 +243,7 @@ def patient_view(data, patient_id, on_date=None):
         result['allergyStatus'] = 'unknown'
     return result
 
-def canonical_patient_id(db, patient_id, transaction=None, allow_archived=False):
+def canonical_patient_id(db, patient_id, transaction=None, allow_archived=False, check_record=None):
     document_id(patient_id, 'patientId')
     seen = set()
     for _ in range(10):
@@ -254,6 +254,8 @@ def canonical_patient_id(db, patient_id, transaction=None, allow_archived=False)
         if not snap.exists:
             raise ClinicalError('Patient not found', 404)
         row = snap.to_dict()
+        if check_record is not None:
+            check_record(row)
         if not row.get('mergedInto'):
             if row.get('isDeleted') and not allow_archived:
                 raise ClinicalError('Patient is archived', 409)

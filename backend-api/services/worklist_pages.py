@@ -105,7 +105,7 @@ def worklist(db, user, kind, params, patient_id=None, appointment_clinic=None):
     else:
         add(kind)
     clinics = None
-    if kind in ('requests', 'orders', 'laboratory', 'consultations', 'medications') or (kind == 'appointments' and role == 'Doctor'):
+    if kind in ('requests', 'orders', 'laboratory', 'consultations', 'medications', 'appointments'):
         from services.clinic_registration import scoped_patient_rows
         clinics, visible = scoped_patient_rows(db, user)
     def accept(row):

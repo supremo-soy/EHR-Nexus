@@ -9,8 +9,8 @@ from utils.auth import requires_auth, requires_role, patient_ids_for, patient_ac
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
 from services.clinical_contract import ClinicalError, clinical_errors, date_value
-from services.scheduling import actor_clinic, appointment_in_clinic, require_appointment_clinic, secretary_clinic
-from services.clinic_registration import require_patient_reference, scoped_patient_rows
+from services.scheduling import actor_clinic, appointment_in_clinic, require_appointment_clinic
+from services.clinic_registration import clinic_patient_id, require_patient_reference, scoped_patient_rows
 
 appointments_bp = Blueprint('appointments', __name__)
 db = firestore.client()
@@ -24,7 +24,7 @@ def get_appointments():
         user = request.user
         uid = user.get('uid', user.get('user_id', 'unknown'))
         role = user.get('role', 'Patient')
-        clinic = secretary_clinic(request.account_profile) if role == 'Secretary' else None
+        clinic = actor_clinic(db, user)
 
         date_filter = request.args.get('date')
         if set(request.args) - {'date', 'paging', 'pageSize', 'cursor', 'status'}: raise ClinicalError('Unsupported appointment filter')
@@ -60,7 +60,7 @@ def get_appointments():
             docs = [d for d in docs if d.to_dict().get('date') == date_filter]
             
         appointments = []
-        _, visible = scoped_patient_rows(db, user if role == 'Doctor' else {})
+        _, visible = scoped_patient_rows(db, user)
         for doc in docs:
             app_data = doc.to_dict()
             if not visible(app_data):
@@ -78,7 +78,7 @@ def get_appointments():
     except Exception:
         return jsonify(status='error', message='Appointments could not be loaded. Please retry.'), 503
 
-from services.clinical_contract import atomic, read, ClinicalError, clinical_errors, canonical_patient_id
+from services.clinical_contract import atomic, read, ClinicalError, clinical_errors
 from services.scheduling import normalize, prepare_booking, write_locks, FIELDS
 from services.appointment_billing import accept_quote, apply_payment_transition
 from services.appointment_notifications import notification_plan, write_notifications
@@ -130,13 +130,15 @@ def create_appointment():
                 if user['role']=='Doctor' and saved.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
                     raise ClinicalError('The saved booking assignment changed. Review the schedule.', 409)
                 if user['role']=='Patient' and saved.get('patientId') not in patient_ids_for(user): raise ClinicalError('Access denied',403)
+                if user['role'] in ('Doctor', 'Secretary'):
+                    require_patient_reference(db, user, saved.get('patientId'), tx)
+                if user['role'] == 'Secretary':
+                    require_appointment_clinic(saved, actor_clinic(db, user, tx))
                 return {k: v for k, v in saved.items() if k not in ('created_at', 'updated_at', 'creationCommandHash')}
         pid = data['patientId']
         if user['role'] == 'Patient' and pid == user['uid'] and user.get('patientId'):
             pid = user['patientId']
-        pid, patient = canonical_patient_id(db, pid, tx)
-        from services.clinic_registration import require_patient_clinic
-        require_patient_clinic(db, user, patient, tx)
+        pid, patient = clinic_patient_id(db, user, pid, tx)
         booking_data = {k: v for k, v in data.items() if k not in ('quoteId', 'acceptedPolicyVersion')}
         row = normalize({**booking_data, 'patientId': pid})
         clinic = None
@@ -199,12 +201,12 @@ def get_appointment(appointment_id):
     if not snap.exists: raise ClinicalError('Appointment not found', 404)
     row = snap.to_dict(); user = request.user
     if user['role'] == 'Secretary':
-        require_appointment_clinic(row, secretary_clinic(request.account_profile))
+        require_appointment_clinic(row, actor_clinic(db, user))
     if user['role'] == 'Patient' and row.get('patientId') not in patient_ids_for(user):
         raise ClinicalError('Access denied', 403)
     if user['role'] == 'Doctor' and row.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
         raise ClinicalError('Access denied to another doctor booking', 403)
-    if user['role'] == 'Doctor':
+    if user['role'] in ('Doctor', 'Secretary'):
         require_patient_reference(db, user, row.get('patientId'))
     if user['role'] not in ('Doctor', 'Patient', 'Secretary', 'Administrator'):
         raise ClinicalError('Access denied', 403)
@@ -247,7 +249,7 @@ def update_appointment(appointment_id):
                 raise ClinicalError('Patients cannot approve appointments', 403)
         elif user['role'] == 'Doctor' and old.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']):
             raise ClinicalError('Access denied to another doctor booking', 403)
-        if user['role'] == 'Doctor':
+        if user['role'] in ('Doctor', 'Secretary'):
             require_patient_reference(db, user, old.get('patientId'), tx)
         if str(old.get('status', '')).strip().lower() in ('completed', 'cancelled', 'canceled', 'declined', 'expired', 'payment_review'):
             if data == {'status': old['status']}:

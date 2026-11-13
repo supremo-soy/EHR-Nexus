@@ -42,6 +42,9 @@ def booking(db, appointment_id, tx=None, actor=None):
         raise ClinicalError('No sandbox payment record for this appointment', 404)
     if actor is not None:
         require_appointment_clinic(row, actor_clinic(db, actor, tx))
+        if actor['role'] == 'Secretary':
+            from services.clinic_registration import require_patient_reference
+            require_patient_reference(db, actor, row.get('patientId'), tx)
     return ref, row
 
 

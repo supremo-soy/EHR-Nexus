@@ -131,6 +131,8 @@ def reconcile_saved_checkout(db, actor, payload):
         raise ClinicalError('Payment booking not found', 404)
     clinic = actor_clinic(db, actor)
     require_appointment_clinic(row.to_dict(), clinic)
+    from services.clinic_registration import require_patient_reference
+    require_patient_reference(db, actor, row.to_dict().get('patientId'))
     if not checkout_ready():
         raise ClinicalError('Sandbox provider access is not configured', 503)
     reconcile_booking(db, appointment_id, clinic=clinic)
@@ -212,6 +214,8 @@ def reconciliation_status(db, actor):
     exceptions = list(db.collection('payment_exceptions').where('state', '==', 'open').limit(51).stream())
     clinic = actor_clinic(db, actor)
     if clinic is not None:
+        from services.clinic_registration import scoped_patient_rows
+        _, patient_visible = scoped_patient_rows(db, actor)
         visible = {}
         scoped = []
         for snap in exceptions:
@@ -220,7 +224,7 @@ def reconciliation_status(db, actor):
                 continue
             if appointment_id not in visible:
                 row = db.collection('appointments').document(appointment_id).get().to_dict()
-                visible[appointment_id] = bool(row and appointment_in_clinic(row, clinic))
+                visible[appointment_id] = bool(row and appointment_in_clinic(row, clinic) and patient_visible(row))
             if visible[appointment_id]:
                 scoped.append(snap)
         exceptions = scoped

@@ -53,6 +53,8 @@ def chronological_bookings(db, actor, cursor=None, page_size=25, clinic=None):
     Retain only each appointment's latest event and the next page of bookings.
     """
     from services.scheduling import appointment_in_clinic
+    from services.clinic_registration import scoped_patient_rows
+    _, patient_visible = scoped_patient_rows(db, actor if actor['role'] == 'Secretary' else {})
     after = None
     snapshot_id = None
     if cursor:
@@ -87,13 +89,15 @@ def chronological_bookings(db, actor, cursor=None, page_size=25, clinic=None):
                     del _snapshots[next(iter(_snapshots))]
                 _snapshots[snapshot_id] = (scope, monotonic() + 300, activity)
     fields = ['patientName', 'patient', 'doctorName', 'doctor', 'date', 'time', 'status', 'doctorId', 'durationMinutes',
-              'paymentStatus', 'revision', 'feeQuote', 'clinicName', 'paymentDueAt', 'paymentDueMinor', 'checkoutAttemptId', 'deferredCreditRefundMinor']
+              'paymentStatus', 'revision', 'feeQuote', 'clinicName', 'paymentDueAt', 'paymentDueMinor', 'checkoutAttemptId', 'deferredCreditRefundMinor', 'patientId']
     query = db.collection('appointments').where('paymentVersion', '==', 1).select(fields)
     def candidates():
         for snap in query.stream():
             record_reads(1)
             row = snap.to_dict()
             if clinic is not None and not appointment_in_clinic(row, clinic):
+                continue
+            if not patient_visible(row):
                 continue
             at = activity.get(snap.id); key = order_key(at, snap.id)
             if after is None or key > after:

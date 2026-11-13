@@ -26,8 +26,8 @@ def secretary_clinic(profile):
 def actor_clinic(db, actor, tx=None):
     if actor.get('role') != 'Secretary':
         return None
-    profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
-    return secretary_clinic(profile)
+    from services.clinic_registration import patient_clinics
+    return patient_clinics(db, actor, tx)[0]
 
 
 def appointment_in_clinic(row, clinic):

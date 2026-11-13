@@ -101,6 +101,8 @@ def get_dashboard_stats():
                             return check_visible(row)
                         seen.add(pid)
                         patient = by_id[pid]
+                        if not patient_in_clinics(patient, clinics):
+                            return False
                         if not patient.get('mergedInto'):
                             return patient_in_clinics(patient, clinics)
                         pid = patient['mergedInto']

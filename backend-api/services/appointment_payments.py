@@ -152,6 +152,8 @@ def reconcile_checkout(db, actor, payload):
         raise ClinicalError('Payment booking not found', 404)
     row = snap.to_dict()
     require_appointment_clinic(row, actor_clinic(db, actor))
+    from services.clinic_registration import require_patient_reference
+    require_patient_reference(db, actor, row.get('patientId'))
     attempt_id = row.get('checkoutAttemptId')
     if not attempt_id:
         raise ClinicalError('No checkout attempt exists', 404)
@@ -164,6 +166,7 @@ def reconcile_checkout(db, actor, payload):
         booking = read(ref, tx).to_dict() or {}
         attempt = read(attempt_ref, tx).to_dict() or {}
         require_appointment_clinic(booking, actor_clinic(db, actor, tx))
+        require_patient_reference(db, actor, booking.get('patientId'), tx)
         if not attempt or booking.get('checkoutAttemptId') != attempt_id or attempt.get('sessionId') not in (None, session['id']):
             raise ClinicalError('Reconciliation reference changed', 409)
         if attempt.get('state') == 'paid':

@@ -6,10 +6,10 @@ from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 import datetime
 from utils.auth import requires_auth, requires_role, patient_access_error, STAFF_ROLES
-from services.clinical_contract import clinical_errors, patient_input, patient_view, canonical_patient_id, ClinicalError
+from services.clinical_contract import clinical_errors, patient_input, patient_view, ClinicalError
 from services.dashboard_metrics import visible_patient
 from services.operations import indexed_directory, bounded_rows, directory_fields
-from services.clinic_registration import patient_clinics, patient_in_clinics, require_patient_clinic
+from services.clinic_registration import clinic_patient_id, patient_clinics, patient_in_clinics
 import os
 from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
@@ -172,6 +172,8 @@ def create_patient():
                 if request.user['role'] == 'Secretary':
                     clinic_ids.append(profile.get('clinicId'))
                 target_clinics += tuple(value for value in clinic_ids if value and value in clinics)
+                if row.get('clinic') == 'General Clinic' and None in clinics:
+                    target_clinics += (None,)
             for field, value in filters:
                 matches = db.collection('patients').where(filter=FieldFilter(field, '==', value))
                 for snapshot in matches.stream(transaction=tx):
@@ -230,22 +232,9 @@ def get_patient(patient_id):
                 linked = list(db.collection('patients').where('uid', '==', uid).limit(1).stream())
                 if linked:
                     patient_id = linked[0].id
-        patient_id, _ = canonical_patient_id(db, patient_id)
-        doc_ref = db.collection('patients').document(patient_id)
-        doc = doc_ref.get()
-        if doc.exists:
-            row = doc.to_dict()
-            require_patient_clinic(db, user, row)
-            patient_data = patient_view(row, doc.id)
-            patient_data['id'] = doc.id
-            
-            user = request.user
-            uid = user.get('uid', user.get('user_id', 'unknown'))
-            log_action(uid, user.get('email'), user.get('role'), 'READ_PATIENT', f"patients/{patient_id}")
-            
-            return jsonify(patient_data), 200
-        else:
-            return jsonify({'status': 'error', 'message': 'Patient not found; registration or an authorized identity link is required'}), 404
+        patient_id, row = clinic_patient_id(db, user, patient_id)
+        log_action(uid, user.get('email'), role, 'READ_PATIENT', f'patients/{patient_id}')
+        return jsonify(patient_view(row, patient_id)), 200
     except ClinicalError:
         raise
     except Exception as e:
@@ -263,8 +252,7 @@ def update_patient(patient_id):
     # remain validation errors instead of being hidden behind a version conflict.
     patient_input(data)
     def update(tx):
-        pid, old = canonical_patient_id(db, patient_id, tx)
-        require_patient_clinic(db, request.user, old, tx)
+        pid, old = clinic_patient_id(db, request.user, patient_id, tx)
         if not isinstance(expected, str) or expected != patient_version(old):
             raise ClinicalError('Patient information changed. Reload the patient before saving.', 409)
         changes = patient_input(data, old)

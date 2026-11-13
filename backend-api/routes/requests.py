@@ -58,7 +58,8 @@ def request_view(row, key):
 
 def requesting_patient(user, data):
     if user['role'] != 'Patient':
-        return canonical_patient_id(db, text(data.get('patientId'), 'Select a patient', True))
+        from services.clinic_registration import clinic_patient_id
+        return clinic_patient_id(db, user, text(data.get('patientId'), 'Select a patient', True))
     # The account profile and stored UID links are authoritative, never the body.
     if user.get('patientId'):
         return canonical_patient_id(db, user['patientId'])

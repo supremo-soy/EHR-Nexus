@@ -75,13 +75,24 @@ def affiliation(clinic):
 
 def patient_in_clinics(patient, clinics):
     locations = [value for value in (patient.get('clinic'), patient.get('clinicName'), patient.get('clinicId')) if value]
-    return all(value in clinics for value in (locations or ['General Clinic']))
+    return all(value in clinics for value in locations) if locations else None in clinics
+
+
+def check_clinic_record(patient, clinics):
+    if clinics is not None and not patient_in_clinics(patient, clinics):
+        raise ClinicalError('Access denied to this patient resource', 403)
 
 
 def require_patient_clinic(db, actor, patient, tx=None):
     clinics = patient_clinics(db, actor, tx)
-    if clinics is not None and not patient_in_clinics(patient, clinics):
-        raise ClinicalError('Access denied to this patient resource', 403)
+    check_clinic_record(patient, clinics)
+
+
+def clinic_patient_id(db, actor, patient_id, tx=None):
+    from services.clinical_contract import canonical_patient_id
+    clinics = patient_clinics(db, actor, tx)
+    return canonical_patient_id(db, patient_id, tx,
+                                check_record=lambda row: check_clinic_record(row, clinics))
 
 
 def patient_clinics(db, actor, tx=None):
@@ -91,7 +102,19 @@ def patient_clinics(db, actor, tx=None):
     profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
     legacy_id = (profile['clinicId'],) if isinstance(profile.get('clinicId'), str) and profile['clinicId'] else ()
     if actor['role'] == 'Secretary':
-        return (secretary_clinic(profile),) + legacy_id
+        name = secretary_clinic(profile)
+        if legacy_id:
+            registered = read(db.collection('clinics').document(legacy_id[0]), tx).to_dict() or {}
+            if registered.get('name') != name or registered.get('pendingDoctorInvitation'):
+                raise ClinicalError('Secretary clinic assignment needs review', 403)
+            return (name,) + legacy_id
+        # Only the original unpartitioned installation can treat untagged rows
+        # as General Clinic. A clinic registry makes ownership explicit.
+        if name == 'General Clinic' and not any(db.collection('clinics').limit(1).stream(transaction=tx)):
+            return (name, None)
+        if not profile.get('clinic'):
+            raise ClinicalError('Secretary clinic assignment is required', 403)
+        return (name,)
     managed = profile.get('managedClinicIds')
     if not managed:
         clinic = profile.get('clinic') or 'General Clinic'
@@ -111,12 +134,13 @@ def patient_reference_visible(db, patient_id, clinics, tx=None):
         return None in clinics
     from services.clinical_contract import canonical_patient_id
     try:
-        _, patient = canonical_patient_id(db, patient_id, tx, allow_archived=True)
+        canonical_patient_id(db, patient_id, tx, allow_archived=True,
+                             check_record=lambda row: check_clinic_record(row, clinics))
     except ClinicalError as error:
-        if error.status not in (400, 404, 409):
+        if error.status not in (400, 403, 404, 409):
             raise
         return error.status == 404 and None in clinics
-    return patient_in_clinics(patient, clinics)
+    return True
 
 
 def require_patient_reference(db, actor, patient_id, tx=None):
@@ -130,6 +154,8 @@ def scoped_patient_rows(db, actor):
     def visible(row):
         if clinics is None:
             return True
+        if any(row.get(field) and row[field] not in clinics for field in ('clinic', 'clinicName', 'clinicId')):
+            return False
         patient_id = row.get('patientId') or row.get('patient_id')
         if patient_id is None:
             return None in clinics

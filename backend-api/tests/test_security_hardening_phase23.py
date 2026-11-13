@@ -213,27 +213,48 @@ class SecurityPhase23Tests(unittest.TestCase):
 
     def test_secretary_cannot_read_or_mutate_another_clinics_appointments(self):
         self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['patients']['record-a']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['patients']['record-b']['clinic'] = 'Synthetic Clinic B'
         appointments = self.db.data['appointments']
         appointments['same-clinic'] = {'clinicName': 'Synthetic Clinic A', 'patientId': 'record-a',
                                        'doctorId': 'doctor-a', 'status': 'pending', 'revision': 0}
         appointments['other-clinic'] = {'clinicName': 'Synthetic Clinic B', 'patientId': 'record-b',
                                         'doctorId': 'doctor-b', 'status': 'pending', 'revision': 0, 'paymentVersion': 1}
+        appointments['wrong-patient'] = {**appointments['other-clinic'], 'clinicName': 'Synthetic Clinic A'}
         call = self.fixture.call
         for path in ('/appointments/', '/appointments/?paging=cursor&pageSize=20'):
             result = call('secretary', 'get', path)
             self.assertEqual(result.status_code, 200, result.json)
             self.assertIn('same-clinic', result.get_data(as_text=True))
             self.assertNotIn('other-clinic', result.get_data(as_text=True))
+            self.assertNotIn('wrong-patient', result.get_data(as_text=True))
         path = '/appointments/other-clinic'
         self.assertEqual(call('secretary', 'get', path).status_code, 403)
         self.assertEqual(call('secretary', 'put', path, json={'status': 'cancelled', 'expectedRevision': 0}).status_code, 403)
         self.assertEqual(call('secretary', 'get', '/payments/appointments/other-clinic/refund-preview').status_code, 403)
+        self.assertEqual(call('secretary', 'get', '/appointments/wrong-patient').status_code, 403)
+        self.assertEqual(call('secretary', 'put', '/appointments/wrong-patient', json={'status': 'cancelled', 'expectedRevision': 0}).status_code, 403)
+        self.assertEqual(call('secretary', 'get', '/payments/appointments/wrong-patient/refund-preview').status_code, 403)
         payments = call('secretary', 'get', '/payments/worklist')
         self.assertEqual(payments.status_code, 200, payments.json)
         self.assertNotIn('other-clinic', payments.get_data(as_text=True))
+        self.assertNotIn('wrong-patient', payments.get_data(as_text=True))
         self.assertEqual(call('secretary', 'put', '/appointments/same-clinic',
                              json={'status': 'cancelled', 'expectedRevision': 0}).status_code, 200)
         self.assertEqual(appointments['other-clinic']['status'], 'pending')
+
+    def test_secretary_cannot_follow_foreign_patient_alias(self):
+        self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['patients']['record-a']['clinic'] = 'Synthetic Clinic A'
+        self.db.data['patients']['record-b'].update(clinic='Synthetic Clinic B', mergedInto='record-a')
+        call = self.fixture.call
+        self.assertEqual(call('secretary', 'get', '/patients/record-a').status_code, 200)
+        self.assertEqual(call('secretary', 'get', '/patients/record-b').status_code, 403)
+        self.assertEqual(call('secretary', 'put', '/patients/record-b', json={'f_name': 'Changed'}).status_code, 403)
+
+    def test_unassigned_secretary_cannot_access_legacy_rows_when_clinics_exist(self):
+        self.db.data['clinics'] = {'clinic-a': {'name': 'Synthetic Clinic A'}}
+        self.assertEqual(self.fixture.call('secretary', 'get', '/patients/').status_code, 403)
 
     def test_secretary_patient_registration_and_directory_are_clinic_scoped(self):
         from services.operations import directory_fields
