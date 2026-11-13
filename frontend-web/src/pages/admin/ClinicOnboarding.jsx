@@ -1,7 +1,8 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
-import {Building2, Mail, RefreshCw, ShieldCheck} from 'lucide-react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Building2, ChevronLeft, ChevronRight, Mail, RefreshCw, Search, ShieldCheck} from 'lucide-react';
 import {FrontendAPI} from '../../services/api';
 import {adminButton, adminInput} from '../../utils/adminPresentation';
+import {filterDoctorInvitations, pageDoctorInvitations} from '../../utils/doctorInvitations';
 
 const blankClinic = {name: '', address: '', contact: ''};
 const blankDoctor = {f_name: '', m_name: '', l_name: '', email: ''};
@@ -20,6 +21,12 @@ const card = 'rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border
 const submitClass = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const deliveryLabel = {'not-sent': 'Email not sent', sending: 'Email sending', sent: 'Email sent',
   unconfirmed: 'Email delivery unconfirmed', 'existing-account': 'Existing account'};
+const statusStyle = state => state === 'active'
+  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
+  : ['awaiting-approval', 'expired', 'blocked', 'needs-review'].includes(state)
+    ? 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+    : state === 'revoked' ? 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'
+      : 'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200';
 
 function Fields({fields, value, onChange}) {
   return fields.map(([name, label, maxLength, type = 'text', required = true]) => <label key={name} className="block text-sm font-medium">
@@ -36,6 +43,9 @@ export default function ClinicOnboarding({users, onChanged}) {
   const [mode, setMode] = useState('invite');
   const [clinics, setClinics] = useState(null);
   const [invitations, setInvitations] = useState([]);
+  const [invitationSearch, setInvitationSearch] = useState('');
+  const [invitationStatus, setInvitationStatus] = useState('all');
+  const [invitationPage, setInvitationPage] = useState(1);
   const [reading, setReading] = useState(true);
   const [readErrors, setReadErrors] = useState([]);
   const [clinicId, setClinicId] = useState('');
@@ -48,6 +58,8 @@ export default function ClinicOnboarding({users, onChanged}) {
   const lock = useRef(false);
   const live = useRef(false);
   const sequence = useRef(0);
+  const filteredInvitations = useMemo(() => filterDoctorInvitations(invitations, invitationSearch, invitationStatus), [invitations, invitationSearch, invitationStatus]);
+  const {currentPage, pageCount, rows: visibleInvitations} = pageDoctorInvitations(filteredInvitations, invitationPage);
 
   const load = useCallback(async () => {
     const run = ++sequence.current;
@@ -177,17 +189,34 @@ export default function ClinicOnboarding({users, onChanged}) {
         <button className={submitClass} disabled={busy || ((mode === 'invite' || mode === 'assign') && !clinicId)}>{busy ? 'Working…' : actions[mode].submit}</button>
       </fieldset>
     </form>
-    <div className={card+' space-y-3'}>
+    <div className={card+' space-y-4'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Doctor invitations</h3>
+        <div><h3 className="text-base font-semibold">Doctor invitations</h3>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Find an invitation and follow its progress.</p></div>
         <button type="button" className={adminButton} disabled={busy || reading} onClick={() => {setReading(true); load();}}><RefreshCw size={14} aria-hidden="true"/>Refresh status</button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="relative block">
+          <span className="sr-only">Search doctor invitations</span>
+          <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+          <input type="search" value={invitationSearch} onChange={event => {setInvitationSearch(event.target.value); setInvitationPage(1);}}
+            placeholder="Search name, email or clinic" className={adminInput+' w-full pl-10'}/>
+        </label>
+        <label><span className="sr-only">Filter invitations by status</span>
+          <select value={invitationStatus} onChange={event => {setInvitationStatus(event.target.value); setInvitationPage(1);}} className={adminInput+' w-full sm:w-auto'}>
+            <option value="all">All statuses</option><option value="attention">Needs attention</option>
+            <option value="pending">Waiting for setup</option><option value="awaiting-approval">Awaiting review</option>
+            <option value="active">Approved</option><option value="revoked">Cancelled</option><option value="expired">Expired</option>
+          </select>
+        </label>
       </div>
       {reading && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">Checking invitation status…</p>}
       {!reading && !invitations.length && !readErrors.includes('Invitation status') && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">No doctor invitations yet.</p>}
-      {invitations.map(row => <article key={row.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/50">
+      {!reading && invitations.length > 0 && filteredInvitations.length === 0 && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">No invitations match your search or status. Try another filter.</p>}
+      {visibleInvitations.map(row => <article key={row.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/50">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="font-semibold">{row.name}</p>
-          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{stateLabel[row.state] || 'Review needed'}</span>
+          <span className={'rounded-full px-2.5 py-1 text-xs font-semibold '+statusStyle(row.state)}>{stateLabel[row.state] || 'Review needed'}</span>
         </div>
         <p className="break-words text-slate-700 dark:text-slate-200">{row.email} · {row.clinic}</p>
         <p className="text-xs text-slate-600 dark:text-slate-300">{deliveryLabel[row.deliveryState] || 'Email status unavailable'}</p>
@@ -204,6 +233,11 @@ export default function ClinicOnboarding({users, onChanged}) {
               })}>{label}</button>)}
         </div>
       </article>)}
+      {filteredInvitations.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+        <span aria-live="polite">Showing {(currentPage-1)*5+1}–{Math.min(currentPage*5, filteredInvitations.length)} of {filteredInvitations.length} invitations</span>
+        <div className="flex items-center gap-2"><button type="button" className={adminButton} disabled={currentPage === 1} onClick={() => setInvitationPage(currentPage-1)} aria-label="Previous invitation page"><ChevronLeft size={15} aria-hidden="true"/>Previous</button>
+          <span>Page {currentPage} of {pageCount}</span><button type="button" className={adminButton} disabled={currentPage === pageCount} onClick={() => setInvitationPage(currentPage+1)} aria-label="Next invitation page">Next<ChevronRight size={15} aria-hidden="true"/></button></div>
+      </div>}
     </div>
     </div>
   </section>;

@@ -35,10 +35,10 @@ export default function AdminLayout() {
 
   return (
     <div className="portal-frame flex h-screen bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-      <aside className="portal-sidebar hidden lg:flex shrink-0 w-64 bg-slate-900 border-r border-slate-800 flex flex-col shadow-xl z-10 text-white">
-        <div className="p-5 border-b border-slate-800">
-          <BrandLogo onDark className="w-full" />
-          <p className="mt-3 text-xs font-semibold text-slate-300">System administration</p>
+      <aside className="portal-sidebar z-10 hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 lg:flex dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100">
+        <div className="border-b border-slate-100 p-5 dark:border-slate-600">
+          <BrandLogo className="w-full" />
+          <p className="mt-3 text-xs font-semibold text-slate-500 dark:text-slate-200">System administration</p>
         </div>
 
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
@@ -50,8 +50,8 @@ export default function AdminLayout() {
               className={({ isActive }) => `
                 flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium
                 ${isActive
-                  ? 'bg-blue-600 text-white shadow-md'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'}
+                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-100'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-100 dark:hover:bg-slate-600'}
               `}
             >
               <item.icon size={20} />
@@ -60,12 +60,12 @@ export default function AdminLayout() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-800">
-          <div className="mb-3 flex items-center gap-2 px-4 py-2 text-xs text-slate-400"><ShieldCheck size={15} aria-hidden="true"/>Administrator access</div>
-          <button type="button" onClick={() => setIsSettingsOpen(true)} className={`mb-1 flex w-full items-center gap-3 rounded-xl px-4 py-3 font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white`}><Settings size={20} aria-hidden="true" />Settings</button>
+        <div className="border-t border-slate-100 p-4 dark:border-slate-600">
+          <div className="mb-3 flex items-center gap-2 px-4 py-2 text-xs text-slate-500 dark:text-slate-200"><ShieldCheck size={15} aria-hidden="true"/>Administrator access</div>
+          <button type="button" onClick={() => setIsSettingsOpen(true)} className="mb-1 flex w-full items-center gap-3 rounded-xl px-4 py-3 font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-600"><Settings size={20} aria-hidden="true" />Settings</button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-400/10 w-full rounded-xl transition-colors font-medium mt-1"
+            className="mt-1 flex w-full items-center gap-3 rounded-xl px-4 py-3 font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-200 dark:hover:bg-red-400/10"
           >
             <LogOut size={20} />
             Logout
