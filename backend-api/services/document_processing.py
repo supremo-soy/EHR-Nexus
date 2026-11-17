@@ -329,28 +329,8 @@ def read_image_page(image, remaining_retries):
         metadata = {**metadata, 'quality': 'needs-review', 'orientationAmbiguous': True}
     return text, metadata, remaining_retries
 
-def sharpened_copy(image):
-    """A differently prepared copy for the third reading: cleaned, sharpened, stretched contrast."""
-    from PIL import ImageFilter, ImageOps
-    prepared = preprocess_for_ocr(image).convert('L')
-    sharp = prepared.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=2))
-    return ImageOps.autocontrast(sharp, cutoff=1).convert('RGB')
-
-def third_reading(image):
-    """Same engines as before, on a sharpened copy, so a row skipped once can still be confirmed."""
-    # Off by default: with the two-engine rule a same-engine third pass added no coverage in testing.
-    variant = os.getenv('OCR_THIRD_READING', 'off')
-    if variant == 'off':
-        return None, None
-    with sharpened_copy(image) as sharp:
-        if variant == 'tess-sharp':
-            text, meta = ocr_image(sharp)
-            return text, {'implementation': (meta.get('engineIdentity') or {}).get('implementation'), 'preparation': 'sharpened'}
-        text, meta = second_reading(sharp)
-        return text, {**meta['engineIdentity'], 'preparation': 'sharpened'}
-
 def read_both_engines(image, page_number, remaining_retries):
-    """Primary, second and third readings of one image page, then row agreement."""
+    """Readings of one image page by two different OCR engines, then row agreement."""
     from services.ai.ocr import parse_and_extract_lab_document, accept_readings
     text, metadata, remaining_retries = read_image_page(image, remaining_retries)
     marker = f'--- Page {page_number} ---\n'
@@ -358,26 +338,16 @@ def read_both_engines(image, page_number, remaining_retries):
     oriented = image.rotate(angle, expand=True, fillcolor='white') if angle else image
     try:
         second_text, second_meta = second_reading(oriented)
-        if len(second_text) > 200000:
-            raise RuntimeError('Second reading exceeded the text limit')
-        try:
-            third_text, third_meta = third_reading(oriented)
-        except RuntimeError:
-            third_text, third_meta = None, None
     except RuntimeError:
         return text, {**metadata, 'secondReading': 'unavailable'}, remaining_retries, None, None
     finally:
         if oriented is not image:
             oriented.close()
+    if len(second_text) > 200000:
+        return text, {**metadata, 'secondReading': 'unavailable'}, remaining_retries, None, None
     readings = [parse_and_extract_lab_document(marker + text), parse_and_extract_lab_document(marker + second_text)]
-    engines = ['tesseract', 'rapidocr']
-    if third_text is not None and len(third_text) <= 200000:
-        readings.append(parse_and_extract_lab_document(marker + third_text))
-        engines.append('tesseract' if os.getenv('OCR_THIRD_READING') == 'tess-sharp' else 'rapidocr')
-    accepted, held = accept_readings(readings, engines)
-    metadata = {**metadata, 'secondReading': second_meta['engineIdentity'],
-                'thirdReading': third_meta if third_text is not None else 'unavailable'}
-    return text, metadata, remaining_retries, (accepted, held), second_text
+    accepted, held = accept_readings(readings, ['tesseract', 'rapidocr'])
+    return text, {**metadata, 'secondReading': second_meta['engineIdentity']}, remaining_retries, (accepted, held), second_text
 
 def read_saved_document(filename, cleared_source=None):
     """Runs in the bounded worker child, never in an HTTP request or a browser."""
