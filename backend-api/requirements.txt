@@ -13,6 +13,9 @@ reportlab==5.0.1
 Pillow==12.3.0
 PyMuPDF==1.26.7
 pytesseract==0.3.13
+# Second, independent OCR engine for automatic lab verification (bundled offline models).
+rapidocr==3.10.0
+onnxruntime==1.32.0
 cryptography==50.0.2
 redis==5.2.1
 gunicorn==23.0.0

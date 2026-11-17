@@ -120,3 +120,27 @@ def review(result_id):
     revision = review_result(firestore.client(), request.user, result_id, request.get_json(silent=True))
     snap = firestore.client().collection('laboratory').document(result_id).get()
     return jsonify(status='success', revision=revision, lab=lab_view(snap.to_dict(), result_id)), 200
+
+
+@laboratory_bp.route('/<result_id>/share-with-patient', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def share_with_patient(result_id):
+    from services.lab_automatic import release_to_patient
+    db = firestore.client()
+    release_to_patient(db, request.user, result_id, request.get_json(silent=True))
+    snap = db.collection('laboratory').document(result_id).get()
+    return jsonify(status='success', lab=lab_view(snap.to_dict(), result_id)), 200
+
+
+@laboratory_bp.route('/<result_id>/corrections', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def correct_lab_result(result_id):
+    from services.lab_automatic import correct_result
+    db = firestore.client()
+    correct_result(db, request.user, result_id, request.get_json(silent=True))
+    snap = db.collection('laboratory').document(result_id).get()
+    return jsonify(status='success', lab=lab_view(snap.to_dict(), result_id)), 200

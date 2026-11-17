@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from services.clinical_contract import ClinicalError, atomic, read, object_payload
+from services.ai.ocr import AGREEMENT_VERSION  # also places clinical_core on the import path
 
 ROTATION_RETRIES_PER_REPORT = 6
 ROTATION_RETRY_TIMEOUT_SECONDS = 8
@@ -49,18 +50,70 @@ def processing_change(db, tx, ref, report, task, state, message=None):
         if notifications:
             write_notifications(db, tx, notifications)
 
-def publish_read(tx, ref, report, task, result):
+AUTOMATIC_REVIEWER = 'system:document-reader'
+
+def automatic_verification(db, tx, report, result):
+    """Decide whether agreed rows can enter the chart without manual approval.
+
+    Returns (changes, order_ref) when automatic verification applies, else
+    (summary, None) describing why it did not. Performs reads only.
+    """
+    acceptance = result.get('automaticAcceptance') or {}
+    summary = {'method': acceptance.get('method'), 'version': acceptance.get('version'),
+               'heldBack': acceptance.get('heldBack') or [], 'acceptedCount': 0}
+    def skipped(reason):
+        return {'automaticVerification': {**summary, 'status': 'not-applied', 'reason': reason}}, None
+    if db is None or not acceptance.get('eligible'):
+        return skipped('Automatic reading could not confirm enough results; review the original.')
+    if report.get('documentCategory', 'laboratory') != 'laboratory' or not report.get('patientId'):
+        return skipped('Assign this report to a patient to enable automatic verification.')
+    from clinical_core.document_identity import labels_match_patient
+    from services.clinical_contract import canonical_patient_id
+    try:
+        patient_id, patient = canonical_patient_id(db, report['patientId'], tx)
+    except ClinicalError:
+        return skipped('The assigned patient record could not be confirmed.')
+    labels = acceptance.get('patientNameLabels') or []
+    if not labels:
+        return skipped('No patient name was found on the report.')
+    if not labels_match_patient(labels, patient):
+        return skipped('The patient name on the report does not match the assigned patient.')
+    from services.lab_results import observations
+    rows = observations(acceptance.get('rows') or [])
+    if not rows:
+        return skipped('No results were confirmed by both readings.')
+    order_ref = db.collection('orders').document(report['orderId']) if report.get('orderId') else None
+    order = read(order_ref, tx) if order_ref else None
+    from firebase_admin import firestore
+    changes = {'biomarkers': rows, 'state': 'verified', 'status': 'verified',
+               'observationVerificationState': 'verified', 'documentReviewState': 'reviewed',
+               'verificationMethod': 'automatic', 'reviewedBy': AUTOMATIC_REVIEWER,
+               'reviewedAt': firestore.SERVER_TIMESTAMP, 'patientId': patient_id,
+               'automaticVerification': {**summary, 'status': 'verified', 'acceptedCount': len(rows)}}
+    complete_order = order_ref if order and order.exists and order.to_dict().get('status') != 'cancelled' else None
+    return changes, complete_order
+
+def publish_read(tx, ref, report, task, result, db=None):
     if not ref or not current_read(task, report):
         return False
     from services.lab_results import observations
     rows = observations(result['biomarkers'])
     state = result['processingState']
-    tx.update(ref, {'biomarkers': rows, 'ocrProvenance': result['ocrProvenance'],
-                    'sourceIdentityReview':result.get('sourceIdentityReview') or {'requiresSourceComparison':True},
-                    'processingState': state, 'processingMessage': None,
-                    'state': 'extracted' if rows else 'submitted',
-                    'observationVerificationState': 'unverified',
-                    'revision': (report.get('revision') or 0) + 1})
+    automatic, order_ref = automatic_verification(db, tx, report, result)
+    provenance = dict(result['ocrProvenance'])
+    if automatic.get('state') == 'verified':
+        provenance['verification'] = 'automatic-two-reading-agreement'
+    changes = {'biomarkers': rows, 'ocrProvenance': provenance,
+               'sourceIdentityReview':result.get('sourceIdentityReview') or {'requiresSourceComparison':True},
+               'processingState': state, 'processingMessage': None,
+               'state': 'extracted' if rows else 'submitted',
+               'observationVerificationState': 'unverified',
+               'revision': (report.get('revision') or 0) + 1, **automatic}
+    # The patient is notified when a doctor shares the results (services.lab_automatic).
+    tx.update(ref, changes)
+    if order_ref is not None:
+        from firebase_admin import firestore
+        tx.update(order_ref, {'status': 'completed', 'reviewedBy': AUTOMATIC_REVIEWER, 'reviewedAt': firestore.SERVER_TIMESTAMP})
     return True
 
 def retry_read(db, user, report_id, data):
@@ -167,10 +220,86 @@ def ocr_image(image, *, timeout=60):
         'lowConfidenceNumericTokens': sum(w['confidence'] < 70 for w in numeric),
         'quality': 'unclear' if confidence < 65 else 'needs-review' if any(w['confidence'] < 70 for w in numeric) else 'review-required'}
 
+def preprocess_for_ocr(image):
+    """Even out lighting and straighten small tilts before the primary OCR pass."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    gray = image.convert('L')
+    # Background estimate on a reduced copy: a max filter removes dark text,
+    # blurring smooths it, and dividing by it removes shadows and gradients.
+    factor = max(1, round(max(gray.size) / 800))
+    small = gray.reduce(factor) if factor > 1 else gray
+    background = small.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(6)).resize(gray.size, Image.Resampling.BILINEAR)
+    pixels = np.asarray(gray, dtype='float32')
+    normalized = np.clip(pixels / np.maximum(np.asarray(background, dtype='float32'), 1) * 255, 0, 255).astype('uint8')
+    result = Image.fromarray(normalized)
+    ink = (np.asarray(result.reduce(2) if min(result.size) > 400 else result) < 160)
+    angle = skew_angle(ink)
+    if abs(angle) >= 0.2:
+        result = result.rotate(angle, expand=True, fillcolor=255, resample=Image.Resampling.BICUBIC)
+    if result.width < 2000:
+        scale = 2000 / result.width
+        result = result.resize((2000, max(1, round(result.height * scale))), Image.Resampling.LANCZOS)
+    return result.convert('RGB')
+
+def skew_angle(ink):
+    """Small-angle deskew by maximizing the row projection variance of ink pixels."""
+    import numpy as np
+    from PIL import Image
+    if not ink.any():
+        return 0.0
+    mask = Image.fromarray((ink * 255).astype('uint8'))
+    best, best_score = 0.0, -1.0
+    for step in range(-20, 21):
+        angle = step * 0.2
+        rows = np.asarray(mask.rotate(angle, resample=Image.Resampling.NEAREST), dtype='float32').sum(axis=1)
+        score = float(rows.var())
+        if score > best_score:
+            best, best_score = angle, score
+    return best
+
+_SECOND_ENGINE = None
+
+def second_reading(image):
+    """Independent OCR engine (PaddleOCR models via RapidOCR, bundled and offline)."""
+    global _SECOND_ENGINE
+    import numpy as np
+    try:
+        if _SECOND_ENGINE is None:
+            import logging
+            from rapidocr import RapidOCR
+            logging.getLogger('RapidOCR').setLevel(logging.WARNING)
+            _SECOND_ENGINE = RapidOCR()
+    except Exception as error:
+        raise RuntimeError('Second OCR engine is unavailable') from error
+    result = _SECOND_ENGINE(np.asarray(image.convert('RGB')))
+    words = []
+    for box, token, score in zip(result.boxes if result.boxes is not None else [], result.txts or [], result.scores or []):
+        token = (token or '').strip()
+        if not token:
+            continue
+        xs, ys = box[:, 0], box[:, 1]
+        left, right = (box[0] + box[3]) / 2, (box[1] + box[2]) / 2
+        words.append({'text': token, 'x': float(xs.min()), 'y': float(ys.min()), 'w': float(xs.max() - xs.min()),
+                      'h': float(np.linalg.norm(box[3] - box[0])), 'confidence': float(score) * 100,
+                      'left': (float(left[0]), float(left[1])),
+                      'slope': float((right[1] - left[1]) / max(1.0, right[0] - left[0]))})
+    slopes = sorted(w['slope'] for w in words if w['w'] > 4 * w['h'])
+    slope = slopes[len(slopes) // 2] if slopes else 0.0
+    for word in words:
+        word['center'] = word['left'][1] - slope * word['left'][0]
+    import importlib.metadata
+    try:
+        version = importlib.metadata.version('rapidocr')
+    except importlib.metadata.PackageNotFoundError:
+        version = None
+    return positioned_rows(words), {'engineIdentity': {'implementation': 'rapidocr', 'version': version}}
+
 def read_image_page(image, remaining_retries):
     from services.ai.ocr import parse_and_extract_lab_document
 
-    text, metadata = ocr_image(image)
+    prepared = preprocess_for_ocr(image)
+    text, metadata = ocr_image(prepared)
     engine = metadata.get('engineIdentity') or {}
     retry_count = len(ALTERNATE_ROTATIONS)
     if (remaining_retries < retry_count or engine.get('implementation') != 'native-tesseract'
@@ -183,7 +312,7 @@ def read_image_page(image, remaining_retries):
     remaining_retries -= retry_count
     for angle in ALTERNATE_ROTATIONS:
         try:
-            with image.rotate(angle, expand=True, fillcolor='white') as rotated:
+            with prepared.rotate(angle, expand=True, fillcolor='white') as rotated:
                 candidate, reading = ocr_image(rotated, timeout=ROTATION_RETRY_TIMEOUT_SECONDS)
         except RuntimeError:
             return text, metadata, remaining_retries
@@ -200,6 +329,56 @@ def read_image_page(image, remaining_retries):
         metadata = {**metadata, 'quality': 'needs-review', 'orientationAmbiguous': True}
     return text, metadata, remaining_retries
 
+def sharpened_copy(image):
+    """A differently prepared copy for the third reading: cleaned, sharpened, stretched contrast."""
+    from PIL import ImageFilter, ImageOps
+    prepared = preprocess_for_ocr(image).convert('L')
+    sharp = prepared.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=2))
+    return ImageOps.autocontrast(sharp, cutoff=1).convert('RGB')
+
+def third_reading(image):
+    """Same engines as before, on a sharpened copy, so a row skipped once can still be confirmed."""
+    # Off by default: with the two-engine rule a same-engine third pass added no coverage in testing.
+    variant = os.getenv('OCR_THIRD_READING', 'off')
+    if variant == 'off':
+        return None, None
+    with sharpened_copy(image) as sharp:
+        if variant == 'tess-sharp':
+            text, meta = ocr_image(sharp)
+            return text, {'implementation': (meta.get('engineIdentity') or {}).get('implementation'), 'preparation': 'sharpened'}
+        text, meta = second_reading(sharp)
+        return text, {**meta['engineIdentity'], 'preparation': 'sharpened'}
+
+def read_both_engines(image, page_number, remaining_retries):
+    """Primary, second and third readings of one image page, then row agreement."""
+    from services.ai.ocr import parse_and_extract_lab_document, accept_readings
+    text, metadata, remaining_retries = read_image_page(image, remaining_retries)
+    marker = f'--- Page {page_number} ---\n'
+    angle = metadata.get('rotationDegrees')
+    oriented = image.rotate(angle, expand=True, fillcolor='white') if angle else image
+    try:
+        second_text, second_meta = second_reading(oriented)
+        if len(second_text) > 200000:
+            raise RuntimeError('Second reading exceeded the text limit')
+        try:
+            third_text, third_meta = third_reading(oriented)
+        except RuntimeError:
+            third_text, third_meta = None, None
+    except RuntimeError:
+        return text, {**metadata, 'secondReading': 'unavailable'}, remaining_retries, None, None
+    finally:
+        if oriented is not image:
+            oriented.close()
+    readings = [parse_and_extract_lab_document(marker + text), parse_and_extract_lab_document(marker + second_text)]
+    engines = ['tesseract', 'rapidocr']
+    if third_text is not None and len(third_text) <= 200000:
+        readings.append(parse_and_extract_lab_document(marker + third_text))
+        engines.append('tesseract' if os.getenv('OCR_THIRD_READING') == 'tess-sharp' else 'rapidocr')
+    accepted, held = accept_readings(readings, engines)
+    metadata = {**metadata, 'secondReading': second_meta['engineIdentity'],
+                'thirdReading': third_meta if third_text is not None else 'unavailable'}
+    return text, metadata, remaining_retries, (accepted, held), second_text
+
 def read_saved_document(filename, cleared_source=None):
     """Runs in the bounded worker child, never in an HTTP request or a browser."""
     from PIL import Image, ImageOps
@@ -215,8 +394,15 @@ def read_saved_document(filename, cleared_source=None):
     def source_hash():
         with path.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
     checksum=hashlib.sha256(raw).hexdigest()
-    pages, chunks = [], []
+    pages, chunks, second_chunks = [], [], []
+    accepted, held, automatic = [], [], True
     remaining_retries = ROTATION_RETRIES_PER_REPORT
+    def collect(agreement):
+        nonlocal automatic
+        if agreement is None:
+            automatic = False
+        else:
+            accepted.extend(agreement[0]); held.extend(agreement[1])
     if path.suffix.lower() == '.pdf':
         with fitz.open(stream=raw,filetype='pdf') as document:
             if document.is_encrypted or not 0 < len(document) <= 20:
@@ -226,13 +412,17 @@ def read_saved_document(filename, cleared_source=None):
                 text = positioned_rows([{'text':w[4], 'x':w[0], 'y':w[1], 'w':w[2]-w[0], 'h':w[3]-w[1]} for w in words])
                 if len(text.replace(' ', '')) >= 30 and sum(token.isalpha() for token in text.split()) >= 3:
                     metadata = {'method':'pdf-text', 'confidence':None, 'quality':'review-required'}
+                    from services.ai.ocr import accept_single_reading
+                    collect(accept_single_reading(parse_and_extract_lab_document(f'--- Page {n+1} ---\n{text}')) if len(text) <= 200000 else None)
                 else:
                     import math
                     if not all(math.isfinite(v) and v>0 for v in (page.rect.width,page.rect.height)):raise ValueError('Invalid PDF page geometry')
                     scale = min(3, 2000/max(page.rect.width, page.rect.height))
                     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
                     with Image.frombytes('RGB', (pix.width,pix.height), pix.samples) as image:
-                        text, metadata, remaining_retries = read_image_page(image, remaining_retries)
+                        text, metadata, remaining_retries, agreement, second_text = read_both_engines(image, n+1, remaining_retries)
+                    collect(agreement)
+                    if second_text: second_chunks.append(second_text)
                     del pix
                     metadata['method'] = 'scanned-pdf-ocr'
                 chunks.append(f'--- Page {n+1} ---\n{text}')
@@ -248,7 +438,9 @@ def read_saved_document(filename, cleared_source=None):
             with image:
                 resized = image.resize((max(1,round(image.width*scale)),max(1,round(image.height*scale))), Image.Resampling.LANCZOS)
                 with resized:
-                    text, metadata, _ = read_image_page(resized, remaining_retries)
+                    text, metadata, _, agreement, second_text = read_both_engines(resized, 1, remaining_retries)
+            collect(agreement)
+            if second_text: second_chunks.append(second_text)
             chunks.append('--- Page 1 ---\n'+text)
             pages.append({'page':1, 'method':'image-ocr', **metadata})
     text = '\n\n'.join(chunks)
@@ -264,7 +456,18 @@ def read_saved_document(filename, cleared_source=None):
     partial = (identity['multiplePatients'] or not rows or bool(parsed.get('unresolvedLines')) or len(parsed['biomarkers']) > 300
                or any(row.get('reviewIssues') for row in parsed['biomarkers'])
                or any(page.get('quality') in ('unclear','needs-review') for page in pages))
+    def stored(row):
+        return ({key:row.get(key) for key in ('name','value','unit','referenceRange','status','sourceText')}
+                | {'source':f"Page {row.get('sourcePage',1)}, line {row.get('sourceLine','unknown')}"})
+    from clinical_core.document_identity import patient_name_labels
+    automatic_rows = [stored(row) for row in accepted]
+    # Transient: used once by publish_read to match the assigned patient, never stored.
+    acceptance = {'eligible': automatic and bool(automatic_rows) and len(automatic_rows) <= 300 and not identity['multiplePatients'],
+                  'rows': automatic_rows[:300], 'heldBack': held[:100],
+                  'patientNameLabels': sorted(set(patient_name_labels(text)) | set(patient_name_labels('\n'.join(second_chunks)))),
+                  'method': 'two-reading-agreement', 'version': AGREEMENT_VERSION}
     return {'biomarkers':rows, 'processingState':'partially-extracted' if partial else 'extracted',
+            'automaticAcceptance': acceptance,
             'sourceIdentityReview':identity,
             'ocrProvenance':{'engine':'server-local-tesseract', 'parserVersion':parsed['parserVersion'],
                 'sourceFilename':filename, 'pages':pages, 'warnings':parsed.get('warnings',[]),

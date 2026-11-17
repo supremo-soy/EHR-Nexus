@@ -70,7 +70,7 @@ export default function WorkspaceConsultation() {
 
   const formatLabReportHTML = (lab) => {
     const dateStr = lab.date ? ` (${escapeText(lab.date)})` : '';
-    let html = `<p><strong>${escapeText(lab.test || 'Laboratory Findings')}${dateStr}:</strong> Source status: ${escapeText(labStateLabel(lab.state))}.</p>`;
+    let html = `<p><strong>${escapeText(lab.test || 'Laboratory Findings')}${dateStr}:</strong> Source status: ${escapeText(labStateLabel(lab.state, lab))}.</p>`;
     if (lab.biomarkers && lab.biomarkers.length > 0) {
       html += `<ul>`;
       lab.biomarkers.forEach(bm => {
@@ -450,7 +450,7 @@ export default function WorkspaceConsultation() {
                               <CheckCircle2 size={10} /> No source flags recorded
                             </span>
                           )}
-                          <span className="rounded-sm border border-slate-200 px-2 py-0.5 text-[10px] text-slate-500 dark:border-slate-600 dark:text-slate-400">{labStateLabel(lab.state)}</span>
+                          <span className="rounded-sm border border-slate-200 px-2 py-0.5 text-[10px] text-slate-500 dark:border-slate-600 dark:text-slate-400">{labStateLabel(lab.state, lab)}</span>
                           {lab.date && (
                             <span className="text-xs text-slate-400">
                               • {lab.date}

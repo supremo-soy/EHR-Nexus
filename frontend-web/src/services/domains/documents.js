@@ -115,6 +115,12 @@ export const documentsAPI = {
   reviewLabResult: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/laboratory/${encodeURIComponent(id)}/review`, {
     method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data)
   })),
+  shareLabWithPatient: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/laboratory/${encodeURIComponent(id)}/share-with-patient`, {
+    method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data)
+  })),
+  correctLabResult: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/laboratory/${encodeURIComponent(id)}/corrections`, {
+    method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data)
+  })),
   submitPatientDocument: async data => checkedJson(await requestJson(`${BASE_URL}/laboratory/submissions`, {
     method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data)
   })),

@@ -2,8 +2,8 @@ import {afterEach,beforeEach,expect,test,vi} from 'vitest';
 import React,{act} from '../frontend-web/node_modules/react/index.js';
 import {createRoot} from '../frontend-web/node_modules/react-dom/client.js';
 import LabReportReview from '../frontend-web/src/components/labs/LabReportReview.jsx';
-const mocks=vi.hoisted(()=>({save:vi.fn(),document:vi.fn(),load:vi.fn(),updated:vi.fn(),toast:vi.fn(),import:vi.fn()}));
-vi.mock('../frontend-web/src/services/api.js',()=>({FrontendAPI:{reviewLabResult:mocks.save,reviewLabDocument:mocks.document,getLabResult:mocks.load,viewDocument:vi.fn()}}));
+const mocks=vi.hoisted(()=>({save:vi.fn(),document:vi.fn(),load:vi.fn(),updated:vi.fn(),toast:vi.fn(),import:vi.fn(),share:vi.fn(),correct:vi.fn()}));
+vi.mock('../frontend-web/src/services/api.js',()=>({FrontendAPI:{shareLabWithPatient:mocks.share,correctLabResult:mocks.correct,reviewLabResult:mocks.save,reviewLabDocument:mocks.document,getLabResult:mocks.load,viewDocument:vi.fn()}}));
 let host,root;
 const row={name:'Synthetic observation',value:8,unit:'mg/L',referenceRange:{low:1,high:10},sourceText:'Synthetic source observation 8 mg/L'};
 const old={id:'internal-record-id',test:'Synthetic test',patientId:'synthetic-patient',patient:'Synthetic Patient',biomarkers:[row],state:'unreviewed-legacy',sourceCollection:'laboratory'};
@@ -117,4 +117,52 @@ test('multi-patient source blocks verification even after comparison confirmatio
 });
 test('administrators cannot clinically verify extracted observations',async()=>{
  await render(old,'Administrator');expect(button('Verify report')).toBeUndefined();expect(button('Add observation')).toBeUndefined();
+});
+test('automatically verified report shows its basis and the rows held back, with no verify action',async()=>{
+ const held={name:'Platelets (PLT)',page:1,reason:'The two readings disagree on the value.',sourceText:'Platelet Count 2?0'};
+ await render({...old,state:'verified',verificationMethod:'automatic',fileUrl:'/api/v1/upload/synthetic.pdf',processingState:'partially-extracted',
+   automaticVerification:{status:'verified',acceptedCount:1,heldBack:[held]}});
+ const panel=document.querySelector('[aria-label="Automatic verification"]');
+ expect(panel.textContent).toContain('Verified automatically: 1 result entered without manual approval.');
+ expect(panel.textContent).toContain('1 row was not entered automatically');
+ expect(panel.textContent).toContain('The two readings disagree on the value.');
+ expect(document.body.textContent).toContain('Verified automatically');
+ expect(button('Verify report')).toBeUndefined();
+});
+test('report not verified automatically explains why and keeps doctor verification available',async()=>{
+ await render({...old,state:'extracted',fileUrl:'/api/v1/upload/synthetic.pdf',processingState:'extracted',
+   automaticVerification:{status:'not-applied',reason:'The patient name on the report does not match the assigned patient.',heldBack:[]}});
+ const panel=document.querySelector('[aria-label="Automatic verification"]');
+ expect(panel.textContent).toContain('Not verified automatically. The patient name on the report does not match the assigned patient.');
+ expect(button('Verify report')).toBeDefined();
+});
+
+const automaticLab={...old,state:'verified',verificationMethod:'automatic',revision:4,fileUrl:'/api/v1/upload/synthetic.pdf',
+ biomarkers:[{name:'White Blood Cell (WBC)',value:8.2,unit:'K/uL',referenceRange:'4.5-11.0'}],automaticVerification:{status:'verified',acceptedCount:1,heldBack:[]}};
+test('doctor shares an automatically verified report with the patient',async()=>{
+ mocks.share.mockResolvedValue({lab:{...automaticLab,revision:5,doctorSeenAt:'2026-11-17T08:00:00Z'}});
+ await render(automaticLab);
+ expect(document.body.textContent).toContain('The patient cannot see these results until you share them.');
+ await click(button('Mark seen and share with patient'));
+ expect(mocks.share).toHaveBeenCalledWith(automaticLab.id,{expectedRevision:4});
+ expect(document.body.textContent).toContain('These results are visible to the patient.');
+ expect(button('Mark seen and share with patient')).toBeUndefined();
+});
+test('doctor corrects a value with a required reason and sees the history',async()=>{
+ mocks.correct.mockResolvedValue({lab:{...automaticLab,revision:5,biomarkers:[{...automaticLab.biomarkers[0],value:8.7}],
+  corrections:[{index:0,action:'correct',previous:{name:'White Blood Cell (WBC)',value:8.2,unit:'K/uL'},corrected:{name:'White Blood Cell (WBC)',value:8.7,unit:'K/uL'},reason:'Original shows 8.7'}]}});
+ await render(automaticLab);
+ await act(async()=>{const select=document.querySelector('[aria-label="Result to correct"]');select.value='0';select.dispatchEvent(new Event('change',{bubbles:true}));});
+ expect(document.querySelector('[aria-label="Correction value"]').value).toBe('8.2');
+ await fill('Correction value','8.7');
+ expect(button('Save correction').disabled).toBe(true);
+ await fill('Correction reason','Original shows 8.7');
+ await click(button('Save correction'));
+ expect(mocks.correct).toHaveBeenCalledWith(automaticLab.id,{expectedRevision:4,index:0,value:8.7,unit:'K/uL',referenceRange:'4.5-11.0',reason:'Original shows 8.7'});
+ expect(document.body.textContent).toContain('Correction history (1)');
+ expect(document.body.textContent).toContain('8.2 K/uL changed to 8.7 K/uL. Reason: Original shows 8.7');
+});
+test('patients and doctor-reviewed reports do not get automatic result actions',async()=>{
+ await render(automaticLab,'Patient');expect(document.querySelector('[aria-label="Automatic result actions"]')).toBeNull();
+ await render({...automaticLab,id:'manual',verificationMethod:undefined});expect(document.querySelector('[aria-label="Automatic result actions"]')).toBeNull();
 });

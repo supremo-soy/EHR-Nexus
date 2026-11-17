@@ -362,6 +362,12 @@ def patient_lab_view(data, record_id, collection='laboratory'):
     # Draft machine output is not a confirmed patient-facing result.
     if row['observationVerificationState'] != 'verified':
         row['biomarkers'] = []
+    # Automatically verified values reach the patient only after a doctor has seen them.
+    if row.get('verificationMethod') == 'automatic' and not row.get('doctorSeenAt'):
+        row['biomarkers'] = []
+        row['awaitingDoctorRelease'] = True
+    for internal in ('automaticVerification', 'corrections', 'doctorSeenBy'):
+        row.pop(internal, None)
     row.pop('ocrProvenance', None)
     row.pop('submissionHash', None)
     row.pop('processingTaskId', None)

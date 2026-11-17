@@ -3,7 +3,32 @@ import re
 import csv
 from .constants import PANEL_DEFS
 
-PARSER_VERSION = '2.4.0'
+PARSER_VERSION = '2.5.0'
+AGREEMENT_VERSION = '1.0.0'
+# Canonical spelling for units OCR commonly reads with the wrong letter case
+# (for example "Pg" for picograms). Only exact case-insensitive matches change.
+KNOWN_UNIT_SPELLINGS = ('g/dL', 'g/L', 'mg/dL', 'mg/L', 'mmol/L', 'umol/L', 'mEq/L', 'U/L', 'IU/L', 'mIU/L',
+                        'ng/mL', 'pg/mL', 'ng/dL', 'pg', 'fL', '%', 'K/uL', 'M/uL', 'x10^9/L', 'x10^12/L',
+                        'mL/min/1.73m2', 'seconds', 'sec')
+def unit_key(unit):
+    """Comparison key: ignores spacing, letter case and micro-sign variants."""
+    if not isinstance(unit, str):
+        return None
+    return re.sub(r'\s+', '', unit).replace('µ', 'u').replace('μ', 'u').casefold()
+
+
+_UNIT_KEYS = {unit_key(unit): unit for unit in KNOWN_UNIT_SPELLINGS}
+
+
+def is_known_unit(unit):
+    return unit_key(unit) in _UNIT_KEYS
+
+
+def canonical_unit(unit):
+    """Fix letter case only; printed spacing (for example "x 10^12/L") is kept."""
+    if not isinstance(unit, str) or re.search(r'\s', unit):
+        return unit
+    return _UNIT_KEYS.get(unit_key(unit), unit)
 EXTRA_PANELS = [
     ('Red Blood Cell (RBC)', ['rbc', 'red blood cell', 'red blood cells']),
     ('Hematocrit (Hct)', ['hematocrit', 'haematocrit', 'hct']),
@@ -144,7 +169,7 @@ def parse_and_extract_lab_document(text_content):
             status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}.get(flag[1].lower(), 'uninterpreted') if flag else 'uninterpreted'
             if flag: remaining = remaining[flag.end():]
             unit_match = re.match(r'^\s*[|,]?\s*(' + UNIT + r')(?!\w)', remaining, re.I)
-            unit = unit_match[1] if unit_match else prefix_unit
+            unit = canonical_unit(unit_match[1] if unit_match else prefix_unit)
             if unit_match: remaining = remaining[unit_match.end():]
             after_flag = re.match(r'^\s*\(?(high|low|normal|H|L)\)?(?=\s|$|\|)', remaining, re.I)
             if after_flag:
@@ -183,3 +208,152 @@ def parse_and_extract_lab_document(text_content):
     return {'parserVersion': PARSER_VERSION, 'biomarkers': biomarkers, 'detectedCount': len(biomarkers),
         'unresolvedLines': unresolved[:50], 'warnings': warnings,
         'summary': f'{len(biomarkers)} observations extracted for review.' if biomarkers else 'No readable lab observations found.'}
+
+
+# --- Automatic acceptance -------------------------------------------------
+# A row enters the chart without manual review only when every field is
+# present and consistent. Image pages need two independent OCR readings that
+# agree on the value; anything uncertain is held back, never guessed.
+_ACCEPTED_TEXT_VALUES = {'negative', 'positive', 'non-reactive', 'reactive', 'trace', 'not detected'}
+_BLOCKING_ISSUE = re.compile(r'comma-formatted|unclear|repeated analyte', re.I)
+_SIMPLE_RANGE = re.compile(r'^\s*(' + NUMBER + r')\s*' + RANGE_SEPARATOR + r'\s*(' + NUMBER + r')\s*$')
+
+
+def _number(value):
+    try:
+        return float(str(value).replace('−', '-').replace(',', ''))
+    except (TypeError, ValueError):
+        return None
+
+
+def _same_value(a, b):
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        from decimal import Decimal
+        return Decimal(str(a)) == Decimal(str(b))
+    return isinstance(a, str) and isinstance(b, str) and ' '.join(a.split()).casefold() == ' '.join(b.split()).casefold()
+
+
+def _range_key(text):
+    return re.sub(r'\s+', '', str(text)).replace('–', '-').replace('—', '-').replace('−', '-').casefold()
+
+
+def _final_check(row):
+    """Return a reason this row must be held back, or None if it can be accepted."""
+    value = row.get('value')
+    if isinstance(value, str) and value.casefold() not in _ACCEPTED_TEXT_VALUES:
+        return 'Result text needs the original report.'
+    if row.get('unit') is None and not isinstance(value, str):
+        return 'Unit was not read clearly.'
+    if row.get('unit') is not None and not is_known_unit(row['unit']):
+        return 'Unit was not recognized.'
+    if row.get('referenceRange') is None:
+        return 'Reference range was not read clearly.'
+    if any(_BLOCKING_ISSUE.search(issue) for issue in row.get('reviewIssues') or []):
+        return 'The source row is ambiguous.'
+    bounds = _SIMPLE_RANGE.match(str(row['referenceRange']))
+    number = value if isinstance(value, (int, float)) else None
+    if bounds and number is not None:
+        low, high = _number(bounds[1]), _number(bounds[2])
+        if low is None or high is None or low > high:
+            return 'Reference range was not read clearly.'
+        # A dropped or added decimal point lands far outside the range; extreme
+        # values are also the ones that most need a person to see the original.
+        if (high > 0 and number > high * 4) or (low > 0 and number < low / 4):
+            return 'Value is far outside the reference range; possible decimal error.'
+        status = row.get('status')
+        if (status == 'high' and number <= high) or (status == 'low' and number >= low):
+            return 'The printed high/low flag does not match the value.'
+    return None
+
+
+def accept_single_reading(parsed):
+    """Text-layer PDF pages: the text is exact, so only completeness checks apply."""
+    accepted, held = [], []
+    for row in parsed.get('biomarkers', []):
+        reason = _final_check(row)
+        if reason:
+            held.append({'name': row['name'], 'page': row.get('sourcePage', 1), 'line': row.get('sourceLine'),
+                         'sourceText': row.get('sourceText'), 'reason': reason})
+        else:
+            accepted.append({**row, 'acceptance': 'text-layer'})
+    return accepted, held
+
+
+def _majority(values, key):
+    """Single agreed value: unanimous, or a strict majority of at least two."""
+    from collections import Counter
+    if not values:
+        return None, False
+    counts = Counter(key(v) for v in values)
+    (top, top_count), *rest = counts.most_common()
+    if len(counts) == 1 or (top_count >= 2 and all(top_count > n for _, n in rest)):
+        return next(v for v in values if key(v) == top), False
+    return None, True
+
+
+def accept_readings(readings, engines=None):
+    """Image pages: keep rows where readings from two different engines agree and none disagrees.
+
+    Each reading is a parse result from an OCR engine on some preparation of
+    the page; `engines` names the engine of each reading (default: all
+    different). Two readings from the same engine can repeat the same misread,
+    so agreement must span at least two engines. A reading that missed the row
+    does not block it; a reading that found a different value does.
+    """
+    engines = list(engines) if engines is not None else list(range(len(readings)))
+    groups = []
+    for parsed in readings:
+        grouped = {}
+        for row in parsed.get('biomarkers', []):
+            grouped.setdefault((row.get('sourcePage', 1), row['name']), []).append(row)
+        groups.append(grouped)
+    keys = set().union(*groups) if groups else set()
+    def first_line(key):
+        return min(r.get('sourceLine') or 0 for g in groups for r in g.get(key, []))
+    accepted, held = [], []
+    for key in sorted(keys, key=lambda k: (k[0], first_line(k))):
+        page, name = key
+        found = [g[key] for g in groups if key in g]
+        found_engines = {engines[i] for i, g in enumerate(groups) if key in g}
+        anchor = found[0][0]
+        def hold(reason):
+            held.append({'name': name, 'page': page, 'line': anchor.get('sourceLine'),
+                         'sourceText': anchor.get('sourceText'), 'reason': reason})
+        if any(len(rows) > 1 for rows in found):
+            hold('This test appears more than once on the page.'); continue
+        rows = [r[0] for r in found]
+        if len(rows) < 2 or len(found_engines) < 2:
+            hold('Only one reading found this row.' if len(rows) < 2 else 'Only one OCR engine found this row.'); continue
+        if any(not _same_value(rows[0]['value'], r['value']) for r in rows[1:]):
+            hold('The readings disagree on the value.'); continue
+        merged = dict(rows[0])
+        units = [r['unit'] for r in rows if r.get('unit') is not None]
+        known = [u for u in units if is_known_unit(u)]
+        unit, unit_conflict = _majority(known or units, unit_key)
+        if unit_conflict:
+            hold('The readings disagree on the unit.'); continue
+        merged['unit'] = canonical_unit(unit) if unit is not None and not re.search(r'\s', unit) else unit
+        ranges = [r['referenceRange'] for r in rows if r.get('referenceRange') is not None]
+        reference, range_conflict = _majority(ranges, _range_key)
+        if range_conflict:
+            hold('The readings disagree on the reference range.'); continue
+        merged['referenceRange'] = reference
+        flags = [r.get('status') for r in rows if r.get('status') not in ('uninterpreted', None)]
+        flag, flag_conflict = _majority(flags, lambda v: v)
+        if flag_conflict:
+            hold('The readings disagree on the high/low flag.'); continue
+        merged['status'] = flag or 'uninterpreted'
+        merged['reviewIssues'] = [issue for r in rows for issue in (r.get('reviewIssues') or [])
+                                  if _BLOCKING_ISSUE.search(issue)]
+        reason = _final_check(merged)
+        if reason:
+            hold(reason); continue
+        merged['reviewIssues'] = []
+        merged['agreeingReadings'] = len(rows)
+        accepted.append({**merged, 'acceptance': 'reading-agreement'})
+    return accepted, held
+
+
+def accept_agreeing_readings(primary, secondary):
+    """Two-reading form of accept_readings."""
+    return accept_readings([primary, secondary])

@@ -143,7 +143,7 @@ class DurableTaskQueue:
                     processing_change(self.db, tx, report_ref, report, row, 'queued' if retry else 'failed',
                                       'Reading will retry automatically.' if retry else 'Document reading could not complete. The original remains available.')
                 else:
-                    publish_read(tx, report_ref, report, row, result)
+                    publish_read(tx, report_ref, report, row, result, db=self.db)
             tx.update(ref, {'status': 'PENDING' if retry else ('FAILED' if failed else 'SUCCESS'),
                 'result': None if failed or row.get('kind') == 'lab-read' else result, 'error': 'Task execution failed. Retry is pending.' if retry else ('Task execution failed. Submit a new request.' if failed else None),
                 'availableAt': now + timedelta(seconds=5 * row['attempts']), 'leaseUntil': None, 'leaseId': None, 'updated_at': now})

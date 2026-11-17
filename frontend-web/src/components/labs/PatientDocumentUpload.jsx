@@ -4,6 +4,8 @@ import Modal from '../ui/Modal';
 import {FrontendAPI} from '../../services/api';
 import {clinicToday, appointmentDate} from '../../utils/appointmentPresentation';
 import {documentCategories, validatePatientDocument} from '../../utils/patientDocuments';
+import {checkPhotoQuality} from '../../utils/photoQuality';
+import PhotoQualityWarning from './PhotoQualityWarning';
 
 const input='mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
 export default function PatientDocumentUpload({onClose,onSuccess,order=null,replacement=null,patient=null,resumeUpload=null}) {
@@ -11,6 +13,8 @@ export default function PatientDocumentUpload({onClose,onSuccess,order=null,repl
   const [reportDate,setReportDate]=useState(() => appointmentDate(resumeUpload?.reportedAt || replacement?.reportedAt) || clinicToday()),[notes,setNotes]=useState(''),[orderId,setOrderId]=useState(order?.id||replacement?.orderId||'');
   const [orders,setOrders]=useState([]),[orderError,setOrderError]=useState(''),[orderLoading,setOrderLoading]=useState(false);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState(null);
+  const [quality,setQuality]=useState(null),[qualityAccepted,setQualityAccepted]=useState(false),[checking,setChecking]=useState(false);
+  const checkedFile=useRef(null);
   const active=useRef(false),locked=useRef(false),attachment=useRef(resumeUpload),picker=useRef(null),url=useRef(null);
   useEffect(()=>{active.current=true;return()=>{active.current=false;if(url.current)URL.revokeObjectURL(url.current);};},[]);
   const loadOrders=useCallback(async()=>{
@@ -25,7 +29,11 @@ export default function PatientDocumentUpload({onClose,onSuccess,order=null,repl
     if(url.current)URL.revokeObjectURL(url.current);
     url.current=null;
     setPreview(null);setFile(chosen);attachment.current=null;setError('');
+    setQuality(null);setQualityAccepted(false);checkedFile.current=chosen;setChecking(true);
+    checkPhotoQuality(chosen).then(result=>{if(active.current&&checkedFile.current===chosen)setQuality(result);})
+      .finally(()=>{if(active.current&&checkedFile.current===chosen)setChecking(false);});
   };
+  const qualityBlocked=Boolean(quality?.problems?.length)&&!qualityAccepted;
   const scanPreview=async()=>{
     if(locked.current||!file)return;
     locked.current=true;setBusy(true);setError('');
@@ -46,7 +54,7 @@ export default function PatientDocumentUpload({onClose,onSuccess,order=null,repl
     finally{locked.current=false;if(active.current)setBusy(false);}
   };
   const submit=async event=>{
-    event.preventDefault();if(locked.current||!file)return;
+    event.preventDefault();if(locked.current||!file||checking||qualityBlocked)return;
     locked.current=true;setBusy(true);setError('');
     try {
       if(!attachment.current){const uploaded=await FrontendAPI.uploadFile(file);if(!uploaded?.url||!uploaded.filename)throw new Error('Upload could not be confirmed. Please retry.');attachment.current=uploaded;}
@@ -74,13 +82,14 @@ export default function PatientDocumentUpload({onClose,onSuccess,order=null,repl
         <p className="break-words text-sm font-semibold">{file?.name||'Choose or drop your report'}</p><p className="mt-1 text-xs text-slate-500">PDF or image, up to 15 MB. Security scanning must finish before preview, reading or submission.</p>
         <input ref={picker} aria-label="Choose patient document" type="file" accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" className="sr-only" disabled={busy} onChange={event=>{const chosen=event.target.files?.[0];event.target.value='';if(chosen)choose(chosen);}}/>
         <button type="button" disabled={busy} onClick={()=>picker.current?.click()} className="mt-3 min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold dark:border-slate-600">{file?'Change file':'Choose file'}</button>
-        {file&&<button type="button" disabled={busy} onClick={scanPreview} className="ml-2 mt-3 min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold dark:border-slate-600">Scan &amp; preview</button>}
+        {file&&<button type="button" disabled={busy||checking||qualityBlocked} onClick={scanPreview} className="ml-2 mt-3 min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold dark:border-slate-600">Scan &amp; preview</button>}
       </div>
       <div className="grid gap-4 sm:grid-cols-2"><label className="text-xs font-semibold">Document category<select aria-label="Document category" value={category} disabled={busy||Boolean(order)||Boolean(replacement)} className={input} onChange={event=>{setCategory(event.target.value);setOrderId('');}}>{Object.entries(documentCategories).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label className="text-xs font-semibold">Report date <span className="font-normal text-slate-500">(optional)</span><input aria-label="Report date" type="date" value={reportDate} disabled={busy} className={input} onChange={event=>setReportDate(event.target.value)}/></label></div>
       {order?<p className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">Linked order: {order.details||order.name||'Laboratory request'}</p>:!replacement&&category==='laboratory'&&<label className="block text-xs font-semibold">Link to a lab order <span className="font-normal text-slate-500">(optional)</span><select aria-label="Link to lab order" className={input} value={orderId} disabled={busy||orderLoading} onChange={event=>setOrderId(event.target.value)}><option value="">No order / external report</option>{orders.map(row=><option key={row.id} value={row.id}>{row.details||row.name||'Laboratory request'}{row.date?` / ${String(row.date).slice(0,10)}`:''}</option>)}</select>{orderLoading&&<span role="status" className="mt-1 block font-normal text-slate-500">Loading your order choices...</span>}{orderError&&<span role="alert" className="mt-2 block font-normal text-amber-700">{orderError} You can still submit without an order. <button type="button" disabled={busy} onClick={loadOrders} className="underline">Retry order choices</button></span>}</label>}
       <label className="block text-xs font-semibold">Note to the clinic <span className="font-normal text-slate-500">(optional)</span><textarea aria-label="Document note" maxLength={2000} value={notes} disabled={busy} onChange={event=>setNotes(event.target.value)} className={`${input} min-h-20`} placeholder="Anything the clinic should know about this document."/></label>
+      {quality?.problems?.length>0&&<PhotoQualityWarning problems={quality.problems} accepted={qualityAccepted} disabled={busy} onChooseAnother={()=>picker.current?.click()} onAccept={()=>setQualityAccepted(true)}/>}
       {error&&<p role="alert" className="rounded-lg border border-red-200 p-3 text-sm text-red-700 dark:border-red-900 dark:text-red-300">{error}</p>}
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"><button type="button" disabled={busy} onClick={onClose} className="min-h-11 px-3 text-sm text-slate-500">Cancel</button><button type="submit" disabled={busy||!file} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?<Loader2 size={16} className="animate-spin"/>:<Upload size={16}/>}Submit for doctor review</button></div>
+      <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"><button type="button" disabled={busy} onClick={onClose} className="min-h-11 px-3 text-sm text-slate-500">Cancel</button><button type="submit" disabled={busy||!file||checking||qualityBlocked} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?<Loader2 size={16} className="animate-spin"/>:<Upload size={16}/>}Submit for doctor review</button></div>
     </form>
   </Modal>;
 }

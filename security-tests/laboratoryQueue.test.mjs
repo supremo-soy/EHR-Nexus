@@ -2,7 +2,8 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ user: { uid: 'private-doctor' }, role: 'Doctor', labs: vi.fn(), patients: vi.fn(), toast: vi.fn(), upload: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: { uid: 'private-doctor' }, role: 'Doctor', labs: vi.fn(), patients: vi.fn(), toast: vi.fn(), upload: vi.fn(), save: vi.fn(), quality: vi.fn() }));
+vi.mock('../frontend-web/src/utils/photoQuality.js', async original => ({ ...await original(), checkPhotoQuality: mocks.quality }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user, userRole: mocks.role }) }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getUploadSecurity:async()=>({data:[]}), getLaboratoryResults: mocks.labs, getPatients: mocks.patients, uploadFile: mocks.upload, uploadLabResult: mocks.save, submitPatientDocument: mocks.save } }));
@@ -14,7 +15,7 @@ const reports = () => Array.from({ length: 12 }, (_, i) => ({ id: 'private-repor
 const patients = [{ id: 'private-patient-a', name: 'Alex Rivera' }];
 let host, root;
 function Path() { const location = useLocation(); return React.createElement('p', { id: 'path', 'data-patient': location.state?.patientRecordId }, location.pathname); }
-beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.user = { uid: 'private-doctor' }; mocks.role = 'Doctor'; mocks.labs.mockResolvedValue(reports()); mocks.patients.mockResolvedValue({ patients, hasMore: false, nextCursor: null }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.quality.mockResolvedValue(null); mocks.user = { uid: 'private-doctor' }; mocks.role = 'Doctor'; mocks.labs.mockResolvedValue(reports()); mocks.patients.mockResolvedValue({ patients, hasMore: false, nextCursor: null }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.useRealTimers(); });
 const render = async (all = true) => { await act(async () => root.render(React.createElement(MemoryRouter, null, React.createElement(Laboratory), React.createElement(Path)))); await act(async () => new Promise(resolve => setTimeout(resolve, 10))); if(all && mocks.role==='Doctor') await click('All documents'); };
 const button = name => [...host.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === name || node.textContent.trim() === name);
@@ -119,4 +120,22 @@ test('processing refresh picks up new drafts and pauses while a report is open',
   await act(async()=>vi.advanceTimersByTimeAsync(15000));expect(mocks.labs).toHaveBeenCalledTimes(2);
   await click('Open report: report.pdf for Alex Rivera');
   await act(async()=>vi.advanceTimersByTimeAsync(30000));expect(mocks.labs).toHaveBeenCalledTimes(2);
+});
+
+test('a blurry photo pauses the batch upload until the doctor cancels or uploads anyway', async () => {
+  mocks.quality.mockImplementation(async file => file.name === 'blurry.jpg' ? { problems: [{ code: 'blurry', message: 'The photo looks blurry. Choose a sharper photo of the report.' }] } : null);
+  mocks.upload.mockResolvedValue({ url: '/synthetic-only', filename: 'synthetic-file.jpg' });
+  mocks.save.mockResolvedValue({ lab: { id: 'private-upload', patientId: patients[0].id, state: 'submitted', processingState: 'queued' } });
+  await render(); await change('Patient for document uploads', patients[0].id);
+  const pick = () => act(async () => { const picker = host.querySelector('[aria-label="Choose original laboratory files"]'); Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['a'], 'blurry.jpg', { type: 'image/jpeg' }), new File(['b'], 'report.pdf', { type: 'application/pdf' })] }); picker.dispatchEvent(new Event('change', { bubbles: true })); });
+  await pick();
+  expect(mocks.upload).not.toHaveBeenCalled();
+  expect(host.querySelector('[aria-label="Photo quality warning"]').textContent).toContain('blurry.jpg may be hard to read');
+  await click('Cancel and choose other files');
+  expect(host.querySelector('[aria-label="Photo quality warning"]')).toBeNull();
+  expect(mocks.upload).not.toHaveBeenCalled();
+  await pick();
+  await click('Upload all 2 files anyway');
+  expect(mocks.upload).toHaveBeenCalledTimes(2);
+  expect(host.textContent).toContain('2 reports submitted for automatic reading.');
 });

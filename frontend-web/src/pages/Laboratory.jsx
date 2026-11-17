@@ -11,6 +11,8 @@ import { labQueueKey } from '../utils/labQueuePresentation';
 import { patientName } from '../utils/patientDirectory';
 import DocumentNotification from '../components/labs/DocumentNotification';
 import UploadSecurityQueue from '../components/labs/UploadSecurityQueue';
+import PhotoQualityWarning from '../components/labs/PhotoQualityWarning';
+import { checkPhotoQuality } from '../utils/photoQuality';
 
 const muted = 'text-slate-500 dark:text-slate-400';
 const input = 'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900';
@@ -77,11 +79,25 @@ function LaboratoryContent() {
   };
   const selectedPatient = patients.find(patient => patient.id === patientId);
   const choices = selectedPatient && !patientPage.rows.some(row => row.id === patientId) ? [selectedPatient, ...patientPage.rows] : patientPage.rows;
-  const processFiles = async files => {
+  const [qualityHold, setQualityHold] = useState(null);
+  const processFiles = async (files, qualityChecked = false) => {
     if (uploadLock.current || !files?.length) return;
     if (!selectedPatient) { setUploadMessage('Choose a patient before uploading a report.'); return; }
     const targetId = patientId, test = category || 'General Lab Test';
-    uploadLock.current = true; setUploading(true); setUploadMessage('Uploading reports...');
+    uploadLock.current = true; setUploading(true); setQualityHold(null);
+    if (!qualityChecked) {
+      // Pause before uploading when a photo looks too poor to read automatically.
+      setUploadMessage('Checking photo quality...');
+      const list = Array.from(files);
+      const results = await Promise.all(list.map(file => checkPhotoQuality(file)));
+      const flagged = list.map((file, index) => ({ name: file.name, problems: results[index]?.problems || [] })).filter(item => item.problems.length);
+      if (flagged.length) {
+        uploadLock.current = false;
+        if (active.current) { setUploading(false); setUploadMessage(''); setQualityHold({ files: list, flagged }); }
+        return;
+      }
+    }
+    setUploadMessage('Uploading reports...');
     let saved = 0, failed = 0;
     for (const file of Array.from(files)) {
       if (!active.current) break;
@@ -121,6 +137,7 @@ function LaboratoryContent() {
         </div>
         {userRole === 'Doctor' && <button type="button" onClick={() => setParserOpen(true)} disabled={uploading || !selectedPatient} className={quiet}><ScanText size={16} aria-hidden="true" />Read lab document manually</button>}
       </div>
+      {qualityHold && <div className="mt-3 space-y-3">{qualityHold.flagged.map(item => <PhotoQualityWarning key={item.name} fileName={item.name} problems={item.problems} accepted={false} />)}<div className="flex flex-wrap gap-2"><button type="button" onClick={() => setQualityHold(null)} className="min-h-10 rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700">Cancel and choose other files</button><button type="button" disabled={uploading} onClick={() => processFiles(qualityHold.files, true)} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold disabled:opacity-50 dark:border-slate-600">Upload {qualityHold.files.length === 1 ? 'it' : `all ${qualityHold.files.length} files`} anyway</button></div></div>}
       {uploadMessage && <p role="status" className={'mt-3 text-xs ' + muted}>{uploadMessage}</p>}
     </details>
     <LaboratoryQueue labs={labs} loading={loading} error={error} onReload={reload} doctorView={userRole==='Doctor'} onOpen={(row,intent)=>{setReviewIntent(intent);setSelectedLab(row);}} onChart={id => navigate('/dashboard/patients', userRole === 'Doctor' ? { state: { patientRecordId: id } } : undefined)} />

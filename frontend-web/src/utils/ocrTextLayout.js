@@ -70,8 +70,8 @@ export function labReadingQuality(reading,result) {
   const rows=result.biomarkers||[];
   const unresolved=result.unresolvedLines?.length||0;
   const unclearFields=rows.filter(row=>(row.reviewIssues||[]).some(issue=>/unclear|ambiguous|comma-formatted/i.test(issue))).length;
-  if(!rows.length)return {status:'unclear',message:'Lab data could not be read clearly. Retake a closer, flat, well-lit photo or transcribe from the original.'};
+  if(!rows.length)return {status:'unclear',message:'Lab data could not be read clearly. Upload a clearer photo or PDF, or transcribe from the original.'};
   if(reading?.pages?.some(page=>page.quality==='unclear')||unresolved||unclearFields||reading?.pages?.some(page=>page.lowConfidenceNumericTokens>0))
-    return {status:'partial',message:'Partially readable document. Some text or numeric fields are unclear. Compare every result with the source; retake or transcribe unclear rows.'};
+    return {status:'partial',message:'Partially readable document. Some text or numeric fields are unclear. Compare every result with the source; upload a clearer copy or transcribe unclear rows.'};
   return {status:'review-required',message:'Observations found. Review each result, unit and reference interval against the original before saving.'};
 }

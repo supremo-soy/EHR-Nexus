@@ -6,6 +6,8 @@ export function validatePatientDocument(file) {
 }
 export function documentReviewLabel(row) {
   if (row.replacedBy) return 'Replaced';
+  if (row.awaitingDoctorRelease) return 'Results waiting for your doctor';
+  if (row.state === 'verified' && row.verificationMethod === 'automatic') return 'Verified automatically';
   const state=row.documentReviewState || (row.state === 'verified' ? 'reviewed' : 'awaiting-review');
   return state === 'replacement-requested' ? 'Replacement requested' : state === 'reviewed' ? 'Reviewed by doctor' : 'Awaiting doctor review';
 }

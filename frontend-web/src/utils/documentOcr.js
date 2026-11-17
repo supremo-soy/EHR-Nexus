@@ -111,5 +111,5 @@ export async function readDocument(file,onProgress=null,{signal,rotation=0,type}
   const text=pages.map(p=>`--- Page ${p.page} ---\n${p.text.trim()}`).join('\n\n');
   if(text.length>200000) throw new Error('Extracted text exceeds 200,000 characters. Split the document.');
   emit(onProgress,100,'Document reading complete');
-  return {text,pages:pages.map(({text,...metadata})=>({...metadata,characters:text.length})),warnings:pages.filter(p=>!hasUsableText(p.text) || p.quality==='unclear' || p.lowConfidenceNumericTokens>0).map(p=>`Page ${p.page}: text or numbers may be unclear. Retake a closer, flat, well-lit photo or verify every field against the original.`)};
+  return {text,pages:pages.map(({text,...metadata})=>({...metadata,characters:text.length})),warnings:pages.filter(p=>!hasUsableText(p.text) || p.quality==='unclear' || p.lowConfidenceNumericTokens>0).map(p=>`Page ${p.page}: text or numbers may be unclear. Upload a clearer photo or PDF, or verify every field against the original.`)};
 }
