@@ -32,12 +32,19 @@ test('telephone validation accepts local, international and extension formats wi
   for (const value of ['abc', '+', '123', '1234567890123456', '09hello123']) expect(validRegistrationPhone(value)).toBe(false);
 });
 test('initial form has accessible labels, optional unknowns and collapsed additional sections', async () => {
-  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Gender"]').value).toBe('unknown'); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Only first and last name are required');
+  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Gender"]').value).toBe('unknown'); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Only first and last name are required');
 });
 
-test('portal setup is offered only after the patient record is confirmed and never recreates that record', async () => {
-  await render(); await names(); await change('Email address', 'patient@example.test');
-  await act(async () => document.querySelector('input[type="checkbox"]').click());
+test('saving with an email sends the portal invitation automatically and closes', async () => {
+  mocks.create.mockImplementation(async payload => ({ ...result(payload), invitationStatus: 'sent' }));
+  await render(); await names(); await change('Patient email address', 'patient@example.test');
+  await click('Register patient');
+  expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.create.mock.calls[0][0]).toMatchObject({ email: 'patient@example.test' });
+  expect(mocks.toast).toHaveBeenCalledWith('Patient portal invitation sent.', 'success');
+  expect(mocks.close).toHaveBeenCalledOnce();
+});
+test('an email whose invitation was not sent shows portal access after the record is confirmed, without recreating it', async () => {
+  await render(); await names(); await change('Patient email address', 'patient@example.test');
   await click('Register patient');
   expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.saved).toHaveBeenCalledOnce(); expect(mocks.close).not.toHaveBeenCalled();
   expect(dialog().textContent).toContain('The patient record is saved.');
@@ -50,11 +57,11 @@ test('name-only registration sends canonical fields and confirmed server data, w
   expect(payload).not.toHaveProperty('age'); expect(payload).not.toHaveProperty('allergies'); expect(payload).not.toHaveProperty('uid'); expect(mocks.saved).toHaveBeenCalledWith(result(payload).patient); expect(mocks.close).toHaveBeenCalledOnce(); expect(mocks.toast).toHaveBeenCalledWith('Patient registered successfully.', 'success');
 });
 test('middle name, suffix and additional details round-trip through supported patient fields', async () => {
-  await render(); await names(); for (const [label, value] of [['Middle name', ' de la Cruz '], ['Suffix', 'Jr.'], ['Date of birth', '2000-02-29'], ['Gender', 'male'], ['Phone number', '0917 123 4567'], ['Email address', 'alex@example.test'], ['Home address', 'Synthetic street'], ['Parent / guardian name', 'Sample Guardian'], ['Emergency contact name', 'Jamie Cruz'], ['Emergency contact phone', '+63 917 000 0000'], ['Relationship', 'Sibling'], ['Insurance provider', 'Sample HMO'], ['Policy / member number', 'SYNTHETIC-001']]) await change(label, value);
+  await render(); await names(); for (const [label, value] of [['Middle name', ' de la Cruz '], ['Suffix', 'Jr.'], ['Date of birth', '2000-02-29'], ['Gender', 'male'], ['Phone number', '0917 123 4567'], ['Patient email address', 'alex@example.test'], ['Home address', 'Synthetic street'], ['Parent / guardian name', 'Sample Guardian'], ['Emergency contact name', 'Jamie Cruz'], ['Emergency contact phone', '+63 917 000 0000'], ['Relationship', 'Sibling'], ['Insurance provider', 'Sample HMO'], ['Policy / member number', 'SYNTHETIC-001']]) await change(label, value);
   await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ m_name: 'de la Cruz', suffixName: 'Jr.', dob: '2000-02-29', contactNumber: '0917 123 4567', guardianName: 'Sample Guardian', emergencyContact: { name: 'Jamie Cruz', phone: '+63 917 000 0000', relationship: 'Sibling' }, insuranceProvider: 'Sample HMO', policyNumber: 'SYNTHETIC-001' })); expect(mocks.saved.mock.calls[0][0].name).toBe('Alex de la Cruz Rivera Jr.');
 });
 test('validation errors are inline, linked to inputs, and stop requests', async () => {
-  await render(); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(document.querySelector('[aria-label="First name"]').getAttribute('aria-invalid')).toBe('true'); expect(document.querySelector('[role="alert"]').textContent).toContain('highlighted'); await names(); await change('Phone number', 'abc'); await change('Email address', 'bad email'); await change('Date of birth', '2099-01-01'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('cannot be in the future'); expect(dialog().textContent).toContain('Enter 7–15 digits');
+  await render(); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(document.querySelector('[aria-label="First name"]').getAttribute('aria-invalid')).toBe('true'); expect(document.querySelector('[role="alert"]').textContent).toContain('highlighted'); await names(); await change('Phone number', 'abc'); await change('Patient email address', 'bad email'); await change('Date of birth', '2099-01-01'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('cannot be in the future'); expect(dialog().textContent).toContain('Enter 7–15 digits');
 });
 test('partial emergency contacts are revealed for correction and do not create incomplete records', async () => {
   await render(); await names(); await change('Emergency contact name', 'Jamie Cruz'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect([...document.querySelectorAll('details')].find(node => node.textContent.includes('Emergency contact')).open).toBe(true); expect(document.querySelector('[aria-label="Emergency contact phone"]').getAttribute('aria-invalid')).toBe('true'); await change('Emergency contact phone', '09170000000'); await click('Register patient'); expect(mocks.create).toHaveBeenCalledOnce();

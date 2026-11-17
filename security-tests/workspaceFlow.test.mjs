@@ -114,7 +114,7 @@ test('all seven steps share one draft, preserve the appointment, and publish the
 test('AI can be skipped and leaving a completed AI job resumes it without creating a second job', async () => {
   await render(); await enterNotes(); await click('Continue to AI Support');
   expect(router.state.location.pathname).toMatch(/\/diagnostic-engine$/);
-  await click('Skip AI and go to Assessment & Plan');
+  await click('Assessment and Plan');
   expect(router.state.location.pathname).toMatch(/\/assessment$/);
   await nav('AI support (optional)'); await waitFor(() => Boolean(button('Accept')));
   expect(mocks.api.correlateDiagnostics).toHaveBeenCalledOnce();

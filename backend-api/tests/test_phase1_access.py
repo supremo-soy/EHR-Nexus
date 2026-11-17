@@ -15,7 +15,12 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from firebase_admin import firestore
 import firebase_config
 
-with patch.object(firebase_config, 'initialize_firebase'), patch.object(firestore, 'client', return_value=MagicMock()):
+import clinical_core.runtime_secrets as runtime_secrets
+
+# Tests never read the operator's real .env or its external secrets file:
+# results must not depend on (or expose) live configuration.
+with patch.object(firebase_config, 'initialize_firebase'), patch.object(firestore, 'client', return_value=MagicMock()), \
+        patch.object(runtime_secrets, 'load_local_environment', lambda service_dir: None):
     server = importlib.import_module('app')
     auth = importlib.import_module('utils.auth')
     runner = importlib.import_module('utils.async_runner')

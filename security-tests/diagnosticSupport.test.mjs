@@ -50,7 +50,9 @@ test('successful finding rank is displayed and S/O inputs reach the analysis API
  mocks.correlateDiagnostics.mockResolvedValue({correlations:[{condition:'Consider: Synthetic condition',rankingScore:1,summary:'Matched cough',matches:['cough']}]});
  await renderAnalysis({subjective:'cough',assessment:'Existing assessment'});
  expect(mocks.correlateDiagnostics).toHaveBeenCalledWith({id:'synthetic-record'},[],{subjective:'cough'},expect.any(String));
- expect(host.textContent).toContain('Consider: Synthetic condition');expect(host.textContent).toContain('Ranking score 1; not a probability');
+ expect(host.textContent).toContain('Consider: Synthetic condition');
+ // Suggestions are ordered for review and shown without scores or percentages.
+ expect(host.textContent).not.toContain('Ranking score');expect(host.textContent).not.toMatch(/d+(.d+)?%/);
 });
 test('failed durable job is an error and provider payload is not exposed',async()=>{
  const api={getTaskStatus:vi.fn().mockResolvedValue({status:'FAILED',error:'private-provider-data'})};
@@ -165,7 +167,7 @@ test('evidence categories and explicit copying keep coding and assessment separa
  evidence:{supporting:[{concept:'cough'}],conflicting:[{concept:'fever',conflicting:false}],missingFindings:['nausea'],independentGroups:['cough'],ruleGroupCount:3,scoreBreakdown:{support:3,absencePenalty:1,historyBonus:0},limitation:'Synthetic limitation'}}]});
  mocks.submitAIFeedback.mockResolvedValue({status:'success'});
  await renderAnalysis({subjective:'Synthetic finding',assessment:'Existing clinician assessment'});
- expect(host.textContent).toContain('33.3% evidence match (1 of 3 finding groups). Evidence coverage only.');
+ expect(host.textContent).not.toContain('evidence match');expect(host.textContent).not.toMatch(/d+(.d+)?%/);
  expect(host.textContent).toContain('Supporting findings');expect(host.textContent).toContain('fever (documented absent)');expect(host.textContent).toContain('Not documented or unresolved');
  await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='Accept').click());
  expect(mocks.context.formData.assessment).toBe('Existing clinician assessment');

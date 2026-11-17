@@ -66,9 +66,16 @@ test('an empty overview updates when the same doctor returns to the tab', async 
   mocks.read.mockResolvedValueOnce(empty);
   await render();
   expect(button('Active Patients: 0')).toBeTruthy();
+  // Returning to the tab refreshes at most once a minute, to limit database reads.
+  const start = Date.now(); const clock = vi.spyOn(Date, 'now');
+  clock.mockReturnValue(start + 30_000);
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+  clock.mockReturnValue(start + 61_000);
   await act(async () => window.dispatchEvent(new Event('focus')));
   expect(button('Active Patients: 3')).toBeTruthy();
   expect(mocks.read).toHaveBeenCalledTimes(2);
+  clock.mockRestore();
 });
 
 test('confirming the existing session refreshes the overview without signing out', async () => {

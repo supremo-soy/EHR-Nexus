@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ role: 'Doctor', user: { uid: 'private-account-
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ userRole: mocks.role, currentUser: mocks.user, userProfile: { name: 'Sample User' }, applySessionPolicy:mocks.applyPolicy, logout: async () => {} }) }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/components/notifications/NotificationCenter', () => ({ default: () => null }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAccount: async () => mocks.account, getDoctorSettings:async()=>({specialty:'',license:'',extension:'',prcNumber:'',ptrNumber:'',signatureUrl:'',affiliations:[],version:'synthetic'}), saveAccount: mocks.save, getBrowserSessions: async () => ({sessions:[]}), getProblemReports: async () => ({issues:[]}), getPatients: mocks.patients, getProfile: async () => ({ name: 'Sample User' }) } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAccount: async () => mocks.account, getDoctorSettings:async()=>({specialty:'',license:'',extension:'',prcNumber:'',ptrNumber:'',signatureUrl:'',affiliations:[],version:'synthetic'}), saveAccount: mocks.save, getBrowserSessions: async () => ({sessions:[]}), getProblemReports: async () => ({issues:[]}), getPatients: mocks.patients, getProfile: async () => ({ name: 'Sample User' }), getClinicDetails: async () => [{ id: 'synthetic-clinic', name: 'Synthetic Clinic', address: 'Synthetic address', contact: '000', canEdit: false, revision: 0 }], saveClinicDetails: vi.fn() } }));
 vi.mock('../frontend-web/src/lib/firebase', () => ({ auth: {} }));
 let host, root;
 function Path() { const location = useLocation(); return React.createElement('p', { id: 'path' }, location.pathname); }
@@ -102,7 +102,8 @@ test('administrator has direct navigation while settings retains workspace short
 
 test.each(['Doctor','Administrator','Secretary','Patient'])('%s has all common settings and no two-factor option', async role => {
  mocks.role=role; await render(Harness);
- for(const label of ['Appearance','Profile','Notifications','Security','Help']) expect(button(label)).toBeTruthy();
+ for(const label of ['Appearance','Profile','Notifications','Security']) expect(button(label)).toBeTruthy();
+ expect(button('Help')).toBeUndefined(); // Help was removed from the web portal by request.
  await click(button('Security')); expect(document.querySelector('[role="dialog"]').textContent).toContain('Change password');
  expect(document.querySelector('[role="dialog"]').textContent).not.toMatch(/2FA|two.factor/i);
 });

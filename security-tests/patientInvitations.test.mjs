@@ -48,7 +48,7 @@ test('patient activation removes URL proof and selects only the patient endpoint
   }
  });
  await act(async()=>host.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
- expect(mocks.activate).toHaveBeenCalledWith({email:'patient@example.test',password:'SyntheticPassword123!',invitationId,token},'patient');
+ expect(mocks.activate).toHaveBeenCalledWith({email:'patient@example.test',password:'SyntheticPassword123!',invitationId,token,passwordSetupCode:'',onPasswordConfigured:expect.any(Function)},'patient');
  expect(host.textContent).toContain('Your account is ready.');
 });
 

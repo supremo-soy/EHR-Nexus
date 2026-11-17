@@ -3,9 +3,9 @@ import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import NotificationCenter from '../frontend-web/src/components/notifications/NotificationCenter.jsx';
-const mocks = vi.hoisted(() => ({ load: vi.fn(), read: vi.fn(), all: vi.fn(), user: { uid: 'sample-account' }, role: 'Patient' }));
+const mocks = vi.hoisted(() => ({ load: vi.fn(), newer: vi.fn(), read: vi.fn(), all: vi.fn(), user: { uid: 'sample-account' }, role: 'Patient' }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user, userRole: mocks.role }) }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getNotifications: mocks.load, markNotificationRead: mocks.read, markAllNotificationsRead: mocks.all } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getNotifications: query => (query?.newerThan ? mocks.newer(query) : mocks.load(query)), markNotificationRead: mocks.read, markAllNotificationsRead: mocks.all } }));
 const notification = { id: 'private-notification-key', title: 'Document request update', message: 'Medical Records: Your document is ready.', timestamp: '2026-10-13T03:00:00Z', read: false, kind: 'record-request', href: '/patient/records' };
 let host, root;
 function Harness() { const location = useLocation(); return React.createElement(React.Fragment, {}, React.createElement(NotificationCenter), React.createElement('p', { id: 'route' }, location.pathname), React.createElement('button', {}, 'Outside control')); }
@@ -14,10 +14,14 @@ const click = node => act(async () => node.click());
 const button = name => [...document.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === name || node.textContent.trim() === name);
 const trigger = () => host.querySelector('[aria-haspopup="dialog"]');
 const open = () => click(trigger());
+// The latest notifications load with the page (10) and again, fully (50), when the panel opens.
+const firstPage = page => mocks.load.mockResolvedValueOnce(page).mockResolvedValueOnce(page);
 
 test('older notification pages append without duplicates and remain retryable',async()=>{
-  mocks.load.mockResolvedValueOnce({notifications:[notification],nextCursor:'older-cursor'});
+  firstPage({notifications:[notification],nextCursor:'older-cursor'});
   await render();await open();
+  expect(mocks.load).toHaveBeenNthCalledWith(1,{pageSize:10});
+  expect(mocks.load).toHaveBeenNthCalledWith(2,{pageSize:50});
   expect(button('Load older notifications')).toBeTruthy();
   mocks.load.mockResolvedValueOnce({notifications:[notification,{...notification,id:'older',title:'Older booking update',read:true}],nextCursor:null});
   await click(button('Load older notifications'));
@@ -28,7 +32,7 @@ test('older notification pages append without duplicates and remain retryable',a
 });
 
 test('a failed older page reports an error and refresh recovers',async()=>{
-  mocks.load.mockResolvedValueOnce({notifications:[notification],nextCursor:'older-cursor'});
+  firstPage({notifications:[notification],nextCursor:'older-cursor'});
   await render();await open();
   mocks.load.mockRejectedValueOnce(new Error('Synthetic page failure'));
   await click(button('Load older notifications'));
@@ -39,14 +43,14 @@ test('a failed older page reports an error and refresh recovers',async()=>{
 });
 
 test('a partially loaded read inbox does not claim all older updates are read',async()=>{
-  mocks.load.mockResolvedValueOnce({notifications:[{...notification,read:true}],nextCursor:'older-cursor'});
+  firstPage({notifications:[{...notification,read:true}],nextCursor:'older-cursor'});
   await render();await open();
   expect(document.querySelector('[role="dialog"]').textContent).toContain('No unread in loaded updates');
   expect(button('Load older notifications')).toBeTruthy();
 });
 
 test('an older page finishing after account change cannot leak notifications',async()=>{
-  mocks.load.mockResolvedValueOnce({notifications:[notification],nextCursor:'older-cursor'});
+  firstPage({notifications:[notification],nextCursor:'older-cursor'});
   await render();await open();
   let finish;mocks.load.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
   await click(button('Load older notifications'));
@@ -59,6 +63,8 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-13T03:05:00Z'));
   mocks.load.mockResolvedValue([notification, { ...notification, id: 'read-key', title: 'Earlier system update', message: 'An earlier update remains readable.', timestamp: '2026-10-12T02:00:00Z', read: true, kind: 'system', href: undefined }]);
   mocks.read.mockResolvedValue({ status: 'success' }); mocks.all.mockResolvedValue({ status: 'success' });
+  // Opening the panel asks only for notifications newer than the latest loaded one.
+  mocks.newer.mockResolvedValue({ notifications: [], nextCursor: null });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); });
@@ -110,7 +116,7 @@ test('Escape restores bell focus and clicking outside dismisses the panel', asyn
 });
 
 test('empty and loading states are distinct and mark-all-read uses the authoritative result', async () => {
-  let resolve; mocks.load.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  let resolve; const pending = new Promise(done => { resolve = done; }); mocks.load.mockReturnValueOnce(pending).mockReturnValueOnce(pending);
   await render(); await open(); expect(document.querySelector('[role="status"]').textContent).toContain('Loading notifications');
   await act(async () => resolve([])); expect(document.querySelector('[role="dialog"]').textContent).toContain('No notifications yet');
   expect(button('Mark all as read').disabled).toBe(true);
