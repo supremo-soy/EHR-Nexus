@@ -1,0 +1,102 @@
+"""Download the third-party source datasets into datasets/sources/ (git-ignored).
+
+    python Ai-System/datasets/fetch_sources.py
+
+Only public, verifiable sources. LOINC, UMLS and MIMIC-IV need personal
+registration or credentialing and are deliberately not fetched here.
+See SOURCES.md for provenance and licences.
+"""
+import csv
+import hashlib
+import html
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent / 'sources'
+AGENT = {'User-Agent': 'Mozilla/5.0 (dataset fetch)'}
+
+
+def download(url, target, md5=None):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() and (md5 is None or hashlib.md5(target.read_bytes()).hexdigest() == md5):
+        print('present ', target.relative_to(ROOT))
+        return
+    with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=900) as response:
+        target.write_bytes(response.read())
+    if md5 and hashlib.md5(target.read_bytes()).hexdigest() != md5:
+        raise SystemExit(f'Checksum mismatch for {target.name}')
+    print('fetched ', target.relative_to(ROOT))
+
+
+def ddxplus():
+    # DDXPlus Dataset (English), figshare article 22687585, CC BY 4.0.
+    with urllib.request.urlopen(urllib.request.Request('https://api.figshare.com/v2/articles/22687585', headers=AGENT), timeout=60) as r:
+        files = json.load(r)['files']
+    for item in files:
+        download(item['download_url'], ROOT / 'ddxplus' / item['name'], item.get('computed_md5'))
+
+
+def columbia():
+    # Disease-Symptom Knowledge Database (Columbia DBMI), 2004 NYP discharge summaries.
+    page = ROOT / 'columbia' / 'page.html'
+    download('https://people.dbmi.columbia.edu/~friedma/Projects/DiseaseSymptomKB/index.html', page)
+    text = page.read_text(encoding='latin-1')
+    cells = [[' '.join(html.unescape(re.sub(r'<[^>]+>', '', c)).split())
+              for c in re.findall(r'<td[^>]*>(.*?)</td>', row, re.S | re.I)]
+             for row in re.findall(r'<tr[^>]*>(.*?)</tr>', text, re.S | re.I)][1:]
+
+    def concepts(value):
+        found = []
+        for part in value.split('^'):
+            match = re.match(r'(?:UMLS:)?(C\d+)_(.*)', part.strip())
+            found.append((match[1], match[2].strip()) if match else ('', part.strip()))
+        return found
+
+    rows, disease, count, rank = [], None, None, 0
+    for cell in cells:
+        if len(cell) < 3:
+            continue
+        if cell[0]:
+            disease, count, rank = concepts(cell[0]), int(cell[1]) if cell[1].isdigit() else None, 0
+        if not cell[2]:
+            continue
+        rank += 1
+        symptom = concepts(cell[2])
+        rows.append({'disease_cui': disease[0][0], 'disease': disease[0][1],
+                     'disease_synonyms': '|'.join(name for _, name in disease[1:]), 'disease_count': count,
+                     'symptom_rank': rank, 'symptom_cui': symptom[0][0], 'symptom': symptom[0][1],
+                     'symptom_synonyms': '|'.join(name for _, name in symptom[1:])})
+    with (ROOT / 'columbia' / 'columbia_disease_symptom.csv').open('w', newline='', encoding='utf-8') as stream:
+        writer = csv.DictWriter(stream, rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    print('parsed   columbia_disease_symptom.csv:', len({r['disease'] for r in rows}), 'diseases,', len(rows), 'pairs')
+
+
+def icd10():
+    # WHO ICD-10 2019 (English), ClaML and metadata text files.
+    for name in ('claml/icd102019en.xml.zip', 'meta/icd102019enMeta.zip'):
+        download('https://icdcdn.who.int/icd10/' + name, ROOT / 'icd10' / Path(name).name)
+
+
+GUIDELINES = {
+    'dengue_cpg_2023_pcp.pdf': 'https://vle.upm.edu.ph/pluginfile.php/247864/mod_resource/content/2/CPG%20Dengue%202023.pdf',
+    'philhealth_pc2026-0009_dengue.pdf': 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0009.pdf',
+    'hypertension_cpg_2020_exec_summary.pdf': 'https://rcastoragev2.blob.core.windows.net/d562129c11b5cf3af1200692ef9f58c2/PMC8678709.pdf',
+    'philhealth_circ2016-003_cap.pdf': 'https://www.philhealth.gov.ph/circulars/2016/circ2016-003.pdf',
+    'ntp_mop_2014_5th_ed_philhealth.pdf': 'https://www.philhealth.gov.ph/partners/providers/pdf/NTCP_MoP2014.pdf',
+}
+
+
+def guidelines():
+    for name, url in GUIDELINES.items():
+        download(url, ROOT / 'ph-guidelines' / name)
+
+
+if __name__ == '__main__':
+    ddxplus()
+    columbia()
+    icd10()
+    guidelines()

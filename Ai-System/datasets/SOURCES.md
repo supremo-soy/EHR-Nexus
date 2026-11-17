@@ -1,0 +1,39 @@
+# Source datasets for the diagnostic engine
+
+Downloaded on 17 November 2026 into `datasets/sources/` (git-ignored, about 190 MB).
+Re-create them with `python Ai-System/datasets/fetch_sources.py`.
+
+| Folder | Source | Licence / terms | Contents | Notes |
+| --- | --- | --- | --- | --- |
+| `ddxplus/` | DDXPlus Dataset (English), Mila / Dialogue Health, NeurIPS 2022. figshare article 22687585 | CC BY 4.0 (credit the authors) | `release_conditions.json`, `release_evidences.json`, train / validate / test patient zips (~1.3 million simulated patients, 49 conditions) | Patients are simulated from a physician-built knowledge base, not real records. No laboratory values. MD5-verified on download |
+| `columbia/` | Disease-Symptom Knowledge Database, Columbia University DBMI | No licence stated; cite the source | `page.html` (original) and `columbia_disease_symptom.csv` (133 diseases, 1,865 ranked disease-symptom pairs with UMLS CUIs and synonyms) | Derived from 2004 New York-Presbyterian discharge summaries (US inpatients) |
+| `icd10/` | WHO ICD-10 2019 (English) | WHO terms; internal use, reproduction needs WHO permission | ClaML XML and metadata text files (chapters, groups, codes) | Code system PhilHealth uses |
+| `ph-guidelines/` | See table below | Publisher terms | PDFs | Rules are written from these by hand and require physician review |
+
+## Philippine guideline documents
+
+| File | Document | Host |
+| --- | --- | --- |
+| `dengue_cpg_2023_pcp.pdf` | CPG on Diagnosis, Management and Prevention of Dengue in Primary Care, May 2023 (PCP) | UP Manila learning portal |
+| `philhealth_pc2026-0009_dengue.pdf` | PhilHealth Circular 2026-0009 (dengue, refers to the revised guideline) | philhealth.gov.ph |
+| `hypertension_cpg_2020_exec_summary.pdf` | Executive summary, 2020 Philippine CPG for hypertension (PHA / PSH), J Clin Hypertens 2021 | PubMed Central copy |
+| `philhealth_circ2016-003_cap.pdf` | PhilHealth Circular 2016-003 adopting the 2016 Philippine CAP guideline | philhealth.gov.ph |
+| `ntp_mop_2014_5th_ed_philhealth.pdf` | National TB Control Program Manual of Procedures, 5th edition (2014) | philhealth.gov.ph |
+
+Not yet obtained from an official host: the full 2016 Philippine CAP guideline and the TB Manual of
+Procedures 6th edition (2020). Copies found online were unofficial (Scribd and similar) and were not used.
+
+## Requires personal registration (not fetched)
+
+- **LOINC** (lab test names): free account at loinc.org; the user must accept the terms.
+- **UMLS** (synonyms): free licence from the US National Library of Medicine (UTS).
+- **MIMIC-IV** (real hospital records for testing): PhysioNet credentialing and data use agreement. Its terms forbid sending records to online AI services; analysis must run locally.
+
+## Existing files in this folder that must not be used as clinical evidence
+
+- `real_world/columbia_disease_symptom_benchmark.csv` is **not** the Columbia database. It is a 35-row
+  Kaggle teaching set ("Fungal infection: itching, nodal_skin_eruptions"). Use `sources/columbia/` instead.
+- `../ehr_nexus_ai/data/diagnosis_data.csv` (50,000 rows) and the other files in that folder are
+  script-generated, not patient data.
+- `real_world/cleveland_clinic_heart_disease.csv` (303 rows) and `real_world/niddk_nih_diabetes.csv`
+  (768 rows) are the genuine public datasets, suitable only for small rule checks.

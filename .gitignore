@@ -48,3 +48,6 @@ frontend-web/cypress/videos/
 backend-api/config/payment-evidence/
 .operations-state/
 *.consumed
+
+# Downloaded third-party source datasets (large; re-download with Ai-System/datasets/fetch_sources.py)
+Ai-System/datasets/sources/

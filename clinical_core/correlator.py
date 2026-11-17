@@ -185,6 +185,18 @@ def correlate_diagnostics(patient_info, history, current):
                 provenance.update(mlStatus='incompatible-features', mlReason='Model input schema does not match the engine')
         except Exception:
             provenance.update(mlStatus="unavailable", mlReason="Approved model could not evaluate this input; no model score was used")
+    # Shadow comparison: the v4 evidence engine runs beside this engine and only
+    # its suggestion names are recorded. It never changes what clinicians see.
+    try:
+        from .evidence_engine import rank as rank_v4
+        shadow = rank_v4(patient, current, labs)
+        provenance['shadowEvidenceEngine'] = {
+            'engineVersion': shadow['engineVersion'], 'knowledgeVersion': shadow['knowledgeVersion'],
+            'knowledgeStatus': shadow['knowledgeStatus'], 'abstained': shadow['abstained'],
+            'suggestions': [s['name'] for s in shadow['suggestions'] if not s['cantMiss']],
+            'cantMiss': [s['name'] for s in shadow['suggestions'] if s['cantMiss']]}
+    except Exception as error:  # the shadow must never affect the live result
+        provenance['shadowEvidenceEngine'] = {'status': 'unavailable', 'reason': type(error).__name__}
     candidates.sort(key=lambda c: (-c['rankingScore'], c['condition']))
     if not candidates:
         candidates = [{'condition': 'Insufficient evidence for a diagnostic ranking', 'rankingScore': None, 'probability': None,

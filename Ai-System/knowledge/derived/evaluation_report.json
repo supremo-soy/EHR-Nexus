@@ -1,0 +1,876 @@
+{
+ "knowledgeVersion": "4.0.0-draft",
+ "knowledgeHash": "8e3f3ecc8946a25397eb8166ac2565e0bbfbeb793d7a0dfd3e39068f154d8048",
+ "structured": {
+  "cases": 111865,
+  "top1": 0.8406,
+  "top3": 0.9632,
+  "abstained": 0.0151,
+  "seconds": 69,
+  "perCondition": {
+   "Acute COPD exacerbation / infection": {
+    "cases": 2153,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Acute dystonic reactions": {
+    "cases": 2646,
+    "top1": 0.949,
+    "top3": 0.9494,
+    "abstained": 0.0506
+   },
+   "Acute laryngitis": {
+    "cases": 2588,
+    "top1": 0.8443,
+    "top3": 0.8443,
+    "abstained": 0.0019
+   },
+   "Acute otitis media": {
+    "cases": 2822,
+    "top1": 0.9178,
+    "top3": 0.9178,
+    "abstained": 0.0822
+   },
+   "Acute pulmonary edema": {
+    "cases": 2598,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Acute rhinosinusitis": {
+    "cases": 1549,
+    "top1": 0.9626,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Allergic sinusitis": {
+    "cases": 1935,
+    "top1": 0.9581,
+    "top3": 0.9581,
+    "abstained": 0.0419
+   },
+   "Anaphylaxis": {
+    "cases": 3026,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Anemia": {
+    "cases": 5488,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Atrial fibrillation": {
+    "cases": 2274,
+    "top1": 0.9094,
+    "top3": 0.9503,
+    "abstained": 0.0132
+   },
+   "Boerhaave": {
+    "cases": 1901,
+    "top1": 0.9269,
+    "top3": 0.9942,
+    "abstained": 0.0
+   },
+   "Bronchiectasis": {
+    "cases": 2235,
+    "top1": 0.0,
+    "top3": 0.5154,
+    "abstained": 0.0134
+   },
+   "Bronchitis": {
+    "cases": 2892,
+    "top1": 0.8689,
+    "top3": 0.9993,
+    "abstained": 0.0
+   },
+   "Bronchospasm / acute asthma exacerbation": {
+    "cases": 1749,
+    "top1": 0.9971,
+    "top3": 0.9971,
+    "abstained": 0.0029
+   },
+   "Chronic rhinosinusitis": {
+    "cases": 2366,
+    "top1": 0.0,
+    "top3": 0.9582,
+    "abstained": 0.0
+   },
+   "Cluster headache": {
+    "cases": 2509,
+    "top1": 0.5891,
+    "top3": 0.9713,
+    "abstained": 0.0124
+   },
+   "Epiglottitis": {
+    "cases": 1634,
+    "top1": 0.992,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "GERD": {
+    "cases": 2844,
+    "top1": 0.9993,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Guillain-Barr\u00e9 syndrome": {
+    "cases": 2046,
+    "top1": 0.8392,
+    "top3": 0.9902,
+    "abstained": 0.0098
+   },
+   "HIV (initial infection)": {
+    "cases": 3165,
+    "top1": 0.9896,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Influenza": {
+    "cases": 2736,
+    "top1": 0.9996,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Inguinal hernia": {
+    "cases": 2232,
+    "top1": 0.9785,
+    "top3": 0.9987,
+    "abstained": 0.0013
+   },
+   "Larygospasm": {
+    "cases": 650,
+    "top1": 0.0,
+    "top3": 0.0,
+    "abstained": 1.0
+   },
+   "Localized edema": {
+    "cases": 2991,
+    "top1": 0.9375,
+    "top3": 0.9756,
+    "abstained": 0.0
+   },
+   "Myasthenia gravis": {
+    "cases": 1791,
+    "top1": 0.9821,
+    "top3": 0.9894,
+    "abstained": 0.0106
+   },
+   "Myocarditis": {
+    "cases": 1191,
+    "top1": 0.8094,
+    "top3": 0.9866,
+    "abstained": 0.0126
+   },
+   "PSVT": {
+    "cases": 2066,
+    "top1": 0.8199,
+    "top3": 0.9874,
+    "abstained": 0.0
+   },
+   "Pancreatic neoplasm": {
+    "cases": 2585,
+    "top1": 0.9424,
+    "top3": 0.9888,
+    "abstained": 0.0
+   },
+   "Panic attack": {
+    "cases": 3015,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Pericarditis": {
+    "cases": 2867,
+    "top1": 0.7475,
+    "top3": 0.9111,
+    "abstained": 0.0192
+   },
+   "Pneumonia": {
+    "cases": 2830,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Possible NSTEMI / STEMI": {
+    "cases": 2911,
+    "top1": 0.9842,
+    "top3": 0.9986,
+    "abstained": 0.0
+   },
+   "Pulmonary embolism": {
+    "cases": 2943,
+    "top1": 1.0,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Pulmonary neoplasm": {
+    "cases": 1918,
+    "top1": 0.9948,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "SLE": {
+    "cases": 1240,
+    "top1": 0.9976,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Sarcoidosis": {
+    "cases": 2364,
+    "top1": 0.9662,
+    "top3": 0.9865,
+    "abstained": 0.0135
+   },
+   "Scombroid food poisoning": {
+    "cases": 1953,
+    "top1": 0.5341,
+    "top3": 0.9821,
+    "abstained": 0.0128
+   },
+   "Spontaneous pneumothorax": {
+    "cases": 1140,
+    "top1": 0.7009,
+    "top3": 0.9798,
+    "abstained": 0.0
+   },
+   "Spontaneous rib fracture": {
+    "cases": 728,
+    "top1": 0.6992,
+    "top3": 0.9835,
+    "abstained": 0.0
+   },
+   "Stable angina": {
+    "cases": 2386,
+    "top1": 0.321,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Tuberculosis": {
+    "cases": 1648,
+    "top1": 0.9842,
+    "top3": 0.9982,
+    "abstained": 0.0018
+   },
+   "URTI": {
+    "cases": 6964,
+    "top1": 0.8217,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Unstable angina": {
+    "cases": 2880,
+    "top1": 0.8938,
+    "top3": 1.0,
+    "abstained": 0.0
+   },
+   "Viral pharyngitis": {
+    "cases": 6974,
+    "top1": 0.6196,
+    "top3": 0.9295,
+    "abstained": 0.0175
+   },
+   "Whooping cough": {
+    "cases": 442,
+    "top1": 0.2353,
+    "top3": 0.5656,
+    "abstained": 0.4344
+   }
+  }
+ },
+ "notes": {
+  "sharedConditions": [
+   "Acute COPD exacerbation / infection",
+   "Anemia",
+   "Atrial fibrillation",
+   "Bronchospasm / acute asthma exacerbation",
+   "Pneumonia",
+   "Possible NSTEMI / STEMI",
+   "SLE",
+   "Tuberculosis",
+   "URTI"
+  ],
+  "current": {
+   "cases": 3000,
+   "top1": 0.5953,
+   "top3": 0.8823,
+   "abstained": 0.0703
+  },
+  "v4": {
+   "cases": 3000,
+   "top1": 0.944,
+   "top3": 0.9947,
+   "abstained": 0.003
+  }
+ },
+ "vignettes": {
+  "cases": 24,
+  "current": {
+   "top1": 14,
+   "top3": 15
+  },
+  "v4": {
+   "top1": 23,
+   "top3": 24
+  },
+  "rows": [
+   {
+    "id": "dengue-classic",
+    "expected": "Dengue",
+    "current": [
+     "Dengue",
+     "Consider: COVID-19"
+    ],
+    "v4": [
+     "Dengue",
+     "HIV (initial infection)",
+     "Influenza"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "dengue-ns1",
+    "expected": "Dengue",
+    "current": [
+     "Dengue",
+     "SLE"
+    ],
+    "v4": [
+     "Dengue",
+     "Influenza",
+     "Pneumonia"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "pneumonia",
+    "expected": "Pneumonia",
+    "current": [
+     "Pneumonia",
+     "Tuberculosis",
+     "Consider: COVID-19"
+    ],
+    "v4": [
+     "Pneumonia",
+     "Pulmonary embolism",
+     "Influenza"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "mi",
+    "expected": "Possible NSTEMI / STEMI",
+    "current": [
+     "Possible NSTEMI / STEMI",
+     "Hyperthyroidism",
+     "Pneumonia"
+    ],
+    "v4": [
+     "Possible NSTEMI / STEMI",
+     "Unstable angina",
+     "Acute pulmonary edema"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "hypertension",
+    "expected": "Hypertension",
+    "current": [],
+    "v4": [
+     "Hypertension"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "diabetes",
+    "expected": "Type 2 Diabetes Mellitus",
+    "current": [],
+    "v4": [
+     "Type 2 Diabetes Mellitus"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "anemia",
+    "expected": "Anemia",
+    "current": [
+     "Anemia"
+    ],
+    "v4": [
+     "Anemia"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "uti",
+    "expected": "Urinary Tract Infection (cystitis)",
+    "current": [],
+    "v4": [
+     "Urinary Tract Infection (cystitis)"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "pyelonephritis",
+    "expected": "Pyelonephritis",
+    "current": [
+     "Urinary Tract Infection (cystitis)"
+    ],
+    "v4": [
+     "Pyelonephritis",
+     "Urinary Tract Infection (cystitis)",
+     "Influenza"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "gastroenteritis",
+    "expected": "Acute Gastroenteritis",
+    "current": [
+     "Consider: Appendicitis",
+     "Acute Gastroenteritis"
+    ],
+    "v4": [
+     "Acute Gastroenteritis",
+     "Anaphylaxis",
+     "Boerhaave"
+    ],
+    "currentTop1": false,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "asthma",
+    "expected": "Bronchospasm / acute asthma exacerbation",
+    "current": [
+     "Bronchospasm / acute asthma exacerbation"
+    ],
+    "v4": [
+     "Bronchospasm / acute asthma exacerbation",
+     "Pneumonia",
+     "Bronchitis"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "copd",
+    "expected": "Acute COPD exacerbation / infection",
+    "current": [],
+    "v4": [
+     "Acute COPD exacerbation / infection",
+     "Pneumonia",
+     "Bronchitis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "tb",
+    "expected": "Tuberculosis",
+    "current": [
+     "Tuberculosis",
+     "Hyperthyroidism",
+     "Pneumonia"
+    ],
+    "v4": [
+     "Tuberculosis",
+     "Pulmonary neoplasm"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "urti",
+    "expected": "URTI",
+    "current": [
+     "URTI"
+    ],
+    "v4": [
+     "URTI",
+     "Viral pharyngitis",
+     "Influenza"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "influenza",
+    "expected": "Influenza",
+    "current": [
+     "Consider: COVID-19",
+     "Dengue",
+     "Pneumonia"
+    ],
+    "v4": [
+     "Influenza",
+     "URTI",
+     "HIV (initial infection)"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "gerd",
+    "expected": "GERD",
+    "current": [],
+    "v4": [
+     "GERD",
+     "Anaphylaxis",
+     "Possible NSTEMI / STEMI"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "heart-failure",
+    "expected": "Heart Failure",
+    "current": [
+     "Heart Failure"
+    ],
+    "v4": [
+     "Acute pulmonary edema",
+     "Heart Failure",
+     "Pulmonary embolism"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": false,
+    "v4Top3": true
+   },
+   {
+    "id": "stroke",
+    "expected": "Stroke",
+    "current": [
+     "Stroke"
+    ],
+    "v4": [
+     "Stroke",
+     "Myasthenia gravis"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "ckd",
+    "expected": "Chronic Kidney Disease",
+    "current": [
+     "Chronic Kidney Disease",
+     "Heart Failure",
+     "Consider: Liver Cirrhosis"
+    ],
+    "v4": [
+     "Chronic Kidney Disease"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "hypothyroid",
+    "expected": "Hypothyroidism",
+    "current": [
+     "Hypothyroidism"
+    ],
+    "v4": [
+     "Hypothyroidism"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "hyperthyroid",
+    "expected": "Hyperthyroidism",
+    "current": [
+     "Hyperthyroidism"
+    ],
+    "v4": [
+     "Hyperthyroidism",
+     "Atrial fibrillation"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "pulmonary-embolism",
+    "expected": "Pulmonary embolism",
+    "current": [
+     "Heart Failure",
+     "Possible NSTEMI / STEMI",
+     "Pneumonia"
+    ],
+    "v4": [
+     "Pulmonary embolism",
+     "Pneumonia",
+     "Acute pulmonary edema"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "atrial-fibrillation",
+    "expected": "Atrial fibrillation",
+    "current": [
+     "Atrial fibrillation",
+     "Heart Failure"
+    ],
+    "v4": [
+     "Atrial fibrillation",
+     "Myocarditis"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "dyslipidemia",
+    "expected": "Dyslipidemia",
+    "current": [],
+    "v4": [
+     "Dyslipidemia"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   }
+  ]
+ },
+ "holdout": {
+  "cases": 12,
+  "current": {
+   "top1": 3,
+   "top3": 4
+  },
+  "v4": {
+   "top1": 11,
+   "top3": 12
+  },
+  "rows": [
+   {
+    "id": "h-dengue",
+    "expected": "Dengue",
+    "current": [],
+    "v4": [
+     "Dengue",
+     "Influenza",
+     "URTI"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-pneumonia",
+    "expected": "Pneumonia",
+    "current": [
+     "Consider: COVID-19",
+     "Pneumonia",
+     "Consider: Appendicitis"
+    ],
+    "v4": [
+     "Pneumonia",
+     "Bronchitis",
+     "Influenza"
+    ],
+    "currentTop1": false,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-angina",
+    "expected": "Unstable angina",
+    "current": [],
+    "v4": [
+     "Possible NSTEMI / STEMI",
+     "Stable angina",
+     "Unstable angina"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": false,
+    "v4Top3": true
+   },
+   {
+    "id": "h-hypertension",
+    "expected": "Hypertension",
+    "current": [],
+    "v4": [
+     "Hypertension"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-diabetes",
+    "expected": "Type 2 Diabetes Mellitus",
+    "current": [
+     "Type 2 Diabetes Mellitus"
+    ],
+    "v4": [
+     "Type 2 Diabetes Mellitus"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-uti",
+    "expected": "Urinary Tract Infection (cystitis)",
+    "current": [
+     "Urinary Tract Infection (cystitis)"
+    ],
+    "v4": [
+     "Urinary Tract Infection (cystitis)",
+     "Pyelonephritis"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-age",
+    "expected": "Acute Gastroenteritis",
+    "current": [],
+    "v4": [
+     "Acute Gastroenteritis",
+     "HIV (initial infection)",
+     "Anaphylaxis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-asthma",
+    "expected": "Bronchospasm / acute asthma exacerbation",
+    "current": [],
+    "v4": [
+     "Bronchospasm / acute asthma exacerbation",
+     "Pneumonia",
+     "Bronchitis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-anemia",
+    "expected": "Anemia",
+    "current": [
+     "Anemia",
+     "Atrial fibrillation",
+     "Heart Failure"
+    ],
+    "v4": [
+     "Anemia"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-pe",
+    "expected": "Pulmonary embolism",
+    "current": [
+     "Possible NSTEMI / STEMI",
+     "Pneumonia"
+    ],
+    "v4": [
+     "Pulmonary embolism",
+     "Pneumonia",
+     "Acute pulmonary edema"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-ckd",
+    "expected": "Chronic Kidney Disease",
+    "current": [],
+    "v4": [
+     "Chronic Kidney Disease"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "h-gerd",
+    "expected": "GERD",
+    "current": [],
+    "v4": [
+     "GERD"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   }
+  ]
+ }
+}

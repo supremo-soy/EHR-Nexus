@@ -1,0 +1,1383 @@
+{
+ "source": "DDXPlus English, release_train_patients (CC BY 4.0)",
+ "conditions": {
+  "Acute COPD exacerbation / infection": {
+   "icd10": "j44.1",
+   "severity": 3,
+   "patients": 17661,
+   "findings": {
+    "productive cough": 12828,
+    "shortness of breath": 13225,
+    "wheezing": 15987,
+    "copd history": 17429,
+    "cough": 13695,
+    "smoker": 14382
+   },
+   "age": {
+    "40-64": 9712,
+    "16-39": 3040,
+    "65+": 4909
+   },
+   "sex": {
+    "M": 10112,
+    "F": 7549
+   }
+  },
+  "Acute dystonic reactions": {
+   "icd10": "G24.02",
+   "severity": 2,
+   "patients": 25982,
+   "findings": {
+    "shortness of breath": 15445,
+    "muscle spasms": 25878,
+    "brief choking episodes": 15456,
+    "antipsychotic use": 18382
+   },
+   "age": {
+    "16-39": 8842,
+    "0-15": 5217,
+    "40-64": 8275,
+    "65+": 3648
+   },
+   "sex": {
+    "F": 13339,
+    "M": 12643
+   }
+  },
+  "Acute laryngitis": {
+   "icd10": "J04.0",
+   "severity": 4,
+   "patients": 24129,
+   "findings": {
+    "sore throat": 23979,
+    "hoarse voice": 20769,
+    "smoker": 14373,
+    "fever": 13252,
+    "cough": 13885
+   },
+   "age": {
+    "16-39": 8143,
+    "40-64": 7903,
+    "0-15": 4686,
+    "65+": 3397
+   },
+   "sex": {
+    "M": 11706,
+    "F": 12423
+   }
+  },
+  "Acute otitis media": {
+   "icd10": "H66.90",
+   "severity": 4,
+   "patients": 25917,
+   "findings": {
+    "fever": 14634,
+    "cough": 13589,
+    "runny nose": 15698,
+    "ear pain": 25868
+   },
+   "age": {
+    "40-64": 8364,
+    "16-39": 8877,
+    "0-15": 5159,
+    "65+": 3517
+   },
+   "sex": {
+    "F": 13353,
+    "M": 12564
+   }
+  },
+  "Acute pulmonary edema": {
+   "icd10": "J81.0",
+   "severity": 1,
+   "patients": 19018,
+   "findings": {
+    "sweating": 11148,
+    "fatigue": 13689,
+    "swelling": 19002,
+    "leg swelling": 19002,
+    "shortness of breath": 15089,
+    "breathless lying flat": 17870,
+    "chest pain": 18795,
+    "heavy chest pain": 11761,
+    "pain radiating to left arm or jaw": 17870,
+    "pain worse on exertion": 14424,
+    "joint pain": 9355,
+    "back pain": 14660,
+    "hypertension history": 14237,
+    "heart disease history": 15558,
+    "heart failure history": 17291,
+    "kidney disease history": 14232,
+    "abdominal pain": 260,
+    "epigastric pain": 260
+   },
+   "age": {
+    "16-39": 7517,
+    "40-64": 7966,
+    "65+": 3535
+   },
+   "sex": {
+    "F": 9819,
+    "M": 9199
+   }
+  },
+  "Acute rhinosinusitis": {
+   "icd10": "j01",
+   "severity": 4,
+   "patients": 13578,
+   "findings": {
+    "cough": 10510,
+    "runny nose": 13090,
+    "loss of smell": 10079,
+    "headache": 10401,
+    "eye pain": 9728,
+    "asthma history": 11877,
+    "smoker": 9660,
+    "fever": 4813
+   },
+   "age": {
+    "65+": 1973,
+    "16-39": 4952,
+    "40-64": 4612,
+    "0-15": 2041
+   },
+   "sex": {
+    "M": 6422,
+    "F": 7156
+   }
+  },
+  "Allergic sinusitis": {
+   "icd10": "J30",
+   "severity": 4,
+   "patients": 26203,
+   "findings": {
+    "runny nose": 23029,
+    "itchy eyes or nose": 25350,
+    "asthma history": 19936,
+    "cough": 16526
+   },
+   "age": {
+    "0-15": 5260,
+    "16-39": 8472,
+    "40-64": 8029,
+    "65+": 4442
+   },
+   "sex": {
+    "M": 12820,
+    "F": 13383
+   }
+  },
+  "Anaphylaxis": {
+   "icd10": "T78.0",
+   "severity": 1,
+   "patients": 27718,
+   "findings": {
+    "rash": 27718,
+    "swelling": 27536,
+    "shortness of breath": 16681,
+    "stridor": 16625,
+    "fainting": 16639,
+    "abdominal pain": 27704,
+    "epigastric pain": 15246,
+    "nausea": 15168,
+    "diarrhea": 16772,
+    "wheezing": 16524,
+    "dizziness": 17498
+   },
+   "age": {
+    "40-64": 8936,
+    "16-39": 9367,
+    "65+": 3764,
+    "0-15": 5651
+   },
+   "sex": {
+    "F": 14246,
+    "M": 13472
+   }
+  },
+  "Anemia": {
+   "icd10": "D64.9",
+   "severity": 4,
+   "patients": 50665,
+   "findings": {
+    "fatigue": 43420,
+    "pallor": 30445,
+    "dizziness": 43982,
+    "black stools": 30320,
+    "headache": 50175,
+    "kidney disease history": 38079,
+    "shortness of breath": 30612,
+    "blood in stool": 30410,
+    "heavy periods": 11035
+   },
+   "age": {
+    "16-39": 17239,
+    "0-15": 9975,
+    "40-64": 16403,
+    "65+": 7048
+   },
+   "sex": {
+    "M": 24471,
+    "F": 26194
+   }
+  },
+  "Atrial fibrillation": {
+   "icd10": "I48.91",
+   "severity": 3,
+   "patients": 21036,
+   "findings": {
+    "shortness of breath": 15211,
+    "pain worse on exertion": 12099,
+    "palpitations": 15394,
+    "dizziness": 14551,
+    "diabetes history": 12120,
+    "hypertension history": 15538,
+    "heart disease history": 15129,
+    "copd history": 15703,
+    "obesity": 13153,
+    "irregular heartbeat": 16051
+   },
+   "age": {
+    "40-64": 6801,
+    "16-39": 7259,
+    "0-15": 4113,
+    "65+": 2863
+   },
+   "sex": {
+    "M": 10278,
+    "F": 10758
+   }
+  },
+  "Boerhaave": {
+   "icd10": "K22.3",
+   "severity": 2,
+   "patients": 15080,
+   "findings": {
+    "chest pain": 14172,
+    "abdominal pain": 15022,
+    "epigastric pain": 11510,
+    "nausea": 11527,
+    "vomiting": 12120,
+    "heavy alcohol use": 10756,
+    "shortness of breath": 9678,
+    "vomiting blood": 10836
+   },
+   "age": {
+    "0-15": 1215,
+    "40-64": 5588,
+    "65+": 2351,
+    "16-39": 5926
+   },
+   "sex": {
+    "F": 7547,
+    "M": 7533
+   }
+  },
+  "Bronchiectasis": {
+   "icd10": "J47",
+   "severity": 3,
+   "patients": 18795,
+   "findings": {
+    "cough": 13279,
+    "shortness of breath": 13502,
+    "asthma history": 11002,
+    "immunosuppressed": 13412,
+    "coughing blood": 11077,
+    "copd history": 12398,
+    "productive cough": 16006
+   },
+   "age": {
+    "65+": 3053,
+    "16-39": 7392,
+    "40-64": 6867,
+    "0-15": 1483
+   },
+   "sex": {
+    "F": 9644,
+    "M": 9151
+   }
+  },
+  "Bronchiolitis": {
+   "icd10": "j21",
+   "severity": 3,
+   "patients": 261,
+   "findings": {
+    "fever": 259,
+    "cough": 146,
+    "shortness of breath": 261,
+    "runny nose": 261,
+    "loss of appetite": 151,
+    "wheezing": 188
+   },
+   "age": {
+    "0-15": 261
+   },
+   "sex": {
+    "M": 123,
+    "F": 138
+   }
+  },
+  "Bronchitis": {
+   "icd10": "j40",
+   "severity": 4,
+   "patients": 26400,
+   "findings": {
+    "fever": 14140,
+    "cough": 23016,
+    "productive cough": 20667,
+    "shortness of breath": 15090,
+    "sore throat": 18867,
+    "chest pain": 25577,
+    "back pain": 18075,
+    "smoker": 15188,
+    "copd history": 20752,
+    "wheezing": 14325,
+    "runny nose": 12184
+   },
+   "age": {
+    "16-39": 9100,
+    "40-64": 8343,
+    "65+": 3603,
+    "0-15": 5354
+   },
+   "sex": {
+    "F": 13694,
+    "M": 12706
+   }
+  },
+  "Bronchospasm / acute asthma exacerbation": {
+   "icd10": "J45",
+   "severity": 3,
+   "patients": 19875,
+   "findings": {
+    "shortness of breath": 16924,
+    "wheezing": 17185,
+    "asthma history": 19763,
+    "cough": 15358
+   },
+   "age": {
+    "16-39": 6593,
+    "40-64": 6367,
+    "65+": 2788,
+    "0-15": 4127
+   },
+   "sex": {
+    "M": 9566,
+    "F": 10309
+   }
+  },
+  "Chagas": {
+   "icd10": "B57",
+   "severity": 3,
+   "patients": 9252,
+   "findings": {
+    "fatigue": 5930,
+    "weight loss": 5172,
+    "shortness of breath": 5276,
+    "abdominal pain": 4001,
+    "diarrhea": 5314,
+    "headache": 9220,
+    "fever": 5609,
+    "swollen lymph nodes": 4911,
+    "back pain": 7726,
+    "epigastric pain": 2379,
+    "nausea": 5225
+   },
+   "age": {
+    "40-64": 3191,
+    "16-39": 3296,
+    "0-15": 1541,
+    "65+": 1224
+   },
+   "sex": {
+    "M": 4292,
+    "F": 4960
+   }
+  },
+  "Chronic rhinosinusitis": {
+   "icd10": "j32",
+   "severity": 5,
+   "patients": 20579,
+   "findings": {
+    "cough": 17093,
+    "runny nose": 18775,
+    "loss of smell": 17315,
+    "headache": 17820,
+    "eye pain": 14763,
+    "smoker": 14581,
+    "asthma history": 17889
+   },
+   "age": {
+    "16-39": 7334,
+    "40-64": 7296,
+    "0-15": 2902,
+    "65+": 3047
+   },
+   "sex": {
+    "F": 10529,
+    "M": 10050
+   }
+  },
+  "Cluster headache": {
+   "icd10": "g44.009",
+   "severity": 3,
+   "patients": 20804,
+   "findings": {
+    "runny nose": 12354,
+    "headache": 20479,
+    "eye pain": 19572,
+    "heavy alcohol use": 13847,
+    "one-sided weakness": 372,
+    "itchy eyes or nose": 12596
+   },
+   "age": {
+    "40-64": 7526,
+    "65+": 3273,
+    "0-15": 2161,
+    "16-39": 7844
+   },
+   "sex": {
+    "M": 9938,
+    "F": 10866
+   }
+  },
+  "Croup": {
+   "icd10": "J05.0",
+   "severity": 2,
+   "patients": 2852,
+   "findings": {
+    "fever": 1686,
+    "shortness of breath": 1888,
+    "stridor": 2057,
+    "runny nose": 1858,
+    "coughing fits": 2077
+   },
+   "age": {
+    "0-15": 2852
+   },
+   "sex": {
+    "M": 1348,
+    "F": 1504
+   }
+  },
+  "Ebola": {
+   "icd10": "a98.4",
+   "severity": 1,
+   "patients": 718,
+   "findings": {
+    "fever": 358,
+    "fatigue": 360,
+    "muscle pain": 364,
+    "bleeding": 650,
+    "cough": 494,
+    "shortness of breath": 477,
+    "nausea": 417,
+    "confusion": 510,
+    "sick contact": 592,
+    "sore throat": 468,
+    "diarrhea": 424
+   },
+   "age": {
+    "16-39": 242,
+    "40-64": 219,
+    "0-15": 149,
+    "65+": 108
+   },
+   "sex": {
+    "M": 374,
+    "F": 344
+   }
+  },
+  "Epiglottitis": {
+   "icd10": "J05.1",
+   "severity": 2,
+   "patients": 17209,
+   "findings": {
+    "fever": 11749,
+    "shortness of breath": 11729,
+    "stridor": 13396,
+    "sore throat": 17139,
+    "pain relieved leaning forward": 10463,
+    "difficulty swallowing": 12539,
+    "back pain": 12724,
+    "diabetes history": 10379,
+    "hoarse voice": 13058,
+    "hypertension history": 10301,
+    "heavy alcohol use": 10237
+   },
+   "age": {
+    "40-64": 1670,
+    "16-39": 8935,
+    "0-15": 5100,
+    "65+": 1504
+   },
+   "sex": {
+    "F": 8896,
+    "M": 8313
+   }
+  },
+  "GERD": {
+   "icd10": "K21",
+   "severity": 3,
+   "patients": 25979,
+   "findings": {
+    "breathless lying flat": 16753,
+    "chest pain": 18861,
+    "abdominal pain": 25339,
+    "epigastric pain": 19679,
+    "heartburn": 19447,
+    "worse after eating": 19346,
+    "black stools": 7985,
+    "heavy alcohol use": 15715,
+    "cough": 17968,
+    "vomiting blood": 8029,
+    "smoker": 17349,
+    "asthma history": 17385,
+    "obesity": 15638
+   },
+   "age": {
+    "16-39": 8991,
+    "0-15": 5014,
+    "40-64": 8426,
+    "65+": 3548
+   },
+   "sex": {
+    "M": 12512,
+    "F": 13467
+   }
+  },
+  "Guillain-Barr\u00e9 syndrome": {
+   "icd10": "G61.0",
+   "severity": 2,
+   "patients": 22867,
+   "findings": {
+    "shortness of breath": 15079,
+    "one-sided weakness": 19057,
+    "numbness": 21821,
+    "limb weakness": 17067
+   },
+   "age": {
+    "16-39": 7674,
+    "0-15": 4568,
+    "40-64": 7179,
+    "65+": 3446
+   },
+   "sex": {
+    "M": 11184,
+    "F": 11683
+   }
+  },
+  "HIV (initial infection)": {
+   "icd10": "B20",
+   "severity": 3,
+   "patients": 29013,
+   "findings": {
+    "fever": 24402,
+    "sweating": 17994,
+    "weight loss": 19536,
+    "swollen lymph nodes": 21818,
+    "rash": 29013,
+    "nausea": 18517,
+    "diarrhea": 17275,
+    "headache": 28813,
+    "fatigue": 18454,
+    "muscle pain": 18377,
+    "sore throat": 16354,
+    "back pain": 14033
+   },
+   "age": {
+    "16-39": 9847,
+    "40-64": 9391,
+    "0-15": 5856,
+    "65+": 3919
+   },
+   "sex": {
+    "M": 14030,
+    "F": 14983
+   }
+  },
+  "Influenza": {
+   "icd10": "j11.1",
+   "severity": 3,
+   "patients": 26812,
+   "findings": {
+    "fever": 21447,
+    "fatigue": 20847,
+    "muscle pain": 18574,
+    "loss of appetite": 16242,
+    "rash": 23198,
+    "cough": 22017,
+    "runny nose": 17452,
+    "sore throat": 17915,
+    "headache": 26777,
+    "smoker": 20068,
+    "chills": 17647,
+    "sweating": 18313,
+    "back pain": 18323,
+    "immunosuppressed": 15350
+   },
+   "age": {
+    "16-39": 8776,
+    "40-64": 8165,
+    "0-15": 6310,
+    "65+": 3561
+   },
+   "sex": {
+    "F": 13748,
+    "M": 13064
+   }
+  },
+  "Inguinal hernia": {
+   "icd10": "K40",
+   "severity": 3,
+   "patients": 20235,
+   "findings": {
+    "rash": 18322,
+    "coughing fits": 13098,
+    "abdominal pain": 18343,
+    "joint pain": 18252,
+    "bloating": 12451,
+    "obesity": 7167
+   },
+   "age": {
+    "16-39": 7059,
+    "0-15": 3791,
+    "40-64": 6596,
+    "65+": 2789
+   },
+   "sex": {
+    "M": 9450,
+    "F": 10785
+   }
+  },
+  "Larygospasm": {
+   "icd10": "J38.5",
+   "severity": 1,
+   "patients": 10998,
+   "findings": {
+    "stridor": 10998,
+    "smoker": 5902,
+    "asthma history": 5725
+   },
+   "age": {
+    "0-15": 1967,
+    "40-64": 3506,
+    "16-39": 3541,
+    "65+": 1984
+   },
+   "sex": {
+    "F": 5654,
+    "M": 5344
+   }
+  },
+  "Localized edema": {
+   "icd10": "R60.0",
+   "severity": 4,
+   "patients": 27825,
+   "findings": {
+    "swelling": 27825,
+    "leg swelling": 27824,
+    "heart failure history": 20923,
+    "past blood clot": 15737,
+    "immunosuppressed": 17740,
+    "weight gain": 16713,
+    "joint pain": 23349,
+    "liver cirrhosis history": 18570
+   },
+   "age": {
+    "16-39": 9534,
+    "40-64": 8876,
+    "65+": 3733,
+    "0-15": 5682
+   },
+   "sex": {
+    "F": 14367,
+    "M": 13458
+   }
+  },
+  "Myasthenia gravis": {
+   "icd10": "G70.0",
+   "severity": 3,
+   "patients": 18566,
+   "findings": {
+    "shortness of breath": 14168,
+    "one-sided weakness": 10581,
+    "limb weakness": 11881,
+    "double vision": 13882,
+    "slurred speech": 13850,
+    "difficulty swallowing": 14164
+   },
+   "age": {
+    "16-39": 6339,
+    "0-15": 3637,
+    "40-64": 5974,
+    "65+": 2616
+   },
+   "sex": {
+    "F": 9607,
+    "M": 8959
+   }
+  },
+  "Myocarditis": {
+   "icd10": "I51.4",
+   "severity": 2,
+   "patients": 11073,
+   "findings": {
+    "shortness of breath": 8478,
+    "breathless lying flat": 6947,
+    "chest pain": 11009,
+    "pain worse on exertion": 7149,
+    "breathless on exertion": 6685,
+    "fatigue": 6461,
+    "palpitations": 5935
+   },
+   "age": {
+    "0-15": 2142,
+    "16-39": 3840,
+    "40-64": 3589,
+    "65+": 1502
+   },
+   "sex": {
+    "M": 5340,
+    "F": 5733
+   }
+  },
+  "PSVT": {
+   "icd10": "I47.1",
+   "severity": 2,
+   "patients": 18781,
+   "findings": {
+    "palpitations": 18574,
+    "dizziness": 17714,
+    "headache": 12249,
+    "anxiety": 12746,
+    "shortness of breath": 10534
+   },
+   "age": {
+    "65+": 2789,
+    "40-64": 6404,
+    "16-39": 6744,
+    "0-15": 2844
+   },
+   "sex": {
+    "F": 9535,
+    "M": 9246
+   }
+  },
+  "Pancreatic neoplasm": {
+   "icd10": "c25",
+   "severity": 3,
+   "patients": 18846,
+   "findings": {
+    "fatigue": 11430,
+    "weight loss": 11646,
+    "rash": 13551,
+    "abdominal pain": 18331,
+    "epigastric pain": 11547,
+    "diarrhea": 10561,
+    "jaundice": 13661,
+    "smoker": 12634,
+    "diabetes history": 11193,
+    "obesity": 12524,
+    "nausea": 9320,
+    "cough": 9433
+   },
+   "age": {
+    "40-64": 7798,
+    "65+": 3288,
+    "16-39": 7760
+   },
+   "sex": {
+    "M": 9076,
+    "F": 9770
+   }
+  },
+  "Panic attack": {
+   "icd10": "f41",
+   "severity": 5,
+   "patients": 25019,
+   "findings": {
+    "shortness of breath": 17656,
+    "chest pain": 20276,
+    "dizziness": 17551,
+    "abdominal pain": 24786,
+    "numbness": 22816,
+    "anxiety": 23048,
+    "heavy alcohol use": 14269,
+    "palpitations": 18114,
+    "brief choking episodes": 14218,
+    "sweating": 15188,
+    "nausea": 13384,
+    "asthma history": 15835,
+    "epigastric pain": 611
+   },
+   "age": {
+    "40-64": 8924,
+    "65+": 3732,
+    "16-39": 9720,
+    "0-15": 2643
+   },
+   "sex": {
+    "F": 12902,
+    "M": 12117
+   }
+  },
+  "Pericarditis": {
+   "icd10": "I30",
+   "severity": 4,
+   "patients": 22785,
+   "findings": {
+    "pleuritic pain": 15826,
+    "chest pain": 22716,
+    "palpitations": 12757,
+    "abdominal pain": 10822,
+    "epigastric pain": 10822,
+    "shortness of breath": 14355,
+    "breathless lying flat": 16192
+   },
+   "age": {
+    "16-39": 8993,
+    "65+": 3552,
+    "40-64": 8387,
+    "0-15": 1853
+   },
+   "sex": {
+    "F": 11785,
+    "M": 11000
+   }
+  },
+  "Pneumonia": {
+   "icd10": "j17, j18",
+   "severity": 3,
+   "patients": 25761,
+   "findings": {
+    "chills": 17730,
+    "fatigue": 15590,
+    "muscle pain": 17812,
+    "rash": 25588,
+    "cough": 21329,
+    "productive cough": 21972,
+    "runny nose": 10819,
+    "chest pain": 24009,
+    "back pain": 19898,
+    "smoker": 16581,
+    "heart failure history": 18817,
+    "asthma history": 15875,
+    "copd history": 18960,
+    "heavy alcohol use": 15933,
+    "fever": 17951,
+    "loss of appetite": 17152,
+    "coughing blood": 13429,
+    "recent immobility or surgery": 12806,
+    "shortness of breath": 17657,
+    "pleuritic pain": 13578
+   },
+   "age": {
+    "16-39": 8672,
+    "40-64": 8218,
+    "0-15": 5367,
+    "65+": 3504
+   },
+   "sex": {
+    "F": 13252,
+    "M": 12509
+   }
+  },
+  "Possible NSTEMI / STEMI": {
+   "icd10": "I21",
+   "severity": 1,
+   "patients": 21260,
+   "findings": {
+    "fatigue": 11842,
+    "loss of appetite": 13606,
+    "shortness of breath": 14158,
+    "chest pain": 21247,
+    "pain radiating to left arm or jaw": 21027,
+    "abdominal pain": 14902,
+    "epigastric pain": 14902,
+    "nausea": 12740,
+    "smoker": 15832,
+    "former smoker": 12555,
+    "diabetes history": 16249,
+    "hypertension history": 15377,
+    "immunosuppressed": 14237,
+    "heavy chest pain": 15807,
+    "high cholesterol history": 15968,
+    "heart disease history": 15295,
+    "sweating": 13579,
+    "obesity": 14559,
+    "back pain": 2160,
+    "sore throat": 1733
+   },
+   "age": {
+    "65+": 3750,
+    "40-64": 8827,
+    "16-39": 8683
+   },
+   "sex": {
+    "M": 10344,
+    "F": 10916
+   }
+  },
+  "Pulmonary embolism": {
+   "icd10": "i26",
+   "severity": 2,
+   "patients": 27468,
+   "findings": {
+    "swelling": 24542,
+    "leg swelling": 18490,
+    "pleuritic pain": 19764,
+    "chest pain": 27448,
+    "fainting": 18357,
+    "back pain": 27334,
+    "recent immobility or surgery": 26973,
+    "past blood clot": 18166,
+    "cancer history": 18561,
+    "shortness of breath": 19782,
+    "coughing blood": 17296,
+    "abdominal pain": 925,
+    "epigastric pain": 925
+   },
+   "age": {
+    "16-39": 9318,
+    "65+": 3828,
+    "40-64": 8782,
+    "0-15": 5540
+   },
+   "sex": {
+    "M": 13295,
+    "F": 14173
+   }
+  },
+  "Pulmonary neoplasm": {
+   "icd10": "c34",
+   "severity": 3,
+   "patients": 14457,
+   "findings": {
+    "fatigue": 8701,
+    "loss of appetite": 8769,
+    "coughing blood": 12436,
+    "shortness of breath": 11884,
+    "back pain": 12294,
+    "smoker": 13529,
+    "former smoker": 11572,
+    "cough": 10284,
+    "weight loss": 11513
+   },
+   "age": {
+    "16-39": 2391,
+    "40-64": 8433,
+    "65+": 3633
+   },
+   "sex": {
+    "F": 7372,
+    "M": 7085
+   }
+  },
+  "SLE": {
+   "icd10": "M32",
+   "severity": 4,
+   "patients": 11867,
+   "findings": {
+    "rash": 11538,
+    "shortness of breath": 8388,
+    "joint pain": 11866,
+    "mouth ulcers": 7747,
+    "smoker": 7816,
+    "back pain": 7710,
+    "fatigue": 6965,
+    "swelling": 100
+   },
+   "age": {
+    "0-15": 2423,
+    "40-64": 3729,
+    "16-39": 4179,
+    "65+": 1536
+   },
+   "sex": {
+    "M": 5849,
+    "F": 6018
+   }
+  },
+  "Sarcoidosis": {
+   "icd10": "d86",
+   "severity": 4,
+   "patients": 21285,
+   "findings": {
+    "swollen lymph nodes": 14806,
+    "shortness of breath": 13803,
+    "seizure": 12163,
+    "joint pain": 21158,
+    "red eyes": 11760,
+    "obesity": 14873,
+    "chest pain": 7
+   },
+   "age": {
+    "0-15": 4233,
+    "40-64": 6798,
+    "16-39": 7329,
+    "65+": 2925
+   },
+   "sex": {
+    "M": 9769,
+    "F": 11516
+   }
+  },
+  "Scombroid food poisoning": {
+   "icd10": "T61.1",
+   "severity": 2,
+   "patients": 18535,
+   "findings": {
+    "rash": 18535,
+    "dizziness": 9622,
+    "nausea": 9931,
+    "diarrhea": 9709,
+    "shortness of breath": 10299,
+    "palpitations": 9926,
+    "wheezing": 9899
+   },
+   "age": {
+    "65+": 2486,
+    "16-39": 6449,
+    "40-64": 5903,
+    "0-15": 3697
+   },
+   "sex": {
+    "F": 9578,
+    "M": 8957
+   }
+  },
+  "Spontaneous pneumothorax": {
+   "icd10": "J93",
+   "severity": 2,
+   "patients": 10162,
+   "findings": {
+    "shortness of breath": 6634,
+    "pleuritic pain": 9180,
+    "chest pain": 10162,
+    "smoker": 8094,
+    "copd history": 6017,
+    "chest pain at rest": 5784,
+    "pain worse on exertion": 5770,
+    "swelling": 24
+   },
+   "age": {
+    "40-64": 3592,
+    "65+": 1522,
+    "16-39": 3637,
+    "0-15": 1411
+   },
+   "sex": {
+    "F": 5241,
+    "M": 4921
+   }
+  },
+  "Spontaneous rib fracture": {
+   "icd10": "S22.9",
+   "severity": 3,
+   "patients": 5712,
+   "findings": {
+    "coughing fits": 4807,
+    "pleuritic pain": 5666,
+    "chest pain": 5691,
+    "back pain": 5223,
+    "heavy alcohol use": 3852,
+    "shortness of breath": 2460,
+    "cough": 3591,
+    "cancer history": 3850,
+    "swelling": 26
+   },
+   "age": {
+    "65+": 931,
+    "16-39": 2262,
+    "40-64": 2058,
+    "0-15": 461
+   },
+   "sex": {
+    "F": 2927,
+    "M": 2785
+   }
+  },
+  "Stable angina": {
+   "icd10": "I20.9",
+   "severity": 2,
+   "patients": 16995,
+   "findings": {
+    "fatigue": 9163,
+    "shortness of breath": 10385,
+    "chest pain": 16947,
+    "heavy chest pain": 11592,
+    "pain radiating to left arm or jaw": 16634,
+    "pain worse on exertion": 14261,
+    "abdominal pain": 10841,
+    "epigastric pain": 10841,
+    "smoker": 12157,
+    "diabetes history": 12930,
+    "hypertension history": 11501,
+    "high cholesterol history": 11968,
+    "heavy alcohol use": 10673,
+    "heart disease history": 13938,
+    "obesity": 12366,
+    "sore throat": 2130,
+    "back pain": 3256
+   },
+   "age": {
+    "16-39": 6839,
+    "65+": 3077,
+    "40-64": 7079
+   },
+   "sex": {
+    "F": 8997,
+    "M": 7998
+   }
+  },
+  "Tuberculosis": {
+   "icd10": "a15",
+   "severity": 3,
+   "patients": 16245,
+   "findings": {
+    "fever": 10465,
+    "weight loss": 9415,
+    "cough": 16243,
+    "diabetes history": 11246,
+    "immunosuppressed": 13357,
+    "heavy alcohol use": 9670,
+    "coughing blood": 12526,
+    "shortness of breath": 9459
+   },
+   "age": {
+    "65+": 2142,
+    "16-39": 5624,
+    "0-15": 3284,
+    "40-64": 5195
+   },
+   "sex": {
+    "M": 7930,
+    "F": 8315
+   }
+  },
+  "URTI": {
+   "icd10": "j06.9",
+   "severity": 5,
+   "patients": 64368,
+   "findings": {
+    "fever": 45036,
+    "sweating": 41650,
+    "cough": 43930,
+    "productive cough": 26509,
+    "sore throat": 50206,
+    "headache": 63069,
+    "smoker": 37051,
+    "runny nose": 51938,
+    "muscle pain": 37857,
+    "sick contact": 42192
+   },
+   "age": {
+    "16-39": 21987,
+    "65+": 8771,
+    "40-64": 20714,
+    "0-15": 12896
+   },
+   "sex": {
+    "M": 31239,
+    "F": 33129
+   }
+  },
+  "Unstable angina": {
+   "icd10": "I20.0",
+   "severity": 2,
+   "patients": 21244,
+   "findings": {
+    "chest pain": 21220,
+    "chest pain at rest": 13999,
+    "heavy chest pain": 15298,
+    "pain radiating to left arm or jaw": 20966,
+    "pain worse on exertion": 15239,
+    "abdominal pain": 14334,
+    "epigastric pain": 14334,
+    "nausea": 11739,
+    "back pain": 2961,
+    "smoker": 15095,
+    "diabetes history": 16199,
+    "hypertension history": 14401,
+    "heart disease history": 17361,
+    "obesity": 15448,
+    "fatigue": 11509,
+    "high cholesterol history": 14965,
+    "heavy alcohol use": 13337,
+    "shortness of breath": 13428,
+    "sweating": 11209,
+    "sore throat": 2155
+   },
+   "age": {
+    "16-39": 8583,
+    "40-64": 8876,
+    "65+": 3785
+   },
+   "sex": {
+    "M": 10412,
+    "F": 10832
+   }
+  },
+  "Viral pharyngitis": {
+   "icd10": "J02.9",
+   "severity": 4,
+   "patients": 61642,
+   "findings": {
+    "fever": 30414,
+    "cough": 37032,
+    "sore throat": 61545,
+    "smoker": 37071,
+    "immunosuppressed": 36544,
+    "sick contact": 49271,
+    "coughing blood": 34037,
+    "runny nose": 42230
+   },
+   "age": {
+    "40-64": 20625,
+    "0-15": 9710,
+    "65+": 8788,
+    "16-39": 22519
+   },
+   "sex": {
+    "M": 29871,
+    "F": 31771
+   }
+  },
+  "Whooping cough": {
+   "icd10": "A37",
+   "severity": 4,
+   "patients": 6070,
+   "findings": {
+    "coughing fits": 6070,
+    "obesity": 3084,
+    "sick contact": 4013,
+    "wheezing": 3501,
+    "asthma history": 3453
+   },
+   "age": {
+    "0-15": 1199,
+    "16-39": 1976,
+    "40-64": 1933,
+    "65+": 962
+   },
+   "sex": {
+    "F": 3091,
+    "M": 2979
+   }
+  }
+ },
+ "unmapped_evidence": [
+  "E_0",
+  "E_1",
+  "E_3",
+  "E_4",
+  "E_5",
+  "E_6",
+  "E_7",
+  "E_10",
+  "E_11",
+  "E_12",
+  "E_13",
+  "E_17",
+  "E_18",
+  "E_19",
+  "E_20",
+  "E_21",
+  "E_22",
+  "E_23",
+  "E_24",
+  "E_25",
+  "E_26",
+  "E_27",
+  "E_28",
+  "E_29",
+  "E_35",
+  "E_38",
+  "E_42",
+  "E_47",
+  "E_48",
+  "E_49",
+  "E_53",
+  "E_56",
+  "E_58",
+  "E_59",
+  "E_60",
+  "E_61",
+  "E_62",
+  "E_73",
+  "E_80",
+  "E_81",
+  "E_83",
+  "E_86",
+  "E_87",
+  "E_90",
+  "E_92",
+  "E_95",
+  "E_98",
+  "E_99",
+  "E_100",
+  "E_101",
+  "E_102",
+  "E_107",
+  "E_108",
+  "E_114",
+  "E_115",
+  "E_116",
+  "E_118",
+  "E_119",
+  "E_120",
+  "E_121",
+  "E_125",
+  "E_130",
+  "E_131",
+  "E_132",
+  "E_133",
+  "E_134",
+  "E_135",
+  "E_136",
+  "E_137",
+  "E_138",
+  "E_139",
+  "E_141",
+  "E_142",
+  "E_143",
+  "E_146",
+  "E_147",
+  "E_149",
+  "E_150",
+  "E_153",
+  "E_158",
+  "E_160",
+  "E_163",
+  "E_165",
+  "E_167",
+  "E_171",
+  "E_172",
+  "E_183",
+  "E_184",
+  "E_185",
+  "E_186",
+  "E_187",
+  "E_189",
+  "E_190",
+  "E_195",
+  "E_197",
+  "E_198",
+  "E_199",
+  "E_200",
+  "E_204",
+  "E_207",
+  "E_208",
+  "E_209",
+  "E_213",
+  "E_216",
+  "E_219",
+  "E_221",
+  "E_222",
+  "E_223",
+  "E_224",
+  "E_225",
+  "E_226"
+ ]
+}
