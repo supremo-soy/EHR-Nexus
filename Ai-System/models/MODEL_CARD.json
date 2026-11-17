@@ -1,6 +1,6 @@
 {
   "cardVersion": 1,
-  "engineVersion": "3.3.0",
+  "engineVersion": "4.0.0",
   "evaluationReportSchemaVersion": 3,
   "status": "not-approved",
   "intendedUse": "Clinician-reviewed research ranking of documented findings",

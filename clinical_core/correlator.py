@@ -60,9 +60,12 @@ def correlate_diagnostics(patient_info, history, current):
     loader = ModelLoader()
     loaded = loader.load_models()
     rules = loader.disease_symptoms
-    mapping = finding_map(kw for keywords in rules.values() for kw in keywords)
-    findings = mark_conflicts([item for field in ('subjective', 'objective')
-                              for item in extract_findings(current.get(field), mapping, source=field)])
+    # Evidence engine v4 (knowledge base) reads the notes; the previous keyword
+    # engine runs only as a recorded comparison further below.
+    from .evidence_engine import load_knowledge, note_findings, measured_findings_for, rank_in_legacy_shape
+    knowledge = load_knowledge()
+    mapping = knowledge['mapping']
+    findings = note_findings(current, mapping)
     amended_notes = [str(row.get("id", index)) for index, row in enumerate(history or [])
                      if isinstance(row, dict) and row.get("addenda")]
     # Free-text corrections are not machine-adjudicated replacements. Preserve
@@ -81,7 +84,8 @@ def correlate_diagnostics(patient_info, history, current):
                        for field, allowed in REVIEW_FIELDS.items())):
             raise ClinicalInputError('Finding review is malformed.')
     findings = apply_reviews(identify_findings(findings, current), reviews)
-    ranked, coverage = rank_evidence(rules, mapping, findings, historical_findings, policy)
+    findings = findings + measured_findings_for(patient, current, labs)
+    ranked, coverage = rank_in_legacy_shape(findings, historical_findings, knowledge)
     coverage = {**coverage, 'historicalAmendmentReviewRequired': bool(amended_notes),
                 'amendedNoteIds': amended_notes, 'amendedHistoryPolicy': 'exclude-from-ranking-pending-clinician-review'}
     # The current research workflow is adult, non-pregnancy internal medicine.
@@ -139,8 +143,8 @@ def correlate_diagnostics(patient_info, history, current):
                   'modelArtifactHashes': getattr(loader, 'artifact_hashes', {}),
                   'executionPath': 'shared-core', 'calibrated': False, 'clinicalValidation': 'pending-independent-review',
                   'mlStatus': 'available' if loaded else 'disabled', 'mlReason': loader.disabled_reason,
-                  'contextStatus': context.get('status', 'not-supplied'), 'verifiedLabCount': len(labs), 'nlpVersion': NLP_VERSION, 'rankingPolicyVersion': policy['version'], 'rankingPolicyHash': policy['hash'],
-                  'ruleSetHash': hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()}
+                  'contextStatus': context.get('status', 'not-supplied'), 'verifiedLabCount': len(labs), 'nlpVersion': NLP_VERSION, 'rankingPolicyVersion': knowledge['version'], 'rankingPolicyHash': knowledge['hash'],
+                  'knowledgeStatus': knowledge['status'], 'ruleSetHash': knowledge['hash']}
     from .governance import software_identity
     from .validation import digest
     provenance['softwareIdentityHash']=digest(software_identity())
@@ -150,14 +154,21 @@ def correlate_diagnostics(patient_info, history, current):
         disease = ranked_item['name']
         matched, historical = ranked_item['matches'], ranked_item['historicalMatches']
         vocab = VOCABULARY_MAPPINGS.get(disease, {})
+        summary = ('Can\'t-miss condition to rule out. ' if ranked_item['cantMiss'] else '') + f"Supported by: {', '.join(matched)}."
+        if ranked_item['warningSigns']:
+            summary += f" Warning signs present: {', '.join(ranked_item['warningSigns'])}. {ranked_item['warningNote']}"
+        if ranked_item['conditionNote']:
+            summary += ' ' + ranked_item['conditionNote']
+        lab_support = [f['sourceText'] for f in ranked_item['evidence']['supporting'] if str(f.get('source', '')).startswith('lab:')]
         candidates.append({'condition': f'Consider: {disease}', 'rankingScore': ranked_item['rankingScore'],
             'scoreMeaning': 'Weighted evidence ordering score; not a probability', 'evidence': ranked_item['evidence'],
-            'probability': None, 'confidence': 'Unvalidated evidence ranking',
-            'summary': f"{len(ranked_item['evidence']['independentGroups'])} independent current finding groups support review: {', '.join(matched)}.",
+            'probability': None, 'confidence': 'Unvalidated evidence ranking (knowledge base pending physician review)',
+            'summary': summary, 'cantMiss': ranked_item['cantMiss'], 'warningSigns': ranked_item['warningSigns'],
+            'knowledgeSources': ranked_item['sources'],
             'matches': matched, 'historicalMatches': historical, 'hasHistoricalCorrelation': bool(historical),
             'recommendedMeds': [], 'recommendedLabs': [], 'featureWeights': [],
-            'xaiBreakdown': {'attributionStatus': 'unavailable', 'symptomsEvidence': matched, 'historyEvidence': historical, 'labEvidence': []},
-            'icd10Code': vocab.get('icd10'), 'snomedCode': vocab.get('snomed')})
+            'xaiBreakdown': {'attributionStatus': 'unavailable', 'symptomsEvidence': matched, 'historyEvidence': historical, 'labEvidence': lab_support},
+            'icd10Code': ranked_item['icd10'] or vocab.get('icd10'), 'snomedCode': vocab.get('snomed')})
     # Approved model output is reported separately; it cannot bypass evidence thresholds.
     approved_scope=getattr(loader,'approved_scope',{})
     eligible_model_input=(not scope_issues and isinstance(age,(int,float)) and not isinstance(age,bool) and math.isfinite(age)
@@ -185,24 +196,22 @@ def correlate_diagnostics(patient_info, history, current):
                 provenance.update(mlStatus='incompatible-features', mlReason='Model input schema does not match the engine')
         except Exception:
             provenance.update(mlStatus="unavailable", mlReason="Approved model could not evaluate this input; no model score was used")
-    # Shadow comparison: the v4 evidence engine runs beside this engine and only
-    # its suggestion names are recorded. It never changes what clinicians see.
+    # Comparison only: the previous keyword engine's suggestion names are recorded
+    # so the two engines can be compared later. It never changes the output.
     try:
-        from .evidence_engine import rank as rank_v4
-        shadow = rank_v4(patient, current, labs)
-        provenance['shadowEvidenceEngine'] = {
-            'engineVersion': shadow['engineVersion'], 'knowledgeVersion': shadow['knowledgeVersion'],
-            'knowledgeStatus': shadow['knowledgeStatus'], 'abstained': shadow['abstained'],
-            'suggestions': [s['name'] for s in shadow['suggestions'] if not s['cantMiss']],
-            'cantMiss': [s['name'] for s in shadow['suggestions'] if s['cantMiss']]}
-    except Exception as error:  # the shadow must never affect the live result
-        provenance['shadowEvidenceEngine'] = {'status': 'unavailable', 'reason': type(error).__name__}
-    candidates.sort(key=lambda c: (-c['rankingScore'], c['condition']))
+        old_mapping = finding_map(kw for keywords in rules.values() for kw in keywords)
+        old_findings = mark_conflicts([item for field in ('subjective', 'objective')
+                                       for item in extract_findings(current.get(field), old_mapping, source=field)])
+        previous, _ = rank_evidence(rules, old_mapping, old_findings, [], policy)
+        provenance['previousEngine'] = {'engineVersion': '3.3.0', 'suggestions': [row['name'] for row in previous[:3]]}
+    except Exception as error:
+        provenance['previousEngine'] = {'status': 'unavailable', 'reason': type(error).__name__}
+    # v4 already ordered the suggestions (top three, then can't-miss conditions).
     if not candidates:
         candidates = [{'condition': 'Insufficient evidence for a diagnostic ranking', 'rankingScore': None, 'probability': None,
                        'confidence': 'Unavailable', 'summary': ('Ranking unavailable: '+ '; '.join(scope_issues)+'. Use clinician assessment; this does not exclude disease.' if scope_issues else f"No condition meets the configured evidence threshold of {policy['minimumCurrentGroups']} independent current finding groups. Review missing or conflicting findings; this does not exclude disease."), 'matches': [],
                        'recommendedMeds': [], 'recommendedLabs': [], 'featureWeights': []}]
-    for item in candidates[:3]:
+    for item in candidates:
         if amended_notes:
             item['summary'] += ' Signed amendments require clinician review; amended notes were excluded from historical evidence scoring.'
         item.update(provenance=provenance, findingEvidence=findings, historicalFindingEvidence=historical_findings,
@@ -212,7 +221,7 @@ def correlate_diagnostics(patient_info, history, current):
                     news2Risk=news, qsofaRisk=qsofa, ascvdRisk={'score': risk, 'category': category, 'method': '2013 PCE', 'lipidSource': lipid_source,
                     'guidelineStatus':'historical-reference-only','currentGuidelineReference':'https://www.acc.org/Guidelines/Hubs/Dyslipidemia',
                     'limitation': 'Historical PCE reference only. The 2026 ACC/AHA dyslipidemia guideline recommends PREVENT-ASCVD for primary-prevention lipid decisions. PREVENT is not implemented here. Local population calibration and panel freshness are not established; clinician review is required.'})
-    return candidates[:3]
+    return candidates
 
 def correlate_laboratories(previous_results, current_results):
     return []

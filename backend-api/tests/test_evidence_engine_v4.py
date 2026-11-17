@@ -89,14 +89,34 @@ class RankingTests(unittest.TestCase):
         self.assertIn('not a probability', result['limitation'])
 
 
-class ShadowIntegrationTests(unittest.TestCase):
-    def test_shadow_names_are_recorded_without_changing_live_output(self):
+class LiveIntegrationTests(unittest.TestCase):
+    def test_live_output_uses_v4_and_records_previous_engine(self):
         current = {'subjective': 'Crushing chest pain radiating to the left arm, sweating, nausea.'}
         output = correlate_diagnostics(PATIENT, [], current)
-        shadow = output[0]['provenance']['shadowEvidenceEngine']
-        self.assertEqual(shadow['suggestions'][0], 'Possible NSTEMI / STEMI')
-        self.assertTrue(all(row['condition'].startswith('Consider: ') or row['rankingScore'] is None for row in output))
+        self.assertEqual(output[0]['condition'], 'Consider: Possible NSTEMI / STEMI')
+        self.assertEqual(output[0]['provenance']['engineVersion'], '4.0.0')
+        self.assertIn('suggestions', output[0]['provenance']['previousEngine'])
+        self.assertIsNone(output[0]['probability'])
 
+    def test_vitals_and_labs_reach_the_live_output(self):
+        current = {'subjective': 'Feels tired.', 'clinicalContext': {'patientIds': ['p1'], 'laboratories': [
+            {'id': 'L1', 'state': 'verified', 'patientId': 'p1',
+             'biomarkers': [{'name': 'Hemoglobin (Hgb)', 'value': 7.9, 'unit': 'g/dL', 'status': 'low'}]}]}}
+        output = correlate_diagnostics(PATIENT, [], current)
+        self.assertEqual(output[0]['condition'], 'Consider: Anemia')
+        self.assertTrue(output[0]['xaiBreakdown']['labEvidence'])
+
+    def test_unverified_labs_are_ignored(self):
+        current = {'subjective': 'Feels tired.', 'clinicalContext': {'patientIds': ['p1'], 'laboratories': [
+            {'id': 'L1', 'state': 'submitted', 'patientId': 'p1',
+             'biomarkers': [{'name': 'Hemoglobin (Hgb)', 'value': 7.9, 'unit': 'g/dL', 'status': 'low'}]}]}}
+        output = correlate_diagnostics(PATIENT, [], current)
+        self.assertNotEqual(output[0]['condition'], 'Consider: Anemia')
+
+    def test_minors_and_pregnancy_still_abstain(self):
+        current = {'subjective': 'Crushing chest pain radiating to the left arm, sweating, nausea.'}
+        for patient in ({**PATIENT, 'age': 12}, {**PATIENT, 'isPregnant': True}):
+            self.assertIsNone(correlate_diagnostics(patient, [], current)[0]['rankingScore'])
 
 if __name__ == '__main__':
     unittest.main()

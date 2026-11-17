@@ -52,8 +52,10 @@ class FindingTests(unittest.TestCase):
             for current in ({'subjective':'Mother has fever.'}, {'subjective':'Possible fever.'}, {'subjective':'Fever resolved last week.'}, {'assessment':'fever'}, {'subjective':'No fever.', 'objective':'Fever today.'}):
                 self.assertIsNone(correlate_diagnostics({}, [], current)[0]['rankingScore'])
             result = correlate_diagnostics({}, [], {'subjective':'Pyrexia and fever. Cough today.'})[0]
-            self.assertEqual(result['rankingScore'], 2)
-            self.assertEqual(result['matches'], ['cough', 'fever'])
+            # Evidence engine v4: knowledge-base weights, not the patched keyword rules.
+            self.assertGreater(result['rankingScore'], 0)
+            self.assertIn('Fever', result['matches']); self.assertIn('Cough', result['matches'])
+            self.assertEqual(result['evidence']['independentGroups'].count('fever'), 1)  # pyrexia and fever count once
             self.assertTrue(result['findingEvidence'])
             self.assertEqual(result['provenance']['nlpVersion'], '2.0.0')
 

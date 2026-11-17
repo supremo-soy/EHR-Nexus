@@ -89,7 +89,7 @@ def is_ai_service_online() -> bool:
 
 def correlate_diagnostics(patient_info, history, current):
     from clinical_core import ENGINE_VERSION
-    from clinical_core.evidence_ranking import load_policy
+    from clinical_core.evidence_engine import ranking_policy_hash
     try:
         res = _post_json("/api/v1/ai/correlate", {
             "patient": patient_info or {},
@@ -99,7 +99,7 @@ def correlate_diagnostics(patient_info, history, current):
         rows = res.get('correlations')
         if (res.get("status") == "success" and res.get('contractVersion') == 3 and isinstance(rows, list) and rows
             and all(item.get('provenance', {}).get('engineVersion') == ENGINE_VERSION
-                    and item.get('provenance', {}).get('rankingPolicyHash') == load_policy()['hash'] for item in rows)):
+                    and item.get('provenance', {}).get('rankingPolicyHash') == ranking_policy_hash() for item in rows)):
             for item in res['correlations']:
                 item.setdefault('provenance', {})['executionPath'] = 'remote-shared-core'
             return res["correlations"]

@@ -175,3 +175,74 @@ def rank(patient, current, labs, findings=None):
         'limitation': ('Ordering aid only, not a probability or diagnosis. Weights come from simulated DDXPlus cases and '
                        'clinical guidelines and are pending physician review. Missing findings are unknown.'),
     }
+
+
+def measured_findings_for(patient, current, labs):
+    """Vital-sign and lab findings with stable review identifiers."""
+    vitals = {**(current.get('vitals') or {}), **{k: v for k, v in current.items() if k != 'vitals' and not isinstance(v, (dict, list))}}
+    measured = vital_findings(vitals) + lab_findings(labs, patient.get('sexAtBirth'))
+    digest = hashlib.sha256(json.dumps([current.get('subjective') or '', current.get('objective') or '']).encode()).hexdigest()
+    for index, item in enumerate(measured):
+        item['findingId'] = hashlib.sha256(json.dumps([digest, 'measured', index, item['concept'], item['source'], item['sourceText']]).encode()).hexdigest()
+    return measured
+
+
+def rank_in_legacy_shape(findings, historical, knowledge=None):
+    """v4 ranking in the record shape the clinical workflow already consumes.
+
+    Returns (ranked, coverage) like evidence_ranking.rank_evidence: ranked items
+    carry name, rankingScore, evidence, matches and historicalMatches.
+    """
+    knowledge = knowledge or load_knowledge()
+    labels = knowledge['findings']
+    prior_log = knowledge['parameters']['priorLog']
+    scored = score_conditions(findings, knowledge)
+    eligible = [row for row in scored if row['eligible']]
+    chosen = eligible[:MAXIMUM_RESULTS] + [row for row in eligible[MAXIMUM_RESULTS:] if row['condition']['severity'] <= CANT_MISS_SEVERITY]
+    present = {f['concept'] for f in findings if eligible_finding(f)}
+    ranked = []
+    for position, row in enumerate(chosen):
+        condition, weights = row['condition'], row['condition']['weights']
+        supporting = [f for f in findings if f['concept'] in row['supporting'] and eligible_finding(f)]
+        conflicting = [f for f in findings if f['concept'] in weights and f['experiencer'] == 'patient' and f['temporality'] == 'current'
+                       and (f['concept'] in row['absentAgainst'] or f.get('conflicting'))]
+        uncertain = [f for f in findings if f['concept'] in weights and f['assertion'] == 'uncertain']
+        history = [f for f in historical if f['concept'] in weights and weights[f['concept']]['present'] > 0 and eligible_finding(f, historical=True)]
+        missing = [labels[f]['label'] for f, w in sorted(weights.items(), key=lambda kv: -kv[1]['present'])
+                   if w['present'] >= math.log(4) and f not in present and f not in row['absentAgainst']][:6]
+        positive = sum(weights[f]['present'] for f in row['supporting'])
+        warning = [labels[f]['label'] for f in condition.get('warning_signs', []) if f in present]
+        ranked.append({
+            'name': row['name'], 'rankingScore': round(row['evidence'], 2), 'cantMiss': position >= MAXIMUM_RESULTS,
+            'matches': [labels[f]['label'] for f in row['supporting']],
+            'historicalMatches': sorted({labels[f['concept']]['label'] for f in history}),
+            'warningSigns': warning, 'warningNote': condition.get('warning_note') if warning else None,
+            'conditionNote': condition.get('note'), 'sources': condition['sources'], 'icd10': condition['icd10'],
+            'evidence': {
+                'supporting': supporting, 'conflicting': conflicting, 'historical': history, 'uncertain': uncertain,
+                'missingFindings': missing, 'independentGroups': row['supporting'],
+                'ruleGroupCount': sum(1 for w in weights.values() if w['present'] > 0),
+                'scoreBreakdown': {'support': round(positive, 4), 'absencePenalty': round(positive - row['evidence'], 4),
+                                   'historyBonus': 0, 'prevalencePrior': prior_log[condition['prevalence']]},
+                'limitation': ('Ordering aid, not a probability. Weights come from simulated DDXPlus cases and clinical guidelines '
+                               'and are pending physician review. Findings that are not recorded are unknown, not absent.'),
+            },
+        })
+    withheld = [{'condition': row['name'], 'missingFindings': [], 'reasons': [
+        'Known condition from history only; not suggested for this visit' if row['knownOnly'] else
+        'Evidence is below the suggestion threshold']}
+        for row in scored if not row['eligible'] and row['supporting']][:10]
+    weighted = {f for c in knowledge['conditions'].values() for f in c['weights']}
+    coverage = {'conditionCount': len(knowledge['conditions']), 'supportedConditions': sorted(knowledge['conditions']),
+                'unmappedFindings': sorted({f['concept'] for f in findings if f['concept'] not in weighted}),
+                'withheldCandidates': withheld, 'minimumCurrentGroups': MINIMUM_SUPPORTING_GROUPS,
+                'abstained': not ranked, 'policyVersion': knowledge['version'],
+                'knownConditions': sorted(row['name'] for row in scored if row['knownOnly'] and row['defining']),
+                'scope': ('English notes, recorded vital signs and verified laboratory results for adult outpatients. '
+                          'Conditions outside the knowledge base are not covered; no suggestion does not exclude disease.')}
+    return ranked, coverage
+
+
+def ranking_policy_hash():
+    """Fingerprint of the active ranking knowledge; results and finding reviews bind to it."""
+    return load_knowledge()['hash']
