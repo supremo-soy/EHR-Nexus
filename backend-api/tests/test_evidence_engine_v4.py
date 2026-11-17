@@ -120,3 +120,37 @@ class LiveIntegrationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ResearchConditionTests(unittest.TestCase):
+    def test_exposure_in_the_past_still_counts(self):
+        result = rank(PATIENT, {'subjective': 'Fever for 4 days with calf pain and chills. Waded in floodwater last week.',
+                                'objective': 'Conjunctival suffusion.', 'vitals': {'temp': '38.9'}}, [])
+        self.assertEqual(names(result)[0], 'Leptospirosis')
+
+    def test_flood_exposure_is_required_for_leptospirosis(self):
+        result = rank(PATIENT, {'subjective': 'Fever with calf pain and chills.', 'vitals': {'temp': '38.9'}}, [])
+        self.assertNotIn('Leptospirosis', names(result))
+
+    def test_plural_and_specific_headache_wording(self):
+        migraine = rank(PATIENT, {'subjective': 'Recurrent throbbing one-sided headaches with nausea and photophobia.'}, [])
+        self.assertEqual(names(migraine)[0], 'Migraine')
+        tension = rank(PATIENT, {'subjective': 'Pressing headache like a tight band on both sides of the head. Neck tightness.'}, [])
+        self.assertEqual(names(tension)[0], 'Tension-type Headache')
+
+    def test_specific_finding_also_counts_as_general(self):
+        concepts = {f['concept'] for f in rank(PATIENT, {'subjective': 'Crushing chest pain.'}, [])['findings']}
+        self.assertTrue({'heavy chest pain', 'chest pain'} <= concepts)
+
+    def test_suicidal_thoughts_raise_a_warning(self):
+        result = rank(PATIENT, {'subjective': 'Low mood and loss of interest for months, poor sleep, has thoughts of self-harm.'}, [])
+        depression = next(s for s in result['suggestions'] if s['name'] == 'Depression')
+        self.assertIn('Thoughts of death or self-harm', depression['warningSigns'])
+
+    def test_uric_acid_and_prediabetes_labs(self):
+        gout = rank(PATIENT, {'subjective': 'Sudden pain in the big toe.', 'objective': 'Swollen red hot joint.'},
+                    [{'id': 'L1', 'biomarkers': [{'name': 'Uric Acid', 'value': 9.1, 'unit': 'mg/dL'}]}])
+        self.assertEqual(names(gout)[0], 'Gout')
+        pre = rank(PATIENT, {'subjective': 'Routine check-up.'},
+                   [{'id': 'L2', 'biomarkers': [{'name': 'Hemoglobin A1c (HbA1c)', 'value': 6.1, 'unit': '%'}]}])
+        self.assertEqual(names(pre), ['Prediabetes'])

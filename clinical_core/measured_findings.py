@@ -13,7 +13,7 @@ import re
 
 from .risk_scores import measured, first, systolic
 
-MEASURED_FINDINGS_VERSION = '1.0.0'
+MEASURED_FINDINGS_VERSION = '1.1.0'
 
 # finding id -> (label, rule summary, reference)
 THRESHOLDS = {
@@ -30,6 +30,8 @@ THRESHOLDS = {
     'fasting glucose in diabetes range': ('Fasting glucose in diabetes range', 'Fasting glucose >= 126 mg/dL (7.0 mmol/L)', 'ADA Standards of Care'),
     'hba1c in diabetes range': ('HbA1c in diabetes range', 'HbA1c >= 6.5%', 'ADA Standards of Care'),
     'hba1c in prediabetes range': ('HbA1c in prediabetes range', 'HbA1c 5.7-6.4%', 'ADA Standards of Care'),
+    'fasting glucose in prediabetes range': ('Fasting glucose in prediabetes range', 'Fasting glucose 100-125 mg/dL (5.6-6.9 mmol/L)', 'ADA Standards of Care'),
+    'high uric acid': ('High uric acid', 'Uric acid >= 6.8 mg/dL (405 umol/L)', 'Urate saturation threshold; ACR/EULAR 2015 gout criteria score urate >= 6 mg/dL'),
     'low hemoglobin': ('Low hemoglobin', 'Hb < 13 g/dL (male) or < 12 g/dL (female)', 'WHO anemia definition (non-pregnant adults)'),
     'low platelets': ('Low platelet count', 'Platelets < 150 x10^9/L', 'Thrombocytopenia definition'),
     'high white cell count': ('High white cell count', 'WBC > 11 x10^9/L', 'Adult leukocytosis'),
@@ -206,12 +208,18 @@ def lab_findings(labs, sex=None):
                 mg = value * GLUCOSE_MMOL if unit == 'mmol/l' else value if unit == 'mg/dl' else None
                 if mg is not None and name == 'Fasting Blood Glucose' and mg >= 126:
                     add('fasting glucose in diabetes range')
+                elif mg is not None and name == 'Fasting Blood Glucose' and mg >= 100:
+                    add('fasting glucose in prediabetes range')
                 elif mg is not None and mg >= 200:
                     add('high blood glucose')
             elif name == 'Serum Creatinine':
                 mg = value / CREATININE_UMOL if unit == 'umol/l' else value if unit == 'mg/dl' else None
                 if status == 'high' or (mg is not None and mg > 1.3):
                     add('raised creatinine')
+            elif name == 'Uric Acid':
+                mg = value / 59.48 if unit == 'umol/l' else value if unit == 'mg/dl' else None
+                if (mg is not None and mg >= 6.8) or (mg is None and status == 'high'):
+                    add('high uric acid')
             elif name == 'Estimated GFR (eGFR)' and value < 60:
                 add('reduced egfr')
             elif name == 'Potassium (K+)' and unit in ('mmol/l', 'meq/l') and value > 5.0:

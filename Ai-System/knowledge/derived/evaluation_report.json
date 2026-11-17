@@ -1,12 +1,12 @@
 {
  "knowledgeVersion": "4.0.0-draft",
- "knowledgeHash": "8e3f3ecc8946a25397eb8166ac2565e0bbfbeb793d7a0dfd3e39068f154d8048",
+ "knowledgeHash": "7a45ffddaf80cbbf9d0c73184b9b2650b4f2c70829b592d0006f320f59200601",
  "structured": {
   "cases": 111865,
-  "top1": 0.8406,
-  "top3": 0.9632,
-  "abstained": 0.0151,
-  "seconds": 69,
+  "top1": 0.8437,
+  "top3": 0.9645,
+  "abstained": 0.0139,
+  "seconds": 71,
   "perCondition": {
    "Acute COPD exacerbation / infection": {
     "cases": 2153,
@@ -28,9 +28,9 @@
    },
    "Acute otitis media": {
     "cases": 2822,
-    "top1": 0.9178,
-    "top3": 0.9178,
-    "abstained": 0.0822
+    "top1": 0.9642,
+    "top3": 0.9642,
+    "abstained": 0.0358
    },
    "Acute pulmonary edema": {
     "cases": 2598,
@@ -238,8 +238,8 @@
    },
    "Spontaneous rib fracture": {
     "cases": 728,
-    "top1": 0.6992,
-    "top3": 0.9835,
+    "top1": 0.9876,
+    "top3": 1.0,
     "abstained": 0.0
    },
    "Stable angina": {
@@ -321,7 +321,7 @@
     "expected": "Dengue",
     "current": [
      "Dengue",
-     "Consider: COVID-19"
+     "COVID-19"
     ],
     "v4": [
      "Dengue",
@@ -356,12 +356,12 @@
     "current": [
      "Pneumonia",
      "Tuberculosis",
-     "Consider: COVID-19"
+     "COVID-19"
     ],
     "v4": [
      "Pneumonia",
-     "Pulmonary embolism",
-     "Influenza"
+     "Bronchitis",
+     "Pulmonary embolism"
     ],
     "currentTop1": true,
     "currentTop3": true,
@@ -456,7 +456,7 @@
     "id": "gastroenteritis",
     "expected": "Acute Gastroenteritis",
     "current": [
-     "Consider: Appendicitis",
+     "Appendicitis",
      "Acute Gastroenteritis"
     ],
     "v4": [
@@ -509,6 +509,7 @@
     ],
     "v4": [
      "Tuberculosis",
+     "Pneumonia",
      "Pulmonary neoplasm"
     ],
     "currentTop1": true,
@@ -536,7 +537,7 @@
     "id": "influenza",
     "expected": "Influenza",
     "current": [
-     "Consider: COVID-19",
+     "COVID-19",
      "Dengue",
      "Pneumonia"
     ],
@@ -556,8 +557,8 @@
     "current": [],
     "v4": [
      "GERD",
-     "Anaphylaxis",
-     "Possible NSTEMI / STEMI"
+     "Gastritis or Dyspepsia",
+     "Anaphylaxis"
     ],
     "currentTop1": false,
     "currentTop3": false,
@@ -601,10 +602,12 @@
     "current": [
      "Chronic Kidney Disease",
      "Heart Failure",
-     "Consider: Liver Cirrhosis"
+     "Liver Cirrhosis"
     ],
     "v4": [
-     "Chronic Kidney Disease"
+     "Chronic Kidney Disease",
+     "Acute pulmonary edema",
+     "Localized edema"
     ],
     "currentTop1": true,
     "currentTop3": true,
@@ -717,9 +720,9 @@
     "id": "h-pneumonia",
     "expected": "Pneumonia",
     "current": [
-     "Consider: COVID-19",
+     "COVID-19",
      "Pneumonia",
-     "Consider: Appendicitis"
+     "Appendicitis"
     ],
     "v4": [
      "Pneumonia",
@@ -852,7 +855,9 @@
     "expected": "Chronic Kidney Disease",
     "current": [],
     "v4": [
-     "Chronic Kidney Disease"
+     "Chronic Kidney Disease",
+     "Acute pulmonary edema",
+     "Localized edema"
     ],
     "currentTop1": false,
     "currentTop3": false,
@@ -865,6 +870,294 @@
     "current": [],
     "v4": [
      "GERD"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   }
+  ]
+ },
+ "research": {
+  "cases": 20,
+  "current": {
+   "top1": 1,
+   "top3": 1
+  },
+  "v4": {
+   "top1": 19,
+   "top3": 20
+  },
+  "rows": [
+   {
+    "id": "r-lepto",
+    "expected": "Leptospirosis",
+    "current": [
+     "Dengue"
+    ],
+    "v4": [
+     "Leptospirosis",
+     "Influenza",
+     "Pneumonia"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-typhoid",
+    "expected": "Typhoid Fever",
+    "current": [
+     "Appendicitis",
+     "Dengue",
+     "Acute Gastroenteritis"
+    ],
+    "v4": [
+     "Typhoid Fever",
+     "Influenza",
+     "Pneumonia"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-cellulitis",
+    "expected": "Cellulitis or Skin Abscess",
+    "current": [],
+    "v4": [
+     "Cellulitis or Skin Abscess"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-conjunctivitis",
+    "expected": "Conjunctivitis",
+    "current": [],
+    "v4": [
+     "Conjunctivitis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-otitis-externa",
+    "expected": "Otitis Externa",
+    "current": [],
+    "v4": [
+     "Otitis Externa"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-scabies",
+    "expected": "Scabies",
+    "current": [],
+    "v4": [
+     "Scabies"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-tinea",
+    "expected": "Tinea (Fungal Skin Infection)",
+    "current": [],
+    "v4": [
+     "Tinea (Fungal Skin Infection)",
+     "Scabies"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-hepatitis",
+    "expected": "Viral Hepatitis",
+    "current": [
+     "Appendicitis"
+    ],
+    "v4": [
+     "Viral Hepatitis",
+     "Possible NSTEMI / STEMI",
+     "Pancreatic neoplasm"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-migraine",
+    "expected": "Migraine",
+    "current": [
+     "Migraine"
+    ],
+    "v4": [
+     "Migraine",
+     "HIV (initial infection)"
+    ],
+    "currentTop1": true,
+    "currentTop3": true,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-tth",
+    "expected": "Tension-type Headache",
+    "current": [],
+    "v4": [
+     "Tension-type Headache"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-bppv",
+    "expected": "Benign Paroxysmal Positional Vertigo",
+    "current": [],
+    "v4": [
+     "Benign Paroxysmal Positional Vertigo",
+     "Panic attack",
+     "Anaphylaxis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-gout",
+    "expected": "Gout",
+    "current": [],
+    "v4": [
+     "Gout",
+     "Localized edema",
+     "Acute pulmonary edema"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-oa",
+    "expected": "Osteoarthritis",
+    "current": [],
+    "v4": [
+     "Osteoarthritis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-lbp",
+    "expected": "Mechanical Low Back Pain",
+    "current": [],
+    "v4": [
+     "Mechanical Low Back Pain",
+     "Spontaneous rib fracture"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-gastritis",
+    "expected": "Gastritis or Dyspepsia",
+    "current": [
+     "Peptic Ulcer Disease"
+    ],
+    "v4": [
+     "Gastritis or Dyspepsia",
+     "GERD",
+     "Possible NSTEMI / STEMI"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-pud",
+    "expected": "Peptic Ulcer Disease",
+    "current": [],
+    "v4": [
+     "GERD",
+     "Peptic Ulcer Disease",
+     "Anemia"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": false,
+    "v4Top3": true
+   },
+   {
+    "id": "r-gallstones",
+    "expected": "Gallstone Disease or Cholecystitis",
+    "current": [
+     "Appendicitis",
+     "Acute Gastroenteritis",
+     "Migraine"
+    ],
+    "v4": [
+     "Gallstone Disease or Cholecystitis",
+     "Boerhaave",
+     "Acute Gastroenteritis"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-depression",
+    "expected": "Depression",
+    "current": [],
+    "v4": [
+     "Depression"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-anxiety",
+    "expected": "Generalized Anxiety Disorder",
+    "current": [],
+    "v4": [
+     "Generalized Anxiety Disorder"
+    ],
+    "currentTop1": false,
+    "currentTop3": false,
+    "v4Top1": true,
+    "v4Top3": true
+   },
+   {
+    "id": "r-prediabetes",
+    "expected": "Prediabetes",
+    "current": [],
+    "v4": [
+     "Prediabetes"
     ],
     "currentTop1": false,
     "currentTop3": false,

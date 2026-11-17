@@ -19,9 +19,11 @@ Re-create them with `python Ai-System/datasets/fetch_sources.py`.
 | `hypertension_cpg_2020_exec_summary.pdf` | Executive summary, 2020 Philippine CPG for hypertension (PHA / PSH), J Clin Hypertens 2021 | PubMed Central copy |
 | `philhealth_circ2016-003_cap.pdf` | PhilHealth Circular 2016-003 adopting the 2016 Philippine CAP guideline | philhealth.gov.ph |
 | `ntp_mop_2014_5th_ed_philhealth.pdf` | National TB Control Program Manual of Procedures, 5th edition (2014) | philhealth.gov.ph |
+| `philhealth_leptospirosis_policy_statements.pdf` | PhilHealth policy recommendations from the PH Leptospirosis CPG 2010 (case definition, admission criteria) | philhealth.gov.ph |
+| `../criteria/ichd3_pocket_version.pdf` | ICHD-3 pocket version (migraine and tension-type headache criteria) | ihs-headache.org |
 
-Not yet obtained from an official host: the full 2016 Philippine CAP guideline and the TB Manual of
-Procedures 6th edition (2020). Copies found online were unofficial (Scribd and similar) and were not used.
+Not yet obtained from an official host: the full 2016 Philippine CAP guideline, the TB Manual of
+Procedures 6th edition (2020) and the PSMID 2017 typhoid CPG. Copies found online were unofficial (Scribd and similar) and were not used.
 
 ## Requires personal registration (not fetched)
 
@@ -37,3 +39,7 @@ Procedures 6th edition (2020). Copies found online were unofficial (Scribd and s
   script-generated, not patient data.
 - `real_world/cleveland_clinic_heart_disease.csv` (303 rows) and `real_world/niddk_nih_diabetes.csv`
   (768 rows) are the genuine public datasets, suitable only for small rule checks.
+
+Other research-based profiles cite published criteria by name (IDSA 2014 SSTI, ACR/EULAR 2015 gout, ACR osteoarthritis,
+ACP 2017 low back pain, ACG dyspepsia and peptic ulcer, Tokyo Guidelines 2018, AAO-HNSF otitis externa and BPPV, IACS 2020
+scabies, PHQ-9, GAD-7, WHO mhGAP, ADA). They are not stored here.

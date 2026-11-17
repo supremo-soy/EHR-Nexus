@@ -121,8 +121,7 @@ def main():
         subjective, objective = note_text(patient['findings'])
         current = {'subjective': subjective, 'objective': objective}
         info = {'id': 'synthetic', 'age': patient['age'], 'sexAtBirth': patient['sex'], 'isPregnant': False}
-        old = [OLD_TO_NEW.get(c['condition'].replace('Consider: ', ''), 'other') for c in correlate_diagnostics(info, [], current)
-               if c.get('rankingScore') is not None]
+        old = previous_engine(info, current)
         old_outcomes.append({'top1': old[:1] == [patient['truth']], 'top3': patient['truth'] in old[:3], 'abstained': not old})
         new = [s['name'] for s in rank(info, current, [])['suggestions'] if not s['cantMiss']]
         new_outcomes.append({'top1': new[:1] == [patient['truth']], 'top3': patient['truth'] in new[:3], 'abstained': not new})
@@ -130,11 +129,19 @@ def main():
                        'v4': summarize(new_outcomes)}
     print('notes   current', report['notes']['current'], '\n        v4     ', report['notes']['v4'])
 
-    for key, filename in (('vignettes', 'vignettes.json'), ('holdout', 'vignettes_holdout.json')):
+    for key, filename in (('vignettes', 'vignettes.json'), ('holdout', 'vignettes_holdout.json'), ('research', 'vignettes_research.json')):
         report[key] = run_vignettes(json.loads((HERE / filename).read_text(encoding='utf-8')))
         print(key, {k: v for k, v in report[key].items() if k != 'rows'})
     REPORT.write_text(json.dumps(report, indent=1), encoding='utf-8')
     print('wrote', REPORT.relative_to(ROOT))
+
+
+def previous_engine(info, current):
+    """The pre-v4 keyword engine's suggestions (recorded by correlate_diagnostics for comparison)."""
+    from clinical_core.correlator import correlate_diagnostics
+    output = correlate_diagnostics(info, [], current)
+    names = (output[0].get('provenance') or {}).get('previousEngine', {}).get('suggestions', [])
+    return [OLD_TO_NEW.get(name, name) for name in names]
 
 
 def run_vignettes(vignettes):
@@ -145,9 +152,7 @@ def run_vignettes(vignettes):
         current = {'subjective': case['subjective'], 'objective': case.get('objective', ''), 'vitals': case.get('vitals', {})}
         labs = [{'id': 'vignette-lab', 'state': 'verified', 'patientId': 'vignette', 'biomarkers': case['labs']}] if case.get('labs') else []
         try:
-            old = [OLD_TO_NEW.get(c['condition'].replace('Consider: ', ''), c['condition']) for c in
-                   correlate_diagnostics(info, [], {**current, 'clinicalContext': {'patientIds': ['vignette'], 'laboratories': labs}})
-                   if c.get('rankingScore') is not None]
+            old = previous_engine(info, {**current, 'clinicalContext': {'patientIds': ['vignette'], 'laboratories': labs}})
         except Exception as error:
             old = [f'error: {type(error).__name__}']
         new = [s['name'] for s in rank(info, current, labs)['suggestions'] if not s['cantMiss']]

@@ -74,7 +74,8 @@
     "fever": 14634,
     "cough": 13589,
     "runny nose": 15698,
-    "ear pain": 25868
+    "ear pain": 25868,
+    "irritability": 14157
    },
    "age": {
     "40-64": 8364,
@@ -677,6 +678,7 @@
    "findings": {
     "swelling": 27825,
     "leg swelling": 27824,
+    "nsaid use": 15774,
     "heart failure history": 20923,
     "past blood clot": 15737,
     "immunosuppressed": 17740,
@@ -1081,6 +1083,7 @@
     "pleuritic pain": 5666,
     "chest pain": 5691,
     "back pain": 5223,
+    "pain worse with movement": 5690,
     "heavy alcohol use": 3852,
     "shortness of breath": 2460,
     "cough": 3591,
@@ -1275,7 +1278,6 @@
   "E_5",
   "E_6",
   "E_7",
-  "E_10",
   "E_11",
   "E_12",
   "E_13",
@@ -1321,7 +1323,6 @@
   "E_102",
   "E_107",
   "E_108",
-  "E_114",
   "E_115",
   "E_116",
   "E_118",
@@ -1371,7 +1372,6 @@
   "E_208",
   "E_209",
   "E_213",
-  "E_216",
   "E_219",
   "E_221",
   "E_222",

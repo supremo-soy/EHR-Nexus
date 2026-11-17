@@ -87,12 +87,14 @@ GUIDELINES = {
     'hypertension_cpg_2020_exec_summary.pdf': 'https://rcastoragev2.blob.core.windows.net/d562129c11b5cf3af1200692ef9f58c2/PMC8678709.pdf',
     'philhealth_circ2016-003_cap.pdf': 'https://www.philhealth.gov.ph/circulars/2016/circ2016-003.pdf',
     'ntp_mop_2014_5th_ed_philhealth.pdf': 'https://www.philhealth.gov.ph/partners/providers/pdf/NTCP_MoP2014.pdf',
+    'philhealth_leptospirosis_policy_statements.pdf': 'https://www.philhealth.gov.ph/partners/providers/pdf/Leptospirosis_Policy_Statements.pdf',
 }
 
 
 def guidelines():
     for name, url in GUIDELINES.items():
         download(url, ROOT / 'ph-guidelines' / name)
+    download('https://ihs-headache.org/wp-content/uploads/2020/05/ICHD-3-Pocket-version.pdf', ROOT / 'criteria' / 'ichd3_pocket_version.pdf')
 
 
 if __name__ == '__main__':

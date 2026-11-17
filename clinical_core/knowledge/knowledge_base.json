@@ -1,12 +1,12 @@
 {
  "version": "4.0.0-draft",
  "status": "draft-pending-physician-review",
- "measuredFindingsVersion": "1.0.0",
+ "measuredFindingsVersion": "1.1.0",
  "sourceHashes": {
-  "ddxplus_findings.json": "9b83dc098882ccbdd638afc348877e72aef82f89ed72c7132d6cf38a9c3c67d9",
+  "ddxplus_findings.json": "59b3fbf9613ef9acfe405195df668fe018c39fa2329bb43547fd60feac7a0b50",
   "columbia_disease_symptom.csv": "a4a96a39cb8037e74a3e4178b8b4c1ccb21f486aa82c582f3766385a2f00934b",
-  "findings_vocabulary.py": "e57f3ba4a6717998ca1aef5956da01e1a19d2abb8c404db1c171dd361dd1c893",
-  "guideline_profiles.py": "c2ba63f113acf5c3106647d705b4c30942aacf3db35d7d75d5d52e74b9305c6b",
+  "findings_vocabulary.py": "e5b3131a367660676f6d38c8d737e407edc8faa4b75ff1aa1754a9633a6cf6cb",
+  "guideline_profiles.py": "3d84ce6ac6b5b61105dd97bb1e81ecf3a9e19abef1823927642404bdfa90da41",
   "build_knowledge_base.py": "e901ff5c3d83fe1a86a8cb97ac104883e4f8adbb92d3ce0313d558328047a2f5"
  },
  "parameters": {
@@ -1079,6 +1079,625 @@
    ],
    "measured": false
   },
+  "floodwater exposure": {
+   "label": "Flood or contaminated-water exposure",
+   "kind": "history",
+   "synonyms": [
+    "waded in floodwater",
+    "wading in flood",
+    "wading in floodwaters",
+    "floodwater",
+    "flood water",
+    "flooded area",
+    "exposure to flood",
+    "walked through flood",
+    "contact with rats",
+    "rat urine",
+    "rice field",
+    "rice paddy"
+   ],
+   "measured": false
+  },
+  "calf pain": {
+   "label": "Calf muscle pain or tenderness",
+   "kind": "sign",
+   "synonyms": [
+    "calf pain",
+    "calf tenderness",
+    "calf muscle pain",
+    "calf muscle tenderness",
+    "tender calves",
+    "painful calves"
+   ],
+   "measured": false
+  },
+  "conjunctival suffusion": {
+   "label": "Conjunctival suffusion",
+   "kind": "sign",
+   "synonyms": [
+    "conjunctival suffusion",
+    "suffused conjunctivae"
+   ],
+   "measured": false
+  },
+  "decreased urine output": {
+   "label": "Decreased urine output",
+   "kind": "sign",
+   "synonyms": [
+    "oliguria",
+    "anuria",
+    "decreased urine output",
+    "low urine output",
+    "reduced urine output",
+    "little urine"
+   ],
+   "measured": false
+  },
+  "prolonged fever": {
+   "label": "Fever for a week or more",
+   "kind": "symptom",
+   "synonyms": [
+    "prolonged fever",
+    "fever for 7 days",
+    "fever for a week",
+    "fever for one week",
+    "fever for 1 week",
+    "fever for 2 weeks",
+    "fever for two weeks",
+    "fever for more than a week",
+    "step-ladder fever",
+    "stepladder fever"
+   ],
+   "measured": false
+  },
+  "coated tongue": {
+   "label": "Coated tongue",
+   "kind": "sign",
+   "synonyms": [
+    "coated tongue",
+    "furred tongue"
+   ],
+   "measured": false
+  },
+  "enlarged spleen": {
+   "label": "Enlarged spleen",
+   "kind": "sign",
+   "synonyms": [
+    "splenomegaly",
+    "enlarged spleen",
+    "palpable spleen"
+   ],
+   "measured": false
+  },
+  "typhoid test positive": {
+   "label": "Positive typhoid test",
+   "kind": "sign",
+   "synonyms": [
+    "typhidot positive",
+    "positive typhidot",
+    "typhidot igm positive",
+    "widal positive",
+    "positive widal",
+    "salmonella typhi",
+    "typhoid positive"
+   ],
+   "measured": false
+  },
+  "skin redness": {
+   "label": "Red, warm area of skin",
+   "kind": "sign",
+   "synonyms": [
+    "erythema",
+    "erythematous",
+    "skin redness",
+    "redness of the skin",
+    "red and warm",
+    "warm to touch",
+    "warmth"
+   ],
+   "measured": false
+  },
+  "pus or abscess": {
+   "label": "Pus or abscess",
+   "kind": "sign",
+   "synonyms": [
+    "abscess",
+    "fluctuance",
+    "fluctuant",
+    "pus",
+    "boil",
+    "furuncle",
+    "carbuncle"
+   ],
+   "measured": false
+  },
+  "eye discharge": {
+   "label": "Eye discharge",
+   "kind": "sign",
+   "synonyms": [
+    "eye discharge",
+    "discharge from the eye",
+    "mucopurulent discharge",
+    "sticky eyes",
+    "crusting of the eyelids",
+    "eye mucus"
+   ],
+   "measured": false
+  },
+  "ear discharge": {
+   "label": "Ear discharge",
+   "kind": "sign",
+   "synonyms": [
+    "ear discharge",
+    "otorrhea",
+    "discharge from the ear",
+    "draining ear"
+   ],
+   "measured": false
+  },
+  "tragal tenderness": {
+   "label": "Pain on pulling the ear",
+   "kind": "sign",
+   "synonyms": [
+    "tragal tenderness",
+    "pain on pulling the ear",
+    "pain when pulling the ear",
+    "tender tragus",
+    "pinna tenderness"
+   ],
+   "measured": false
+  },
+  "itching": {
+   "label": "Itching",
+   "kind": "symptom",
+   "synonyms": [
+    "itching",
+    "itchy",
+    "pruritus",
+    "pruritic"
+   ],
+   "measured": false
+  },
+  "itch worse at night": {
+   "label": "Itching worse at night",
+   "kind": "symptom",
+   "synonyms": [
+    "itch worse at night",
+    "itching at night",
+    "itchy at night",
+    "nocturnal itching",
+    "nocturnal pruritus"
+   ],
+   "measured": false
+  },
+  "burrows": {
+   "label": "Burrows or finger-web lesions",
+   "kind": "sign",
+   "synonyms": [
+    "burrows",
+    "finger web lesions",
+    "web space lesions",
+    "between the fingers"
+   ],
+   "measured": false
+  },
+  "ring-shaped rash": {
+   "label": "Ring-shaped scaly rash",
+   "kind": "sign",
+   "synonyms": [
+    "ring-shaped rash",
+    "annular rash",
+    "annular lesion",
+    "annular plaque",
+    "ringworm",
+    "central clearing",
+    "scaly patch",
+    "scaly patches"
+   ],
+   "measured": false
+  },
+  "dark urine": {
+   "label": "Dark urine",
+   "kind": "symptom",
+   "synonyms": [
+    "dark urine",
+    "tea-colored urine",
+    "tea colored urine",
+    "cola-colored urine"
+   ],
+   "measured": false
+  },
+  "right upper abdominal pain": {
+   "label": "Right upper abdominal pain",
+   "kind": "symptom",
+   "synonyms": [
+    "right upper quadrant pain",
+    "ruq pain",
+    "ruq tenderness",
+    "right upper abdominal pain",
+    "right hypochondrial pain"
+   ],
+   "measured": false
+  },
+  "murphy sign": {
+   "label": "Positive Murphy's sign",
+   "kind": "sign",
+   "synonyms": [
+    "murphy's sign",
+    "murphys sign",
+    "murphy sign",
+    "positive murphy"
+   ],
+   "measured": false
+  },
+  "pain after fatty meals": {
+   "label": "Pain after fatty meals",
+   "kind": "symptom",
+   "synonyms": [
+    "after fatty meals",
+    "after fatty food",
+    "after eating fatty",
+    "fatty food intolerance"
+   ],
+   "measured": false
+  },
+  "pain relieved by eating": {
+   "label": "Pain relieved by eating",
+   "kind": "symptom",
+   "synonyms": [
+    "relieved by eating",
+    "relieved by food",
+    "better after eating",
+    "hunger pain",
+    "hunger pains"
+   ],
+   "measured": false
+  },
+  "one-sided headache": {
+   "label": "One-sided headache",
+   "kind": "symptom",
+   "synonyms": [
+    "one-sided headache",
+    "unilateral headache",
+    "hemicranial",
+    "left-sided headache",
+    "right-sided headache"
+   ],
+   "measured": false
+  },
+  "throbbing headache": {
+   "label": "Throbbing headache",
+   "kind": "symptom",
+   "synonyms": [
+    "throbbing headache",
+    "pulsating headache",
+    "pounding headache",
+    "throbbing"
+   ],
+   "measured": false
+  },
+  "light sensitivity": {
+   "label": "Sensitivity to light",
+   "kind": "symptom",
+   "synonyms": [
+    "photophobia",
+    "sensitive to light",
+    "light sensitivity"
+   ],
+   "measured": false
+  },
+  "sound sensitivity": {
+   "label": "Sensitivity to noise",
+   "kind": "symptom",
+   "synonyms": [
+    "phonophobia",
+    "sensitive to noise",
+    "sensitive to sound",
+    "sound sensitivity"
+   ],
+   "measured": false
+  },
+  "aura": {
+   "label": "Aura before the headache",
+   "kind": "symptom",
+   "synonyms": [
+    "aura",
+    "visual aura",
+    "flashing lights",
+    "zigzag lines",
+    "scintillating"
+   ],
+   "measured": false
+  },
+  "recurrent headaches": {
+   "label": "Recurrent similar headaches",
+   "kind": "symptom",
+   "synonyms": [
+    "recurrent headache",
+    "recurrent headaches",
+    "episodic headache",
+    "episodic headaches",
+    "similar headaches before",
+    "headache attacks"
+   ],
+   "measured": false
+  },
+  "band-like headache": {
+   "label": "Pressing or band-like headache",
+   "kind": "symptom",
+   "synonyms": [
+    "band-like headache",
+    "tight band",
+    "pressing headache",
+    "tightening headache",
+    "band around the head",
+    "vise-like"
+   ],
+   "measured": false
+  },
+  "bilateral headache": {
+   "label": "Headache on both sides",
+   "kind": "symptom",
+   "synonyms": [
+    "bilateral headache",
+    "both sides of the head",
+    "whole head",
+    "bitemporal headache"
+   ],
+   "measured": false
+  },
+  "neck muscle tightness": {
+   "label": "Neck or shoulder muscle tightness",
+   "kind": "symptom",
+   "synonyms": [
+    "neck tightness",
+    "tight neck muscles",
+    "shoulder tightness",
+    "neck muscle tension",
+    "pericranial tenderness"
+   ],
+   "measured": false
+  },
+  "stress": {
+   "label": "Recent stress",
+   "kind": "history",
+   "synonyms": [
+    "stress",
+    "stressed",
+    "stressful",
+    "work stress",
+    "under pressure at work"
+   ],
+   "measured": false
+  },
+  "positional vertigo": {
+   "label": "Spinning dizziness with head movement",
+   "kind": "symptom",
+   "synonyms": [
+    "positional vertigo",
+    "room spinning",
+    "spinning sensation",
+    "vertigo when turning",
+    "vertigo with head movement",
+    "dizziness when turning in bed",
+    "vertigo on lying down",
+    "dix-hallpike positive",
+    "positive dix-hallpike"
+   ],
+   "measured": false
+  },
+  "big toe pain": {
+   "label": "Big toe pain",
+   "kind": "symptom",
+   "synonyms": [
+    "big toe pain",
+    "podagra",
+    "first mtp",
+    "first metatarsophalangeal",
+    "great toe pain",
+    "pain in the big toe",
+    "swollen big toe"
+   ],
+   "measured": false
+  },
+  "joint swelling": {
+   "label": "Swollen, red or warm joint",
+   "kind": "sign",
+   "synonyms": [
+    "joint swelling",
+    "swollen joint",
+    "swollen knee",
+    "swollen ankle",
+    "red hot joint",
+    "warm swollen joint",
+    "joint redness"
+   ],
+   "measured": false
+  },
+  "previous gout attacks": {
+   "label": "Previous gout attacks",
+   "kind": "history",
+   "synonyms": [
+    "previous gout",
+    "history of gout",
+    "known gout",
+    "gouty arthritis"
+   ],
+   "measured": false
+  },
+  "joint stiffness": {
+   "label": "Joint stiffness",
+   "kind": "symptom",
+   "synonyms": [
+    "joint stiffness",
+    "morning stiffness",
+    "stiff knee",
+    "stiff joints",
+    "stiffness after rest"
+   ],
+   "measured": false
+  },
+  "crepitus": {
+   "label": "Crepitus (grating in the joint)",
+   "kind": "sign",
+   "synonyms": [
+    "crepitus",
+    "knee crepitus",
+    "grating sensation",
+    "grinding in the knee"
+   ],
+   "measured": false
+  },
+  "knee pain": {
+   "label": "Knee pain",
+   "kind": "symptom",
+   "synonyms": [
+    "knee pain",
+    "knee pains",
+    "painful knee",
+    "painful knees"
+   ],
+   "measured": false
+  },
+  "pain worse with movement": {
+   "label": "Pain worse with movement",
+   "kind": "symptom",
+   "synonyms": [
+    "worse with movement",
+    "pain on movement",
+    "worse on bending",
+    "worse when bending",
+    "worse when lifting",
+    "aggravated by movement",
+    "mechanical pain",
+    "after lifting"
+   ],
+   "measured": false
+  },
+  "nsaid use": {
+   "label": "Regular pain-reliever (NSAID) use",
+   "kind": "history",
+   "synonyms": [
+    "nsaid",
+    "nsaids",
+    "ibuprofen",
+    "mefenamic acid",
+    "naproxen",
+    "diclofenac",
+    "celecoxib",
+    "pain relievers"
+   ],
+   "measured": false
+  },
+  "depressed mood": {
+   "label": "Low or depressed mood",
+   "kind": "symptom",
+   "synonyms": [
+    "depressed mood",
+    "feeling depressed",
+    "low mood",
+    "sadness",
+    "feeling sad",
+    "feels sad",
+    "hopeless",
+    "hopelessness",
+    "feeling down"
+   ],
+   "measured": false
+  },
+  "loss of interest": {
+   "label": "Loss of interest or pleasure",
+   "kind": "symptom",
+   "synonyms": [
+    "loss of interest",
+    "anhedonia",
+    "lost interest",
+    "no interest in"
+   ],
+   "measured": false
+  },
+  "sleep problems": {
+   "label": "Sleep problems",
+   "kind": "symptom",
+   "synonyms": [
+    "insomnia",
+    "difficulty sleeping",
+    "trouble sleeping",
+    "poor sleep",
+    "cannot sleep",
+    "sleeping too much",
+    "hypersomnia"
+   ],
+   "measured": false
+  },
+  "poor concentration": {
+   "label": "Poor concentration",
+   "kind": "symptom",
+   "synonyms": [
+    "poor concentration",
+    "difficulty concentrating",
+    "trouble concentrating",
+    "cannot focus"
+   ],
+   "measured": false
+  },
+  "worthlessness": {
+   "label": "Feelings of worthlessness or guilt",
+   "kind": "symptom",
+   "synonyms": [
+    "worthless",
+    "worthlessness",
+    "excessive guilt",
+    "feelings of guilt"
+   ],
+   "measured": false
+  },
+  "suicidal thoughts": {
+   "label": "Thoughts of death or self-harm",
+   "kind": "symptom",
+   "synonyms": [
+    "suicidal ideation",
+    "suicidal thoughts",
+    "thoughts of death",
+    "wants to die",
+    "thoughts of self-harm",
+    "self-harm"
+   ],
+   "measured": false
+  },
+  "excessive worry": {
+   "label": "Excessive worry",
+   "kind": "symptom",
+   "synonyms": [
+    "excessive worry",
+    "worries a lot",
+    "constant worry",
+    "uncontrollable worry",
+    "worrying all the time"
+   ],
+   "measured": false
+  },
+  "restlessness": {
+   "label": "Restlessness",
+   "kind": "symptom",
+   "synonyms": [
+    "restlessness",
+    "restless",
+    "on edge",
+    "keyed up"
+   ],
+   "measured": false
+  },
+  "irritability": {
+   "label": "Irritability",
+   "kind": "symptom",
+   "synonyms": [
+    "irritability",
+    "irritable",
+    "easily annoyed"
+   ],
+   "measured": false
+  },
   "smoker": {
    "label": "Smoker",
    "kind": "history",
@@ -1383,6 +2002,22 @@
    "measured": true,
    "rule": "HbA1c 5.7-6.4%",
    "reference": "ADA Standards of Care"
+  },
+  "fasting glucose in prediabetes range": {
+   "label": "Fasting glucose in prediabetes range",
+   "kind": "measurement",
+   "synonyms": [],
+   "measured": true,
+   "rule": "Fasting glucose 100-125 mg/dL (5.6-6.9 mmol/L)",
+   "reference": "ADA Standards of Care"
+  },
+  "high uric acid": {
+   "label": "High uric acid",
+   "kind": "measurement",
+   "synonyms": [],
+   "measured": true,
+   "rule": "Uric acid >= 6.8 mg/dL (405 umol/L)",
+   "reference": "Urate saturation threshold; ACR/EULAR 2015 gout criteria score urate >= 6 mg/dL"
   },
   "low hemoglobin": {
    "label": "Low hemoglobin",
@@ -1916,6 +2551,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "copd history": {
      "present": 1.6094,
      "absent": -0.6931,
@@ -2423,6 +3070,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "antipsychotic use": {
      "present": 1.6094,
      "absent": -0.6931,
@@ -2847,6 +3506,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -3267,6 +3938,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": 1.5596,
+     "absent": -0.3901,
+     "basis": "ddxplus",
+     "rate": 0.546
     }
    }
   },
@@ -3684,6 +4367,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -4143,6 +4838,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -4563,6 +5270,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -4980,6 +5699,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -5408,6 +6139,18 @@
      "absent": -0.1178,
      "basis": "ddxplus",
      "rate": 0.218
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     },
     "low hemoglobin": {
      "present": 2.4849,
@@ -5849,12 +6592,65 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "fast heart rate": {
      "present": 0.9163,
      "absent": null,
      "basis": "guideline:supporting"
     }
    }
+  },
+  "Benign Paroxysmal Positional Vertigo": {
+   "icd10": "H81.1",
+   "severity": 4,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "positional vertigo"
+   ],
+   "sources": [
+    "AAO-HNSF Clinical Practice Guideline: BPPV (2017)"
+   ],
+   "weights": {
+    "positional vertigo": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "dizziness": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "nausea": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "vomiting": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "one-sided weakness",
+    "slurred speech",
+    "double vision",
+    "severely high blood pressure"
+   ],
+   "warning_note": "Neurological signs with vertigo suggest a central cause such as stroke; urgent assessment."
   },
   "Boerhaave": {
    "icd10": "K22.3",
@@ -6270,6 +7066,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -6693,6 +7501,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -7110,6 +7930,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -7551,6 +8383,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "asthma history": {
      "present": 1.6094,
      "absent": -0.6931,
@@ -7569,6 +8413,56 @@
      "pleuritic pain",
      "productive cough"
     ]
+   }
+  },
+  "Cellulitis or Skin Abscess": {
+   "icd10": "L03.9",
+   "severity": 3,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "skin redness",
+    "pus or abscess"
+   ],
+   "sources": [
+    "IDSA 2014 practice guideline for skin and soft tissue infections"
+   ],
+   "weights": {
+    "skin redness": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "pus or abscess": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "swelling": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "fever": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "measured fever": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "chills": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "high white cell count": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
    }
   },
   "Chronic Kidney Disease": {
@@ -7654,6 +8548,7 @@
      "chest pain",
      "chills",
      "crackles",
+     "decreased urine output",
      "diarrhea",
      "fever",
      "neck vein distension",
@@ -8081,6 +8976,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -8501,6 +9408,53 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    }
+   }
+  },
+  "Conjunctivitis": {
+   "icd10": "H10.9",
+   "severity": 5,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "red eyes",
+    "eye discharge"
+   ],
+   "sources": [
+    "AAO Preferred Practice Pattern: Conjunctivitis"
+   ],
+   "weights": {
+    "red eyes": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "eye discharge": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "itchy eyes or nose": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "runny nose": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
     }
    }
   },
@@ -8612,6 +9566,65 @@
     "low blood pressure"
    ],
    "warning_note": "PH Dengue CPG 2023 recommendations 2A/2B: any one of these supports in-hospital management."
+  },
+  "Depression": {
+   "icd10": "F32.9",
+   "severity": 3,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "depressed mood",
+    "loss of interest"
+   ],
+   "sources": [
+    "PHQ-9 item content (Kroenke et al. 2001); WHO mhGAP Intervention Guide"
+   ],
+   "weights": {
+    "depressed mood": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "loss of interest": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "sleep problems": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "fatigue": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "loss of appetite": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "poor concentration": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "worthlessness": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "suicidal thoughts": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    }
+   },
+   "warning_signs": [
+    "suicidal thoughts"
+   ],
+   "warning_note": "Thoughts of death or self-harm: assess suicide risk now (WHO mhGAP)."
   },
   "Dyslipidemia": {
    "icd10": "E78.5",
@@ -9055,6 +10068,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -9475,6 +10500,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    },
    "columbiaCrossCheck": {
@@ -9491,6 +10528,232 @@
      "palpitations",
      "sweating"
     ]
+   }
+  },
+  "Gallstone Disease or Cholecystitis": {
+   "icd10": "K80.2",
+   "severity": 3,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "right upper abdominal pain",
+    "murphy sign"
+   ],
+   "sources": [
+    "Tokyo Guidelines 2018 (TG18) diagnostic criteria for acute cholecystitis"
+   ],
+   "weights": {
+    "right upper abdominal pain": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "murphy sign": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "pain after fatty meals": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "nausea": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "vomiting": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "fever": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "measured fever": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "high white cell count": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "jaundice": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "jaundice",
+    "measured fever",
+    "confusion",
+    "low blood pressure"
+   ],
+   "warning_note": "Fever with jaundice (with or without confusion or low blood pressure) suggests cholangitis: urgent referral."
+  },
+  "Gastritis or Dyspepsia": {
+   "icd10": "K30",
+   "severity": 4,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "epigastric pain",
+    "bloating"
+   ],
+   "sources": [
+    "ACG/CAG 2017 clinical guideline on the management of dyspepsia"
+   ],
+   "weights": {
+    "epigastric pain": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "bloating": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "nausea": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "worse after eating": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "heartburn": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "nsaid use": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "heavy alcohol use": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "black stools",
+    "vomiting blood",
+    "weight loss",
+    "difficulty swallowing",
+    "low hemoglobin"
+   ],
+   "warning_note": "Dyspepsia alarm features (bleeding, weight loss, dysphagia, anemia) need endoscopic evaluation."
+  },
+  "Generalized Anxiety Disorder": {
+   "icd10": "F41.1",
+   "severity": 4,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "excessive worry",
+    "anxiety"
+   ],
+   "sources": [
+    "GAD-7 item content (Spitzer et al. 2006); WHO mhGAP Intervention Guide"
+   ],
+   "weights": {
+    "excessive worry": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "anxiety": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "restlessness": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "irritability": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "sleep problems": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "poor concentration": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "fatigue": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "palpitations": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   }
+  },
+  "Gout": {
+   "icd10": "M10.9",
+   "severity": 4,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "joint swelling",
+    "big toe pain",
+    "joint pain"
+   ],
+   "sources": [
+    "2015 ACR/EULAR gout classification criteria"
+   ],
+   "weights": {
+    "big toe pain": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "joint swelling": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "joint pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "high uric acid": {
+     "present": 1.6094,
+     "absent": null,
+     "basis": "guideline:key"
+    },
+    "previous gout attacks": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "sudden onset": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    }
    }
   },
   "Guillain-Barré syndrome": {
@@ -9907,6 +11170,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -10327,6 +11602,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -11026,6 +12313,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "measured fever": {
      "present": 0.9163,
      "absent": null,
@@ -11465,6 +12764,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -11885,8 +13196,118 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
+  },
+  "Leptospirosis": {
+   "icd10": "A27.9",
+   "severity": 2,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "floodwater exposure"
+   ],
+   "sources": [
+    "PH Leptospirosis CPG 2010 (PSMID/PSN/PCCP), case definition p. 7, via PhilHealth policy recommendations",
+    "Admission criteria p. 10 (warning signs)"
+   ],
+   "weights": {
+    "floodwater exposure": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "fever": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "measured fever": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "calf pain": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "conjunctival suffusion": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "muscle pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "chills": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "headache": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "abdominal pain": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "jaundice": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "decreased urine output": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "raised creatinine": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "low platelets": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "raised liver enzymes": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "jaundice",
+    "abdominal pain",
+    "vomiting",
+    "diarrhea",
+    "decreased urine output",
+    "confusion",
+    "reduced consciousness",
+    "shortness of breath",
+    "coughing blood",
+    "low blood pressure"
+   ],
+   "warning_note": "PH Leptospirosis CPG 2010 (p. 10): any of these means the patient is best managed in hospital."
   },
   "Localized edema": {
    "icd10": "R60.0",
@@ -12305,8 +13726,122 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
+  },
+  "Mechanical Low Back Pain": {
+   "icd10": "M54.5",
+   "severity": 5,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "back pain"
+   ],
+   "sources": [
+    "ACP 2017 guideline for acute, subacute and chronic low back pain"
+   ],
+   "weights": {
+    "back pain": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "pain worse with movement": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    }
+   },
+   "warning_signs": [
+    "measured fever",
+    "fever",
+    "weight loss",
+    "cancer history",
+    "numbness",
+    "limb weakness",
+    "immunosuppressed"
+   ],
+   "warning_note": "Back-pain red flags (fever, weight loss, cancer, immunosuppression, neurological deficit) need evaluation for a serious cause."
+  },
+  "Migraine": {
+   "icd10": "G43.9",
+   "severity": 4,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "headache"
+   ],
+   "sources": [
+    "ICHD-3 (International Headache Society) criteria 1.1 and 1.2"
+   ],
+   "weights": {
+    "headache": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "one-sided headache": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "throbbing headache": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "light sensitivity": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "sound sensitivity": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "nausea": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "vomiting": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "aura": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "recurrent headaches": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    }
+   },
+   "warning_signs": [
+    "sudden onset",
+    "confusion",
+    "one-sided weakness",
+    "slurred speech",
+    "measured fever",
+    "reduced consciousness"
+   ],
+   "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause."
   },
   "Myasthenia gravis": {
    "icd10": "G70.0",
@@ -12722,6 +14257,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -13146,10 +14693,103 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "raised troponin": {
      "present": 0.9163,
      "absent": null,
      "basis": "guideline:supporting"
+    }
+   }
+  },
+  "Osteoarthritis": {
+   "icd10": "M19.9",
+   "severity": 5,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "knee pain",
+    "joint pain"
+   ],
+   "sources": [
+    "ACR clinical classification criteria for knee and hand osteoarthritis"
+   ],
+   "weights": {
+    "knee pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "joint pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "joint stiffness": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "crepitus": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "pain worse with movement": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "obesity": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   }
+  },
+  "Otitis Externa": {
+   "icd10": "H60.9",
+   "severity": 5,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "ear pain",
+    "ear discharge",
+    "tragal tenderness"
+   ],
+   "sources": [
+    "AAO-HNSF Clinical Practice Guideline: Acute Otitis Externa (2014)"
+   ],
+   "weights": {
+    "tragal tenderness": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "ear pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "ear discharge": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "itching": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
     }
    }
   },
@@ -13567,6 +15207,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -13990,6 +15642,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -14410,8 +16074,78 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
+  },
+  "Peptic Ulcer Disease": {
+   "icd10": "K27.9",
+   "severity": 3,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "epigastric pain",
+    "black stools",
+    "vomiting blood"
+   ],
+   "sources": [
+    "ACG 2017 guideline on H. pylori and peptic ulcer disease"
+   ],
+   "weights": {
+    "epigastric pain": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "pain relieved by eating": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "black stools": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "vomiting blood": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "nsaid use": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "nausea": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "low hemoglobin": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "black stools",
+    "vomiting blood",
+    "low blood pressure",
+    "fast heart rate"
+   ],
+   "warning_note": "Signs of upper GI bleeding: urgent assessment."
   },
   "Pericarditis": {
    "icd10": "I30",
@@ -14827,6 +16561,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -15252,6 +16998,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -15725,6 +17483,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "raised troponin": {
      "present": 2.4849,
      "absent": null,
@@ -15769,6 +17539,36 @@
      "fainting",
      "palpitations"
     ]
+   }
+  },
+  "Prediabetes": {
+   "icd10": "R73.03",
+   "severity": 4,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "hba1c in prediabetes range",
+    "fasting glucose in prediabetes range"
+   ],
+   "sources": [
+    "ADA Standards of Care: HbA1c 5.7-6.4% or fasting glucose 100-125 mg/dL"
+   ],
+   "weights": {
+    "hba1c in prediabetes range": {
+     "present": 2.4849,
+     "absent": null,
+     "basis": "guideline:defining"
+    },
+    "fasting glucose in prediabetes range": {
+     "present": 2.4849,
+     "absent": null,
+     "basis": "guideline:defining"
+    },
+    "obesity": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
    }
   },
   "Pulmonary embolism": {
@@ -16185,6 +17985,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -16649,6 +18461,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -17159,6 +18983,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -17579,6 +19415,59 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    }
+   }
+  },
+  "Scabies": {
+   "icd10": "B86",
+   "severity": 5,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "itching",
+    "itch worse at night",
+    "burrows"
+   ],
+   "sources": [
+    "IACS 2020 consensus criteria for the diagnosis of scabies"
+   ],
+   "weights": {
+    "burrows": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "itch worse at night": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "itching": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "rash": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "sick contact": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
     }
    }
   },
@@ -17999,6 +19888,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -18416,6 +20317,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -18848,6 +20761,18 @@
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": 1.5596,
+     "absent": -0.5543,
+     "basis": "ddxplus",
+     "rate": 0.95
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
     }
    }
   },
@@ -19263,6 +21188,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "heart disease history": {
      "present": 0.9163,
      "absent": null,
@@ -19365,6 +21302,88 @@
      "fatigue",
      "seizure"
     ]
+   }
+  },
+  "Tension-type Headache": {
+   "icd10": "G44.2",
+   "severity": 5,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "headache"
+   ],
+   "sources": [
+    "ICHD-3 (International Headache Society) criteria 2.1-2.3"
+   ],
+   "weights": {
+    "headache": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "band-like headache": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "bilateral headache": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "neck muscle tightness": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "stress": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "recurrent headaches": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "sudden onset",
+    "confusion",
+    "one-sided weakness",
+    "slurred speech",
+    "measured fever",
+    "reduced consciousness"
+   ],
+   "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause."
+  },
+  "Tinea (Fungal Skin Infection)": {
+   "icd10": "B35.9",
+   "severity": 5,
+   "prevalence": "common",
+   "origin": "guideline",
+   "requires_any": [
+    "ring-shaped rash"
+   ],
+   "sources": [
+    "AAD clinical guidance on tinea corporis/cruris"
+   ],
+   "weights": {
+    "ring-shaped rash": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "itching": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "rash": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
    }
   },
   "Tuberculosis": {
@@ -19785,6 +21804,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "cough 2 weeks or more": {
      "present": 1.6094,
      "absent": -0.6931,
@@ -19886,6 +21917,96 @@
      "vomiting"
     ]
    }
+  },
+  "Typhoid Fever": {
+   "icd10": "A01.0",
+   "severity": 2,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "prolonged fever",
+    "typhoid test positive"
+   ],
+   "sources": [
+    "WHO typhoid fever surveillance standards and clinical description (prolonged fever with abdominal symptoms)",
+    "PSMID 2017 typhoid CPG (official copy not obtained; pending physician check)"
+   ],
+   "weights": {
+    "typhoid test positive": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "prolonged fever": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "abdominal pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "headache": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "constipation": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "diarrhea": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "coated tongue": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "enlarged spleen": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "enlarged liver": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "loss of appetite": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "fatigue": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "low white cell count": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "rash": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
+   },
+   "warning_signs": [
+    "confusion",
+    "reduced consciousness",
+    "black stools",
+    "blood in stool",
+    "low blood pressure"
+   ],
+   "warning_note": "Possible complications (encephalopathy, intestinal bleeding or perforation, shock): urgent assessment.",
+   "note": "Widal and rapid antibody tests have limited accuracy; blood culture confirms."
   },
   "URTI": {
    "icd10": "j06.9",
@@ -20301,6 +22422,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -20745,6 +22878,18 @@
      "basis": "ddxplus",
      "rate": 0.01
     },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
     "raised troponin": {
      "present": 0.9163,
      "absent": null,
@@ -20834,6 +22979,62 @@
      "flank pain",
      "shortness of breath"
     ]
+   }
+  },
+  "Viral Hepatitis": {
+   "icd10": "B19.9",
+   "severity": 3,
+   "prevalence": "occasional",
+   "origin": "guideline",
+   "requires_any": [
+    "jaundice",
+    "raised liver enzymes",
+    "dark urine"
+   ],
+   "sources": [
+    "WHO hepatitis guidance (acute hepatitis clinical case definition: jaundice or raised ALT with compatible symptoms)"
+   ],
+   "weights": {
+    "jaundice": {
+     "present": 1.6094,
+     "absent": -0.6931,
+     "basis": "guideline:key"
+    },
+    "raised liver enzymes": {
+     "present": 1.6094,
+     "absent": null,
+     "basis": "guideline:key"
+    },
+    "dark urine": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "right upper abdominal pain": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "nausea": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "loss of appetite": {
+     "present": 0.9163,
+     "absent": null,
+     "basis": "guideline:supporting"
+    },
+    "fatigue": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    },
+    "fever": {
+     "present": 0.4055,
+     "absent": null,
+     "basis": "guideline:weak"
+    }
    }
   },
   "Viral pharyngitis": {
@@ -21250,6 +23451,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01
@@ -21670,6 +23883,18 @@
     },
     "heavy periods": {
      "present": -0.2901,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "pain worse with movement": {
+     "present": -0.3004,
+     "absent": null,
+     "basis": "ddxplus",
+     "rate": 0.01
+    },
+    "irritability": {
+     "present": -0.3004,
      "absent": null,
      "basis": "ddxplus",
      "rate": 0.01

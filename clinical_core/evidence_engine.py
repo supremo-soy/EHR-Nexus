@@ -36,8 +36,21 @@ SAME_FACT = [
     ('high cholesterol level', 'high cholesterol history'),
     ('hba1c in diabetes range', 'fasting glucose in diabetes range', 'high blood glucose', 'diabetes history'),
     ('reduced egfr', 'raised creatinine', 'kidney disease history'),
+    ('hba1c in prediabetes range', 'fasting glucose in prediabetes range'),
     ('high blood pressure reading', 'severely high blood pressure', 'hypertension history'),
 ]
+# A more specific finding also counts as its general finding (as in DDXPlus,
+# where "pain located in the chest" is chest pain however it is described).
+IMPLIES = {
+    'heavy chest pain': 'chest pain', 'chest pain at rest': 'chest pain', 'pleuritic pain': 'chest pain',
+    'one-sided headache': 'headache', 'throbbing headache': 'headache', 'band-like headache': 'headache',
+    'bilateral headache': 'headache', 'recurrent headaches': 'headache',
+    'epigastric pain': 'abdominal pain', 'right upper abdominal pain': 'abdominal pain', 'suprapubic pain': 'abdominal pain',
+    'productive cough': 'cough', 'cough 2 weeks or more': 'cough', 'coughing fits': 'cough', 'coughing blood': 'cough',
+    'big toe pain': 'joint pain', 'knee pain': 'joint pain', 'leg swelling': 'swelling', 'prolonged fever': 'fever',
+    'itch worse at night': 'itching', 'positional vertigo': 'dizziness',
+    'breathless on exertion': 'shortness of breath', 'breathless lying flat': 'shortness of breath',
+}
 MINIMUM_EVIDENCE = 1.5          # log-likelihood above the prior (likelihood ratio about 4.5)
 MINIMUM_SUPPORTING_GROUPS = 2   # unless a defining finding is present
 UNLISTED_FINDING_LOG = math.log(0.8)
@@ -57,8 +70,31 @@ def load_knowledge():
         for member in members:
             groups[member] = f'fact-{index}'
     knowledge['groups'] = groups
-    knowledge['mapping'] = {key: [*spec['synonyms'], key] for key, spec in knowledge['findings'].items() if not spec['measured']}
+    def variants(phrase):
+        # Plural forms ("headaches", "joint pains") are recognized as the same finding.
+        return [phrase, phrase + 's'] if phrase[-1:].isalpha() and phrase[-1] not in 'sy' and len(phrase) > 3 else [phrase]
+    knowledge['mapping'] = {key: [v for phrase in [*spec['synonyms'], key] for v in variants(phrase)]
+                            for key, spec in knowledge['findings'].items() if not spec['measured']}
+    knowledge['historyKinds'] = {key for key, spec in knowledge['findings'].items() if spec['kind'] == 'history'}
     return knowledge
+
+
+def counts_as_present(item, knowledge=None):
+    """Affirmed, about the patient, not conflicting; current, or a history item
+    (exposures and risk factors are in the past by nature)."""
+    knowledge = knowledge or load_knowledge()
+    return eligible_finding(item) or (item['concept'] in knowledge['historyKinds'] and eligible_finding(item, historical=True))
+
+
+def _add_implied(findings):
+    found = {f['concept'] for f in findings}
+    extra = []
+    for item in findings:
+        parent = IMPLIES.get(item['concept'])
+        if parent and parent not in found:
+            extra.append({**item, 'concept': parent, 'impliedBy': item['concept']})
+            found.add(parent)
+    return findings + extra
 
 
 def _drop_contained_mentions(findings):
@@ -77,7 +113,7 @@ def note_findings(current, mapping):
     found = []
     for field in ('subjective', 'objective'):
         found.extend(extract_findings(current.get(field), mapping, source=field))
-    return mark_conflicts(_drop_contained_mentions(found))
+    return mark_conflicts(_add_implied(_drop_contained_mentions(found)))
 
 
 def gather_findings(patient, current, labs):
@@ -93,7 +129,7 @@ def score_conditions(findings, knowledge=None):
     """Rank conditions from finding records (note, vital or lab findings)."""
     knowledge = knowledge or load_knowledge()
     groups, prior_log = knowledge['groups'], knowledge['parameters']['priorLog']
-    present = {f['concept'] for f in findings if eligible_finding(f)}
+    present = {f['concept'] for f in findings if counts_as_present(f, knowledge)}
     absent = {f['concept'] for f in findings if f['assertion'] == 'negated' and f['experiencer'] == 'patient'
               and f['temporality'] == 'current' and not f['conflicting']}
     symptom_like = {key for key, spec in knowledge['findings'].items() if spec['kind'] in ('symptom', 'sign')}
@@ -144,7 +180,7 @@ def rank(patient, current, labs, findings=None):
     by_concept = {}
     for item in findings:
         by_concept.setdefault(item['concept'], []).append(item)
-    present = {f['concept'] for f in findings if eligible_finding(f)}
+    present = {f['concept'] for f in findings if counts_as_present(f, knowledge)}
 
     def describe(row, flagged=False):
         condition, labels = row['condition'], knowledge['findings']
@@ -163,7 +199,7 @@ def rank(patient, current, labs, findings=None):
             'note': condition.get('note'), 'sources': condition['sources'],
         }
 
-    unmatched = sorted({f['concept'] for f in findings if eligible_finding(f)} - {
+    unmatched = sorted({f['concept'] for f in findings if counts_as_present(f, knowledge)} - {
         f for condition in knowledge['conditions'].values() for f in condition['weights']})
     return {
         'engineVersion': ENGINE_V4_VERSION, 'knowledgeVersion': knowledge['version'], 'knowledgeHash': knowledge['hash'],
@@ -199,11 +235,11 @@ def rank_in_legacy_shape(findings, historical, knowledge=None):
     scored = score_conditions(findings, knowledge)
     eligible = [row for row in scored if row['eligible']]
     chosen = eligible[:MAXIMUM_RESULTS] + [row for row in eligible[MAXIMUM_RESULTS:] if row['condition']['severity'] <= CANT_MISS_SEVERITY]
-    present = {f['concept'] for f in findings if eligible_finding(f)}
+    present = {f['concept'] for f in findings if counts_as_present(f, knowledge)}
     ranked = []
     for position, row in enumerate(chosen):
         condition, weights = row['condition'], row['condition']['weights']
-        supporting = [f for f in findings if f['concept'] in row['supporting'] and eligible_finding(f)]
+        supporting = [f for f in findings if f['concept'] in row['supporting'] and counts_as_present(f, knowledge)]
         conflicting = [f for f in findings if f['concept'] in weights and f['experiencer'] == 'patient' and f['temporality'] == 'current'
                        and (f['concept'] in row['absentAgainst'] or f.get('conflicting'))]
         uncertain = [f for f in findings if f['concept'] in weights and f['assertion'] == 'uncertain']
