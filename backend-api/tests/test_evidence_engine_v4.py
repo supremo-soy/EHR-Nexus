@@ -154,3 +154,37 @@ class ResearchConditionTests(unittest.TestCase):
         pre = rank(PATIENT, {'subjective': 'Routine check-up.'},
                    [{'id': 'L2', 'biomarkers': [{'name': 'Hemoglobin A1c (HbA1c)', 'value': 6.1, 'unit': '%'}]}])
         self.assertEqual(names(pre), ['Prediabetes'])
+
+
+class RecommendedTestTests(unittest.TestCase):
+    def dengue(self, labs):
+        current = {'subjective': 'Fever for 3 days with pain behind the eyes, joint pains and rash.', 'vitals': {'temp': '38.8'},
+                   'clinicalContext': {'patientIds': ['p1'], 'laboratories': labs}}
+        return next(c for c in correlate_diagnostics(PATIENT, [], current) if c['condition'] == 'Consider: Dengue')
+
+    def test_dengue_suggests_cbc_and_ns1_with_source(self):
+        dengue = self.dengue([])
+        self.assertEqual(dengue['recommendedLabs'], ['Complete blood count (CBC) with platelets', 'Dengue NS1 antigen or NS1/IgM/IgG rapid test'])
+        self.assertIn('PH Dengue CPG 2023', dengue['testsSource'])
+
+    def test_verified_result_on_file_is_not_suggested_again(self):
+        dengue = self.dengue([{'id': 'R7', 'state': 'verified', 'patientId': 'p1',
+                               'biomarkers': [{'name': 'Platelets (PLT)', 'value': 95, 'unit': 'x10^9/L'}]}])
+        self.assertNotIn('Complete blood count (CBC) with platelets', dengue['recommendedLabs'])
+        on_file = [t for t in dengue['recommendedTests'] if t['status'] == 'on-file']
+        self.assertEqual((on_file[0]['test'], on_file[0]['reportId']), ('cbc', 'R7'))
+
+    def test_unverified_result_does_not_count_as_on_file(self):
+        dengue = self.dengue([{'id': 'R8', 'state': 'submitted', 'patientId': 'p1',
+                               'biomarkers': [{'name': 'Platelets (PLT)', 'value': 95, 'unit': 'x10^9/L'}]}])
+        self.assertIn('Complete blood count (CBC) with platelets', dengue['recommendedLabs'])
+
+    def test_clinical_diagnosis_gets_a_note_not_tests(self):
+        output = correlate_diagnostics(PATIENT, [], {'subjective': 'Runny nose, sore throat and mild cough for 2 days.'})
+        urti = next(c for c in output if c['condition'] == 'Consider: URTI')
+        self.assertEqual(urti['recommendedLabs'], [])
+        self.assertIn('routine tests are not needed', urti['testsNote'])
+
+    def test_medicines_are_never_recommended(self):
+        output = correlate_diagnostics(PATIENT, [], {'subjective': 'Productive cough, fever and chills.', 'vitals': {'spo2': 91}})
+        self.assertTrue(all(c['recommendedMeds'] == [] for c in output))

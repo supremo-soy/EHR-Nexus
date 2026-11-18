@@ -6,8 +6,8 @@
   "ddxplus_findings.json": "59b3fbf9613ef9acfe405195df668fe018c39fa2329bb43547fd60feac7a0b50",
   "columbia_disease_symptom.csv": "a4a96a39cb8037e74a3e4178b8b4c1ccb21f486aa82c582f3766385a2f00934b",
   "findings_vocabulary.py": "e5b3131a367660676f6d38c8d737e407edc8faa4b75ff1aa1754a9633a6cf6cb",
-  "guideline_profiles.py": "3d84ce6ac6b5b61105dd97bb1e81ecf3a9e19abef1823927642404bdfa90da41",
-  "build_knowledge_base.py": "e901ff5c3d83fe1a86a8cb97ac104883e4f8adbb92d3ce0313d558328047a2f5"
+  "guideline_profiles.py": "a05c7c4da0b503b9e5d35a12e7a8273a32f535fec2f5ea0282acd5ccaca77ea3",
+  "build_knowledge_base.py": "eb7377a85a5555f18a2be1d5c82c6cecaa5777d7d9c2c2329a9b069db89294bb"
  },
  "parameters": {
   "strengthLR": {
@@ -38,6 +38,177 @@
   "Chagas": "Not endemic in the Philippines",
   "Croup": "Pediatric condition; the current engine scope is adults",
   "Bronchiolitis": "Pediatric condition; the current engine scope is adults"
+ },
+ "tests": {
+  "cbc": {
+   "name": "Complete blood count (CBC) with platelets",
+   "on_file": [
+    "Hemoglobin (Hgb)",
+    "White Blood Cell (WBC)",
+    "Platelets (PLT)"
+   ]
+  },
+  "dengue antigen": {
+   "name": "Dengue NS1 antigen or NS1/IgM/IgG rapid test",
+   "on_file_findings": [
+    "dengue test positive"
+   ]
+  },
+  "troponin": {
+   "name": "Troponin",
+   "on_file": [
+    "Cardiac Troponin I"
+   ]
+  },
+  "ecg": {
+   "name": "12-lead ECG"
+  },
+  "chest x-ray": {
+   "name": "Chest X-ray"
+  },
+  "hba1c": {
+   "name": "HbA1c",
+   "on_file": [
+    "Hemoglobin A1c (HbA1c)"
+   ]
+  },
+  "fasting glucose": {
+   "name": "Fasting blood glucose",
+   "on_file": [
+    "Fasting Blood Glucose"
+   ]
+  },
+  "capillary glucose": {
+   "name": "Capillary blood glucose",
+   "on_file": [
+    "Glucose",
+    "Fasting Blood Glucose"
+   ]
+  },
+  "lipid profile": {
+   "name": "Lipid profile",
+   "on_file": [
+    "Total Cholesterol",
+    "Low-Density Lipoprotein (LDL)"
+   ]
+  },
+  "creatinine": {
+   "name": "Serum creatinine with eGFR",
+   "on_file": [
+    "Serum Creatinine",
+    "Estimated GFR (eGFR)"
+   ]
+  },
+  "electrolytes": {
+   "name": "Serum sodium and potassium",
+   "on_file": [
+    "Sodium (Na+)",
+    "Potassium (K+)"
+   ]
+  },
+  "urinalysis": {
+   "name": "Urinalysis",
+   "on_file_findings": [
+    "pyuria"
+   ]
+  },
+  "urine albumin": {
+   "name": "Urine albumin-to-creatinine ratio"
+  },
+  "urine culture": {
+   "name": "Urine culture"
+  },
+  "blood culture": {
+   "name": "Blood culture"
+  },
+  "sputum tb": {
+   "name": "Sputum Xpert MTB/RIF (or sputum smear microscopy)"
+  },
+  "tsh": {
+   "name": "TSH",
+   "on_file": [
+    "Thyroid Stimulating Hormone (TSH)"
+   ]
+  },
+  "free t4": {
+   "name": "Free T4"
+  },
+  "uric acid": {
+   "name": "Serum uric acid",
+   "on_file": [
+    "Uric Acid"
+   ]
+  },
+  "liver enzymes": {
+   "name": "Liver enzymes (ALT, AST)",
+   "on_file": [
+    "Alanine Aminotransferase (ALT)",
+    "Aspartate Aminotransferase (AST)"
+   ]
+  },
+  "hepatitis serology": {
+   "name": "Hepatitis serology (HBsAg, anti-HAV IgM, anti-HCV)"
+  },
+  "leptospira test": {
+   "name": "Leptospira test (PCR in the first week, or IgM / MAT)"
+  },
+  "crp": {
+   "name": "CRP",
+   "on_file": [
+    "C-Reactive Protein (CRP)"
+   ]
+  },
+  "natriuretic peptide": {
+   "name": "BNP or NT-proBNP"
+  },
+  "echocardiogram": {
+   "name": "Echocardiogram"
+  },
+  "pe imaging": {
+   "name": "D-dimer if pretest probability is low, otherwise CT pulmonary angiography"
+  },
+  "spirometry": {
+   "name": "Spirometry or peak expiratory flow"
+  },
+  "gallbladder ultrasound": {
+   "name": "Abdominal ultrasound (gallbladder)"
+  },
+  "brain imaging": {
+   "name": "Urgent brain CT or MRI"
+  },
+  "h pylori": {
+   "name": "H. pylori test (urea breath test or stool antigen)"
+  },
+  "iron studies": {
+   "name": "Iron studies or peripheral blood smear"
+  },
+  "stool exam": {
+   "name": "Stool examination (if diarrhea is bloody or persists beyond 3 days)"
+  },
+  "hiv test": {
+   "name": "HIV antigen/antibody test"
+  },
+  "ana": {
+   "name": "Antinuclear antibody (ANA)"
+  },
+  "stress test": {
+   "name": "Exercise stress test or coronary imaging"
+  },
+  "chest ct": {
+   "name": "Chest CT"
+  },
+  "skin scraping": {
+   "name": "KOH skin scraping, if the diagnosis is uncertain"
+  },
+  "knee x-ray": {
+   "name": "Joint X-ray, if the diagnosis is uncertain"
+  },
+  "phq9": {
+   "name": "PHQ-9 questionnaire (and suicide-risk assessment)"
+  },
+  "gad7": {
+   "name": "GAD-7 questionnaire"
+  }
  },
  "findings": {
   "fever": {
@@ -2579,6 +2750,11 @@
      "basis": "guideline:supporting"
     }
    },
+   "recommendedTests": [
+    "chest x-ray",
+    "cbc"
+   ],
+   "testsSource": "GOLD 2024 report",
    "columbiaCrossCheck": {
     "condition": "chronic obstructive airway disease",
     "agrees": [
@@ -2640,6 +2816,10 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "stool exam"
+   ],
+   "testsSource": "WHO diarrhoeal disease guidance",
    "columbiaCrossCheck": {
     "condition": "gastroenteritis",
     "agrees": [
@@ -3519,7 +3699,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Acute otitis media": {
    "icd10": "H66.90",
@@ -3951,7 +4133,9 @@
      "basis": "ddxplus",
      "rate": 0.546
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Acute pulmonary edema": {
    "icd10": "J81.0",
@@ -4404,6 +4588,13 @@
      "basis": "guideline:supporting"
     }
    },
+   "recommendedTests": [
+    "chest x-ray",
+    "natriuretic peptide",
+    "ecg",
+    "troponin"
+   ],
+   "testsSource": "ESC 2021 heart failure guideline",
    "columbiaCrossCheck": {
     "condition": "edema pulmonary",
     "agrees": [
@@ -4851,7 +5042,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Allergic sinusitis": {
    "icd10": "J30",
@@ -5283,7 +5476,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Anaphylaxis": {
    "icd10": "T78.0",
@@ -6158,6 +6353,11 @@
      "basis": "guideline:defining"
     }
    },
+   "recommendedTests": [
+    "cbc",
+    "iron studies"
+   ],
+   "testsSource": "WHO anaemia guidance",
    "columbiaCrossCheck": {
     "condition": "anemia",
     "agrees": [
@@ -6609,7 +6809,13 @@
      "absent": null,
      "basis": "guideline:supporting"
     }
-   }
+   },
+   "recommendedTests": [
+    "ecg",
+    "tsh",
+    "echocardiogram"
+   ],
+   "testsSource": "ESC 2024 atrial fibrillation guideline"
   },
   "Benign Paroxysmal Positional Vertigo": {
    "icd10": "H81.1",
@@ -6650,7 +6856,9 @@
     "double vision",
     "severely high blood pressure"
    ],
-   "warning_note": "Neurological signs with vertigo suggest a central cause such as stroke; urgent assessment."
+   "warning_note": "Neurological signs with vertigo suggest a central cause such as stroke; urgent assessment.",
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Boerhaave": {
    "icd10": "K22.3",
@@ -7947,6 +8155,8 @@
      "rate": 0.01
     }
    },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
    "columbiaCrossCheck": {
     "condition": "bronchitis",
     "agrees": [
@@ -8401,6 +8611,10 @@
      "basis": "guideline:key"
     }
    },
+   "recommendedTests": [
+    "spirometry"
+   ],
+   "testsSource": "GINA 2024 report",
    "columbiaCrossCheck": {
     "condition": "asthma",
     "agrees": [
@@ -8463,7 +8677,9 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Chronic Kidney Disease": {
    "icd10": "N18",
@@ -8536,6 +8752,13 @@
     }
    },
    "note": "A single reduced eGFR or raised creatinine can also reflect acute kidney injury; chronicity needs repeat testing.",
+   "recommendedTests": [
+    "creatinine",
+    "electrolytes",
+    "urine albumin",
+    "urinalysis"
+   ],
+   "testsSource": "KDIGO CKD guideline (repeat after 3 months; albuminuria)",
    "columbiaCrossCheck": {
     "condition": "chronic kidney failure",
     "agrees": [
@@ -8989,7 +9212,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Cluster headache": {
    "icd10": "g44.009",
@@ -9421,7 +9646,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Conjunctivitis": {
    "icd10": "H10.9",
@@ -9456,7 +9683,9 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Dengue": {
    "icd10": "A97",
@@ -9565,7 +9794,12 @@
     "low platelets",
     "low blood pressure"
    ],
-   "warning_note": "PH Dengue CPG 2023 recommendations 2A/2B: any one of these supports in-hospital management."
+   "warning_note": "PH Dengue CPG 2023 recommendations 2A/2B: any one of these supports in-hospital management.",
+   "recommendedTests": [
+    "cbc",
+    "dengue antigen"
+   ],
+   "testsSource": "PH Dengue CPG 2023, recommendations 1A, 1B and 3 (baseline CBC; NS1 or combined rapid test)"
   },
   "Depression": {
    "icd10": "F32.9",
@@ -9624,7 +9858,12 @@
    "warning_signs": [
     "suicidal thoughts"
    ],
-   "warning_note": "Thoughts of death or self-harm: assess suicide risk now (WHO mhGAP)."
+   "warning_note": "Thoughts of death or self-harm: assess suicide risk now (WHO mhGAP).",
+   "recommendedTests": [
+    "phq9",
+    "tsh"
+   ],
+   "testsSource": "WHO mhGAP; PHQ-9"
   },
   "Dyslipidemia": {
    "icd10": "E78.5",
@@ -9649,7 +9888,12 @@
      "absent": -0.6931,
      "basis": "guideline:defining"
     }
-   }
+   },
+   "recommendedTests": [
+    "lipid profile",
+    "fasting glucose"
+   ],
+   "testsSource": "NCEP ATP III"
   },
   "Epiglottitis": {
    "icd10": "J05.1",
@@ -10514,6 +10758,8 @@
      "rate": 0.01
     }
    },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
    "columbiaCrossCheck": {
     "condition": "gastroesophageal reflux disease",
     "agrees": [
@@ -10595,7 +10841,13 @@
     "confusion",
     "low blood pressure"
    ],
-   "warning_note": "Fever with jaundice (with or without confusion or low blood pressure) suggests cholangitis: urgent referral."
+   "warning_note": "Fever with jaundice (with or without confusion or low blood pressure) suggests cholangitis: urgent referral.",
+   "recommendedTests": [
+    "gallbladder ultrasound",
+    "cbc",
+    "liver enzymes"
+   ],
+   "testsSource": "Tokyo Guidelines 2018"
   },
   "Gastritis or Dyspepsia": {
    "icd10": "K30",
@@ -10653,7 +10905,11 @@
     "difficulty swallowing",
     "low hemoglobin"
    ],
-   "warning_note": "Dyspepsia alarm features (bleeding, weight loss, dysphagia, anemia) need endoscopic evaluation."
+   "warning_note": "Dyspepsia alarm features (bleeding, weight loss, dysphagia, anemia) need endoscopic evaluation.",
+   "recommendedTests": [
+    "h pylori"
+   ],
+   "testsSource": "ACG/CAG 2017 dyspepsia guideline (test and treat H. pylori)"
   },
   "Generalized Anxiety Disorder": {
    "icd10": "F41.1",
@@ -10708,7 +10964,11 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "gad7"
+   ],
+   "testsSource": "WHO mhGAP; GAD-7"
   },
   "Gout": {
    "icd10": "M10.9",
@@ -10754,7 +11014,12 @@
      "absent": null,
      "basis": "guideline:supporting"
     }
-   }
+   },
+   "recommendedTests": [
+    "uric acid",
+    "creatinine"
+   ],
+   "testsSource": "2020 ACR gout management guideline (urate checked after the flare)"
   },
   "Guillain-Barré syndrome": {
    "icd10": "G61.0",
@@ -11618,7 +11883,11 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [
+    "hiv test"
+   ],
+   "testsSource": "WHO HIV testing guidelines"
   },
   "Heart Failure": {
    "icd10": "I50.9",
@@ -11686,6 +11955,15 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "natriuretic peptide",
+    "echocardiogram",
+    "chest x-ray",
+    "ecg",
+    "creatinine",
+    "electrolytes"
+   ],
+   "testsSource": "ESC 2021 heart failure guideline",
    "columbiaCrossCheck": {
     "condition": "failure heart congestive",
     "agrees": [
@@ -11740,6 +12018,15 @@
     }
    },
    "note": "One elevated reading supports, but does not establish, the diagnosis; the guideline requires confirmation.",
+   "recommendedTests": [
+    "creatinine",
+    "electrolytes",
+    "fasting glucose",
+    "lipid profile",
+    "urinalysis",
+    "ecg"
+   ],
+   "testsSource": "2020 Philippine hypertension CPG (baseline evaluation)",
    "columbiaCrossCheck": {
     "condition": "hypertensive disease",
     "agrees": [
@@ -11822,7 +12109,12 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "tsh",
+    "free t4"
+   ],
+   "testsSource": "ATA hyperthyroidism guidelines"
   },
   "Hypothyroidism": {
    "icd10": "E03.9",
@@ -11879,6 +12171,11 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "tsh",
+    "free t4"
+   ],
+   "testsSource": "ATA hypothyroidism guidelines",
    "columbiaCrossCheck": {
     "condition": "hypothyroidism",
     "agrees": [
@@ -12331,6 +12628,8 @@
      "basis": "guideline:supporting"
     }
    },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
    "columbiaCrossCheck": {
     "condition": "influenza",
     "agrees": [
@@ -13307,7 +13606,14 @@
     "coughing blood",
     "low blood pressure"
    ],
-   "warning_note": "PH Leptospirosis CPG 2010 (p. 10): any of these means the patient is best managed in hospital."
+   "warning_note": "PH Leptospirosis CPG 2010 (p. 10): any of these means the patient is best managed in hospital.",
+   "recommendedTests": [
+    "cbc",
+    "creatinine",
+    "liver enzymes",
+    "leptospira test"
+   ],
+   "testsSource": "PH Leptospirosis CPG 2010"
   },
   "Localized edema": {
    "icd10": "R60.0",
@@ -13773,7 +14079,9 @@
     "limb weakness",
     "immunosuppressed"
    ],
-   "warning_note": "Back-pain red flags (fever, weight loss, cancer, immunosuppression, neurological deficit) need evaluation for a serious cause."
+   "warning_note": "Back-pain red flags (fever, weight loss, cancer, immunosuppression, neurological deficit) need evaluation for a serious cause.",
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Migraine": {
    "icd10": "G43.9",
@@ -13841,7 +14149,9 @@
     "measured fever",
     "reduced consciousness"
    ],
-   "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause."
+   "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause.",
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Myasthenia gravis": {
    "icd10": "G70.0",
@@ -14710,7 +15020,13 @@
      "absent": null,
      "basis": "guideline:supporting"
     }
-   }
+   },
+   "recommendedTests": [
+    "ecg",
+    "troponin",
+    "echocardiogram"
+   ],
+   "testsSource": "ESC myocarditis position statement"
   },
   "Osteoarthritis": {
    "icd10": "M19.9",
@@ -14755,7 +15071,11 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "knee x-ray"
+   ],
+   "testsSource": "ACR osteoarthritis guidance (clinical diagnosis; imaging only if uncertain)"
   },
   "Otitis Externa": {
    "icd10": "H60.9",
@@ -14791,7 +15111,9 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "PSVT": {
    "icd10": "I47.1",
@@ -15223,7 +15545,11 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [
+    "ecg"
+   ],
+   "testsSource": "ESC 2019 supraventricular tachycardia guideline"
   },
   "Pancreatic neoplasm": {
    "icd10": "c25",
@@ -16087,7 +16413,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Peptic Ulcer Disease": {
    "icd10": "K27.9",
@@ -16145,7 +16473,12 @@
     "low blood pressure",
     "fast heart rate"
    ],
-   "warning_note": "Signs of upper GI bleeding: urgent assessment."
+   "warning_note": "Signs of upper GI bleeding: urgent assessment.",
+   "recommendedTests": [
+    "h pylori",
+    "cbc"
+   ],
+   "testsSource": "ACG 2017 H. pylori guideline"
   },
   "Pericarditis": {
    "icd10": "I30",
@@ -16582,7 +16915,13 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "ecg",
+    "crp",
+    "echocardiogram"
+   ],
+   "testsSource": "ESC 2015 pericardial disease guideline"
   },
   "Pneumonia": {
    "icd10": "j17, j18",
@@ -17045,6 +17384,11 @@
      "basis": "guideline:supporting"
     }
    },
+   "recommendedTests": [
+    "chest x-ray",
+    "cbc"
+   ],
+   "testsSource": "PH CAP CPG 2016 (chest radiograph for diagnosis)",
    "columbiaCrossCheck": {
     "condition": "pneumonia",
     "agrees": [
@@ -17526,6 +17870,11 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "ecg",
+    "troponin"
+   ],
+   "testsSource": "ESC 2023 acute coronary syndrome guideline",
    "columbiaCrossCheck": {
     "condition": "myocardial infarction",
     "agrees": [
@@ -17569,7 +17918,13 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "hba1c",
+    "fasting glucose",
+    "lipid profile"
+   ],
+   "testsSource": "ADA Standards of Care"
   },
   "Pulmonary embolism": {
    "icd10": "i26",
@@ -18032,6 +18387,10 @@
      "basis": "guideline:supporting"
     }
    },
+   "recommendedTests": [
+    "pe imaging"
+   ],
+   "testsSource": "ESC 2019 acute pulmonary embolism guideline",
    "columbiaCrossCheck": {
     "condition": "embolism pulmonary",
     "agrees": [
@@ -18487,7 +18846,11 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "chest ct"
+   ],
+   "testsSource": "ACCP lung cancer evaluation guidance"
   },
   "Pyelonephritis": {
    "icd10": "N10",
@@ -18549,6 +18912,13 @@
      "basis": "guideline:supporting"
     }
    },
+   "recommendedTests": [
+    "urinalysis",
+    "urine culture",
+    "cbc",
+    "creatinine"
+   ],
+   "testsSource": "IDSA/ESCMID acute pyelonephritis guidance",
    "columbiaCrossCheck": {
     "condition": "pyelonephritis",
     "agrees": [
@@ -18996,7 +19366,13 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [
+    "ana",
+    "cbc",
+    "urinalysis"
+   ],
+   "testsSource": "EULAR/ACR 2019 SLE classification criteria (ANA entry criterion)"
   },
   "Sarcoidosis": {
    "icd10": "d86",
@@ -19469,7 +19845,9 @@
      "absent": null,
      "basis": "guideline:supporting"
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Scombroid food poisoning": {
    "icd10": "T61.1",
@@ -21225,7 +21603,14 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "ecg",
+    "stress test",
+    "lipid profile",
+    "fasting glucose"
+   ],
+   "testsSource": "ESC 2024 chronic coronary syndrome guideline"
   },
   "Stroke": {
    "icd10": "I64",
@@ -21291,6 +21676,12 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "brain imaging",
+    "capillary glucose",
+    "ecg"
+   ],
+   "testsSource": "AHA/ASA acute ischemic stroke guideline",
    "columbiaCrossCheck": {
     "condition": "accident cerebrovascular",
     "agrees": [
@@ -21355,7 +21746,9 @@
     "measured fever",
     "reduced consciousness"
    ],
-   "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause."
+   "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause.",
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Tinea (Fungal Skin Infection)": {
    "icd10": "B35.9",
@@ -21384,7 +21777,11 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "skin scraping"
+   ],
+   "testsSource": "AAD tinea guidance"
   },
   "Tuberculosis": {
    "icd10": "a15",
@@ -21831,7 +22228,12 @@
      "absent": null,
      "basis": "guideline:supporting"
     }
-   }
+   },
+   "recommendedTests": [
+    "sputum tb",
+    "chest x-ray"
+   ],
+   "testsSource": "National TB Control Program Manual of Procedures (presumptive TB work-up)"
   },
   "Type 2 Diabetes Mellitus": {
    "icd10": "E11",
@@ -21900,6 +22302,14 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "hba1c",
+    "fasting glucose",
+    "creatinine",
+    "lipid profile",
+    "urine albumin"
+   ],
+   "testsSource": "ADA Standards of Care",
    "columbiaCrossCheck": {
     "condition": "diabetes",
     "agrees": [
@@ -22006,7 +22416,12 @@
     "low blood pressure"
    ],
    "warning_note": "Possible complications (encephalopathy, intestinal bleeding or perforation, shock): urgent assessment.",
-   "note": "Widal and rapid antibody tests have limited accuracy; blood culture confirms."
+   "note": "Widal and rapid antibody tests have limited accuracy; blood culture confirms.",
+   "recommendedTests": [
+    "blood culture",
+    "cbc"
+   ],
+   "testsSource": "WHO typhoid fever guidance (blood culture confirms)"
   },
   "URTI": {
    "icd10": "j06.9",
@@ -22444,6 +22859,8 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
    "columbiaCrossCheck": {
     "condition": "upper respiratory infection",
     "agrees": [
@@ -22920,7 +23337,12 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "ecg",
+    "troponin"
+   ],
+   "testsSource": "ESC 2023 acute coronary syndrome guideline"
   },
   "Urinary Tract Infection (cystitis)": {
    "icd10": "N39.0",
@@ -22967,6 +23389,10 @@
      "basis": "guideline:weak"
     }
    },
+   "recommendedTests": [
+    "urinalysis"
+   ],
+   "testsSource": "IDSA/ESCMID uncomplicated cystitis guidance (culture if recurrent or complicated)",
    "columbiaCrossCheck": {
     "condition": "infection urinary tract",
     "agrees": [
@@ -23035,7 +23461,12 @@
      "absent": null,
      "basis": "guideline:weak"
     }
-   }
+   },
+   "recommendedTests": [
+    "liver enzymes",
+    "hepatitis serology"
+   ],
+   "testsSource": "WHO hepatitis guidance"
   },
   "Viral pharyngitis": {
    "icd10": "J02.9",
@@ -23467,7 +23898,9 @@
      "basis": "ddxplus",
      "rate": 0.01
     }
-   }
+   },
+   "recommendedTests": [],
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
   },
   "Whooping cough": {
    "icd10": "A37",

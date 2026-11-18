@@ -197,6 +197,8 @@ def rank(patient, current, labs, findings=None):
             'warningSigns': [labels[f]['label'] for f in warning],
             'warningNote': condition.get('warning_note') if warning else None,
             'note': condition.get('note'), 'sources': condition['sources'],
+            'recommendedTests': recommended_tests(condition, labs, present, knowledge),
+            'testsSource': condition.get('testsSource'), 'testsNote': condition.get('testsNote'),
         }
 
     unmatched = sorted({f['concept'] for f in findings if counts_as_present(f, knowledge)} - {
@@ -223,7 +225,7 @@ def measured_findings_for(patient, current, labs):
     return measured
 
 
-def rank_in_legacy_shape(findings, historical, knowledge=None):
+def rank_in_legacy_shape(findings, historical, knowledge=None, labs=None):
     """v4 ranking in the record shape the clinical workflow already consumes.
 
     Returns (ranked, coverage) like evidence_ranking.rank_evidence: ranked items
@@ -254,6 +256,8 @@ def rank_in_legacy_shape(findings, historical, knowledge=None):
             'historicalMatches': sorted({labels[f['concept']]['label'] for f in history}),
             'warningSigns': warning, 'warningNote': condition.get('warning_note') if warning else None,
             'conditionNote': condition.get('note'), 'sources': condition['sources'], 'icd10': condition['icd10'],
+            'recommendedTests': recommended_tests(condition, labs, present, knowledge),
+            'testsSource': condition.get('testsSource'), 'testsNote': condition.get('testsNote'),
             'evidence': {
                 'supporting': supporting, 'conflicting': conflicting, 'historical': history, 'uncertain': uncertain,
                 'missingFindings': missing, 'independentGroups': row['supporting'],
@@ -282,3 +286,25 @@ def rank_in_legacy_shape(findings, historical, knowledge=None):
 def ranking_policy_hash():
     """Fingerprint of the active ranking knowledge; results and finding reviews bind to it."""
     return load_knowledge()['hash']
+
+
+def recommended_tests(condition, labs, present, knowledge=None):
+    """Tests that help confirm the condition; ones with a verified result are marked on file."""
+    from .measured_findings import _lab_name
+    knowledge = knowledge or load_knowledge()
+    on_file = {}
+    for lab in labs or []:
+        for marker in lab.get('biomarkers') or []:
+            if isinstance(marker, dict) and marker.get('value') not in (None, ''):
+                name = _lab_name(marker.get('name'))
+                if name:
+                    on_file.setdefault(name, lab.get('id'))
+    tests = []
+    for key in condition.get('recommendedTests') or []:
+        test = knowledge['tests'][key]
+        report = next((on_file[n] for n in test.get('on_file', []) if n in on_file), None)
+        finding = next((f for f in test.get('on_file_findings', []) if f in present), None)
+        status = 'on-file' if report or finding else 'suggested'
+        tests.append({'test': key, 'name': test['name'], 'status': status, 'reportId': report,
+                      'evidence': 'Recorded in the notes' if finding and not report else None})
+    return tests

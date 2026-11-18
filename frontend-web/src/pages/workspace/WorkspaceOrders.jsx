@@ -89,10 +89,15 @@ const AiInsights = ({ patient, formData }) => {
             )}
             {corr.recommendedLabs && corr.recommendedLabs.length > 0 && (
               <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                <strong className="flex items-center gap-1 mb-1 text-slate-700 dark:text-slate-200"><Microscope size={12}/> Recommended Labs:</strong>
+                <strong className="flex items-center gap-1 mb-1 text-slate-700 dark:text-slate-200"><Microscope size={12}/> Suggested tests to confirm:</strong>
                 {corr.recommendedLabs.join(', ')}
               </div>
             )}
+            {corr.recommendedTests?.some(test => test.status === 'on-file') && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Already on file: {corr.recommendedTests.filter(test => test.status === 'on-file').map(test => test.name).join(', ')}</p>
+            )}
+            {corr.testsNote && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{corr.testsNote}</p>}
+            {corr.testsSource && <p className="mt-1 text-[11px] text-slate-400">Test suggestions: {corr.testsSource}. The doctor decides what to order.</p>}
           </div>
         ))}
       </div>

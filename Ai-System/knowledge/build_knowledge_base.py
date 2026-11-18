@@ -29,7 +29,8 @@ import sys
 from pathlib import Path
 
 from findings_vocabulary import FINDINGS
-from guideline_profiles import PROFILES, DDXPLUS_ADDITIONS, DDXPLUS_PREVALENCE, OUT_OF_SCOPE
+from guideline_profiles import (PROFILES, DDXPLUS_ADDITIONS, DDXPLUS_PREVALENCE, OUT_OF_SCOPE, TESTS, RECOMMENDED_TESTS,
+                                NO_ROUTINE_TESTS)
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -178,6 +179,23 @@ def main():
             if profile.get(optional):
                 conditions[name][optional] = profile[optional]
 
+    from clinical_core.ocr import NAMES
+    lab_names = set(NAMES.values())
+    for key, test in TESTS.items():
+        unknown = [n for n in test.get('on_file', []) if n not in lab_names] + [f for f in test.get('on_file_findings', []) if f not in findings]
+        if unknown:
+            raise SystemExit(f'Test {key}: unknown lab names or findings {unknown}')
+    for name, (keys, source) in RECOMMENDED_TESTS.items():
+        if name not in conditions or any(key not in TESTS for key in keys):
+            raise SystemExit(f'Recommended tests for {name!r} reference an unknown condition or test')
+        conditions[name]['recommendedTests'] = keys
+        conditions[name]['testsSource'] = source
+    for name in NO_ROUTINE_TESTS:
+        if name not in conditions:
+            raise SystemExit(f'Unknown condition in NO_ROUTINE_TESTS: {name!r}')
+        conditions[name]['recommendedTests'] = []
+        conditions[name]['testsNote'] = 'Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.'
+
     columbia = columbia_findings(findings)
     for name, condition in conditions.items():
         match = COLUMBIA_NAMES.get(name)
@@ -192,7 +210,7 @@ def main():
         'version': KB_VERSION, 'status': 'draft-pending-physician-review',
         'measuredFindingsVersion': MEASURED_FINDINGS_VERSION, 'sourceHashes': sources,
         'parameters': {'strengthLR': STRENGTH_LR, 'keyAbsentLR': KEY_ABSENT_LR, 'ddxplus': DDX, 'priorLog': PRIOR_LOG},
-        'excludedConditions': excluded, 'findings': findings, 'conditions': dict(sorted(conditions.items())),
+        'excludedConditions': excluded, 'tests': TESTS, 'findings': findings, 'conditions': dict(sorted(conditions.items())),
     }
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(json.dumps(knowledge, indent=1, ensure_ascii=False), encoding='utf-8')
