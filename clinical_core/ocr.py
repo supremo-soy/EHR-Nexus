@@ -6,7 +6,7 @@ from .lab_specimens import (SEROLOGY_PANELS, SECTION_ALIASES, SPECIMEN_NAMES, QU
                             MICROSCOPY_UNITS, DIFFERENTIAL, section_heading, resolve as resolve_name,
                             conversion_agrees, dated_columns)
 
-PARSER_VERSION = '2.7.0'
+PARSER_VERSION = '2.8.0'
 AGREEMENT_VERSION = '1.1.0'
 # Canonical spelling for units OCR commonly reads with the wrong letter case
 # (for example "Pg" for picograms). Only exact case-insensitive matches change.
@@ -229,6 +229,8 @@ def parse_and_extract_lab_document(text_content):
                 prefix_unit = observed[0] if observed else None
                 tail = tail[annotation.end():]
             tail = re.sub(r'^\s*[:=|,]\s*', '', tail).lstrip()
+            # A garbled remainder of the test name ("RDW-.CV 15.4"): punctuation plus 1-3 letters, then a number.
+            tail = re.sub(r'^[-.]{1,2}[A-Za-z]{1,3}\s+(?=[<>≤≥]?\s*\d)', '', tail)
             spec = QUALITATIVE.get(canonical)
             if spec:
                 qualitative = _qualitative(spec, tail, reference_first)

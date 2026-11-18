@@ -13,6 +13,8 @@ from services.ai.ocr import AGREEMENT_VERSION  # also places clinical_core on th
 ROTATION_RETRIES_PER_REPORT = 6
 ROTATION_RETRY_TIMEOUT_SECONDS = 8
 ALTERNATE_ROTATIONS = (90, 180, 270)
+# Extra Tesseract page layouts (4 = columns of rows, 11 = sparse text) for skipped columns; a reading
+# with thinned strokes follows for bold text (see read_both_engines).
 EXTRA_LAYOUTS = (4, 11)
 
 def create_read_job(tx, db, report, report_id, generation=1, now=None):
@@ -252,6 +254,12 @@ def preprocess_for_ocr(image):
         result = result.resize((2000, max(1, round(result.height * scale))), Image.Resampling.LANCZOS)
     return result.convert('RGB')
 
+def thin_strokes(image):
+    """Thin dark strokes by one pixel (3x3 maximum filter) so bold digits and decimal points separate."""
+    from PIL import ImageFilter
+    with image.convert('L') as gray:
+        return gray.filter(ImageFilter.MaxFilter(3)).convert('RGB')
+
 def skew_angle(ink):
     """Small-angle deskew by maximizing the row projection variance of ink pixels."""
     import numpy as np
@@ -361,19 +369,37 @@ def read_both_engines(image, page_number, remaining_retries):
     # When Tesseract found fewer results than RapidOCR, read again in column and sparse-text layouts.
     # These are extra Tesseract readings: agreement must still span both engines, and any reading
     # that finds a different value holds the row back.
+    def extra_reading(source, layout):
+        try:
+            extra_text, _ = ocr_image(source, timeout=ROTATION_RETRY_TIMEOUT_SECONDS * 2, layout=layout)
+        except (RuntimeError, subprocess.SubprocessError, ValueError):
+            return None
+        return parse_and_extract_lab_document(marker + extra_text) if len(extra_text) <= 200000 else None
+    prepared = None
     if len(readings[0]['biomarkers']) < len(readings[1]['biomarkers']):
         prepared = preprocess_for_ocr(image.rotate(angle, expand=True, fillcolor='white') if angle else image)
-        try:
-            for layout in EXTRA_LAYOUTS:
-                try:
-                    extra_text, _ = ocr_image(prepared, timeout=ROTATION_RETRY_TIMEOUT_SECONDS * 2, layout=layout)
-                except (RuntimeError, subprocess.SubprocessError, ValueError):
-                    continue
-                if len(extra_text) <= 200000:
-                    readings.append(parse_and_extract_lab_document(marker + extra_text)); engines.append('tesseract')
-        finally:
+        for layout in EXTRA_LAYOUTS:
+            parsed = extra_reading(prepared, layout)
+            if parsed is not None:
+                readings.append(parsed); engines.append('tesseract')
+    try:
+        accepted, held = accept_readings(readings, engines)
+        if prepared is not None and held:
+            # Bold result columns: thick strokes merge and decimal points vanish. A reading with thinned
+            # strokes may confirm rows still held back. It only adds: rows already confirmed above stay
+            # confirmed, because thinning can misread ordinary (thin) text.
+            with thin_strokes(prepared) as thinned:
+                parsed = extra_reading(thinned, None)
+            if parsed is not None:
+                more, more_held = accept_readings(readings + [parsed], engines + ['tesseract'])
+                confirmed = {(row.get('sourcePage', 1), row['name']) for row in accepted}
+                added = [row for row in more if (row.get('sourcePage', 1), row['name']) not in confirmed]
+                accepted = accepted + added
+                now = confirmed | {(row.get('sourcePage', 1), row['name']) for row in added}
+                held = [row for row in more_held if (row.get('page', 1), row['name']) not in now]
+    finally:
+        if prepared is not None:
             prepared.close()
-    accepted, held = accept_readings(readings, engines)
     return text, {**metadata, 'secondReading': second_meta['engineIdentity']}, remaining_retries, (accepted, held), second_text
 
 def read_saved_document(filename, cleared_source=None):

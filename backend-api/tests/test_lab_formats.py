@@ -218,5 +218,11 @@ class FlagFirstAndDropoutTests(unittest.TestCase):
         self.assertIn('reference range', held[0]['reason'])
 
 
+    def test_garbled_name_fragment_before_the_value(self):
+        self.assertEqual(values('RDW-.CV 15.4 % 11.0-16.0'), {'Red Cell Distribution Width (RDW)': 15.4})
+        # A flag letter is never treated as part of the name.
+        self.assertEqual(accepted('Hemoglobin L 9.8 g/dL 14-17')[0]['Hemoglobin (Hgb)']['status'], 'low')
+
+
 if __name__ == '__main__':
     unittest.main()
