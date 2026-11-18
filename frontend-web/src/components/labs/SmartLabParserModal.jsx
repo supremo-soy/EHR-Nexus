@@ -4,6 +4,8 @@ import { FileText, ScanText, Upload, Loader2, Check, CircleCheck, CircleAlert, P
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import { documentType } from '../../utils/ocrTextLayout';
+import { checkPhotoQuality } from '../../utils/photoQuality';
+import PhotoQualityWarning from './PhotoQualityWarning';
 
 /*
  * Lab reader: the document goes to the server's two-engine reader (Tesseract and
@@ -26,6 +28,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved 
   const [step, setStep] = useState('choose'), [status, setStatus] = useState(''), [error, setError] = useState('');
   const [lab, setLab] = useState(null), [edits, setEdits] = useState({}), [editing, setEditing] = useState(null);
   const [held, setHeld] = useState([]), [confirmed, setConfirmed] = useState(false), [share, setShare] = useState(false);
+  const [photoProblems, setPhotoProblems] = useState([]);
   const picker = useRef(null), alive = useRef(true), previewUrl = useRef(null), run = useRef(0);
   useEffect(() => () => { alive.current = false; run.current++; if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); }, []);
   const selected = patients.find(p => p.id === patientId);
@@ -46,7 +49,9 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved 
     const id = ++run.current;
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = URL.createObjectURL(chosen);
-    setFile(chosen); setPreview(previewUrl.current); setZoom(0); setLab(null); setEdits({}); setEditing(null); setHeld([]); setConfirmed(false); setShare(false);
+    setFile(chosen); setPreview(previewUrl.current); setZoom(0); setLab(null); setPhotoProblems([]); setEdits({}); setEditing(null); setHeld([]); setConfirmed(false); setShare(false);
+    // Advisory only: a poor photo is still read, and held rows show what could not be confirmed.
+    checkPhotoQuality(chosen).then(result => { if (alive.current && run.current === id) setPhotoProblems(result?.problems || []); }).catch(() => {});
     try {
       setStep('uploading'); setStatus('Uploading and running the security check...');
       const attachment = await FrontendAPI.uploadFile(chosen);
@@ -103,7 +108,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved 
       onSaved(current); onClose();
     } catch (failure) { setError(failure.message || 'Could not save. Your entries are kept.'); setStep('review'); }
   };
-  const restart = () => { run.current++; setFile(null); setPreview(null); setLab(null); setHeld([]); setEdits({}); setEditing(null); setError(''); setStep('choose'); };
+  const restart = () => { run.current++; setPhotoProblems([]); setFile(null); setPreview(null); setLab(null); setHeld([]); setEdits({}); setEditing(null); setError(''); setStep('choose'); };
 
   return <Modal isOpen onClose={step === 'saving' ? () => {} : onClose} title="Lab report reader" width="max-w-7xl" panelClassName="lg:h-[90dvh] lg:max-h-[90dvh]" bodyClassName="min-h-0 lg:overflow-hidden">
     <div className="flex flex-col lg:h-full">
@@ -121,6 +126,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved 
       </div>
       <input ref={picker} type="file" aria-label="Choose lab document" accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" className="sr-only" disabled={busy}
         onChange={e => { const chosen = e.target.files?.[0]; e.target.value = ''; if (chosen) read(chosen); }} />
+      {photoProblems.length > 0 && <div className="mx-4 mt-3 shrink-0"><PhotoQualityWarning problems={photoProblems} fileName={file?.name} /></div>}
       {error && <p role="alert" className="mx-4 mt-3 shrink-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
       <div className="grid min-h-0 flex-1 gap-5 p-4 sm:p-5 lg:grid-cols-[1.1fr_1fr]">
         <section aria-label="Original report" className="flex min-h-0 min-w-0 flex-col rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-900/30">

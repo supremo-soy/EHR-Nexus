@@ -27,27 +27,19 @@ test('summary filters and actual test names filter the loaded queue', async () =
 test('search finds later-page observations and clears correctly', async () => { const rows = reports(); rows[11].biomarkers = [{ name: 'Unique observation', value: 'Positive' }]; mocks.labs.mockResolvedValue(rows); await render(); await change('Search laboratory reports', 'Unique observation'); expect(host.querySelectorAll('tbody tr')).toHaveLength(1); expect(host.textContent).not.toContain('Positive'); await click('Result verification'); await change('Search laboratory reports','Unique observation'); expect(host.textContent).toContain('Positive'); await click('Clear laboratory search'); expect(host.querySelectorAll('tbody tr')).toHaveLength(6); });
 test('report review updates its existing row and chart action uses the assigned patient', async () => { await render(); await click('Open report: sample-2.pdf for Sample Patient 2'); await click('Confirm sample review'); await change('Review status','verified'); expect(host.querySelectorAll('tbody tr')).toHaveLength(2); await click('Open patient chart for Sample Patient 2'); expect(host.querySelector('#path').textContent).toBe('/dashboard/patients'); expect(host.querySelector('#path').dataset.patient).toBe('private-patient-2'); });
 test('manual reading remains available for the selected patient', async () => { await render(); expect(button('Read a report now').disabled).toBe(true); await change('Patient for document uploads', patients[0].id); await click('Read a report now'); expect(host.querySelector('[aria-label="Sample document reader"]').textContent).toContain('Selected patient confirmed'); await click('Save sample extraction'); expect(host.textContent).toContain('Sample extracted panel'); expect(mocks.toast).toHaveBeenCalledWith('Report saved.', 'success'); });
-test('patient loading failure does not hide report review and offers a separate retry', async () => { mocks.patients.mockRejectedValueOnce(new Error('Unavailable')); await render(); expect(host.textContent).toContain('Patient choices are unavailable'); expect(host.querySelectorAll('tbody tr')).toHaveLength(10); expect(button('Choose files').disabled).toBe(true); await click('Retry patient choices'); await act(async () => new Promise(resolve => setTimeout(resolve, 10))); expect(host.querySelector('[aria-label="Patient for document uploads"]').textContent).toContain('Alex Rivera'); });
+test('patient loading failure does not hide report review and offers a separate retry', async () => { mocks.patients.mockRejectedValueOnce(new Error('Unavailable')); await render(); expect(host.textContent).toContain('Patient choices are unavailable'); expect(host.querySelectorAll('tbody tr')).toHaveLength(10); expect(button('Read a report now').disabled).toBe(true); await click('Retry patient choices'); await act(async () => new Promise(resolve => setTimeout(resolve, 10))); expect(host.querySelector('[aria-label="Patient for document uploads"]').textContent).toContain('Alex Rivera'); });
 test('report read errors are distinct from empty results and refresh failures retain reports', async () => { mocks.labs.mockRejectedValueOnce(new Error('Unavailable')); await render(); expect(host.textContent).toContain('The report queue could not be loaded'); expect(host.textContent).not.toContain('No laboratory reports yet'); await click('Retry report queue'); expect(host.querySelectorAll('tbody tr')).toHaveLength(10); mocks.labs.mockRejectedValueOnce(new Error('Unavailable')); await click('Refresh reports'); expect(host.textContent).toContain('Previously loaded reports remain below'); expect(host.querySelectorAll('tbody tr')).toHaveLength(10); });
 test('late previous-account report responses cannot overwrite current account records', async () => { let finish; mocks.labs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await render(); mocks.user = { uid: 'other-doctor' }; mocks.labs.mockResolvedValue([{ id: 'private-new', test: 'Current account report', state: 'submitted' }]); await render(); await act(async () => finish(reports())); expect(host.textContent).toContain('Current account report'); expect(host.textContent).not.toContain('Sample Patient'); });
 test('patient search queries the server by prefix and supports later choices', async () => { await render(); mocks.patients.mockResolvedValueOnce({ patients: [{ id: 'private-taylor', name: 'Taylor Garcia' }], hasMore: true, nextCursor: 'cursor-taylor' }); await change('Find upload patient', 'Taylor'); await act(async () => new Promise(resolve => setTimeout(resolve, 350))); expect(mocks.patients).toHaveBeenLastCalledWith(expect.objectContaining({ paginate: true, pageSize: 20, search: 'Taylor' })); mocks.patients.mockResolvedValueOnce({ patients: [{ id: 'private-taylor-b', name: 'Taylor Reyes' }], hasMore: false }); await click('More patient choices'); await act(async () => new Promise(resolve => setTimeout(resolve, 350))); expect(mocks.patients).toHaveBeenLastCalledWith(expect.objectContaining({ startAfter: 'cursor-taylor' })); expect(host.querySelector('[aria-label="Patient for document uploads"]').textContent).toContain('Taylor Reyes'); });
 test('normalization preserves verified state, protects names and does not mark legacy status verified', () => { const rows = labQueueRecords([{ id: 'private-a', patientId: 'sAJteNsRp0ZHRWcagdBqw0TRJri2', patient: 'sAJteNsRp0ZHRWcagdBqw0TRJri2', status: 'verified', biomarkers: [{ value: 0 }, { value: '<p>Negative</p>', name: '<b>Test</b>' }] }]); expect(rows[0]).toMatchObject({ state: 'unreviewed-legacy', patient: 'Patient name unavailable' }); expect(rows[0].observations[0].value).toBe('0'); expect(rows[0].observations[1]).toMatchObject({ name: 'Test', value: 'Negative' }); });
-test('doctor uploads queue automatic reading without manual entry', async () => {
-  mocks.upload.mockResolvedValueOnce({ url: '/synthetic-only', filename: 'synthetic-file.pdf' });
-  mocks.save.mockResolvedValueOnce({ lab: { id: 'private-upload', patientId: patients[0].id, state: 'submitted', processingState: 'queued' } });
+test('doctors read reports through the two-engine reader instead of a separate upload box', async () => {
   await render();
-  expect(button('Choose files').disabled).toBe(true);
+  expect(host.querySelector('[aria-label="Choose original laboratory files"]')).toBeNull();
+  expect(host.querySelector('[aria-label="Upload test category"]')).toBeNull();
+  expect(button('Read a report now').disabled).toBe(true);
   await change('Patient for document uploads', patients[0].id);
-  await change('Upload test category', 'Lipid Profile');
-  expect(button('Choose files').disabled).toBe(false);
-  await act(async () => {
-    const picker = host.querySelector('[aria-label="Choose original laboratory files"]');
-    Object.defineProperty(picker, 'files', { value: [new File(['synthetic'], 'report.pdf', { type: 'application/pdf' })] });
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  expect(mocks.save).toHaveBeenCalledWith({ patientId: patients[0].id, test: 'Lipid Profile', type: 'pdf', documentCategory: 'laboratory', fileUrl: '/synthetic-only', filename: 'synthetic-file.pdf' });
-  expect(host.querySelector('[aria-label="Sample document reader"]')).toBeNull();
-  expect(host.textContent).toContain('1 report submitted for automatic reading.');
+  expect(button('Read a report now').disabled).toBe(false);
+  expect(host.textContent).toContain('Read a lab report');
 });
 test('original uploads capture the selected patient, block duplicates and do not guess a test category from filename', async () => {
   mocks.role = 'Administrator'; let finish; mocks.upload.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); mocks.save.mockResolvedValue({ lab: { id: 'private-upload', patientId: patients[0].id, patient: 'Alex Rivera', test: 'General Lab Test', state: 'submitted' } });
@@ -94,7 +86,7 @@ test('doctor default separates original document review from optional result ver
   expect(host.textContent).toContain('Patient upload');expect(host.textContent).toContain('Intake not yet checked');expect(host.textContent).toContain('Reading document');
   expect(host.textContent).not.toContain('Synthetic glucose: 95');
   expect(button('Add or read a lab report')).toBeUndefined();
-  expect(host.querySelector('details[aria-label="Add laboratory report"]').open).toBe(false);
+  expect(host.querySelector('details[aria-label="Add laboratory report"]').open).toBe(true);
   await click('Reviewed');expect(host.querySelectorAll('tbody tr')).toHaveLength(2);expect(host.textContent).not.toContain('Synthetic glucose: 95');
   await click('Result verification');expect(host.querySelectorAll('tbody tr')).toHaveLength(2);expect(host.textContent).toContain('Synthetic glucose: 95');
   await click('Awaiting replacement');expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
@@ -122,7 +114,8 @@ test('processing refresh picks up new drafts and pauses while a report is open',
   await act(async()=>vi.advanceTimersByTimeAsync(30000));expect(mocks.labs).toHaveBeenCalledTimes(2);
 });
 
-test('a blurry photo pauses the batch upload until the doctor cancels or uploads anyway', async () => {
+test('a blurry photo pauses the batch upload until staff cancel or upload anyway', async () => {
+  mocks.role = 'Administrator';
   mocks.quality.mockImplementation(async file => file.name === 'blurry.jpg' ? { problems: [{ code: 'blurry', message: 'The photo looks blurry. Choose a sharper photo of the report.' }] } : null);
   mocks.upload.mockResolvedValue({ url: '/synthetic-only', filename: 'synthetic-file.jpg' });
   mocks.save.mockResolvedValue({ lab: { id: 'private-upload', patientId: patients[0].id, state: 'submitted', processingState: 'queued' } });
