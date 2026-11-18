@@ -23,10 +23,21 @@ def build_review(db, patient_id, medications, patient_update=None, transaction=N
                 active.append({**{key: row.get(key) for key in ('name', 'genericName', 'ingredients', 'dosage', 'frequency', 'duration', 'status')}, 'id': snap.id})
     active.sort(key=lambda m: m['id'])
     allergies = (effective.get('allergies') or []) + (effective.get('allergyDetails') or [])
-    report = medication_review(medications, active, allergies)
+    # Verified laboratory results supply kidney function and potassium for dose and safety checks.
+    labs = []
+    for alias in record_ids(db, pid, transaction):
+        for snap in db.collection('laboratory').where('patientId', '==', alias).stream(transaction=transaction):
+            row = snap.to_dict()
+            if row.get('state') == 'verified':
+                labs.append({'id': snap.id, 'state': 'verified', 'biomarkers': row.get('biomarkers') or [],
+                             'collectedAt': str(row.get('collectedAt') or ''), 'reportedAt': str(row.get('reportedAt') or ''),
+                             'date': str(row.get('date') or '')})
+    context = {'age': effective.get('age'), 'sexAtBirth': effective.get('sexAtBirth'), 'isPregnant': effective.get('isPregnant')}
+    report = medication_review(medications, active, allergies, context, labs)
     report['allergyHistoryProvided']=bool(allergies) or effective.get('allergyStatus')=='none-known'
     report.update(patientId=pid, activeMedications=active, allergyStatus=effective.get('allergyStatus', 'unknown'),
-                  fingerprint=digest([RULE_VERSION, pid, medications, active, allergies, effective.get('allergyStatus'), revision]))
+                  fingerprint=digest([RULE_VERSION, report['knowledgeHash'], pid, medications, active, allergies, effective.get('allergyStatus'),
+                                      revision, report['patientContext']]))
     return report, lock, revision
 
 def require_review(report, approval):

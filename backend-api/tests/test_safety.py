@@ -20,7 +20,7 @@ class TestClinicalSafetyEngine(unittest.TestCase):
         self.assertEqual(normalize_medication_name("Warfarin 5 mg tablet"), "warfarin")
         self.assertEqual(normalize_medication_name("Cephalexin 250mg capsule PO"), "cephalexin")
         self.assertEqual(normalize_medication_name("Metformin 850mg OD"), "metformin")
-        self.assertEqual(normalize_medication_name("Aspirin 81 mg"), "aspirin")
+        self.assertEqual(normalize_medication_name("Aspirin 81 mg"), "acetylsalicylic acid")  # DDInter canonical name
         self.assertEqual(normalize_medication_name("Lisinopril 10mg daily"), "lisinopril")
 
     def test_direct_and_class_allergy_detection(self):

@@ -1,0 +1,53 @@
+{
+ "previous": {
+  "dangerousBlocked": "12/35",
+  "safeWronglyBlocked": "0/20",
+  "scenariosCorrect": "2/12",
+  "missedDangerous": [
+   "sildenafil + nitroglycerin",
+   "tadalafil + isosorbide mononitrate",
+   "simvastatin + itraconazole",
+   "enalapril + potassium chloride",
+   "digoxin + amiodarone",
+   "digoxin + verapamil",
+   "metoprolol + verapamil",
+   "colchicine + clarithromycin",
+   "lithium + ibuprofen",
+   "lithium + hydrochlorothiazide",
+   "carbamazepine + clarithromycin",
+   "tizanidine + ciprofloxacin",
+   "tramadol + diazepam",
+   "morphine + alprazolam",
+   "azithromycin + haloperidol",
+   "methotrexate + trimethoprim",
+   "clopidogrel + omeprazole",
+   "allopurinol + azathioprine",
+   "ibuprofen + naproxen",
+   "sertraline + phenelzine",
+   "sumatriptan + phenelzine",
+   "ondansetron + citalopram",
+   "mefenamic acid + warfarin"
+  ],
+  "safeBlocked": [],
+  "scenarioErrors": [
+   "Pregnancy + losartan",
+   "Pregnancy + atorvastatin",
+   "Pregnancy + methotrexate",
+   "eGFR 25 + metformin",
+   "eGFR 20 + ibuprofen",
+   "Potassium 5.6 + spironolactone",
+   "Child aged 10 + aspirin",
+   "Paracetamol 1 g every 4 hours",
+   "Methotrexate once daily",
+   "Colchicine 0.6 mg QID"
+  ]
+ },
+ "current": {
+  "dangerousBlocked": "35/35",
+  "safeWronglyBlocked": "0/20",
+  "scenariosCorrect": "12/12",
+  "missedDangerous": [],
+  "safeBlocked": [],
+  "scenarioErrors": []
+ }
+}

@@ -97,8 +97,43 @@ def guidelines():
     download('https://ihs-headache.org/wp-content/uploads/2020/05/ICHD-3-Pocket-version.pdf', ROOT / 'criteria' / 'ichd3_pocket_version.pdf')
 
 
+def ddinter():
+    # DDInter 2.0 downloadable interaction files. Licence: CC BY-NC-SA 4.0 (non-commercial).
+    for code in 'ABDHLPRV':
+        download(f'https://ddinter2.scbdd.com/static/media/download/ddinter_downloads_code_{code}.csv',
+                 ROOT / 'ddinter' / f'ddinter_downloads_code_{code}.csv')
+
+
+def pnf():
+    # Philippine National Formulary Essential Medicines List (PhilHealth copy), and its ingredient names.
+    import re
+    pdf = ROOT / 'pnf' / 'pnf_eml_2022-11-02.pdf'
+    download('https://www.philhealth.gov.ph/partners/providers/pdf/PNF-EML_11022022.pdf', pdf)
+    import fitz
+    with fitz.open(pdf) as document:
+        lines = [line.strip() for page in document for line in page.get_text().splitlines()]
+    route = re.compile(r'^(Oral|Inhalation|Ophthalmic|Parenteral|Topical|Rectal|Vaginal|Nasal|Otic|Sublingual|Transdermal|Buccal|Intravenous|'
+                       r'Subcutaneous|Intramuscular|Dental|Cutaneous|Local|Irrigation|Intradermal|Intrathecal|Intravesical|Intra)\b', re.I)
+    names, previous = set(), []
+    for line in lines:
+        if not line:
+            continue
+        if route.match(line):
+            candidates = [x for x in previous[-2:] if not route.match(x) and not re.match(r'^[\d(⊗*]', x)
+                          and not re.search(r'\d+\s*(mg|mL|%|g|micrograms|IU|units)', x)]
+            if candidates:
+                name = re.sub(r'\([^)]*\)', '', candidates[-1]).strip(' ,')
+                if 2 < len(name) < 80 and re.match(r'^[A-Z][A-Za-z0-9 ,+\-/]+$', name):
+                    names.add(name)
+        previous.append(line)
+    (ROOT / 'pnf' / 'pnf_ingredients.json').write_text(json.dumps(sorted(names), indent=0), encoding='utf-8')
+    print('parsed   pnf_ingredients.json:', len(names), 'ingredients')
+
+
 if __name__ == '__main__':
     ddxplus()
     columbia()
     icd10()
     guidelines()
+    ddinter()
+    pnf()

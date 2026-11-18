@@ -43,3 +43,16 @@ Procedures 6th edition (2020) and the PSMID 2017 typhoid CPG. Copies found onlin
 Other research-based profiles cite published criteria by name (IDSA 2014 SSTI, ACR/EULAR 2015 gout, ACR osteoarthritis,
 ACP 2017 low back pain, ACG dyspepsia and peptic ulcer, Tokyo Guidelines 2018, AAO-HNSF otitis externa and BPPV, IACS 2020
 scabies, PHQ-9, GAD-7, WHO mhGAP, ADA). They are not stored here.
+
+## Prescribing safety sources (added 18 November 2026)
+
+| Folder | Source | Licence / terms | Use |
+| --- | --- | --- | --- |
+| `ddinter/` | DDInter 2.0 (Xiong G. et al., Nucleic Acids Res. 2025;53(D1):D1356), downloadable files for ATC groups A, B, D, H, L, P, R, V | **CC BY-NC-SA 4.0: non-commercial use only, share alike, credit the authors** | 123,589 Major/Moderate drug-drug interaction pairs |
+| `pnf/` | Philippine National Formulary Essential Medicines List, 8th edition (PhilHealth copy, 2 Nov 2022) | Government publication | Local generic names; 285 of 333 extracted ingredients are recognized |
+
+Known gap: the downloadable DDInter files omit pairs where both drugs are cardiovascular, nervous-system, anti-infective or
+musculoskeletal (for example sertraline + tramadol, sildenafil + nitroglycerin, digoxin + amiodarone). The most dangerous of
+those are curated rules in `Ai-System/knowledge/drug_rules.py`, together with the ONC high-priority list (Phansalkar et al.,
+JAMIA 2012) and patient, pregnancy, kidney and dose rules from FDA labels and guidelines. EHR Nexus is a school/thesis project
+(owner decision, 18 November 2026); DDInter must be removed if the system is ever used commercially.
