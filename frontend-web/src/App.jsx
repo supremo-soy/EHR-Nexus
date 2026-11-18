@@ -58,15 +58,9 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ResourceBoundary from './components/ui/ResourceBoundary';
 import RouteErrorBoundary from './components/ui/RouteErrorBoundary';
 import RouteAccessibility from './components/ui/RouteAccessibility';
+import AppLoader from './components/ui/AppLoader';
 
-const PageLoader = () => (
-  <div role="status" aria-live="polite" className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-900">
-    <div className="flex flex-col items-center gap-3">
-      <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Loading module...</span>
-    </div>
-  </div>
-);
+const PageLoader = () => <AppLoader message="Loading page..." />;
 
 const router = createBrowserRouter(createRoutesFromElements(
   <Route errorElement={<RouteErrorBoundary />} element={<><RouteAccessibility/><Suspense fallback={<PageLoader />}><Outlet /></Suspense></>}>

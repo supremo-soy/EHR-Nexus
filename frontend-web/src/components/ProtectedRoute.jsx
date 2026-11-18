@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router-dom';
+import AppLoader from './ui/AppLoader';
 import { useAuth } from '../context/AuthContext';
 import { portalForRole } from '../utils/portalRoles';
 
@@ -6,7 +7,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
   const { currentUser, userRole, loading } = useAuth();
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    return <AppLoader message="Checking your sign-in..." />;
   }
 
   if (!currentUser || !portalForRole(userRole)) {
