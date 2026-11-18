@@ -13,6 +13,7 @@ from services.ai.ocr import AGREEMENT_VERSION  # also places clinical_core on th
 ROTATION_RETRIES_PER_REPORT = 6
 ROTATION_RETRY_TIMEOUT_SECONDS = 8
 ALTERNATE_ROTATIONS = (90, 180, 270)
+EXTRA_LAYOUTS = (4, 11)
 
 def create_read_job(tx, db, report, report_id, generation=1, now=None):
     from services.upload_clearance import require_clean
@@ -100,6 +101,11 @@ def publish_read(tx, ref, report, task, result, db=None):
     rows = observations(result['biomarkers'])
     state = result['processingState']
     automatic, order_ref = automatic_verification(db, tx, report, result)
+    acceptance = result.get('automaticAcceptance') or {}
+    if automatic.get('state') != 'verified' and acceptance.get('method') == 'two-reading-agreement' and acceptance.get('rows'):
+        # Not verified automatically (for example no patient name on the report): offer the rows both
+        # engines agreed on for the doctor's review instead of a single engine's reading.
+        rows = observations(acceptance['rows'])
     provenance = dict(result['ocrProvenance'])
     if automatic.get('state') == 'verified':
         provenance['verification'] = 'automatic-two-reading-agreement'
@@ -163,14 +169,17 @@ def positioned_rows(words):
         output.append(''.join(('\t' if word['x']-ordered[i-1]['x']-ordered[i-1]['w'] > height*1.5 else ' ') + word['text'] if i else word['text'] for i,word in enumerate(ordered)))
     return '\n'.join(output)
 
-def ocr_image(image, *, timeout=60):
+def ocr_image(image, *, timeout=60, layout=None):
+    """`layout`: Tesseract page segmentation mode (None = automatic; 4 = columns of rows; 11 = sparse text)."""
     recognized_text = None
+    if layout not in (None, 4, 6, 11):
+        raise ValueError('Unsupported OCR layout mode')
     engine_identity=None
     command = os.getenv('TESSERACT_CMD') or shutil.which('tesseract')
     if command:
         import pytesseract
         pytesseract.pytesseract.tesseract_cmd = command
-        data = pytesseract.image_to_data(image, config='--psm 3 -c preserve_interword_spaces=1',
+        data = pytesseract.image_to_data(image, config=f'--psm {layout or 3} -c preserve_interword_spaces=1',
                                         output_type=pytesseract.Output.DICT, timeout=timeout)
         language=Path(os.getenv('TESSDATA_PREFIX') or Path(command).parent/'tessdata')/'eng.traineddata'
         language_hash=None
@@ -208,7 +217,8 @@ def ocr_image(image, *, timeout=60):
         with tempfile.TemporaryDirectory(prefix='ehr-ocr-') as folder:
             source = Path(folder)/'page.png'; image.save(source)
             run = subprocess.run([node, str(Path(__file__).with_name('document_ocr.cjs')), str(source)],
-                                 capture_output=True, timeout=65, check=True)
+                                 capture_output=True, timeout=65, check=True,
+                                 env={**os.environ, 'OCR_PSM': str(layout or '')})
             data = json.loads(run.stdout)
             words = data['words']
             recognized_text = data.get('text')
@@ -346,7 +356,24 @@ def read_both_engines(image, page_number, remaining_retries):
     if len(second_text) > 200000:
         return text, {**metadata, 'secondReading': 'unavailable'}, remaining_retries, None, None
     readings = [parse_and_extract_lab_document(marker + text), parse_and_extract_lab_document(marker + second_text)]
-    accepted, held = accept_readings(readings, ['tesseract', 'rapidocr'])
+    engines = ['tesseract', 'rapidocr']
+    # Automatic page layout can skip a column (for example bold results next to an H/L flag column).
+    # When Tesseract found fewer results than RapidOCR, read again in column and sparse-text layouts.
+    # These are extra Tesseract readings: agreement must still span both engines, and any reading
+    # that finds a different value holds the row back.
+    if len(readings[0]['biomarkers']) < len(readings[1]['biomarkers']):
+        prepared = preprocess_for_ocr(image.rotate(angle, expand=True, fillcolor='white') if angle else image)
+        try:
+            for layout in EXTRA_LAYOUTS:
+                try:
+                    extra_text, _ = ocr_image(prepared, timeout=ROTATION_RETRY_TIMEOUT_SECONDS * 2, layout=layout)
+                except (RuntimeError, subprocess.SubprocessError, ValueError):
+                    continue
+                if len(extra_text) <= 200000:
+                    readings.append(parse_and_extract_lab_document(marker + extra_text)); engines.append('tesseract')
+        finally:
+            prepared.close()
+    accepted, held = accept_readings(readings, engines)
     return text, {**metadata, 'secondReading': second_meta['engineIdentity']}, remaining_retries, (accepted, held), second_text
 
 def read_saved_document(filename, cleared_source=None):
@@ -430,7 +457,7 @@ def read_saved_document(filename, cleared_source=None):
         return ({key:row.get(key) for key in ('name','value','unit','referenceRange','status','sourceText')}
                 | {'source':f"Page {row.get('sourcePage',1)}, line {row.get('sourceLine','unknown')}"})
     from clinical_core.document_identity import patient_name_labels
-    automatic_rows = [stored(row) for row in accepted]
+    automatic_rows = [stored(row) | {'method': 'two-reading-agreement'} for row in accepted]
     # Transient: used once by publish_read to match the assigned patient, never stored.
     acceptance = {'eligible': automatic and bool(automatic_rows) and len(automatic_rows) <= 300 and not identity['multiplePatients'],
                   'rows': automatic_rows[:300], 'heldBack': held[:100],

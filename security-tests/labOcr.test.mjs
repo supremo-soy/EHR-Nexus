@@ -3,19 +3,19 @@ import React,{act,useState} from '../frontend-web/node_modules/react/index.js';
 import {createRoot} from '../frontend-web/node_modules/react-dom/client.js';
 import SmartLabParserModal from '../frontend-web/src/components/labs/SmartLabParserModal.jsx';
 import {pdfTextRows,documentType,hasUsableText,ocrQuality,labReadingQuality} from '../frontend-web/src/utils/ocrTextLayout.js';
-const mocks=vi.hoisted(()=>({extract:vi.fn(),save:vi.fn(),upload:vi.fn(),read:vi.fn(),saved:vi.fn(),close:vi.fn()}));
-vi.mock('../frontend-web/src/services/api.js',()=>({FrontendAPI:{extractLabDocument:mocks.extract,uploadLabResult:mocks.save,uploadFile:mocks.upload}}));
+const mocks=vi.hoisted(()=>({extract:vi.fn(),save:vi.fn(),upload:vi.fn(),read:vi.fn(),saved:vi.fn(),close:vi.fn(),get:vi.fn(),review:vi.fn(),correct:vi.fn(),share:vi.fn()}));
+vi.mock('../frontend-web/src/services/api.js',()=>({FrontendAPI:{extractLabDocument:mocks.extract,uploadLabResult:mocks.save,uploadFile:mocks.upload,getLabResult:mocks.get,reviewLabResult:mocks.review,correctLabResult:mocks.correct,shareLabWithPatient:mocks.share}}));
 vi.mock('../frontend-web/src/utils/documentOcr.js',()=>({readDocument:mocks.read}));
 let host,root;
 const observation={name:'Synthetic WBC',value:8.2,unit:'K/uL',referenceRange:'4-11',status:'uninterpreted',sourceText:'WBC 8.2 K/uL 4-11',sourceLine:1,sourcePage:1};
 beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();
   URL.createObjectURL=vi.fn(()=> 'blob:synthetic');URL.revokeObjectURL=vi.fn();
   mocks.extract.mockResolvedValue({status:'success',extracted:{parserVersion:'2.1.0',biomarkers:[observation],warnings:[]}});
-  mocks.save.mockResolvedValue({lab:{id:'synthetic-lab',state:'extracted'}});
+  mocks.save.mockResolvedValue({lab:{id:'synthetic-lab',state:'submitted',processingState:'queued',revision:1}});
   mocks.upload.mockResolvedValue({url:'/api/v1/upload/synthetic.png',filename:'synthetic.png'});
   host=document.createElement('div');document.body.append(host);root=createRoot(host);
 });
-afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.useRealTimers();});
 function Session(){const [patientId,setPatientId]=useState('hidden-firebase-id');return React.createElement(SmartLabParserModal,{isOpen:true,patients:[{id:'hidden-firebase-id',name:'Synthetic Patient'}],patientId,onPatientChange:setPatientId,onSaved:mocks.saved,onClose:mocks.close});}
 const render=()=>act(async()=>root.render(React.createElement(Session)));
 const findButton=label=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim()===label);
@@ -37,78 +37,56 @@ test('JFIF and high-average-confidence numeric errors are handled conservatively
  expect(labReadingQuality({pages:[quality]},{biomarkers:[observation]}).status).toBe('partial');
  expect(labReadingQuality(null,{biomarkers:[]}).status).toBe('unclear');
 });
-test('partial extraction clearly flags unreadable fields even with high OCR confidence',async()=>{
- mocks.extract.mockResolvedValue({status:'success',extracted:{biomarkers:[{...observation,unit:null,reviewIssues:['Unit text is unclear; verify original.']}],unresolvedLines:[{page:1,line:2,sourceText:'Unclear synthetic row'}]}});
- await render();await extract();expect(document.body.textContent).toContain('Document partially readable');expect(findButton('Save for clinical verification').disabled).toBe(true);
-});
-test('review gates saving, no Firebase IDs shown, source and units persist',async()=>{
- await render();await extract();expect(document.body.textContent).not.toContain('hidden-firebase-id');
- const save=findButton('Save for clinical verification');expect(save.disabled).toBe(true);
- await review();expect(save.disabled).toBe(false);await click(save);
- expect(mocks.save).toHaveBeenCalledTimes(1);
- const body=mocks.save.mock.calls[0][0];expect(body.biomarkers[0]).toMatchObject({value:'8.2',unit:'K/uL',sourceText:observation.sourceText,status:'uninterpreted'});
- expect(body.ocrProvenance.verification).toBe('pending-clinical-verification');expect(mocks.saved).toHaveBeenCalled();
-});
+const held={name:'Hemoglobin (Hgb)',reason:'The readings disagree on the value.',sourceText:'Hemoglobin L 9.8 g/dL 14.0 - 17.0',
+  readings:[{value:9.8,unit:'g/dL',referenceRange:'14.0 - 17.0'},{value:98,unit:'g/dL',referenceRange:'14.0 - 17.0'}]};
+const agreed={...observation,method:'two-reading-agreement'};
+const extractedLab={id:'synthetic-lab',state:'extracted',processingState:'extracted',revision:2,biomarkers:[agreed],
+  automaticVerification:{status:'not-applied',reason:'No patient name was found on the report.',heldBack:[held]}};
+const automaticLab={id:'synthetic-lab',state:'verified',verificationMethod:'automatic',processingState:'extracted',revision:3,biomarkers:[agreed],
+  automaticVerification:{status:'verified',heldBack:[held]}};
+const choose=async(name='report.png',type='image/png')=>{
+  await act(async()=>{const picker=document.querySelector('[aria-label="Choose lab document"]');
+    Object.defineProperty(picker,'files',{value:[new File(['synthetic'],name,{type})],configurable:true});picker.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});
+};
+const startsWith=prefix=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim().startsWith(prefix));
 
-test('compact results allow a single explicit comparison action and edits invalidate it',async()=>{
- mocks.extract.mockResolvedValue({status:'success',extracted:{biomarkers:[observation,{...observation,name:'Synthetic hemoglobin',value:150}]}});
- await render();await extract();
- expect([...document.querySelectorAll('summary')].some(element=>element.textContent.includes('Synthetic hemoglobin'))).toBe(true);
- await click(findButton('Mark all compared'));
- expect(document.querySelector('[aria-label="Reviewed observation 2"]').checked).toBe(true);
- await click(document.querySelector('[aria-label="Confirm patient and source review"]'));
- expect(findButton('Save for clinical verification').disabled).toBe(false);
- await fill('Result 2','151');
- expect(document.querySelector('[aria-label="Reviewed observation 2"]').checked).toBe(false);
- expect(findButton('Save for clinical verification').disabled).toBe(true);
+test('agreed rows arrive confirmed, held rows offer what each reader saw, and the doctor verifies once',async()=>{
+ vi.useFakeTimers({shouldAdvanceTime:true});mocks.get.mockResolvedValue({lab:extractedLab});mocks.review.mockResolvedValue({lab:{...extractedLab,state:'verified'}});
+ await render();await choose();
+ expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({patientId:'hidden-firebase-id',documentCategory:'laboratory',fileUrl:'/api/v1/upload/synthetic.png',filename:'synthetic.png'}));
+ expect(document.body.textContent).toContain('1 confirmed by both readers');expect(document.body.textContent).toContain('1 to check');
+ expect(document.body.textContent).toContain('No patient name was found');expect(document.body.textContent).not.toContain('hidden-firebase-id');
+ await click(findButton('9.8'));
+ const verify=startsWith('Verify');expect(verify.textContent).toContain('Verify 2 results');expect(verify.disabled).toBe(true);
+ await click(document.querySelector('input[type="checkbox"][class="mt-0.5"]'));expect(verify.disabled).toBe(false);await click(verify);
+ const [id,body]=mocks.review.mock.calls[0];expect(id).toBe('synthetic-lab');
+ expect(body).toMatchObject({expectedRevision:2,state:'verified',sourceCompared:true});
+ expect(body.biomarkers[1]).toMatchObject({name:'Hemoglobin (Hgb)',value:9.8,unit:'g/dL',referenceRange:'14.0 - 17.0'});
+ expect(mocks.saved).toHaveBeenCalled();expect(mocks.close).toHaveBeenCalled();
 });
-
-test('attention and search filters preserve the original observation when edited',async()=>{
- mocks.extract.mockResolvedValue({status:'success',extracted:{biomarkers:[observation,{...observation,name:'Synthetic hemoglobin',unit:null,reviewIssues:['Unit unclear.']}]}});
- await render();await extract();await click(findButton('Needs attention'));
- expect(document.querySelector('[aria-label="Result 1"]')).toBeNull();
- expect(document.querySelector('[aria-label="Result 2"]').value).toBe('8.2');
- await fill('Result 2','151');await click(findButton('All'));
- expect(document.querySelector('[aria-label="Result 1"]').value).toBe('8.2');
- expect(document.querySelector('[aria-label="Result 2"]').value).toBe('151');
- await fill('Search extracted results','unmatched');expect(document.body.textContent).toContain('No results match this view.');
- await click(findButton('Show all'));expect(document.querySelector('[aria-label="Result 2"]').value).toBe('151');
+test('automatically verified reports take held rows as recorded corrections and can be shared',async()=>{
+ vi.useFakeTimers({shouldAdvanceTime:true});mocks.get.mockResolvedValue({lab:automaticLab});
+ mocks.correct.mockResolvedValue({lab:{...automaticLab,revision:4}});mocks.share.mockResolvedValue({lab:{...automaticLab,revision:5,doctorSeenAt:'now'}});
+ await render();await choose();
+ expect(document.body.textContent).toContain('Verified automatically');
+ const save=findButton('Save changes');expect(save.disabled).toBe(true);
+ await click(findButton('9.8'));await click([...document.querySelectorAll('label')].find(label=>label.textContent.includes('Also share'))?.querySelector('input'));
+ await click(save);
+ expect(mocks.correct).toHaveBeenCalledWith('synthetic-lab',expect.objectContaining({expectedRevision:3,name:'Hemoglobin (Hgb)',value:9.8,reason:expect.stringContaining('held back')}));
+ expect(mocks.share).toHaveBeenCalledWith('synthetic-lab',{expectedRevision:4});expect(mocks.review).not.toHaveBeenCalled();
 });
-
-test('keyboard focus skips inputs in collapsed results and includes the disclosure',async()=>{
- await render();await extract();
- const dialog=document.querySelector('[role="dialog"]');
- const disclosure=[...document.querySelectorAll('summary')].find(node=>node.textContent.includes('Synthetic WBC'));
- disclosure.focus();expect(document.activeElement).toBe(disclosure);
- dialog.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));
- expect(document.activeElement).not.toBe(document.querySelector('[aria-label="Result 1"]'));
+test('a held row needs a result before saving',async()=>{
+ vi.useFakeTimers({shouldAdvanceTime:true});mocks.get.mockResolvedValue({lab:extractedLab});
+ await render();await choose();
+ await click([...document.querySelectorAll('label')].find(label=>label.textContent.trim()==='Add result').querySelector('input'));
+ await click(document.querySelector('input[type="checkbox"][class="mt-0.5"]'));
+ expect(document.body.textContent).toContain('Enter a result for each held row');expect(startsWith('Verify').disabled).toBe(true);
 });
-test('editing source invalidates reviewed results and adding a row cannot bypass it',async()=>{
- await render();await extract();await review();await fill('Recognized lab text','WBC 9 K/uL 4-11');
- expect(findButton('Save for clinical verification').disabled).toBe(true);
- await click(findButton('Add row'));expect(document.querySelector('[role="alert"]').textContent).toContain('Source text changed');
- expect(findButton('Save for clinical verification').disabled).toBe(true);expect(mocks.save).not.toHaveBeenCalled();
-});
-test('zero extraction has an actionable empty state and cannot save',async()=>{
- mocks.extract.mockResolvedValue({status:'success',extracted:{biomarkers:[],warnings:['Check image orientation.']}});
- await render();await extract();expect(document.body.textContent).toContain('No readable observations found');expect(document.body.textContent).toContain('Check image orientation');
- expect(findButton('Save for clinical verification').disabled).toBe(true);expect(document.body.textContent).not.toContain('Parsed via NLP');
-});
-test('failed save retains edited rows and review state for retry',async()=>{
- mocks.save.mockRejectedValueOnce(new Error('Synthetic save failure'));await render();await extract();await fill('Result 1','8.5');await review();await click(findButton('Save for clinical verification'));
- expect(document.querySelector('[role="alert"]').textContent).toContain('Synthetic save failure');expect(document.querySelector('[aria-label="Result 1"]').value).toBe('8.5');
- expect(mocks.close).not.toHaveBeenCalled();await click(findButton('Save for clinical verification'));expect(mocks.save).toHaveBeenCalledTimes(2);
-});
-test('cancelled file reading cannot insert a late result',async()=>{
- let resolve; mocks.read.mockImplementation(()=>new Promise(r=>{resolve=r;}));await render();
- const input=document.querySelector('[aria-label="Choose lab document"]');Object.defineProperty(input,'files',{configurable:true,value:[new File(['synthetic'],'lab.png',{type:'image/png'})]});
- await act(async()=>input.dispatchEvent(new Event('change',{bubbles:true})));await click(findButton('Cancel reading'));
- await act(async()=>resolve({text:'WBC 8.2',pages:[],warnings:[]}));expect(mocks.extract).not.toHaveBeenCalled();expect(document.body.textContent).toContain('Reading cancelled');
-});
-test('original image is attached and a save retry reuses its upload',async()=>{
- mocks.read.mockResolvedValue({text:'WBC 8.2 K/uL 4-11',pages:[{page:1,method:'image-ocr',confidence:90}],warnings:[]});
- mocks.save.mockRejectedValueOnce(new Error('Synthetic save failure'));await render();
- const input=document.querySelector('[aria-label="Choose lab document"]');Object.defineProperty(input,'files',{configurable:true,value:[new File(['synthetic'],'lab.png',{type:'image/png'})]});
- await act(async()=>input.dispatchEvent(new Event('change',{bubbles:true})));await review();await click(findButton('Save for clinical verification'));await click(findButton('Save for clinical verification'));
- expect(mocks.upload).toHaveBeenCalledTimes(1);expect(mocks.save.mock.calls[1][0]).toMatchObject({fileUrl:'/api/v1/upload/synthetic.png',filename:'synthetic.png'});
+test('reading failures and unsupported files show a clear message',async()=>{
+ vi.useFakeTimers({shouldAdvanceTime:true});
+ await render();await choose('notes.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+ expect(document.body.textContent).toContain('Choose a PDF');expect(mocks.upload).not.toHaveBeenCalled();
+ mocks.get.mockResolvedValue({lab:{id:'synthetic-lab',processingState:'failed',processingMessage:'Synthetic reading failure.'}});
+ await choose();expect(document.body.textContent).toContain('Synthetic reading failure.');expect(mocks.review).not.toHaveBeenCalled();
 });

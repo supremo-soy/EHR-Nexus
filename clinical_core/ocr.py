@@ -6,7 +6,7 @@ from .lab_specimens import (SEROLOGY_PANELS, SECTION_ALIASES, SPECIMEN_NAMES, QU
                             MICROSCOPY_UNITS, DIFFERENTIAL, section_heading, resolve as resolve_name,
                             conversion_agrees, dated_columns)
 
-PARSER_VERSION = '2.6.0'
+PARSER_VERSION = '2.7.0'
 AGREEMENT_VERSION = '1.1.0'
 # Canonical spelling for units OCR commonly reads with the wrong letter case
 # (for example "Pg" for picograms). Only exact case-insensitive matches change.
@@ -61,7 +61,8 @@ EXTRA_PANELS = [
 ] + SEROLOGY_PANELS
 PANELS = [(p['name'], p['keys']) for p in PANEL_DEFS if p['name'] != 'Fasting Blood Glucose'] + EXTRA_PANELS + [
     ('Glucose', ['glucose', 'blood sugar']), ('Fasting Blood Glucose', ['fasting blood glucose', 'fasting glucose', 'fbg']),
-    ('White Blood Cell (WBC)', ['white blood cells', 'leukocytes']),
+    ('White Blood Cell (WBC)', ['white blood cells', 'leukocytes', 'wbc count', 'wbccount', 'white blood cell count', 'leukocyte count', 'total wbc']),
+    ('Red Blood Cell (RBC)', ['rbc count', 'rbccount', 'red blood cell count', 'red cell count']),
     ('Hemoglobin A1c (HbA1c)', ['hemoglobin a1c']),
 ]
 ALIASES = sorted(((alias, name) for name, keys in PANELS for alias in keys), key=lambda pair: -len(pair[0]))
@@ -283,6 +284,12 @@ def parse_and_extract_lab_document(text_content):
                                        'reason': 'Results for several report dates; the latest column could not be identified safely.'})
                     continue
                 tail = picked
+            # Some reports print the H/L flag column before the result ("Hemoglobin  L  9.8  g/dL").
+            leading = re.match(r'^\(?\s*(high|low|H|L)\s*\)?\s+(?=[<>≤≥]?\s*[+−-]?(?:\d|\.\d))', tail, re.I)
+            leading_status = None
+            if leading:
+                leading_status = 'high' if leading[1].lower().startswith('h') else 'low'
+                tail = tail[leading.end():]
             value_match = VALUE.match(tail)
             if not value_match and not tail.strip() and len(names) == 1 and index + 1 < len(lines):
                 continuation = lines[index + 1].strip()
@@ -303,6 +310,11 @@ def parse_and_extract_lab_document(text_content):
             flag = re.match(r'^\s*(?:\(?\s*(high|low|normal|H|L)\s*\)?)(?=\s|$|\|)', remaining, re.I)
             status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}.get(flag[1].lower(), 'uninterpreted') if flag else 'uninterpreted'
             if flag: remaining = remaining[flag.end():]
+            if leading_status:
+                if status in ('uninterpreted', leading_status):
+                    status = leading_status
+                else:
+                    issues.append('High/low flags printed before and after the result are unclear.')
             unit_match = re.match(r'^\s*[|,]?\s*(' + UNIT + r')(?!\w)', remaining, re.I)
             unit = canonical_unit(unit_match[1] if unit_match else prefix_unit)
             if unit_match: remaining = remaining[unit_match.end():]
@@ -446,16 +458,83 @@ def accept_single_reading(parsed):
     return accepted, held
 
 
-def _majority(values, key):
-    """Single agreed value: unanimous, or a strict majority of at least two."""
-    from collections import Counter
-    if not values:
+def _engine_agreed(pairs, key):
+    """Agreed value from (engine, value) pairs, counting engines rather than readings.
+
+    One distinct value: it. Several: the only value read by two different engines;
+    otherwise a conflict. Extra readings from one engine can never outvote the other engine.
+    """
+    candidates = {}
+    for engine, value in pairs:
+        if value is not None:
+            candidates.setdefault(key(value), [value, set()])[1].add(engine)
+    if not candidates:
         return None, False
-    counts = Counter(key(v) for v in values)
-    (top, top_count), *rest = counts.most_common()
-    if len(counts) == 1 or (top_count >= 2 and all(top_count > n for _, n in rest)):
-        return next(v for v in values if key(v) == top), False
-    return None, True
+    if len(candidates) == 1:
+        return next(iter(candidates.values()))[0], False
+    strong = [value for value, found in candidates.values() if len(found) >= 2]
+    return (strong[0], False) if len(strong) == 1 else (None, True)
+
+
+def _digits(value):
+    from decimal import Decimal
+    text = format(Decimal(str(value)).normalize(), 'f')
+    return text.replace('.', '').replace('-', '').lstrip('0') or '0'
+
+
+def _window(reference):
+    """Plausible values for a printed range: within 4x of its bounds (same rule as the final check)."""
+    bounds = _SIMPLE_RANGE.match(str(reference or ''))
+    if not bounds:
+        return None
+    low, high = _number(bounds[1]), _number(bounds[2])
+    if low is None or high is None or low > high:
+        return None
+    return (low / 4 if low > 0 else float('-inf')), high * 4
+
+
+def _resolve_decimal_dropout(pairs):
+    """Keep the readings two engines agree on when every other reading differs only by a lost or moved
+    decimal point and is impossible against the printed range (for example 98 vs 9.8 g/dL, range 14-17).
+
+    Returns the agreeing (engine, row) pairs, or None when the disagreement is anything else.
+    """
+    groups = {}
+    for engine, row in pairs:
+        value = row.get('value')
+        if not isinstance(value, (int, float)):
+            return None
+        groups.setdefault(_digits(value) + '|' + format(value, 'g'), []).append((engine, row))
+    strong = [group for group in groups.values() if len({engine for engine, _ in group}) >= 2]
+    if len(strong) != 1:
+        return None
+    agreed = strong[0]
+    value = agreed[0][1]['value']
+    windows = {_window(row.get('referenceRange')) for _, row in agreed if row.get('referenceRange')} - {None}
+    if len(windows) != 1:
+        return None
+    low, high = windows.pop()
+    if not low <= value <= high:
+        return None
+    for group in groups.values():
+        if group is agreed:
+            continue
+        other = group[0][1]['value']
+        if _digits(other) != _digits(value) or low <= other <= high:
+            return None
+    return agreed
+
+
+def _resolve_range_dropout(pairs, value):
+    """Printed range when readings differ only by lost decimal points and exactly one version fits the
+    agreed result (for example 4.5-11.0 vs 45-110 for a WBC of 6.78)."""
+    if not isinstance(value, (int, float)):
+        return None
+    ranges = {_range_key(row['referenceRange']): row['referenceRange'] for _, row in pairs if row.get('referenceRange')}
+    if len({re.sub(r'\D', '', key).lstrip('0') for key in ranges}) != 1:
+        return None
+    fitting = [text for text in ranges.values() if (_window(text) and _window(text)[0] <= value <= _window(text)[1])]
+    return fitting[0] if len(fitting) == 1 else None
 
 
 def accept_readings(readings, engines=None):
@@ -484,29 +563,40 @@ def accept_readings(readings, engines=None):
         found_engines = {engines[i] for i, g in enumerate(groups) if key in g}
         anchor = found[0][0]
         def hold(reason):
+            # What each reading saw, so a clinician can choose instead of retyping (for example 15.4 or 154).
+            seen = []
+            for rows_found in found:
+                row = rows_found[0]
+                option = {'value': row.get('value'), 'unit': row.get('unit'), 'referenceRange': row.get('referenceRange')}
+                if option['value'] is not None and option not in seen:
+                    seen.append(option)
             held.append({'name': name, 'page': page, 'line': anchor.get('sourceLine'),
-                         'sourceText': anchor.get('sourceText'), 'reason': reason})
+                         'sourceText': anchor.get('sourceText'), 'reason': reason, 'readings': seen[:4]})
         if any(len(rows) > 1 for rows in found):
             hold('This test appears more than once on the page.'); continue
         rows = [r[0] for r in found]
+        pairs = [(engines[i], g[key][0]) for i, g in enumerate(groups) if key in g]
         if len(rows) < 2 or len(found_engines) < 2:
             hold('Only one reading found this row.' if len(rows) < 2 else 'Only one OCR engine found this row.'); continue
         if any(not _same_value(rows[0]['value'], r['value']) for r in rows[1:]):
-            hold('The readings disagree on the value.'); continue
+            pairs = _resolve_decimal_dropout(pairs)
+            if pairs is None:
+                hold('The readings disagree on the value.'); continue
+            rows = [row for _, row in pairs]
         merged = dict(rows[0])
-        units = [r['unit'] for r in rows if r.get('unit') is not None]
-        known = [u for u in units if is_known_unit(u)]
-        unit, unit_conflict = _majority(known or units, unit_key)
+        known_units = [(e, r['unit']) for e, r in pairs if r.get('unit') is not None and is_known_unit(r['unit'])]
+        unit, unit_conflict = _engine_agreed(known_units or [(e, r.get('unit')) for e, r in pairs], unit_key)
         if unit_conflict:
             hold('The readings disagree on the unit.'); continue
         merged['unit'] = canonical_unit(unit) if unit is not None and not re.search(r'\s', unit) else unit
-        ranges = [r['referenceRange'] for r in rows if r.get('referenceRange') is not None]
-        reference, range_conflict = _majority(ranges, _range_key)
+        reference, range_conflict = _engine_agreed([(e, r.get('referenceRange')) for e, r in pairs], _range_key)
         if range_conflict:
-            hold('The readings disagree on the reference range.'); continue
+            reference = _resolve_range_dropout(pairs, merged['value'])
+            if reference is None:
+                hold('The readings disagree on the reference range.'); continue
         merged['referenceRange'] = reference
-        flags = [r.get('status') for r in rows if r.get('status') not in ('uninterpreted', None)]
-        flag, flag_conflict = _majority(flags, lambda v: v)
+        flag, flag_conflict = _engine_agreed([(e, r.get('status')) for e, r in pairs if r.get('status') not in ('uninterpreted', None)],
+                                             lambda v: v)
         if flag_conflict:
             hold('The readings disagree on the high/low flag.'); continue
         merged['status'] = flag or 'uninterpreted'

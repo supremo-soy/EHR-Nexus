@@ -9,7 +9,7 @@ fs.mkdirSync(cachePath, {recursive:true});
 (async()=>{
   const worker = await createWorker('eng', 1, {cachePath});
   try {
-    await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO, preserve_interword_spaces:'1', user_defined_dpi:'300'});
+    await worker.setParameters({tessedit_pageseg_mode:(/^(4|6|11)$/.test(process.env.OCR_PSM||'')?process.env.OCR_PSM:PSM.AUTO), preserve_interword_spaces:'1', user_defined_dpi:'300'});
     const {data} = await worker.recognize(process.argv[2], {}, {blocks:true});
     const lines=(data.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(paragraph=>paragraph.lines||[]));
     const words=lines.flatMap(line=>(line.words||[]).map(word=>({text:word.text,confidence:word.confidence,

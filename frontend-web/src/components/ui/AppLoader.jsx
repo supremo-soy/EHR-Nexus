@@ -8,8 +8,10 @@ export default function AppLoader({ message = 'Loading EHR Nexus...' }) {
     <div role="status" aria-live="polite"
       className="flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-900">
       <div className="flex flex-col items-center gap-5">
-        <img src="/brand/ehr-nexus-mark.png" alt="" className="h-16 w-16 animate-pulse" />
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent dark:border-blue-400 dark:border-t-transparent" />
+        <div className="relative flex h-24 w-24 items-center justify-center">
+          <div className="absolute inset-0 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400 motion-reduce:animate-none" />
+          <img src="/brand/ehr-nexus-mark.png" alt="" className="h-12 w-12 object-contain" />
+        </div>
         <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{message}</span>
       </div>
     </div>

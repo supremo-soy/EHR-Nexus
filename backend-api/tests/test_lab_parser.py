@@ -167,7 +167,7 @@ class ParserGatewayTests(unittest.TestCase):
         with patch('services.ai.ai_client._post_json',return_value={'status':'success','contractVersion':3,'parserVersion':'2.1.0','biomarkers':[]}):
             response=self.fixture.call('doctor-a','post','/upload/extract-labs',json={'text':'WBC 8 K/uL'})
         self.assertEqual(response.status_code,200,response.json)
-        self.assertEqual(response.json['extracted']['parserVersion'],'2.6.0')
+        self.assertEqual(response.json['extracted']['parserVersion'],'2.7.0')
         self.assertEqual(response.json['extracted']['detectedCount'],1)
 
 

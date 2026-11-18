@@ -169,5 +169,54 @@ class FindingTests(unittest.TestCase):
                                                ('Dengue NS1 Antigen', 'negative', None), ('Dengue IgG', 'positive', None))), [])
 
 
+
+class FlagFirstAndDropoutTests(unittest.TestCase):
+    """Report from a hospital that prints the H/L flag before the result; Tesseract drops decimal points."""
+
+    def test_flag_printed_before_the_result(self):
+        rows, _ = accepted('TEST RESULT UNIT REFERENCE RANGE\nSegmented Neutrophil H 66 % 45 - 65\nHemoglobin L 9.8 g/dL 14.0 - 17.0\n'
+                           'WBC Count 6.78 X10^9/L 4.5 - 11.0\nRBC Count 4.0 X10^12/L 3.8 - 5.2')
+        self.assertEqual({n: (r['value'], r['status']) for n, r in rows.items()},
+                         {'Neutrophils': (66.0, 'high'), 'Hemoglobin (Hgb)': (9.8, 'low'),
+                          'White Blood Cell (WBC)': (6.78, 'uninterpreted'), 'Red Blood Cell (RBC)': (4.0, 'uninterpreted')})
+
+    def readings(self, *texts):
+        return [parse(t) for t in texts]
+
+    def test_lost_decimal_point_is_set_aside_when_impossible(self):
+        rapid = 'Hemoglobin 9.8 g/dL 14.0 - 17.0'
+        rows, held = accept_readings(self.readings(rapid, 'Hemoglobin 98 g/dL 14.0 - 17.0', 'Hemoglobin 9.8 g/dL 14.0 - 17.0'),
+                                     ['rapidocr', 'tesseract', 'tesseract'])
+        self.assertEqual([(r['name'], r['value']) for r in rows], [('Hemoglobin (Hgb)', 9.8)])
+
+    def test_two_engines_must_still_agree(self):
+        # Only RapidOCR read 9.8; Tesseract read 98 twice. No two-engine agreement: held.
+        rows, held = accept_readings(self.readings('Hemoglobin 9.8 g/dL 14.0 - 17.0', 'Hemoglobin 98 g/dL 14.0 - 17.0',
+                                                   'Hemoglobin 98 g/dL 14.0 - 17.0'), ['rapidocr', 'tesseract', 'tesseract'])
+        self.assertEqual(rows, [])
+
+    def test_plausible_alternative_keeps_the_row_held(self):
+        # 0.5 and 5 both fit a 0-6 range: the decimal point cannot be settled from the range.
+        rows, _ = accept_readings(self.readings('Eosinophils 5 % 0-6', 'Eosinophils 0.5 % 0-6', 'Eosinophils 5 % 0-6'),
+                                  ['rapidocr', 'tesseract', 'tesseract'])
+        self.assertEqual(rows, [])
+
+    def test_different_digits_are_never_set_aside(self):
+        rows, _ = accept_readings(self.readings('Hemoglobin 9.8 g/dL 14.0 - 17.0', 'Hemoglobin 9.8 g/dL 14.0 - 17.0',
+                                                'Hemoglobin 96 g/dL 14.0 - 17.0'), ['rapidocr', 'tesseract', 'tesseract'])
+        self.assertEqual(rows, [])
+
+    def test_one_engine_cannot_outvote_the_other(self):
+        # Three Tesseract readings of a wrong range against RapidOCR: the range is settled by the value, not by votes.
+        rows, _ = accept_readings(self.readings('WBC 6.78 x10^9/L 4.5 - 11.0', 'WBC 6.78 x10^9/L 45-110',
+                                                'WBC 6.78 x10^9/L 45-110', 'WBC 6.78 x10^9/L 45-110'),
+                                  ['rapidocr', 'tesseract', 'tesseract', 'tesseract'])
+        self.assertEqual(rows[0]['referenceRange'], '4.5 - 11.0')
+        rows, held = accept_readings(self.readings('Sodium 140 mmol/L 135-145', 'Sodium 140 mmol/L 136-146',
+                                                   'Sodium 140 mmol/L 136-146'), ['rapidocr', 'tesseract', 'tesseract'])
+        self.assertEqual(rows, [])
+        self.assertIn('reference range', held[0]['reason'])
+
+
 if __name__ == '__main__':
     unittest.main()
