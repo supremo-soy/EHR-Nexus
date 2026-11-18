@@ -1,13 +1,13 @@
 {
  "version": "4.0.0-draft",
  "status": "draft-pending-physician-review",
- "measuredFindingsVersion": "1.1.0",
+ "measuredFindingsVersion": "1.2.0",
  "sourceHashes": {
   "ddxplus_findings.json": "59b3fbf9613ef9acfe405195df668fe018c39fa2329bb43547fd60feac7a0b50",
   "columbia_disease_symptom.csv": "a4a96a39cb8037e74a3e4178b8b4c1ccb21f486aa82c582f3766385a2f00934b",
   "findings_vocabulary.py": "e5b3131a367660676f6d38c8d737e407edc8faa4b75ff1aa1754a9633a6cf6cb",
-  "guideline_profiles.py": "a05c7c4da0b503b9e5d35a12e7a8273a32f535fec2f5ea0282acd5ccaca77ea3",
-  "build_knowledge_base.py": "2ff9ca06bc5b4fe8ba9b7380ad9ebc7f242de206f547bd7457175aa0140479ae"
+  "guideline_profiles.py": "2038acd373dfec19d7946cddac3c0fd1fd3f1be208c572ec2ad4c1c8b5a32668",
+  "build_knowledge_base.py": "8b18b5ff33844fd41963ff81695f56f74246eb25411f8041071c6a31ed666411"
  },
  "parameters": {
   "strengthLR": {
@@ -50,6 +50,11 @@
   },
   "dengue antigen": {
    "name": "Dengue NS1 antigen or NS1/IgM/IgG rapid test",
+   "on_file": [
+    "Dengue NS1 Antigen",
+    "Dengue IgM",
+    "Dengue IgG"
+   ],
    "on_file_findings": [
     "dengue test positive"
    ]
@@ -108,6 +113,13 @@
   },
   "urinalysis": {
    "name": "Urinalysis",
+   "on_file": [
+    "Urine Pus Cells",
+    "Urine RBC",
+    "Urine Protein",
+    "Urine Nitrite",
+    "Urine Leukocyte Esterase"
+   ],
    "on_file_findings": [
     "pyuria"
    ]
@@ -147,10 +159,17 @@
    ]
   },
   "hepatitis serology": {
-   "name": "Hepatitis serology (HBsAg, anti-HAV IgM, anti-HCV)"
+   "name": "Hepatitis serology (HBsAg, anti-HAV IgM, anti-HCV)",
+   "on_file": [
+    "HBsAg",
+    "Anti-HCV"
+   ]
   },
   "leptospira test": {
-   "name": "Leptospira test (PCR in the first week, or IgM / MAT)"
+   "name": "Leptospira test (PCR in the first week, or IgM / MAT)",
+   "on_file": [
+    "Leptospira IgM"
+   ]
   },
   "crp": {
    "name": "CRP",

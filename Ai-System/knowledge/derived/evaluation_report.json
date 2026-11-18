@@ -1,12 +1,12 @@
 {
  "knowledgeVersion": "4.0.0-draft",
- "knowledgeHash": "7a45ffddaf80cbbf9d0c73184b9b2650b4f2c70829b592d0006f320f59200601",
+ "knowledgeHash": "7a47a51209ee01256c6c6eca636c74531e318c9a448f3adce42ad38ccab9d0cb",
  "structured": {
   "cases": 111865,
   "top1": 0.8437,
   "top3": 0.9645,
   "abstained": 0.0139,
-  "seconds": 71,
+  "seconds": 133,
   "perCondition": {
    "Acute COPD exacerbation / infection": {
     "cases": 2153,

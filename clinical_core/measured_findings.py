@@ -13,7 +13,7 @@ import re
 
 from .risk_scores import measured, first, systolic
 
-MEASURED_FINDINGS_VERSION = '1.1.0'
+MEASURED_FINDINGS_VERSION = '1.2.0'
 
 # finding id -> (label, rule summary, reference)
 THRESHOLDS = {
@@ -47,6 +47,47 @@ THRESHOLDS = {
     'raised troponin': ('Raised troponin', 'Above the reporting laboratory range', 'Reporting laboratory range (fourth universal definition of MI uses the 99th percentile)'),
     'raised crp': ('Raised CRP', 'Above the reporting laboratory range', 'Reporting laboratory range'),
 }
+
+# Qualitative laboratory results that confirm findings already in the vocabulary.
+# concept -> (label, rule, reference)
+LAB_RESULT_RULES = {
+    'dengue test positive': ('Positive dengue test (NS1 or IgM)', 'Dengue NS1 antigen or IgM reported positive/reactive', 'PH Dengue CPG 2023'),
+    'typhoid test positive': ('Positive typhoid test', 'Typhoid (Typhidot) IgM reported positive/reactive', 'WHO typhoid guidance'),
+    'pyuria': ('Pus cells or nitrite in urine', 'Urine pus cells >= 5/hpf, or nitrite or leukocyte esterase positive',
+               'IDSA/ESCMID cystitis guidance; urinalysis reference 0-5 pus cells/hpf'),
+    'blood in urine': ('Blood in urine', 'Urine RBC >= 3/hpf, or dipstick blood positive', 'AUA microhematuria definition (>= 3 RBC/hpf)'),
+}
+
+
+def _lab_result_finding(concept, source, text):
+    label, rule, _ = LAB_RESULT_RULES[concept]
+    return {'concept': concept, 'mention': label, 'assertion': 'affirmed', 'temporality': 'current', 'experiencer': 'patient',
+            'source': source, 'sourceText': f'{text} ({rule})', 'conflicting': False, 'measured': True}
+
+
+def qualitative_concept(name, value):
+    """Vocabulary concept confirmed by a qualitative result, or None."""
+    text = ' '.join(str(value or '').split()).casefold()
+    positive = text in ('positive', 'reactive', 'detected') or re.fullmatch(r'[1-4]\+', text) is not None
+    count = re.fullmatch(r'(\d+)(?:-(\d+))?', text)
+    lower = int(count[1]) if count else (int(text[1:]) if re.fullmatch(r'>\d+', text) else 999 if text in ('tntc', 'loaded') else None)
+    if name in ('Dengue NS1 Antigen', 'Dengue IgM') and positive:
+        return 'dengue test positive'
+    if name == 'Typhoid IgM' and positive:
+        return 'typhoid test positive'
+    if name in ('Urine Nitrite', 'Urine Leukocyte Esterase') and positive:
+        return 'pyuria'
+    if name == 'Urine Pus Cells' and lower is not None and lower >= 5:
+        return 'pyuria'
+    if name == 'Urine RBC' and lower is not None and lower >= 3:
+        return 'blood in urine'
+    if name == 'Urine Blood' and positive:
+        return 'blood in urine'
+    return None
+
+
+QUALITATIVE_TESTS = {'Dengue NS1 Antigen', 'Dengue IgM', 'Typhoid IgM', 'Urine Nitrite', 'Urine Leukocyte Esterase',
+                     'Urine Pus Cells', 'Urine RBC', 'Urine Blood'}
 
 GLUCOSE_MMOL = 18.016
 CREATININE_UMOL = 88.4
@@ -137,9 +178,9 @@ def vital_findings(vitals):
 
 def _lab_name(name):
     """Canonical analyte name using the document reader's alias table."""
-    from .ocr import NAMES, NAME_PATTERN
+    from .ocr import NAMES, NAME_PATTERN, LAB_NAMES
     text = str(name or '').strip()
-    if text in NAMES.values():
+    if text in LAB_NAMES:
         return text
     match = NAME_PATTERN.fullmatch(text)
     return NAMES[match[0].casefold()] if match else None
@@ -174,6 +215,12 @@ def lab_findings(labs, sex=None):
             if not isinstance(marker, dict):
                 continue
             name = _lab_name(marker.get('name'))
+            if name in QUALITATIVE_TESTS:
+                concept = qualitative_concept(name, marker.get('value'))
+                if concept:
+                    found.append(_lab_result_finding(concept, f'lab:{report}',
+                                                     f"{marker.get('name')} {marker.get('value')} {marker.get('unit') or ''}".strip() + f' [report {report}]'))
+                continue
             value, unit = _number(marker.get('value')), _unit(marker.get('unit'))
             status = str(marker.get('status') or '').lower()
             if name is None or value is None:

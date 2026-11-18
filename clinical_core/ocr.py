@@ -2,14 +2,17 @@
 import re
 import csv
 from .constants import PANEL_DEFS
+from .lab_specimens import (SEROLOGY_PANELS, SECTION_ALIASES, SPECIMEN_NAMES, QUALITATIVE, ALWAYS_REVIEW,
+                            MICROSCOPY_UNITS, DIFFERENTIAL, section_heading, resolve as resolve_name,
+                            conversion_agrees, dated_columns)
 
-PARSER_VERSION = '2.5.0'
-AGREEMENT_VERSION = '1.0.0'
+PARSER_VERSION = '2.6.0'
+AGREEMENT_VERSION = '1.1.0'
 # Canonical spelling for units OCR commonly reads with the wrong letter case
 # (for example "Pg" for picograms). Only exact case-insensitive matches change.
 KNOWN_UNIT_SPELLINGS = ('g/dL', 'g/L', 'mg/dL', 'mg/L', 'mmol/L', 'umol/L', 'mEq/L', 'U/L', 'IU/L', 'mIU/L',
                         'ng/mL', 'pg/mL', 'ng/dL', 'pg', 'fL', '%', 'K/uL', 'M/uL', 'x10^9/L', 'x10^12/L',
-                        'mL/min/1.73m2', 'seconds', 'sec')
+                        'mL/min/1.73m2', 'seconds', 'sec', 'L/L', '/hpf', '/lpf')
 def unit_key(unit):
     """Comparison key: ignores spacing, letter case and micro-sign variants."""
     if not isinstance(unit, str):
@@ -55,7 +58,7 @@ EXTRA_PANELS = [
     ('Metamyelocytes', ['metamyelocyte', 'metamyelocytes']),
     ('Stabs', ['stabs', 'band neutrophils']), ('Blasts', ['blasts']),
     ('Atypical Mononuclear Cells', ['atypical mononuclear cell', 'atypical mononuclear cells']),
-]
+] + SEROLOGY_PANELS
 PANELS = [(p['name'], p['keys']) for p in PANEL_DEFS if p['name'] != 'Fasting Blood Glucose'] + EXTRA_PANELS + [
     ('Glucose', ['glucose', 'blood sugar']), ('Fasting Blood Glucose', ['fasting blood glucose', 'fasting glucose', 'fbg']),
     ('White Blood Cell (WBC)', ['white blood cells', 'leukocytes']),
@@ -64,10 +67,14 @@ PANELS = [(p['name'], p['keys']) for p in PANEL_DEFS if p['name'] != 'Fasting Bl
 ALIASES = sorted(((alias, name) for name, keys in PANELS for alias in keys), key=lambda pair: -len(pair[0]))
 NAME_PATTERN = re.compile(r'(?<![\w])(?:' + '|'.join(re.escape(alias) for alias, _ in ALIASES) + r')(?![\w])', re.I)
 NAMES = {alias.casefold(): name for alias, name in ALIASES}
+# Every alias the reader looks for, including urine/stool names resolved by section heading.
+ANY_NAME_PATTERN = re.compile(r'(?<![\w])(?:' + '|'.join(re.escape(alias) for alias in sorted(set(NAMES) | SECTION_ALIASES, key=len, reverse=True))
+                              + r')(?![\w])', re.I)
+LAB_NAMES = set(NAMES.values()) | SPECIMEN_NAMES
 NUMBER = r'[+−-]?(?:\d+(?:[.,]\d+)?|\.\d+)'
 COMPARATOR = r'(?:[<>]=?|[≤≥])\s*'
 RANGE_SEPARATOR = r'[-–—−]'
-UNIT = r'(?:mL/min(?:/1\.73m[²2])?|(?:[x×]\s*)?10\s*(?:\^\s*)?(?:12|¹²|[³⁶⁹369])\s*/\s*(?:[uµμ]L|L)|(?:mg|mmol|[uµμ]mol|g|ng|pg|mEq|mIU|IU|U)/(?:dL|L|mL)|(?:K|M)/[uµμ]L|cells?/[uµμ]L|Seconds?\(s\)|seconds?|sec|fL|pg|%)'
+UNIT = r'(?:L/L|/\s*[hl]pf|mL/min(?:/1\.73m[²2])?|(?:[x×]\s*)?10\s*(?:\^\s*)?(?:12|¹²|[³⁶⁹369])\s*/\s*(?:[uµμ]L|L)|(?:mg|mmol|[uµμ]mol|g|ng|pg|mEq|mIU|IU|U)/(?:dL|L|mL)|(?:K|M)/[uµμ]L|cells?/[uµμ]L|Seconds?\(s\)|seconds?|sec|fL|pg|%)'
 VALUE = re.compile(r'^\s*(?P<value>(?:' + COMPARATOR + r')?' + NUMBER + r'|negative|positive|non-reactive|reactive|trace|not detected)(?![\w.]|,\d)', re.I)
 UNIT_PATTERN = re.compile(UNIT + r'(?!\w)', re.I)
 RANGE = re.compile(r'(?P<range>' + NUMBER + r'\s*' + RANGE_SEPARATOR + r'\s*' + NUMBER + r'|' + COMPARATOR + NUMBER + r'|(?:less than|greater than)\s+' + NUMBER + r')', re.I)
@@ -80,36 +87,137 @@ LABELED_RANGE_AFTER_UNKNOWN_UNIT = re.compile(
     re.I,
 )
 
+DUAL = re.compile(r'^[\s|,]*(' + NUMBER + r')\s*(?:\(?(?:high|low|H|L)\)?\s*)?(' + UNIT + r')(?!\w)', re.I)
+# Words printed between a test name and its result ("HIV 1/2 Screening: Non-reactive").
+_FILLER = re.compile(r'^(?:(?:screening|screen|rapid\s+test|test|antigen|antibody|titer|titre|typing|'
+                     r'\((?:ict|elisa|rapid|rdt|cmia|eclia|lfa)[^)]*\))\s*[:=|,]?\s*)+', re.I)
+_FLAG = re.compile(r'^\s*\(?(?:high|low|H|L)\)?(?=\s|$|\|)', re.I)
+
+
+def _qualitative(spec, tail, reference_first):
+    """Read a result from a closed vocabulary: {'value', 'unit', 'reference', 'problem'} or None."""
+    rest = _FILLER.sub('', tail.lstrip(' \t|,:'))
+    first = spec.read(rest)
+    if not first:
+        return None
+    value, used = first
+    rest = rest[used:]
+    units = []
+    def take_unit(text):
+        found = re.match(r'^\s*[|,]?\s*(' + UNIT + r')(?!\w)', text, re.I)
+        if found:
+            units.append(found[1])
+            return text[found.end():]
+        return text
+    rest = take_unit(rest).lstrip(' \t|,:')
+    label = re.match(r'^(?:' + REFERENCE_LABEL + r'|range\b\s*[:=]?\s*|normal\b\s*[:=]?\s*)', rest, re.I)
+    if label:
+        rest = rest[label.end():]
+    reference = None
+    printed = re.match(r'^\(?\s*' + RANGE.pattern + r'\s*\)?', rest, re.I)
+    if printed:
+        reference = ' '.join(printed['range'].split()).replace(' - ', '-')
+        rest = rest[printed.end():]
+    else:
+        other = spec.read(rest)
+        if other:
+            reference = other[0]
+            rest = rest[other[1]:]
+    rest = take_unit(rest)
+    if len({unit_key(u) for u in units}) > 1:
+        return {'problem': 'Two different units printed for one result.'}
+    if reference is not None and reference_first:
+        # Header says the reference column comes first: the second item is the result.
+        value, reference = (float(reference) if spec.numeric and re.fullmatch(NUMBER, str(reference)) else reference), value
+    if re.search(r'\d', rest):
+        return {'problem': 'Additional number after the result; check the source columns.'}
+    issues = ['Extra wording after the result is unclear; check the original.'] if re.search(r'[A-Za-z]', rest) else []
+    return {'value': value, 'unit': units[0] if units else None,
+            'reference': reference if reference is None or isinstance(reference, str) else str(reference), 'problem': None,
+            'issues': issues}
+
+
+def _latest_column(tail, count, latest):
+    """Text of the latest dated result column followed by the rest of the row, or None if unclear."""
+    if latest is None:
+        return None
+    values, rest, unit = [], tail, None
+    for _ in range(count):
+        rest = rest.lstrip(' \t|,')
+        value = VALUE.match(rest)
+        if not value:
+            return None
+        rest = rest[value.end():]
+        if RANGE_TAIL.match(rest):
+            return None
+        flag = _FLAG.match(rest)
+        if flag:
+            rest = rest[flag.end():]
+        unit_match = re.match(r'^\s*(' + UNIT + r')(?!\w)', rest, re.I)
+        if unit_match:
+            if unit and unit_key(unit) != unit_key(unit_match[1]):
+                return None
+            unit, rest = unit_match[1], rest[unit_match.end():]
+        values.append((value['value'].strip(), flag[0].strip() if flag else ''))
+    after = rest.lstrip(' \t|,(')
+    if EXTRA_NUMBER.match(rest) and not RANGE.match(after):
+        return None
+    chosen, flag = values[latest]
+    return ' '.join(part for part in (chosen, flag, unit or '', rest.strip()) if part)
+
 
 def parse_and_extract_lab_document(text_content):
     if not isinstance(text_content, str): text_content = ''
     if len(text_content) > 200_000: raise ValueError('Document text exceeds 200,000 characters')
     biomarkers, unresolved = [], []
     lines = text_content.replace('\r\n', '\n').replace('\r', '\n').split('\n')
-    page, reference_first = 1, False
+    page, reference_first, section, columns = 1, False, None, None
     for index, original in enumerate(lines):
         line = original.strip()
         page_match = re.fullmatch(r'--- Page (\d+) ---', line)
         if page_match:
-            page = int(page_match[1]); reference_first = False; continue
+            page = int(page_match[1]); reference_first, section, columns = False, None, None; continue
+        heading = section_heading(line)
+        if heading:
+            section, columns = heading, None
+            if not any(resolve_name(m[0], section, NAMES) != (None, None) for m in ANY_NAME_PATTERN.finditer(line)):
+                continue
         header_ref = re.search(r'\breference\s+(?:range|interval)\b', line, re.I)
-        if header_ref and not NAME_PATTERN.search(line):
-            header_result = re.search(r'\b(?:result|value)\b', line, re.I)
-            reference_first = not header_result or header_result.start() > header_ref.start()
+        dated = None if NAME_PATTERN.search(line) else dated_columns(line)
+        if (header_ref or dated) and not NAME_PATTERN.search(line):
+            columns = dated
+            if header_ref and dated:
+                # Dated result columns: the reference column comes first only if printed before them.
+                reference_first = header_ref.start() < dated[2]
+            elif header_ref:
+                header_result = re.search(r'\b(?:result|value)\b', line, re.I)
+                reference_first = not header_result or header_result.start() > header_ref.start()
             continue
         # Quoted CSV fields become table cells while source text remains unchanged.
         if ',' in line:
             try:
                 cells = next(csv.reader([line]))
-                if len(cells) > 1 and NAME_PATTERN.fullmatch(cells[0].strip()):
+                if len(cells) > 1 and ANY_NAME_PATTERN.fullmatch(cells[0].strip()):
                     line = '\t'.join(cells)
             except csv.Error:
                 pass
-        names = list(NAME_PATTERN.finditer(line))
-        # Parenthetical aliases refer to the same observation, not a second row.
-        names = [m for i, m in enumerate(names) if not (i and NAMES[m[0].casefold()] == NAMES[names[i-1][0].casefold()] and re.fullmatch(r'\s*\(\s*', line[names[i-1].end():m.start()]))]
-        for position, match in enumerate(names):
+        found = []
+        for m in ANY_NAME_PATTERN.finditer(line):
+            canonical, hold_reason = resolve_name(m[0], section, NAMES)
+            if canonical is None and hold_reason is None:
+                continue
+            if found and canonical is not None and canonical == found[-1][1] and (
+                    re.fullmatch(r'\s*\(\s*', line[found[-1][0].end():m.start()]) or canonical in QUALITATIVE):
+                # Parenthetical aliases, and words of a text result (for example
+                # "Ova/Parasites: no ova seen"), refer to the same observation.
+                continue
+            found.append((m, canonical, hold_reason))
+        names = [m for m, _, _ in found]
+        for position, (match, canonical, hold_reason) in enumerate(found):
             end = names[position + 1].start() if position + 1 < len(names) else len(line)
+            if hold_reason:
+                unresolved.append({'line': index + 1, 'page': page, 'name': canonical or match[0], 'sourceText': original.strip(), 'reason': hold_reason})
+                continue
             tail = line[match.end():end]
             source = original.strip()
             prefix_unit = None
@@ -120,6 +228,26 @@ def parse_and_extract_lab_document(text_content):
                 prefix_unit = observed[0] if observed else None
                 tail = tail[annotation.end():]
             tail = re.sub(r'^\s*[:=|,]\s*', '', tail).lstrip()
+            spec = QUALITATIVE.get(canonical)
+            if spec:
+                qualitative = _qualitative(spec, tail, reference_first)
+                if qualitative is None and not tail.strip() and len(names) == 1 and index + 1 < len(lines):
+                    continuation = lines[index + 1].strip()
+                    if not ANY_NAME_PATTERN.search(continuation):
+                        qualitative = _qualitative(spec, continuation, reference_first)
+                        if qualitative: source += '\n' + continuation
+                if qualitative is None and tail.strip() and not spec.numeric and not re.match(r'^\s*[<>≤≥]?\s*\d', tail):
+                    # Wording outside the expected list (for example a parasite name) is kept for the clinician.
+                    qualitative = {'value': ' '.join(tail.split())[:80], 'unit': None, 'reference': None, 'problem': None,
+                                   'issues': ['Result wording is not in the expected list; check the original.']}
+                if qualitative:
+                    if qualitative['problem']:
+                        unresolved.append({'line': index + 1, 'page': page, 'name': canonical, 'sourceText': source, 'reason': qualitative['problem']})
+                        continue
+                    biomarkers.append({'name': canonical, 'value': qualitative['value'], 'unit': canonical_unit(qualitative['unit']),
+                        'referenceRange': qualitative['reference'], 'status': 'uninterpreted', 'sourceText': source,
+                        'sourceLine': index + 1, 'sourcePage': page, 'reviewIssues': qualitative.get('issues', [])})
+                    continue
             # Reference-before-result tables: never use the lower bound as the result.
             if reference_first:
                 leading_range = RANGE.search(tail)
@@ -135,7 +263,7 @@ def parse_and_extract_lab_document(text_content):
                             else: table_issues.append('Unit text is unclear or unsupported; verify it against the original.')
                         tail = after_range
                     else:
-                        unresolved.append({'line':index+1,'page':page,'name':NAMES[match[0].casefold()], 'sourceText':source, 'reason':'Result column unclear or multiple dated result columns; do not guess.'})
+                        unresolved.append({'line':index+1,'page':page,'name':canonical, 'sourceText':source, 'reason':'Result column unclear or multiple dated result columns; do not guess.'})
                         continue
                 else:
                     # A table row without a readable reference/result boundary is
@@ -143,11 +271,18 @@ def parse_and_extract_lab_document(text_content):
                     known_unit = UNIT_PATTERN.match(tail)
                     single_value = VALUE.fullmatch(tail[known_unit.end():].strip()) if known_unit else None
                     if not single_value:
-                        unresolved.append({'line':index+1,'page':page,'name':NAMES[match[0].casefold()], 'sourceText':source, 'reason':'Reference/result columns could not be separated.'})
+                        unresolved.append({'line':index+1,'page':page,'name':canonical, 'sourceText':source, 'reason':'Reference/result columns could not be separated.'})
                         continue
             before = UNIT_PATTERN.match(tail)
             if before:
                 prefix_unit = before[0]; tail = tail[before.end():].lstrip()
+            if columns and not reference_first:
+                picked = _latest_column(tail, *columns[:2])
+                if picked is None:
+                    unresolved.append({'line': index + 1, 'page': page, 'name': canonical, 'sourceText': source,
+                                       'reason': 'Results for several report dates; the latest column could not be identified safely.'})
+                    continue
+                tail = picked
             value_match = VALUE.match(tail)
             if not value_match and not tail.strip() and len(names) == 1 and index + 1 < len(lines):
                 continuation = lines[index + 1].strip()
@@ -155,11 +290,11 @@ def parse_and_extract_lab_document(text_content):
                     tail = continuation; value_match = VALUE.match(tail)
                     if value_match: source += '\n' + continuation
             if not value_match:
-                unresolved.append({'line': index + 1, 'page': page, 'name': NAMES[match[0].casefold()], 'sourceText': source}); continue
+                unresolved.append({'line': index + 1, 'page': page, 'name': canonical, 'sourceText': source}); continue
             raw = value_match['value'].strip()
             remaining = tail[value_match.end():]
             if RANGE_TAIL.match(remaining):
-                unresolved.append({'line': index + 1, 'page': page, 'name': NAMES[match[0].casefold()], 'sourceText': source}); continue
+                unresolved.append({'line': index + 1, 'page': page, 'name': canonical, 'sourceText': source}); continue
             issues = list(table_issues)
             value = raw
             if re.fullmatch(NUMBER, raw):
@@ -189,13 +324,28 @@ def parse_and_extract_lab_document(text_content):
                     if status == 'uninterpreted':
                         status = {'h':'high','l':'low','high':'high','low':'low','normal':'normal'}[final_flag[1].lower()]
                     remaining = remaining[final_flag.end():]
+            dual = DUAL.match(remaining)
+            if dual and unit is not None and isinstance(value, float):
+                second, second_unit = float(dual[1]), dual[2]
+                rest = remaining[dual.end():].lstrip(' \t|,(:')
+                second_range = TRAILING_RANGE.match(rest)
+                if second_range:
+                    rest = rest[second_range.end():]
+                remaining = re.sub(r'^\s*[|,)]?\s*\(?(?:high|low|normal|H|L)\)?(?=\s|$|\|)', '', rest, flags=re.I)
+                agrees = unit_key(unit) != unit_key(second_unit) and conversion_agrees(canonical, value, unit, second, second_unit, unit_key)
+                if not agrees:
+                    issues.append('Second result in another unit is unclear: it could not be confirmed as the same measurement.')
+            if unit is not None and unit_key(unit) in MICROSCOPY_UNITS and canonical not in SPECIMEN_NAMES:
+                unresolved.append({'line': index + 1, 'page': page, 'name': canonical, 'sourceText': source,
+                                   'reason': 'Microscopy unit on a blood test; check which specimen this result is from.'})
+                continue
             if EXTRA_NUMBER.match(remaining):
-                unresolved.append({'line':index+1, 'page':page, 'name':NAMES[match[0].casefold()],
+                unresolved.append({'line':index+1, 'page':page, 'name':canonical,
                                    'sourceText':source, 'reason':'Additional number after the result; check the source columns.'})
                 continue
             if unit is None: issues.append('Unit not recognized in source; confirm manually.')
             if reference is None: issues.append('Reference interval not recognized in source.')
-            biomarkers.append({'name': NAMES[match[0].casefold()], 'value': value, 'unit': unit,
+            biomarkers.append({'name': canonical, 'value': value, 'unit': unit,
                 'referenceRange': reference, 'status': status, 'sourceText': source,
                 'sourceLine': index + 1, 'sourcePage': page, 'reviewIssues': issues})
     counts = {}
@@ -215,7 +365,7 @@ def parse_and_extract_lab_document(text_content):
 # present and consistent. Image pages need two independent OCR readings that
 # agree on the value; anything uncertain is held back, never guessed.
 _ACCEPTED_TEXT_VALUES = {'negative', 'positive', 'non-reactive', 'reactive', 'trace', 'not detected'}
-_BLOCKING_ISSUE = re.compile(r'comma-formatted|unclear|repeated analyte', re.I)
+_BLOCKING_ISSUE = re.compile(r'comma-formatted|unclear|repeated analyte|not in the expected list', re.I)
 _SIMPLE_RANGE = re.compile(r'^\s*(' + NUMBER + r')\s*' + RANGE_SEPARATOR + r'\s*(' + NUMBER + r')\s*$')
 
 
@@ -240,9 +390,26 @@ def _range_key(text):
 def _final_check(row):
     """Return a reason this row must be held back, or None if it can be accepted."""
     value = row.get('value')
+    name = row.get('name')
+    if name in ALWAYS_REVIEW:
+        return ALWAYS_REVIEW[name]
+    spec = QUALITATIVE.get(name)
+    if spec and (isinstance(value, str) or spec.numeric):
+        # Closed vocabularies (and plausible urine pH/specific gravity) replace the reference-range checks.
+        if not spec.accept(value):
+            return 'Result text needs the original report.' if isinstance(value, str) else 'Value is outside the possible range; check the original.'
+        if row.get('unit') is not None and not is_known_unit(row['unit']):
+            return 'Unit was not recognized.'
+        if any(_BLOCKING_ISSUE.search(issue) for issue in row.get('reviewIssues') or []):
+            return 'The source row is ambiguous.'
+        return None
     if isinstance(value, str) and value.casefold() not in _ACCEPTED_TEXT_VALUES:
         return 'Result text needs the original report.'
-    if row.get('unit') is None and not isinstance(value, str):
+    fraction_bounds = _SIMPLE_RANGE.match(str(row.get('referenceRange') or ''))
+    # CBC differential printed as a fraction of 1 with no unit, consistent with its printed range.
+    fraction = (name in DIFFERENTIAL and isinstance(value, (int, float)) and 0 <= value <= 1 and fraction_bounds is not None
+                and 0 <= (_number(fraction_bounds[1]) or -1) <= (_number(fraction_bounds[2]) or 9) <= 1)
+    if row.get('unit') is None and not isinstance(value, str) and not fraction:
         return 'Unit was not read clearly.'
     if row.get('unit') is not None and not is_known_unit(row['unit']):
         return 'Unit was not recognized.'

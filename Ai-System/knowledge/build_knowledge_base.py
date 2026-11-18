@@ -179,8 +179,8 @@ def main():
             if profile.get(optional):
                 conditions[name][optional] = profile[optional]
 
-    from clinical_core.ocr import NAMES
-    lab_names = set(NAMES.values())
+    from clinical_core.ocr import LAB_NAMES
+    lab_names = set(LAB_NAMES)
     for key, test in TESTS.items():
         unknown = [n for n in test.get('on_file', []) if n not in lab_names] + [f for f in test.get('on_file_findings', []) if f not in findings]
         if unknown:
