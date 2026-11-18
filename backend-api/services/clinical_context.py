@@ -51,11 +51,22 @@ def assemble_context(db, patient_id, current):
                 labs.append(row)
         if reads > 1000:
             raise ClinicalError('Clinical context exceeds the combined read budget; narrow the reviewed history before analysis.', 503)
+    # Active medicines let guideline treatment references be screened for this patient.
+    medications = []
+    for alias in ids:
+        for snap in bounded_rows(db.collection('medications').where('patientId', '==', alias)):
+            reads += 1
+            if reads > 1000:
+                raise ClinicalError('Clinical context exceeds the combined read budget; narrow the reviewed history before analysis.', 503)
+            row = snap.to_dict()
+            if str(row.get('status', '')).lower() == 'active':
+                medications.append({key: row.get(key) for key in ('name', 'genericName', 'ingredients', 'dosage', 'frequency')})
+    medications.sort(key=lambda row: str(row.get('name')))
     # A failed database read fails the request; it is not silently replaced by no labs.
     history.sort(key=lambda row: str(row.get('finalizedAt') or row.get('date') or row['id']))
     labs.sort(key=lambda row: str(row.get('collectedAt') or row.get('reportedAt') or row.get('date') or row['id']))
     current = {key: value for key, value in current.items() if key in {'subjective', 'objective', 'assessment', 'plan', 'bp', 'systolic', 'hr', 'temp', 'temperatureUnit', 'rr', 'spo2', 'supplementalOxygen', 'consciousness', 'mentalStatus', 'spo2Scale', 'scale2Authorized', 'hypercapnicRespiratoryFailure', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant', 'vitals'}}
     values = patient_view(patient, pid), history, {**current, 'clinicalContext': {
-        'status': 'assembled', 'patientIds': sorted(ids), 'laboratories': labs, 'schemaVersion': 4,
+        'status': 'assembled', 'patientIds': sorted(ids), 'laboratories': labs, 'activeMedications': medications, 'schemaVersion': 4,
         'source': 'authorized-gateway', 'historyCount': len(history), 'findingReviews': finding_reviews}}
     return tuple(json.loads(json.dumps(values, default=lambda value: value.isoformat(), allow_nan=False)))

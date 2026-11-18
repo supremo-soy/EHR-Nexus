@@ -34,7 +34,7 @@ ALIASES = {
 # Ingredients absent from DDInter but common in the Philippines: recognized so
 # curated and patient rules can still apply (they do not get DDInter pairs).
 EXTRA_DRUGS = ['domperidone', 'gliclazide', 'trimetazidine', 'mebeverine', 'eperisone', 'butamirate', 'cinnarizine', 'flunarizine',
-               'lagundi', 'sambong', 'oral rehydration salts', 'thiamine', 'pyridoxine', 'cyanocobalamin', 'multivitamins']
+               'lagundi', 'sambong', 'oral rehydration salts', 'thiamine', 'pyridoxine', 'cyanocobalamin', 'multivitamins', 'permethrin']
 
 CLASSES = {
     'ssri_snri': ['fluoxetine', 'paroxetine', 'citalopram', 'escitalopram', 'sertraline', 'fluvoxamine', 'duloxetine', 'venlafaxine',

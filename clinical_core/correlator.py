@@ -85,7 +85,8 @@ def correlate_diagnostics(patient_info, history, current):
             raise ClinicalInputError('Finding review is malformed.')
     findings = apply_reviews(identify_findings(findings, current), reviews)
     findings = findings + measured_findings_for(patient, current, labs)
-    ranked, coverage = rank_in_legacy_shape(findings, historical_findings, knowledge, labs)
+    ranked, coverage = rank_in_legacy_shape(findings, historical_findings, knowledge, labs, patient,
+                                            context_rows(context.get('activeMedications'), 'Active medications'))
     coverage = {**coverage, 'historicalAmendmentReviewRequired': bool(amended_notes),
                 'amendedNoteIds': amended_notes, 'amendedHistoryPolicy': 'exclude-from-ranking-pending-clinician-review'}
     # The current research workflow is adult, non-pregnancy internal medicine.
@@ -166,10 +167,11 @@ def correlate_diagnostics(patient_info, history, current):
             'summary': summary, 'cantMiss': ranked_item['cantMiss'], 'warningSigns': ranked_item['warningSigns'],
             'knowledgeSources': ranked_item['sources'],
             'matches': matched, 'historicalMatches': historical, 'hasHistoricalCorrelation': bool(historical),
-            # Diagnostic tests only. Treatment selection stays clinician-authored (model card prohibits automated treatment selection).
+            # recommendedMeds stays empty: no automated treatment selection. treatmentReference is a screened guideline lookup.
             'recommendedMeds': [],
             'recommendedLabs': [test['name'] for test in ranked_item['recommendedTests'] if test['status'] == 'suggested'],
             'recommendedTests': ranked_item['recommendedTests'], 'testsSource': ranked_item['testsSource'], 'testsNote': ranked_item['testsNote'],
+            'treatmentReference': ranked_item['treatmentReference'],
             'featureWeights': [],
             'xaiBreakdown': {'attributionStatus': 'unavailable', 'symptomsEvidence': matched, 'historyEvidence': historical, 'labEvidence': lab_support},
             'icd10Code': ranked_item['icd10'] or vocab.get('icd10'), 'snomedCode': vocab.get('snomed')})

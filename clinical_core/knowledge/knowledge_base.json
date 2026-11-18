@@ -7,7 +7,7 @@
   "columbia_disease_symptom.csv": "a4a96a39cb8037e74a3e4178b8b4c1ccb21f486aa82c582f3766385a2f00934b",
   "findings_vocabulary.py": "e5b3131a367660676f6d38c8d737e407edc8faa4b75ff1aa1754a9633a6cf6cb",
   "guideline_profiles.py": "a05c7c4da0b503b9e5d35a12e7a8273a32f535fec2f5ea0282acd5ccaca77ea3",
-  "build_knowledge_base.py": "eb7377a85a5555f18a2be1d5c82c6cecaa5777d7d9c2c2329a9b069db89294bb"
+  "build_knowledge_base.py": "2ff9ca06bc5b4fe8ba9b7380ad9ebc7f242de206f547bd7457175aa0140479ae"
  },
  "parameters": {
   "strengthLR": {
@@ -2755,6 +2755,40 @@
     "cbc"
    ],
    "testsSource": "GOLD 2024 report",
+   "treatmentReference": {
+    "source": "GOLD 2024 report",
+    "options": [
+     {
+      "label": "Inhaled salbutamol with or without ipratropium",
+      "line": "first-line",
+      "screen": [
+       "salbutamol",
+       [
+        "salbutamol",
+        "ipratropium"
+       ]
+      ],
+      "note": null
+     },
+     {
+      "label": "Oral prednisone (5 days)",
+      "line": "adjunct",
+      "screen": [
+       "prednisone"
+      ],
+      "note": null
+     },
+     {
+      "label": "Antibiotic if sputum is purulent (e.g., amoxicillin, doxycycline)",
+      "line": "adjunct",
+      "screen": [
+       "amoxicillin",
+       "doxycycline"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "chronic obstructive airway disease",
     "agrees": [
@@ -2820,6 +2854,29 @@
     "stool exam"
    ],
    "testsSource": "WHO diarrhoeal disease guidance",
+   "treatmentReference": {
+    "source": "WHO diarrhoeal disease guidance",
+    "options": [
+     {
+      "label": "Oral rehydration salts",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "Routine antibiotics",
+      "line": "avoid",
+      "screen": [],
+      "note": "Only for suspected cholera, dysentery or other specific indications."
+     },
+     {
+      "label": "Loperamide with bloody diarrhea or fever",
+      "line": "avoid",
+      "screen": [],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "gastroenteritis",
     "agrees": [
@@ -5478,7 +5535,28 @@
     }
    },
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "ARIA guideline (allergic rhinitis)",
+    "options": [
+     {
+      "label": "Intranasal corticosteroid (e.g., budesonide, mometasone)",
+      "line": "first-line",
+      "screen": [
+       "budesonide"
+      ],
+      "note": null
+     },
+     {
+      "label": "Non-sedating oral antihistamine (e.g., cetirizine, loratadine)",
+      "line": "first-line",
+      "screen": [
+       "cetirizine"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Anaphylaxis": {
    "icd10": "T78.0",
@@ -5915,6 +5993,20 @@
      "absent": null,
      "basis": "guideline:key"
     }
+   },
+   "treatmentReference": {
+    "source": "WAO 2020 anaphylaxis guidance",
+    "note": "Emergency.",
+    "options": [
+     {
+      "label": "Intramuscular epinephrine",
+      "line": "first-line",
+      "screen": [
+       "epinephrine"
+      ],
+      "note": null
+     }
+    ]
    }
   },
   "Anemia": {
@@ -6358,6 +6450,20 @@
     "iron studies"
    ],
    "testsSource": "WHO anaemia guidance",
+   "treatmentReference": {
+    "source": "WHO anaemia guidance",
+    "note": "Find the cause first (bleeding, diet, menstruation, chronic disease).",
+    "options": [
+     {
+      "label": "Oral iron if iron deficiency is confirmed",
+      "line": "first-line",
+      "screen": [
+       "iron"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "anemia",
     "agrees": [
@@ -8615,6 +8721,38 @@
     "spirometry"
    ],
    "testsSource": "GINA 2024 report",
+   "treatmentReference": {
+    "source": "GINA 2024",
+    "options": [
+     {
+      "label": "Inhaled salbutamol",
+      "line": "first-line",
+      "screen": [
+       "salbutamol"
+      ],
+      "note": null
+     },
+     {
+      "label": "Budesonide-formoterol as reliever and controller (GINA track 1)",
+      "line": "first-line",
+      "screen": [
+       [
+        "budesonide",
+        "formoterol"
+       ]
+      ],
+      "note": null
+     },
+     {
+      "label": "Oral prednisone for a moderate or severe exacerbation",
+      "line": "adjunct",
+      "screen": [
+       "prednisone"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "asthma",
     "agrees": [
@@ -8679,7 +8817,38 @@
     }
    },
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "IDSA 2014 skin and soft tissue infection guideline",
+    "options": [
+     {
+      "label": "Cephalexin (non-purulent cellulitis)",
+      "line": "first-line",
+      "screen": [
+       "cephalexin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Incision and drainage for an abscess",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "Co-trimoxazole or doxycycline when MRSA is suspected",
+      "line": "alternative",
+      "screen": [
+       [
+        "sulfamethoxazole",
+        "trimethoprim"
+       ],
+       "doxycycline"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Chronic Kidney Disease": {
    "icd10": "N18",
@@ -8759,6 +8928,34 @@
     "urinalysis"
    ],
    "testsSource": "KDIGO CKD guideline (repeat after 3 months; albuminuria)",
+   "treatmentReference": {
+    "source": "KDIGO 2024 CKD guideline",
+    "options": [
+     {
+      "label": "ACE inhibitor or ARB if albuminuria",
+      "line": "first-line",
+      "screen": [
+       "enalapril",
+       "losartan"
+      ],
+      "note": null
+     },
+     {
+      "label": "SGLT2 inhibitor (e.g., dapagliflozin)",
+      "line": "first-line",
+      "screen": [
+       "dapagliflozin"
+      ],
+      "note": null
+     },
+     {
+      "label": "NSAIDs",
+      "line": "avoid",
+      "screen": [],
+      "note": "Worsen kidney function."
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "chronic kidney failure",
     "agrees": [
@@ -9799,7 +9996,39 @@
     "cbc",
     "dengue antigen"
    ],
-   "testsSource": "PH Dengue CPG 2023, recommendations 1A, 1B and 3 (baseline CBC; NS1 or combined rapid test)"
+   "testsSource": "PH Dengue CPG 2023, recommendations 1A, 1B and 3 (baseline CBC; NS1 or combined rapid test)",
+   "treatmentReference": {
+    "source": "PH Dengue CPG 2023 (recommendations 4-7) and WHO dengue guidance",
+    "note": "No antiviral treatment exists. Care is supportive with close monitoring of warning signs and CBC.",
+    "options": [
+     {
+      "label": "Oral rehydration solution",
+      "line": "first-line",
+      "screen": [],
+      "note": "Recommended to prevent poor outcomes (rec. 4)."
+     },
+     {
+      "label": "Paracetamol for fever",
+      "line": "adjunct",
+      "screen": [
+       "acetaminophen"
+      ],
+      "note": null
+     },
+     {
+      "label": "NSAIDs and aspirin (ibuprofen, mefenamic acid, aspirin)",
+      "line": "avoid",
+      "screen": [],
+      "note": "Bleeding risk."
+     },
+     {
+      "label": "Acid suppressants to prevent bleeding or abdominal pain",
+      "line": "avoid",
+      "screen": [],
+      "note": "Not recommended (recs. 5-6)."
+     }
+    ]
+   }
   },
   "Depression": {
    "icd10": "F32.9",
@@ -9863,7 +10092,21 @@
     "phq9",
     "tsh"
    ],
-   "testsSource": "WHO mhGAP; PHQ-9"
+   "testsSource": "WHO mhGAP; PHQ-9",
+   "treatmentReference": {
+    "source": "WHO mhGAP Intervention Guide",
+    "note": "Assess suicide risk. Offer psychological treatment; refer for severe depression or suicide risk.",
+    "options": [
+     {
+      "label": "SSRI (e.g., sertraline, fluoxetine)",
+      "line": "first-line",
+      "screen": [
+       "sertraline"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Dyslipidemia": {
    "icd10": "E78.5",
@@ -9893,7 +10136,20 @@
     "lipid profile",
     "fasting glucose"
    ],
-   "testsSource": "NCEP ATP III"
+   "testsSource": "NCEP ATP III",
+   "treatmentReference": {
+    "source": "ACC/AHA cholesterol guideline; NCEP ATP III",
+    "options": [
+     {
+      "label": "Statin (e.g., atorvastatin, rosuvastatin)",
+      "line": "first-line",
+      "screen": [
+       "atorvastatin"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Epiglottitis": {
    "icd10": "J05.1",
@@ -10760,6 +11016,19 @@
    },
    "recommendedTests": [],
    "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "ACG 2022 GERD guideline",
+    "options": [
+     {
+      "label": "Proton pump inhibitor trial (e.g., omeprazole)",
+      "line": "first-line",
+      "screen": [
+       "omeprazole"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "gastroesophageal reflux disease",
     "agrees": [
@@ -10909,7 +11178,26 @@
    "recommendedTests": [
     "h pylori"
    ],
-   "testsSource": "ACG/CAG 2017 dyspepsia guideline (test and treat H. pylori)"
+   "testsSource": "ACG/CAG 2017 dyspepsia guideline (test and treat H. pylori)",
+   "treatmentReference": {
+    "source": "ACG/CAG 2017 dyspepsia guideline",
+    "options": [
+     {
+      "label": "Test and treat H. pylori",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "Proton pump inhibitor (e.g., omeprazole)",
+      "line": "first-line",
+      "screen": [
+       "omeprazole"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Generalized Anxiety Disorder": {
    "icd10": "F41.1",
@@ -10968,7 +11256,32 @@
    "recommendedTests": [
     "gad7"
    ],
-   "testsSource": "WHO mhGAP; GAD-7"
+   "testsSource": "WHO mhGAP; GAD-7",
+   "treatmentReference": {
+    "source": "WHO mhGAP Intervention Guide",
+    "options": [
+     {
+      "label": "Psychological treatment",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "SSRI (e.g., sertraline)",
+      "line": "alternative",
+      "screen": [
+       "sertraline"
+      ],
+      "note": null
+     },
+     {
+      "label": "Long-term benzodiazepines",
+      "line": "avoid",
+      "screen": [],
+      "note": "Dependence risk."
+     }
+    ]
+   }
   },
   "Gout": {
    "icd10": "M10.9",
@@ -11019,7 +11332,44 @@
     "uric acid",
     "creatinine"
    ],
-   "testsSource": "2020 ACR gout management guideline (urate checked after the flare)"
+   "testsSource": "2020 ACR gout management guideline (urate checked after the flare)",
+   "treatmentReference": {
+    "source": "2020 ACR gout management guideline",
+    "options": [
+     {
+      "label": "Low-dose colchicine",
+      "line": "first-line",
+      "screen": [
+       "colchicine"
+      ],
+      "note": null
+     },
+     {
+      "label": "NSAID (e.g., naproxen)",
+      "line": "first-line",
+      "screen": [
+       "naproxen"
+      ],
+      "note": null
+     },
+     {
+      "label": "Oral prednisone",
+      "line": "alternative",
+      "screen": [
+       "prednisone"
+      ],
+      "note": null
+     },
+     {
+      "label": "Allopurinol for long-term urate lowering (not started for the flare alone)",
+      "line": "adjunct",
+      "screen": [
+       "allopurinol"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Guillain-Barré syndrome": {
    "icd10": "G61.0",
@@ -11964,6 +12314,31 @@
     "electrolytes"
    ],
    "testsSource": "ESC 2021 heart failure guideline",
+   "treatmentReference": {
+    "source": "ESC 2021 heart failure guideline",
+    "note": "Specialist-guided therapy; confirm with echocardiography.",
+    "options": [
+     {
+      "label": "Loop diuretic for congestion (e.g., furosemide)",
+      "line": "first-line",
+      "screen": [
+       "furosemide"
+      ],
+      "note": null
+     },
+     {
+      "label": "ACE inhibitor/ARB/ARNI, beta-blocker, MRA and SGLT2 inhibitor (reduced ejection fraction)",
+      "line": "first-line",
+      "screen": [
+       "enalapril",
+       "bisoprolol",
+       "spironolactone",
+       "dapagliflozin"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "failure heart congestive",
     "agrees": [
@@ -12027,6 +12402,37 @@
     "ecg"
    ],
    "testsSource": "2020 Philippine hypertension CPG (baseline evaluation)",
+   "treatmentReference": {
+    "source": "2020 Philippine hypertension CPG (PHA/PSH)",
+    "note": "Most patients need combination therapy; start with lifestyle measures.",
+    "options": [
+     {
+      "label": "ACE inhibitor (e.g., enalapril) or ARB (e.g., losartan)",
+      "line": "first-line",
+      "screen": [
+       "enalapril",
+       "losartan"
+      ],
+      "note": null
+     },
+     {
+      "label": "Calcium channel blocker (e.g., amlodipine)",
+      "line": "first-line",
+      "screen": [
+       "amlodipine"
+      ],
+      "note": null
+     },
+     {
+      "label": "Thiazide or thiazide-like diuretic (e.g., hydrochlorothiazide, indapamide)",
+      "line": "first-line",
+      "screen": [
+       "hydrochlorothiazide"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "hypertensive disease",
     "agrees": [
@@ -12114,7 +12520,36 @@
     "tsh",
     "free t4"
    ],
-   "testsSource": "ATA hyperthyroidism guidelines"
+   "testsSource": "ATA hyperthyroidism guidelines",
+   "treatmentReference": {
+    "source": "ATA hyperthyroidism guidelines",
+    "options": [
+     {
+      "label": "Methimazole",
+      "line": "first-line",
+      "screen": [
+       "methimazole"
+      ],
+      "note": null
+     },
+     {
+      "label": "Propranolol for symptoms",
+      "line": "adjunct",
+      "screen": [
+       "propranolol"
+      ],
+      "note": null
+     },
+     {
+      "label": "Propylthiouracil in the first trimester of pregnancy",
+      "line": "alternative",
+      "screen": [
+       "propylthiouracil"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Hypothyroidism": {
    "icd10": "E03.9",
@@ -12176,6 +12611,19 @@
     "free t4"
    ],
    "testsSource": "ATA hypothyroidism guidelines",
+   "treatmentReference": {
+    "source": "ATA hypothyroidism guidelines",
+    "options": [
+     {
+      "label": "Levothyroxine",
+      "line": "first-line",
+      "screen": [
+       "levothyroxine"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "hypothyroidism",
     "agrees": [
@@ -12630,6 +13078,27 @@
    },
    "recommendedTests": [],
    "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "WHO clinical practice guidelines for influenza (2024)",
+    "options": [
+     {
+      "label": "Supportive care and paracetamol",
+      "line": "first-line",
+      "screen": [
+       "acetaminophen"
+      ],
+      "note": null
+     },
+     {
+      "label": "Oseltamivir (high-risk or severe, ideally within 48 hours)",
+      "line": "alternative",
+      "screen": [
+       "oseltamivir"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "influenza",
     "agrees": [
@@ -13613,7 +14082,37 @@
     "liver enzymes",
     "leptospira test"
    ],
-   "testsSource": "PH Leptospirosis CPG 2010"
+   "testsSource": "PH Leptospirosis CPG 2010",
+   "treatmentReference": {
+    "source": "PH Leptospirosis CPG 2010",
+    "note": "Any admission criterion (jaundice, oliguria, breathing difficulty, unstable vital signs) needs hospital care.",
+    "options": [
+     {
+      "label": "Doxycycline (mild, outpatient)",
+      "line": "first-line",
+      "screen": [
+       "doxycycline"
+      ],
+      "note": null
+     },
+     {
+      "label": "Amoxicillin (mild, outpatient)",
+      "line": "alternative",
+      "screen": [
+       "amoxicillin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Penicillin G or ceftriaxone (moderate to severe, in hospital)",
+      "line": "alternative",
+      "screen": [
+       "ceftriaxone"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Localized edema": {
    "icd10": "R60.0",
@@ -14081,7 +14580,32 @@
    ],
    "warning_note": "Back-pain red flags (fever, weight loss, cancer, immunosuppression, neurological deficit) need evaluation for a serious cause.",
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "ACP 2017 low back pain guideline",
+    "options": [
+     {
+      "label": "Non-drug care first (heat, activity, exercise)",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "NSAID or skeletal muscle relaxant",
+      "line": "alternative",
+      "screen": [
+       "ibuprofen"
+      ],
+      "note": null
+     },
+     {
+      "label": "Opioids",
+      "line": "avoid",
+      "screen": [],
+      "note": null
+     }
+    ]
+   }
   },
   "Migraine": {
    "icd10": "G43.9",
@@ -14151,7 +14675,35 @@
    ],
    "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause.",
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "AHS 2021 acute migraine treatment consensus",
+    "options": [
+     {
+      "label": "Paracetamol or an NSAID (e.g., ibuprofen, naproxen)",
+      "line": "first-line",
+      "screen": [
+       "acetaminophen",
+       "ibuprofen"
+      ],
+      "note": null
+     },
+     {
+      "label": "Triptan (e.g., sumatriptan)",
+      "line": "alternative",
+      "screen": [
+       "sumatriptan"
+      ],
+      "note": null
+     },
+     {
+      "label": "Opioids",
+      "line": "avoid",
+      "screen": [],
+      "note": "Increase medication-overuse headache and dependence."
+     }
+    ]
+   }
   },
   "Myasthenia gravis": {
    "icd10": "G70.0",
@@ -15075,7 +15627,34 @@
    "recommendedTests": [
     "knee x-ray"
    ],
-   "testsSource": "ACR osteoarthritis guidance (clinical diagnosis; imaging only if uncertain)"
+   "testsSource": "ACR osteoarthritis guidance (clinical diagnosis; imaging only if uncertain)",
+   "treatmentReference": {
+    "source": "2019 ACR/Arthritis Foundation osteoarthritis guideline",
+    "options": [
+     {
+      "label": "Exercise and weight management",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "Topical or oral NSAID",
+      "line": "first-line",
+      "screen": [
+       "diclofenac"
+      ],
+      "note": null
+     },
+     {
+      "label": "Paracetamol (limited benefit)",
+      "line": "alternative",
+      "screen": [
+       "acetaminophen"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Otitis Externa": {
    "icd10": "H60.9",
@@ -15113,7 +15692,26 @@
     }
    },
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "AAO-HNSF 2014 acute otitis externa guideline",
+    "options": [
+     {
+      "label": "Topical antibiotic ear drops (e.g., ofloxacin)",
+      "line": "first-line",
+      "screen": [
+       "ofloxacin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Oral antibiotics for uncomplicated cases",
+      "line": "avoid",
+      "screen": [],
+      "note": null
+     }
+    ]
+   }
   },
   "PSVT": {
    "icd10": "I47.1",
@@ -16478,7 +17076,32 @@
     "h pylori",
     "cbc"
    ],
-   "testsSource": "ACG 2017 H. pylori guideline"
+   "testsSource": "ACG 2017 H. pylori guideline",
+   "treatmentReference": {
+    "source": "ACG 2017 H. pylori guideline",
+    "options": [
+     {
+      "label": "Proton pump inhibitor (e.g., omeprazole)",
+      "line": "first-line",
+      "screen": [
+       "omeprazole"
+      ],
+      "note": null
+     },
+     {
+      "label": "H. pylori eradication if positive",
+      "line": "adjunct",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "NSAIDs",
+      "line": "avoid",
+      "screen": [],
+      "note": "Stop if possible; they cause and worsen ulcers."
+     }
+    ]
+   }
   },
   "Pericarditis": {
    "icd10": "I30",
@@ -17389,6 +18012,41 @@
     "cbc"
    ],
    "testsSource": "PH CAP CPG 2016 (chest radiograph for diagnosis)",
+   "treatmentReference": {
+    "source": "PH CAP CPG 2016 (PSMID/PCCP/PAFP/PCR), low-risk community-acquired pneumonia",
+    "note": "Assess severity first (CURB-65 or the CPG risk categories); moderate or high risk needs hospital care.",
+    "options": [
+     {
+      "label": "Amoxicillin (no comorbidity)",
+      "line": "first-line",
+      "screen": [
+       "amoxicillin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Azithromycin or clarithromycin (macrolide)",
+      "line": "alternative",
+      "screen": [
+       "azithromycin",
+       "clarithromycin"
+      ],
+      "note": "Option for penicillin allergy or suspected atypical pathogens."
+     },
+     {
+      "label": "Co-amoxiclav or cefuroxime, with or without a macrolide (stable comorbidity)",
+      "line": "alternative",
+      "screen": [
+       [
+        "amoxicillin",
+        "clavulanic acid"
+       ],
+       "cefuroxime"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "pneumonia",
     "agrees": [
@@ -17875,6 +18533,20 @@
     "troponin"
    ],
    "testsSource": "ESC 2023 acute coronary syndrome guideline",
+   "treatmentReference": {
+    "source": "ESC 2023 acute coronary syndrome guideline",
+    "note": "Emergency: arrange immediate transfer.",
+    "options": [
+     {
+      "label": "Aspirin, if no allergy or contraindication",
+      "line": "first-line",
+      "screen": [
+       "acetylsalicylic acid"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "myocardial infarction",
     "agrees": [
@@ -17924,7 +18596,26 @@
     "fasting glucose",
     "lipid profile"
    ],
-   "testsSource": "ADA Standards of Care"
+   "testsSource": "ADA Standards of Care",
+   "treatmentReference": {
+    "source": "ADA Standards of Care",
+    "options": [
+     {
+      "label": "Lifestyle program (weight loss, activity)",
+      "line": "first-line",
+      "screen": [],
+      "note": null
+     },
+     {
+      "label": "Metformin for higher risk",
+      "line": "alternative",
+      "screen": [
+       "metformin"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Pulmonary embolism": {
    "icd10": "i26",
@@ -18919,6 +19610,29 @@
     "creatinine"
    ],
    "testsSource": "IDSA/ESCMID acute pyelonephritis guidance",
+   "treatmentReference": {
+    "source": "IDSA/ESCMID 2010 pyelonephritis guideline",
+    "note": "Send a urine culture. Vomiting, sepsis or pregnancy needs hospital care.",
+    "options": [
+     {
+      "label": "Ciprofloxacin or levofloxacin (where resistance is low)",
+      "line": "first-line",
+      "screen": [
+       "ciprofloxacin",
+       "levofloxacin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Ceftriaxone (initial parenteral dose or hospital care)",
+      "line": "alternative",
+      "screen": [
+       "ceftriaxone"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "pyelonephritis",
     "agrees": [
@@ -19847,7 +20561,20 @@
     }
    },
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "WHO scabies guidance",
+    "options": [
+     {
+      "label": "Permethrin 5% cream for the patient and household contacts",
+      "line": "first-line",
+      "screen": [
+       "permethrin"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Scombroid food poisoning": {
    "icd10": "T61.1",
@@ -21682,6 +22409,18 @@
     "ecg"
    ],
    "testsSource": "AHA/ASA acute ischemic stroke guideline",
+   "treatmentReference": {
+    "source": "AHA/ASA acute ischemic stroke guideline",
+    "note": "Emergency: arrange immediate transfer for brain imaging.",
+    "options": [
+     {
+      "label": "Aspirin before brain imaging excludes bleeding",
+      "line": "avoid",
+      "screen": [],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "accident cerebrovascular",
     "agrees": [
@@ -21748,7 +22487,21 @@
    ],
    "warning_note": "Headache red flags (sudden or thunderclap onset, neurological deficit, fever, altered consciousness) need urgent evaluation for a secondary cause.",
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "EFNS tension-type headache guideline",
+    "options": [
+     {
+      "label": "Paracetamol or ibuprofen",
+      "line": "first-line",
+      "screen": [
+       "acetaminophen",
+       "ibuprofen"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Tinea (Fungal Skin Infection)": {
    "icd10": "B35.9",
@@ -21781,7 +22534,21 @@
    "recommendedTests": [
     "skin scraping"
    ],
-   "testsSource": "AAD tinea guidance"
+   "testsSource": "AAD tinea guidance",
+   "treatmentReference": {
+    "source": "AAD tinea guidance",
+    "options": [
+     {
+      "label": "Topical azole (e.g., clotrimazole) or terbinafine",
+      "line": "first-line",
+      "screen": [
+       "clotrimazole",
+       "terbinafine"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Tuberculosis": {
    "icd10": "a15",
@@ -22233,7 +23000,26 @@
     "sputum tb",
     "chest x-ray"
    ],
-   "testsSource": "National TB Control Program Manual of Procedures (presumptive TB work-up)"
+   "testsSource": "National TB Control Program Manual of Procedures (presumptive TB work-up)",
+   "treatmentReference": {
+    "source": "National TB Control Program Manual of Procedures",
+    "note": "Confirm with sputum testing and register with a TB-DOTS facility; treatment follows the program regimen.",
+    "options": [
+     {
+      "label": "Program regimen: isoniazid, rifampicin, pyrazinamide, ethambutol",
+      "line": "first-line",
+      "screen": [
+       [
+        "isoniazid",
+        "rifampicin",
+        "pyrazinamide",
+        "ethambutol"
+       ]
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "Type 2 Diabetes Mellitus": {
    "icd10": "E11",
@@ -22310,6 +23096,35 @@
     "urine albumin"
    ],
    "testsSource": "ADA Standards of Care",
+   "treatmentReference": {
+    "source": "ADA Standards of Care",
+    "options": [
+     {
+      "label": "Metformin",
+      "line": "first-line",
+      "screen": [
+       "metformin"
+      ],
+      "note": null
+     },
+     {
+      "label": "SGLT2 inhibitor (e.g., empagliflozin) with heart failure or kidney disease",
+      "line": "alternative",
+      "screen": [
+       "empagliflozin"
+      ],
+      "note": null
+     },
+     {
+      "label": "GLP-1 receptor agonist with cardiovascular disease or obesity",
+      "line": "alternative",
+      "screen": [
+       "liraglutide"
+      ],
+      "note": null
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "diabetes",
     "agrees": [
@@ -22421,7 +23236,36 @@
     "blood culture",
     "cbc"
    ],
-   "testsSource": "WHO typhoid fever guidance (blood culture confirms)"
+   "testsSource": "WHO typhoid fever guidance (blood culture confirms)",
+   "treatmentReference": {
+    "source": "WHO typhoid guidance; PSMID 2017 typhoid CPG (pending physician check)",
+    "options": [
+     {
+      "label": "Azithromycin (uncomplicated)",
+      "line": "first-line",
+      "screen": [
+       "azithromycin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Cefixime",
+      "line": "alternative",
+      "screen": [
+       "cefixime"
+      ],
+      "note": null
+     },
+     {
+      "label": "Ciprofloxacin (only if susceptible)",
+      "line": "alternative",
+      "screen": [
+       "ciprofloxacin"
+      ],
+      "note": null
+     }
+    ]
+   }
   },
   "URTI": {
    "icd10": "j06.9",
@@ -22861,6 +23705,25 @@
    },
    "recommendedTests": [],
    "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "CDC/ACP adult acute respiratory tract infection guidance",
+    "options": [
+     {
+      "label": "Supportive care and paracetamol",
+      "line": "first-line",
+      "screen": [
+       "acetaminophen"
+      ],
+      "note": null
+     },
+     {
+      "label": "Antibiotics",
+      "line": "avoid",
+      "screen": [],
+      "note": "Viral illness; antibiotics do not help and drive resistance."
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "upper respiratory infection",
     "agrees": [
@@ -23393,6 +24256,45 @@
     "urinalysis"
    ],
    "testsSource": "IDSA/ESCMID uncomplicated cystitis guidance (culture if recurrent or complicated)",
+   "treatmentReference": {
+    "source": "IDSA/ESCMID 2010 uncomplicated cystitis guideline; PSMID UTI CPG 2015",
+    "note": "Use local resistance data; send a culture if recurrent, complicated or in pregnancy.",
+    "options": [
+     {
+      "label": "Nitrofurantoin",
+      "line": "first-line",
+      "screen": [
+       "nitrofurantoin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Fosfomycin",
+      "line": "alternative",
+      "screen": [
+       "fosfomycin"
+      ],
+      "note": null
+     },
+     {
+      "label": "Co-trimoxazole (only where local resistance is low)",
+      "line": "alternative",
+      "screen": [
+       [
+        "sulfamethoxazole",
+        "trimethoprim"
+       ]
+      ],
+      "note": null
+     },
+     {
+      "label": "Fluoroquinolones for uncomplicated cystitis",
+      "line": "avoid",
+      "screen": [],
+      "note": "Reserve for pyelonephritis or resistant infection."
+     }
+    ]
+   },
    "columbiaCrossCheck": {
     "condition": "infection urinary tract",
     "agrees": [
@@ -23900,7 +24802,26 @@
     }
    },
    "recommendedTests": [],
-   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course."
+   "testsNote": "Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.",
+   "treatmentReference": {
+    "source": "IDSA 2012 pharyngitis guideline",
+    "options": [
+     {
+      "label": "Supportive care and paracetamol",
+      "line": "first-line",
+      "screen": [
+       "acetaminophen"
+      ],
+      "note": null
+     },
+     {
+      "label": "Antibiotics without a positive strep test",
+      "line": "avoid",
+      "screen": [],
+      "note": null
+     }
+    ]
+   }
   },
   "Whooping cough": {
    "icd10": "A37",

@@ -98,6 +98,7 @@ const AiInsights = ({ patient, formData }) => {
             )}
             {corr.testsNote && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{corr.testsNote}</p>}
             {corr.testsSource && <p className="mt-1 text-[11px] text-slate-400">Test suggestions: {corr.testsSource}. The doctor decides what to order.</p>}
+            {corr.treatmentReference && <TreatmentReference reference={corr.treatmentReference}/>}
           </div>
         ))}
       </div>
@@ -514,3 +515,32 @@ export default function WorkspaceOrders() {
   );
 }
 
+
+const SCREEN_STYLE = {
+  'no-listed-conflict': ['No listed conflict for this patient', 'text-emerald-700 dark:text-emerald-300'],
+  caution: ['Caution', 'text-amber-700 dark:text-amber-300'],
+  conflict: ['Conflict for this patient', 'text-red-700 dark:text-red-300'],
+};
+
+function TreatmentReference({ reference }) {
+  return (
+    <details className="mt-3 rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-700" aria-label="Guideline treatment reference">
+      <summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">Guideline treatment reference</summary>
+      <p className="mt-2 text-slate-500 dark:text-slate-400">Source: {reference.source}</p>
+      {reference.note && <p className="mt-1 text-slate-600 dark:text-slate-300">{reference.note}</p>}
+      <ul className="mt-2 space-y-2">
+        {reference.options.map((option, index) => (
+          <li key={index} className={option.line === 'avoid' ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-200'}>
+            <span className="font-semibold">{option.line === 'avoid' ? 'Avoid' : option.line.replace('-', ' ')}:</span> {option.label}
+            {option.note && <span className="block text-slate-500 dark:text-slate-400">{option.note}</span>}
+            {option.screening?.alternatives?.map((alternative, i) => {
+              const [label, tone] = SCREEN_STYLE[alternative.status] || ['Not screened', 'text-slate-500'];
+              return <span key={i} className={`block ${tone}`}>{alternative.drug}: {label}{alternative.findings.length > 0 && ` (${alternative.findings.map(item => item.title).join('; ')})`}</span>;
+            })}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] text-slate-400">{reference.disclaimer}</p>
+    </details>
+  );
+}

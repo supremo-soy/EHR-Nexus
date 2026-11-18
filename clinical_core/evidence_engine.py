@@ -225,7 +225,7 @@ def measured_findings_for(patient, current, labs):
     return measured
 
 
-def rank_in_legacy_shape(findings, historical, knowledge=None, labs=None):
+def rank_in_legacy_shape(findings, historical, knowledge=None, labs=None, patient=None, active_medications=None):
     """v4 ranking in the record shape the clinical workflow already consumes.
 
     Returns (ranked, coverage) like evidence_ranking.rank_evidence: ranked items
@@ -258,6 +258,7 @@ def rank_in_legacy_shape(findings, historical, knowledge=None, labs=None):
             'conditionNote': condition.get('note'), 'sources': condition['sources'], 'icd10': condition['icd10'],
             'recommendedTests': recommended_tests(condition, labs, present, knowledge),
             'testsSource': condition.get('testsSource'), 'testsNote': condition.get('testsNote'),
+            'treatmentReference': treatment_reference(condition, patient, labs, active_medications),
             'evidence': {
                 'supporting': supporting, 'conflicting': conflicting, 'historical': history, 'uncertain': uncertain,
                 'missingFindings': missing, 'independentGroups': row['supporting'],
@@ -308,3 +309,36 @@ def recommended_tests(condition, labs, present, knowledge=None):
         tests.append({'test': key, 'name': test['name'], 'status': status, 'reportId': report,
                       'evidence': 'Recorded in the notes' if finding and not report else None})
     return tests
+
+
+def treatment_reference(condition, patient, labs, active_medications):
+    """Guideline treatment options for the condition, each screened for this patient.
+
+    Reference only: names, no doses, never entered into a prescription.
+    """
+    reference = condition.get('treatmentReference')
+    if not reference:
+        return None
+    from .safety import medication_review
+    patient = patient or {}
+    allergies = list(patient.get('allergies') or []) + list(patient.get('allergyDetails') or [])
+    context = {'age': patient.get('age'), 'sexAtBirth': patient.get('sexAtBirth'), 'isPregnant': patient.get('isPregnant')}
+    options = []
+    for item in reference['options']:
+        screening = {'status': 'not-screened', 'alternatives': []}
+        if item['line'] != 'avoid' and item['screen']:
+            for alternative in item['screen']:
+                drugs = alternative if isinstance(alternative, list) else [alternative]
+                report = medication_review([{'name': ' + '.join(drugs), 'ingredients': drugs}], active_medications or [],
+                                           allergies, context, labs)
+                screening['alternatives'].append({
+                    'drug': ' + '.join(drugs),
+                    'status': 'conflict' if report['conflicts'] else 'caution' if report['cautions'] else 'no-listed-conflict',
+                    'findings': [{'severity': f['severity'], 'title': f['title']} for f in report['conflicts'] + report['cautions']]})
+            statuses = {alt['status'] for alt in screening['alternatives']}
+            screening['status'] = ('conflict' if statuses == {'conflict'} else 'some-conflict' if 'conflict' in statuses
+                                   else 'caution' if 'caution' in statuses else 'no-listed-conflict')
+        options.append({'label': item['label'], 'line': item['line'], 'note': item['note'], 'screening': screening})
+    return {'source': reference['source'], 'note': reference.get('note'), 'options': options,
+            'disclaimer': ('Guideline reference only, not a treatment decision. Choose the medicine, dose and duration; '
+                           'the full prescribing safety check runs when you prescribe.')}

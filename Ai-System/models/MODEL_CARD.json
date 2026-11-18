@@ -33,5 +33,6 @@
     "news2": "RCP NEWS2 2017; qualified clinician direction for scale 2",
     "pce": "Historical 2013 reference only; 2026 ACC/AHA dyslipidemia guidance recommends PREVENT-ASCVD; PREVENT not implemented",
     "localClinicalApproval": null
-  }
+  },
+  "treatmentReferenceScope": "Guideline treatment references (medicine names only, no doses) are shown beside suggested conditions, each citing its guideline and screened against the patient's allergies, pregnancy, kidney function and current medicines. They are never entered into a prescription; the clinician selects the drug, dose and duration, and the full prescribing safety check runs at prescribing. This is a reference lookup, not automated treatment selection."
 }

@@ -196,6 +196,22 @@ def main():
         conditions[name]['recommendedTests'] = []
         conditions[name]['testsNote'] = 'Usually a clinical diagnosis; routine tests are not needed unless there are red flags or an unusual course.'
 
+    from treatment_references import TREATMENT_REFERENCES
+    from clinical_core.safety import ingredients as drug_ingredients, knowledge as drug_knowledge
+    known_drugs = drug_knowledge()['known']
+    for name, reference in TREATMENT_REFERENCES.items():
+        if name not in conditions:
+            raise SystemExit(f'Treatment reference for unknown condition {name!r}')
+        for item in reference['options']:
+            if item['line'] not in ('first-line', 'alternative', 'adjunct', 'avoid'):
+                raise SystemExit(f'{name}: invalid line {item["line"]!r}')
+            for alternative in item['screen']:
+                for drug in (alternative if isinstance(alternative, list) else [alternative]):
+                    resolved = drug_ingredients({'name': drug})
+                    if not resolved or any(r not in known_drugs for r in resolved):
+                        raise SystemExit(f'{name}: screening drug {drug!r} is not recognized by the prescribing screen')
+        conditions[name]['treatmentReference'] = reference
+
     columbia = columbia_findings(findings)
     for name, condition in conditions.items():
         match = COLUMBIA_NAMES.get(name)
