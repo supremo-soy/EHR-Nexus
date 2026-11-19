@@ -6,15 +6,17 @@ import { requestDate } from '../../utils/recordRequests';
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-import { FileText, FileBadge, Download, Clock, Eye } from 'lucide-react';
+import { FileText, FileBadge, Download, Clock, Eye, Plus, Send } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import PatientDocuments from '../../components/labs/PatientDocuments';
+import StatusPill from '../../components/ui/StatusPill';
 
 export default function PatientRecords() {
   const { addToast } = useToast();
 
   const { currentUser } = useAuth();
+  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.history.state?.usr?.uploadedDocument) ? 'uploads' : 'requests');
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -71,91 +73,60 @@ export default function PatientRecords() {
       <div>
         <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><FileBadge size={16} aria-hidden="true" />Your documents</p>
         <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Records & Certificates</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">Share reports with your doctor, or request official clinic documents.</p>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">Request official clinic documents, or share reports with your doctor.</p>
       </div>
 
-      <PatientDocuments />
-      <div><h2 className="text-lg font-semibold">Request clinic documents</h2><p className="mt-1 text-sm text-slate-500">Request a copy or certificate issued by the clinic.</p></div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Medical Certificate')}>
-          <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
-            <FileBadge size={24} />
-          </div>
-          <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-1">Medical Certificate</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Request formal medical excuses or fit-to-work certs.</p>
-        </div>
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Lab Report')}>
-          <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
-            <FileText size={24} />
-          </div>
-          <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-1">Laboratory Reports</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Request complete copies of recent clinical panels.</p>
-        </div>
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 hover:border-blue-200 dark:hover:border-blue-800/80 transition-colors cursor-pointer" onClick={() => openRequestModal('Referral Letter')}>
-          <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
-            <FileText size={24} />
-          </div>
-          <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-1">Referral Letters</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Request outbound referrals to external specialists.</p>
-        </div>
+      <div role="tablist" aria-label="Records sections" className="inline-flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+        {[['requests', 'Requests & certificates'], ['uploads', 'My uploads']].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={'min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ' + (tab === key ? 'bg-white text-blue-700 shadow-xs dark:bg-slate-700 dark:text-blue-200' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300')}>{label}</button>)}
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700/60 overflow-hidden">
-        <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Document Request History</h2>
+      <div role="tabpanel" aria-label="My uploads" hidden={tab !== 'uploads'}><PatientDocuments /></div>
+
+      <div role="tabpanel" aria-label="Requests & certificates" hidden={tab !== 'requests'} className="space-y-6">
+      <section aria-label="Request clinic documents">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Request a clinic document</h2>
+        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          {[['Medical Certificate', 'Medical Certificate', 'Formal medical excuse or fit-to-work certificate.', FileBadge], ['Lab Report', 'Laboratory Reports', 'A complete copy of your recent clinical panels.', FileText], ['Referral Letter', 'Referral Letters', 'A referral to an external specialist.', Send]].map(([type, title, text, Icon]) =>
+            <div key={type} role="button" tabIndex={0} onClick={() => openRequestModal(type)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRequestModal(type); } }} className="group flex cursor-pointer items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-700">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><Icon size={20} aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3><span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{text}</span></span>
+              <Plus size={18} aria-hidden="true" className="shrink-0 text-slate-400 transition-colors group-hover:text-blue-600" />
+            </div>)}
+        </div>
+      </section>
+
+      <section aria-label="Document request history" className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Document Request History</h2>
+          {!loading && !loadError && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">{requests.length}</span>}
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-700">
           {loading && <p className="p-8 text-center text-sm text-slate-500">Loading document requests…</p>}
-          {loadError && <div role="alert" className="p-6 text-sm text-amber-800"><p>{loadError}</p><button type="button" onClick={fetchRequests} className="mt-3 font-semibold underline">Retry request history</button></div>}
+          {loadError && <div role="alert" className="p-6 text-sm text-slate-700 dark:text-slate-200"><p>{loadError}</p><button type="button" onClick={fetchRequests} className="mt-3 font-semibold underline">Retry request history</button></div>}
           {!loading && !loadError && requests.length === 0 && (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400">No requests submitted.</div>
           )}
-          {!loading && !loadError && requests.map((req) => (
-            <div key={req.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-start gap-4 flex-1 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mt-0.5">
-                  <FileText size={24} />
-                </div>
-                <div className="space-y-0.5 flex-1 min-w-0">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-100">{req.type}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Submitted: {requestDate(req.date)}</p>
-                  {req.dueDate && <p className="text-xs text-slate-500">Target: {requestDate(req.dueDate)}{req.tracking?.overdue ? ' ? Overdue' : ''}</p>}
+          {!loading && !loadError && requests.map((req) => {
+            const tone = req.status === 'Released' ? 'done' : req.status === 'Declined' ? 'problem' : ['Processing', 'Approved'].includes(req.status) ? 'review' : 'waiting';
+            return <div key={req.id} className="flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 md:flex-row md:items-center dark:hover:bg-slate-700/20">
+              <div className="flex min-w-0 flex-1 items-center gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><FileText size={18} aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{req.type}</h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Submitted: {requestDate(req.date)}{req.dueDate && <> &middot; Target: {requestDate(req.dueDate)}{req.tracking?.overdue ? ' · Overdue' : ''}</>}</p>
                 </div>
               </div>
-
-              <div className="flex items-center gap-3 self-start md:self-center shrink-0">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                  req.status === 'Released' || req.status === 'Approved'
-                    ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400' 
-                    : req.status === 'Processing'
-                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
-                    : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
-                }`}>
-                  {req.status === 'Released' || req.status === 'Approved' ? <FileBadge size={14} /> : <Clock size={14} />}
-                  {statusLabel(req.status)}
-                </span>
-
-                <button 
-                  type="button"
-                  onClick={() => openDetailsModal(req)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors border border-blue-200/80 dark:border-blue-800/80"
-                  title="View Request Details"
-                >
-                  <Eye size={13} /> View Details
-                </button>
-
-                {req.status === 'Released' && req.fileUrl && (
-                  <button 
-                    onClick={() => handleDownload(req)} 
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
-                  >
-                    <Download size={13} /> Download
-                  </button>
-                )}
+              <div className="flex shrink-0 items-center gap-2 self-start md:self-center">
+                <StatusPill tone={tone}>{statusLabel(req.status)}</StatusPill>
+                <button type="button" onClick={() => openDetailsModal(req)} title="View Request Details" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"><Eye size={13} /> View Details</button>
+                {req.status === 'Released' && req.fileUrl
+                  ? <button type="button" onClick={() => handleDownload(req)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700"><Download size={13} /> Download</button>
+                  : <span aria-hidden="true" title="No document to download yet" className="inline-flex min-h-9 cursor-default select-none items-center gap-1.5 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-400 dark:bg-slate-700/50 dark:text-slate-500"><Download size={13} /> Download</span>}
               </div>
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
+      </section>
       </div>
 
       {isModalOpen && <RecordRequestModal initialType={selectedType} onClose={() => setIsModalOpen(false)} onCreated={() => { setIsModalOpen(false); addToast('Document request submitted.', 'success'); fetchRequests(); }} />}
