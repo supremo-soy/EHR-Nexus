@@ -90,14 +90,14 @@ function Overview() {
         <StatCard plain title="Active Patients" value={data.stats.activePatients.value} icon={Users} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-slate-600 dark:[&_svg]:text-slate-300 [&_div.p-3]:bg-slate-100 dark:[&_div.p-3]:bg-slate-700" description="Browse your patient directory" onClick={() => navigate('/dashboard/patients')} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)] items-start gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)] items-stretch gap-6">
 
-        <div className="min-w-0 space-y-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <WaitingRoomQueue queue={data.upNext} label={data.queueLabel} />
           <PatientVolumeChart data={data.chartData} previousData={data.previousChartData} />
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 [&>section]:h-full">
           <AiInsightsPanel alerts={data.alerts} />
         </div>
 
