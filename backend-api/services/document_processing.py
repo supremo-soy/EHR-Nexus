@@ -16,6 +16,7 @@ ALTERNATE_ROTATIONS = (90, 180, 270)
 # Extra Tesseract page layouts (4 = columns of rows, 11 = sparse text) for skipped columns; a reading
 # with thinned strokes follows for bold text (see read_both_engines).
 EXTRA_LAYOUTS = (4, 11)
+SECOND_LOOK_THIN_LAYOUTS = (None, 4)
 
 def create_read_job(tx, db, report, report_id, generation=1, now=None):
     from services.upload_clearance import require_clean
@@ -385,14 +386,24 @@ def read_both_engines(image, page_number, remaining_retries):
                 readings.append(parsed); engines.append('tesseract')
     try:
         accepted, held = accept_readings(readings, engines)
-        if prepared is not None and held:
-            # Bold result columns: thick strokes merge and decimal points vanish. A reading with thinned
-            # strokes may confirm rows still held back. It only adds: rows already confirmed above stay
-            # confirmed, because thinning can misread ordinary (thin) text.
+        # Worth a second look only when another Tesseract reading could settle it: the engines disagree,
+        # or RapidOCR found a row that Tesseract missed. Tesseract-only rows still need RapidOCR.
+        rapid_rows = {(row.get('sourcePage', 1), row['name']) for row in readings[1]['biomarkers']}
+        if any(row['reason'].startswith('The readings disagree') or (row.get('page', 1), row['name']) in rapid_rows
+               for row in held):
+            # Second look for rows still held back, for example a bold "9.8" that Tesseract read as "98"
+            # while RapidOCR read 9.8. Extra Tesseract readings (column layouts, and thinned strokes, since
+            # thick strokes merge and decimal points vanish) may confirm them. This only adds: rows already
+            # confirmed above stay confirmed, and every added row still needs both engines to agree.
+            first_look = prepared is not None
+            if prepared is None:
+                prepared = preprocess_for_ocr(image.rotate(angle, expand=True, fillcolor='white') if angle else image)
+            extra = [] if first_look else [extra_reading(prepared, layout) for layout in EXTRA_LAYOUTS]
             with thin_strokes(prepared) as thinned:
-                parsed = extra_reading(thinned, None)
-            if parsed is not None:
-                more, more_held = accept_readings(readings + [parsed], engines + ['tesseract'])
+                extra += [extra_reading(thinned, layout) for layout in SECOND_LOOK_THIN_LAYOUTS]
+            extra = [parsed for parsed in extra if parsed is not None]
+            if extra:
+                more, more_held = accept_readings(readings + extra, engines + ['tesseract'] * len(extra))
                 confirmed = {(row.get('sourcePage', 1), row['name']) for row in accepted}
                 added = [row for row in more if (row.get('sourcePage', 1), row['name']) not in confirmed]
                 accepted = accepted + added
