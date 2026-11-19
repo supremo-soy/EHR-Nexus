@@ -158,7 +158,7 @@ function PatientWorkspace() {
       {/* Main Workspace Area */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 overflow-y-auto relative bg-[#F8FAFC] dark:bg-slate-900">
         <div className="absolute inset-0 bg-linear-to-b from-white/60 dark:from-slate-800/10 to-transparent h-64 pointer-events-none"></div>
-        <div className="sticky top-0 z-20 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-3 space-y-2">
+        <div className="relative lg:sticky top-0 z-20 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-3 space-y-2">
           <WorkspacePatientHeader patient={patient} formData={formData} onReturn={() => navigate('/dashboard')} />
           <label className="lg:hidden block text-sm">Workspace step
             <select value={location.pathname} onChange={event => navigate(event.target.value + location.search)} className="block w-full mt-1 p-2 rounded-lg border bg-white dark:bg-slate-800">
