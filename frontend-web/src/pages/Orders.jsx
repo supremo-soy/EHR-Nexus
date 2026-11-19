@@ -16,7 +16,7 @@ const panel='rounded-2xl border border-slate-200 bg-white dark:border-slate-700 
 const quiet='inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:hover:bg-slate-700';
 const actionBase='inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:ring-offset-slate-800';
 const rowAction=actionBase+' border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700';
-const primaryAction=actionBase+' border-blue-600 bg-blue-600 text-white hover:border-blue-700 hover:bg-blue-700';
+const primaryAction=actionBase+' min-w-[8.75rem] border-blue-600 bg-blue-600 text-white hover:border-blue-700 hover:bg-blue-700';
 const actionColors={
   details:rowAction,
   upload:primaryAction,
