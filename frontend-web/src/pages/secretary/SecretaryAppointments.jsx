@@ -6,6 +6,7 @@ import { FrontendAPI } from '../../services/api';
 import NewAppointmentModal from '../../components/appointments/NewAppointmentModal';
 import Modal from '../../components/ui/Modal';
 import { clinicToday, displayAppointmentDate, presentAppointment, sortAppointments } from '../../utils/appointmentPresentation';
+import StatusPill from '../../components/ui/StatusPill';
 
 const panel = 'overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const quiet = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
@@ -14,8 +15,7 @@ const input = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 te
 const weekNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const statusLabels = { pending: 'Pending review', awaiting_payment: 'Awaiting payment', expired: 'Expired', payment_review: 'Payment needs review', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', declined: 'Declined' };
 function Status({ value }) {
-  const tone = value === 'confirmed' ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/25 dark:text-teal-300' : value === 'pending' ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-300' : value === 'completed' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}>{value === 'confirmed' || value === 'completed' ? <CheckCircle2 size={12} aria-hidden="true" /> : ['pending', 'awaiting_payment', 'payment_review'].includes(value) ? <Clock3 size={12} aria-hidden="true" /> : <XCircle size={12} aria-hidden="true" />}{statusLabels[value] || 'Status not recorded'}</span>;
+  return <StatusPill tone={{ confirmed: 'done', completed: 'done', pending: 'waiting', awaiting_payment: 'waiting', payment_review: 'review', declined: 'problem', cancelled: 'neutral', expired: 'neutral' }[value] || 'neutral'} className="whitespace-nowrap">{statusLabels[value] || 'Status not recorded'}</StatusPill>;
 }
 function AppointmentRow({ appointment: app, pending, busy, processing, onApprove, onDecline, today }) {
   return <li className="grid gap-4 px-4 py-4 transition-colors hover:bg-slate-50/70 sm:px-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-center dark:hover:bg-slate-700/20">

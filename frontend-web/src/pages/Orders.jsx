@@ -11,6 +11,7 @@ import Modal from '../components/ui/Modal';
 import {clinicalOrder,sortClinicalOrders} from '../utils/clinicalOrders';
 import {clinicalNoteText} from '../utils/patientDiagnoses';
 import {displayAppointmentDate} from '../utils/appointmentPresentation';
+import StatusPill from '../components/ui/StatusPill';
 
 const panel='rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const quiet='inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:hover:bg-slate-700';
@@ -31,8 +32,8 @@ const badge='inline-flex self-start items-center gap-1.5 rounded-full border px-
 const neutralBadge='border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
 function Status({row}){
   const key=['submitted','completed','cancelled'].includes(row.bucket)?row.bucket:['pending','processing'].includes(row.status)?row.status:'neutral';
-  const dot=key==='pending'?'bg-amber-500':key==='processing'||key==='submitted'?'bg-blue-500':key==='completed'?'bg-emerald-500':'bg-slate-400';
-  return <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-700/60 dark:text-slate-200"><span aria-hidden="true" className={'h-1.5 w-1.5 rounded-full '+dot}/>{row.label}</span>;
+  const tone=key==='pending'?'waiting':key==='processing'||key==='submitted'?'review':key==='completed'?'done':'neutral';
+  return <StatusPill tone={tone} className="whitespace-nowrap">{row.label}</StatusPill>;
 }
 function Priority({row}){
   if(['STAT','Urgent'].includes(row.priority))return <span className={'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold '+(row.priority==='STAT'?'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-200':'bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200')}><AlertTriangle size={11} aria-hidden="true"/>{row.priority}</span>;

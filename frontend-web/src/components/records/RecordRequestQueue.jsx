@@ -7,15 +7,16 @@ import RequestActionModal from './RequestActionModal';
 import RequestRowActions from './RequestRowActions';
 import { statusLabel } from '../../utils/recordRequests';
 import { filterRequests, requestDate, requestTrackingCsv } from '../../utils/recordRequests';
+import StatusPill from '../ui/StatusPill';
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-shadow hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 disabled:opacity-50';
 const statusStyles = {
-  'Pending Review': { icon: Clock3, tone: 'bg-amber-500' },
-  Pending: { icon: Clock3, tone: 'bg-amber-500' },
-  Processing: { icon: LoaderCircle, tone: 'bg-blue-500' },
-  'Awaiting Doctor Approval': { icon: PenLine, tone: 'bg-violet-500' },
-  Approved: { icon: FileCheck2, tone: 'bg-blue-500' },
-  Released: { icon: CheckCircle2, tone: 'bg-emerald-500' },
-  Declined: { icon: CircleX, tone: 'bg-red-500' },
+  'Pending Review': { icon: Clock3, tone: 'waiting' },
+  Pending: { icon: Clock3, tone: 'waiting' },
+  Processing: { icon: LoaderCircle, tone: 'review' },
+  'Awaiting Doctor Approval': { icon: PenLine, tone: 'waiting' },
+  Approved: { icon: FileCheck2, tone: 'review' },
+  Released: { icon: CheckCircle2, tone: 'done' },
+  Declined: { icon: CircleX, tone: 'problem' },
 };
 function actionsFor(row, doctor) {
     const clinical = !['Medical Records', 'Lab Report'].includes(row.type);
@@ -127,13 +128,13 @@ export default function RecordRequestQueue({ doctor = false }) {
       {error && <div role="alert" className="m-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{error}<button className="ml-3 font-semibold underline" onClick={load}>Retry</button></div>}
       <table className="block w-full text-left text-sm 2xl:table"><thead className="hidden border-b border-slate-100 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 2xl:table-header-group dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400"><tr>{['Patient / document', 'Submitted', 'Target date', 'Status', ''].map(label => <th key={label} className="whitespace-nowrap px-5 py-2.5 font-semibold">{label || <span className="sr-only">Actions</span>}</th>)}</tr></thead><tbody className="block 2xl:table-row-group">
         {loading && !rows.length ? <tr className="block 2xl:table-row"><td colSpan={5} className="block p-12 text-center 2xl:table-cell"><LoaderCircle className="mx-auto mb-3 motion-safe:animate-spin text-slate-400" size={24} aria-hidden="true" /><p role="status">Loading record requests&#8230;</p></td></tr> : !visible.length ? <tr className="block 2xl:table-row"><td colSpan={5} className="block p-10 text-center 2xl:table-cell"><Inbox size={28} className="mx-auto mb-3 text-slate-300" aria-hidden="true" /><p className="font-semibold">{error ? 'Request queue unavailable' : nextCursor ? 'No matching requests on this page' : rows.length ? 'No matching requests' : doctor ? 'No assigned document requests' : 'No record requests yet'}</p>{!doctor && !error && !rows.length && !nextCursor && <p className="mt-2 text-sm text-slate-500">Patient submissions appear here. Use New request for a front-desk submission.</p>}{filtered && <button className="mt-3 text-sm font-semibold text-blue-600 dark:text-blue-300" onClick={clearFilters}>Clear filters</button>}</td></tr> : visible.map(row => {
-          const state = statusStyles[row.status] || { icon: Info, tone: 'bg-slate-400' };
+          const state = statusStyles[row.status] || { icon: Info, tone: 'neutral' };
           const actions = actionsFor(row, doctor);
           return <tr key={row.id} className={`grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 p-4 first:border-t-0 sm:grid-cols-4 2xl:table-row 2xl:p-0 dark:border-slate-700 ${row.tracking?.overdue ? 'bg-amber-50/40 dark:bg-amber-900/10' : 'transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30'}`}>
             <td className="col-span-2 min-w-0 sm:col-span-2 2xl:px-5 2xl:py-5 2xl:align-top"><p className="font-semibold text-slate-900 dark:text-white">{row.patient}</p><p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><FileText size={14} className="shrink-0" aria-hidden="true" />{row.type}</p>{row.assignedDoctorName && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Reviewer: {row.assignedDoctorName}</p>}</td>
             <td className="2xl:px-5 2xl:py-5 2xl:align-top"><span className="mb-1 block text-xs text-slate-400 2xl:hidden">Submitted</span><span className="whitespace-nowrap text-xs">{requestDate(row.date)}</span></td>
             <td className="2xl:px-5 2xl:py-5 2xl:align-top"><span className="mb-1 block text-xs text-slate-400 2xl:hidden">Target date</span><p className={`whitespace-nowrap text-xs ${row.tracking?.overdue ? 'font-semibold text-amber-800 dark:text-amber-200' : !row.dueDate ? 'text-slate-400' : ''}`}>{row.dueDate ? requestDate(row.dueDate) : 'Not set'}</p>{row.tracking?.overdue && <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300"><CalendarClock size={12} aria-hidden="true" />Overdue</span>}{row.tracking?.lateCompletion && <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Completed after target</p>}</td>
-            <td className="col-span-2 sm:col-span-1 2xl:px-5 2xl:py-5 2xl:align-top"><span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-700/60 dark:text-slate-200"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${state.tone}`} />{statusLabel(row.status)}</span></td>
+            <td className="col-span-2 sm:col-span-1 2xl:px-5 2xl:py-5 2xl:align-top"><StatusPill tone={state.tone} className="whitespace-nowrap">{statusLabel(row.status)}</StatusPill></td>
             <td className="col-span-2 sm:col-span-3 2xl:px-5 2xl:py-4 2xl:align-top 2xl:[&>div]:justify-end 2xl:[&>p]:text-right"><RequestRowActions primary={actions.primary} secondary={actions.secondary} onAction={action => { if (action.mode === 'direct') direct(row, action.action); else if (action.mode === 'download') FrontendAPI.viewDocument(row.fileUrl); else setSelected({ row, action: action.action }); }} disabled={busy || Boolean(error) || loading} onDetails={() => setSelected({ row, action: 'history' })} />{actions.hint && <p className="mt-1.5 text-[11px] text-slate-400">{actions.hint}</p>}</td>
           </tr>;
         })}

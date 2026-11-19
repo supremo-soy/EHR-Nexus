@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertCircle, ArrowRight, CalendarDays, CalendarClock, CheckCircle, ChevronLeft, ChevronRight, Clock, History, LoaderCircle, Lock, Plus, RefreshCw, Search, XCircle } from 'lucide-react';
 import { displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { patientAppointment, isUpcomingAppointment, isHistoricalAppointment, appointmentDaysAway, patientAppointmentList } from '../../utils/patientAppointments';
+import StatusPill from '../ui/StatusPill';
 
 const panel = 'overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const secondary = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
@@ -17,8 +18,7 @@ const tones = {
 };
 function Status({ status }) {
   const labels = { confirmed: 'Confirmed', pending: 'Under review', awaiting_payment: 'Awaiting payment', expired: 'Expired', payment_review: 'Payment needs review', completed: 'Completed', cancelled: 'Cancelled', declined: 'Declined' };
-  const Icon = status === 'payment_review' ? AlertCircle : ['pending', 'awaiting_payment'].includes(status) ? Clock : ['cancelled', 'declined'].includes(status) ? XCircle : labels[status] ? CheckCircle : AlertCircle;
-  return <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + (tones[status] || tones.cancelled)}><Icon size={13} aria-hidden="true" />{labels[status] || 'Status not recorded'}</span>;
+  return <StatusPill tone={{ confirmed: 'done', completed: 'done', pending: 'waiting', awaiting_payment: 'waiting', payment_review: 'review', declined: 'problem', cancelled: 'neutral', expired: 'neutral' }[status] || 'neutral'} className="whitespace-nowrap">{labels[status] || 'Status not recorded'}</StatusPill>;
 }
 
 export default function PatientAppointmentList({ appointments, today, loading, error, busy, onRefresh, onRequest, onReschedule, onCancel, onPay }) {

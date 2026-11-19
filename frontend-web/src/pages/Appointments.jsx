@@ -11,6 +11,7 @@ import { appointmentDate, clinicToday, displayAppointmentDate } from '../utils/a
 import { clinicalNoteText } from '../utils/patientDiagnoses';
 import { consultationPath } from '../utils/consultationQueue';
 import { calendarDays, confirmedAppointmentResponse, movePeriod, orderedSchedule, periodDays, periodLabel, scheduleAppointment, scheduleStatuses, statusColors } from '../utils/doctorSchedule';
+import StatusPill from '../components/ui/StatusPill';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -23,10 +24,7 @@ const approve = `${button} border-emerald-700 bg-emerald-700 text-white hover:bg
 const danger = `${button} border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-900/30 dark:text-rose-200`;
 
 function Status({ row }) {
-  return <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusColors[row.statusKey] || statusColors.cancelled}`}>
-    {row.statusKey === 'pending' ? <Clock3 size={12} aria-hidden="true" /> : ['confirmed', 'completed'].includes(row.statusKey) ? <Check size={12} aria-hidden="true" /> : null}
-    {scheduleStatuses[row.statusKey] || 'Status not recorded'}
-  </span>;
+  return <StatusPill tone={{ confirmed: 'done', completed: 'done', pending: 'waiting', awaiting_payment: 'waiting', payment_review: 'review', declined: 'problem', cancelled: 'neutral', expired: 'neutral' }[row.statusKey] || 'neutral'}>{scheduleStatuses[row.statusKey] || 'Status not recorded'}</StatusPill>;
 }
 function Pager({ page, count, onChange, label }) {
   const last = Math.max(0, Math.ceil(count / 6) - 1), current = Math.min(page, last);
