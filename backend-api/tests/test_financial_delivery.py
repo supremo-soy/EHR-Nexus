@@ -134,9 +134,14 @@ class FinancialDeliveryTests(unittest.TestCase):
              patch('services.payment_reconciliation.process_pending_checkouts') as checkouts, \
              patch('services.payment_reconciliation.daily_reconciliation') as daily, \
              patch.object(outbox,'process_pending_notifications',side_effect=RuntimeError('Synthetic delivery outage')), \
+             patch('services.workflow_notifications.process_pending_notifications') as workflow, \
              self.assertLogs(level='ERROR') as logs:
             worker.payment_loop(self.db,'synthetic-worker',stop)
+            # Notifications run in their own loop; one failing kind must not stop the other.
+            notice_stop=unittest.mock.MagicMock();notice_stop.is_set.side_effect=[False,True]
+            worker.notification_loop(self.db,notice_stop)
         expiry.assert_called_once();refund.assert_called_once();checkouts.assert_called_once();daily.assert_called_once()
+        workflow.assert_called_once()
         self.assertIn('payment_notification_delivery',' '.join(logs.output))
 
 

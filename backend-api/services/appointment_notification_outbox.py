@@ -121,7 +121,8 @@ def process_pending_notifications(db, limit=5, budget_seconds=10):
     for snap in jobs:
         if time.monotonic() >= deadline: break
         try:
-            deliver_page(db, snap.id)
+            while time.monotonic() < deadline and deliver_page(db, snap.id):
+                pass
         except Exception:
             ref = db.collection(COLLECTION).document(snap.id)
             def backoff(tx):

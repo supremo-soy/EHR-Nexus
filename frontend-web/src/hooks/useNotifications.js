@@ -65,8 +65,10 @@ export function useNotifications() {
     if (!uid || sessionBlocked) return;
     const poll = () => { if (!document.hidden) fetchNotifications(false); };
     poll();
-    const interval = setInterval(poll, 60000);
-    return () => clearInterval(interval);
+    // Check every 20 seconds, and immediately when the user returns to the tab.
+    const interval = setInterval(poll, 20000);
+    document.addEventListener('visibilitychange', poll);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', poll); };
   }, [uid, sessionBlocked, fetchNotifications]);
   const loadMore = async () => {
     if (!uid || !nextCursor || paging.current) return;

@@ -99,8 +99,6 @@ def payment_loop(db, worker_id, stop=None):
     from services.appointment_payments import expire_due_reservations
     from services.payment_operations import process_pending_refunds
     from services.payment_reconciliation import process_pending_checkouts, daily_reconciliation
-    from services.appointment_notification_outbox import process_pending_notifications
-    from services.workflow_notifications import process_pending_notifications as process_workflow_notifications
     while not stop.is_set():
         if os.getenv('MAINTENANCE_MODE') != 'true':
             healthy = True
@@ -109,8 +107,7 @@ def payment_loop(db, worker_id, stop=None):
                                      ('payment_refund_processing', process_pending_refunds),
                                      ('payment_checkout_recovery', process_pending_checkouts),
                                      ('payment_daily_reconciliation', daily_reconciliation),
-                                     ('payment_notification_delivery', process_pending_notifications),
-                                     ('workflow_notification_delivery', process_workflow_notifications)):
+                                     ):
                 try:
                     if stage == 'payment_daily_reconciliation':
                         today = datetime.now(CLINIC_TZ).date()
@@ -134,6 +131,32 @@ def payment_loop(db, worker_id, stop=None):
                 try: db.collection('payment_worker_heartbeats').document(worker_id).set({'at': datetime.now(timezone.utc)})
                 except Exception: logging.warning('payment_heartbeat_failed')
         stop.wait(60)
+
+
+def notification_loop(db, stop, interval=10):
+    """Deliver in-app notifications promptly; separate from the 60-second payment maintenance cycle."""
+    from services.appointment_notification_outbox import process_pending_notifications
+    from services.workflow_notifications import process_pending_notifications as process_workflow_notifications
+    failing = set()
+    while not stop.is_set():
+        if os.getenv('MAINTENANCE_MODE') != 'true':
+            for stage, operation in (('payment_notification_delivery', process_pending_notifications),
+                                     ('workflow_notification_delivery', process_workflow_notifications)):
+                try:
+                    operation(db, limit=20)
+                    if stage in failing:
+                        failing.discard(stage); logging.info('notification_stage_recovered stage=%s', stage)
+                except Exception as error:
+                    if stage not in failing:
+                        failing.add(stage)
+                        logging.error('notification_cycle_failed stage=%s error_type=%s next_retry_seconds=%s', stage, type(error).__name__, interval)
+        stop.wait(interval)
+
+
+def start_notification_worker(db):
+    stop = threading.Event()
+    threading.Thread(target=notification_loop, args=(db, stop), daemon=True, name='notification-delivery').start()
+    return stop
 
 
 def start_payment_worker(db, worker_id):
@@ -181,6 +204,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     logging.info('worker_started; connecting to the durable calculation and document queue')
     start_payment_worker(db, worker_id)
+    start_notification_worker(db)
     start_recovery_worker(db)
     from services.upload_clearance import start_scan_worker
     start_scan_worker(db)
