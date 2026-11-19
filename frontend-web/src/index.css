@@ -85,6 +85,8 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 
 /* Phone layout (below lg): bottom tab bar, compact header, content that fits the screen. */
 @media (max-width: 1023px) {
+  /* Zoom the whole portal out a little on phones and tablets (Tailwind sizes are rem-based). */
+  html { font-size: 87.5%; }
   .portal-frame #main-content { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); overflow-x: hidden; }
   .portal-frame .portal-header { height: 3.5rem; }
   .portal-frame #main-content h1 { overflow-wrap: anywhere; }
