@@ -5,8 +5,7 @@ import { Users, Calendar, FlaskConical, Clock, PlayCircle, RefreshCw, Search } f
 import { useAuth } from '../context/AuthContext';
 import { FrontendAPI } from '../services/api';
 import PatientVolumeChart from '../components/dashboard/PatientVolumeChart';
-import WaitingRoomQueue from '../components/dashboard/WaitingRoomQueue';
-import AiInsightsPanel from '../components/dashboard/AiInsightsPanel';
+import UpcomingAppointments, { WeekCalendar } from '../components/dashboard/UpcomingAppointments';
 import Skeleton from '../components/ui/Skeleton';
 import RequestState from '../components/ui/RequestState';
 import useDashboardRefresh from '../hooks/useDashboardRefresh';
@@ -90,15 +89,15 @@ function Overview() {
         <StatCard plain title="Active Patients" value={data.stats.activePatients.value} icon={Users} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-blue-600 dark:[&_svg]:text-blue-300 [&_div.p-3]:bg-blue-50 dark:[&_div.p-3]:bg-blue-900/30" description="Browse your patient directory" onClick={() => navigate('/dashboard/patients')} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)] items-stretch gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(340px,1fr)] items-stretch gap-6">
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <WaitingRoomQueue queue={data.upNext} label={data.queueLabel} />
+        <div className="min-w-0">
           <PatientVolumeChart data={data.chartData} previousData={data.previousChartData} />
         </div>
 
-        <div className="relative min-w-0 min-h-[28rem] [&>section]:xl:absolute [&>section]:xl:inset-0 [&>section]:xl:flex [&>section]:xl:flex-col">
-          <AiInsightsPanel alerts={data.alerts} />
+        <div className="flex min-w-0 flex-col gap-6">
+          <WeekCalendar />
+          <UpcomingAppointments queue={data.upNext} />
         </div>
 
       </div>
