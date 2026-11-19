@@ -157,6 +157,17 @@ function Appointments() {
       time: apt.time || ''
     });
   };
+  // Opened from the dashboard's Reschedule button: open the form for that appointment once it has loaded.
+  const requestedReschedule = useRef(typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('reschedule'));
+  useEffect(() => {
+    const id = requestedReschedule.current;
+    if (!id || !appointments.length) return;
+    requestedReschedule.current = null;
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    const apt = appointments.find(row => row.id === id);
+    if (apt) handleRescheduleClick(apt);
+  }, [appointments]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const handleRescheduleSubmit = async (e) => {
     e.preventDefault();
