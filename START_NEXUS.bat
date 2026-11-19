@@ -88,8 +88,14 @@ exit /b %errorlevel%
 :launch_ngrok
 where ngrok >nul 2>nul
 if errorlevel 1 goto missing_ngrok
-call :ngrok_status
-if not errorlevel 1 goto ngrok_running
+rem Always give ngrok its own visible window. A tunnel left running without a
+rem window (for example after its window was closed) is stopped and restarted.
+tasklist /fi "imagename eq ngrok.exe" 2>nul | find /i "ngrok.exe" >nul
+if not errorlevel 1 (
+    echo Restarting ngrok in its own window...
+    taskkill /im ngrok.exe /f >nul 2>nul
+    timeout /t 2 >nul
+)
 start "EHR Nexus ngrok" cmd /d /k call "%~f0" --ngrok
 exit /b 0
 
@@ -104,8 +110,7 @@ exit /b 0
 :ngrok_service
 where ngrok >nul 2>nul
 if errorlevel 1 goto missing_ngrok
-call :ngrok_status
-if not errorlevel 1 goto ngrok_running
+echo Keep this window open: it connects the live site to this computer's backend.
 echo Keep this window open for PayMongo sandbox callbacks.
 echo Use the HTTPS forwarding URL with /api/v1/payments/webhook in PayMongo test mode.
 ngrok http 5000
