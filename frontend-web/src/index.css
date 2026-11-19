@@ -15,7 +15,7 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 :where(button, a, input, select, textarea):disabled { cursor: not-allowed; }
 :root:not(.dark) :is(.text-slate-400,.text-slate-500) { color: #475569; }
 :root:not(.dark) :is(.text-teal-500,.text-teal-600) { color: var(--color-blue-700); }
-:root:not(.dark) :is(.text-amber-500,.text-amber-600,.text-orange-500,.text-orange-600) { color: #9a3412; }
+:root:not(.dark) :is(.text-orange-500,.text-orange-600) { color: #9a3412; }
 :root:not(.dark) .text-danger { color: #b91c1c; }
 :root.dark .text-danger { color: #fca5a5; }
 :root:not(.dark) :is(.text-primary,.text-blue-600) { color: #1d4ed8; }
@@ -57,3 +57,14 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
+
+/* No yellow/amber anywhere: notices and warnings use neutral surfaces instead. */
+:root:not(.dark) :is([class*="bg-amber-"],[class*="bg-yellow-"]) { background-color: #f8fafc; }
+:root:not(.dark) :is([class*="border-amber-"],[class*="border-yellow-"],[class*="ring-amber-"]) { border-color: #e2e8f0; --tw-ring-color: #e2e8f0; }
+:root:not(.dark) :is([class*="text-amber-"],[class*="text-yellow-"]) { color: #334155; }
+:root.dark :is([class*="bg-amber-"],[class*="bg-yellow-"]) { background-color: #1e293b; }
+:root.dark :is([class*="border-amber-"],[class*="border-yellow-"],[class*="ring-amber-"]) { border-color: #334155; --tw-ring-color: #334155; }
+:root.dark :is([class*="text-amber-"],[class*="text-yellow-"]) { color: #e2e8f0; }
+/* Small status dots and solid amber buttons become neutral grey. */
+:root :is(.bg-amber-400,.bg-amber-500,.bg-amber-600,.bg-yellow-400,.bg-yellow-500) { background-color: #94a3b8; }
+:root :is(.bg-amber-600,.bg-amber-700).text-white, :root .hover\:bg-amber-700:hover { background-color: #475569; }
