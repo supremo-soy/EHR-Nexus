@@ -118,7 +118,10 @@ class SessionTimeoutPolicyTests(unittest.TestCase):
     def test_nonexpiring_sessions_keep_twenty_session_limit_and_fresh_bootstrap_rules(self):
         self.save(0)
         for _ in range(19): self.assertEqual(self.register(str(uuid.uuid4())).status_code,200)
-        self.assertEqual(self.register(str(uuid.uuid4())).status_code,409)
+        # The 21st sign-in succeeds by signing out the oldest session; the limit stays 20.
+        self.assertEqual(self.register(str(uuid.uuid4())).status_code,200)
+        self.assertEqual(len(self.db.data['users'][self.uid]['activeWebSessions']),20)
+        self.assertEqual(sum(1 for row in self.db.data['accountSessions'].values() if row.get('revokedReason')=='session-limit'),1)
         with patch.object(sessions.time,'time',return_value=self.stamp+86400):
             self.assertEqual(self.register(str(uuid.uuid4())).status_code,401)
 

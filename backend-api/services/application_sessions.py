@@ -118,7 +118,12 @@ def register(db,actor,key,label,now=None):
         existing=same and row.get('revoked') is False and digest in active and active_lease(row, active.get(digest), now, disabled)
         if not existing and (now-stamp>FRESH_SECONDS or row and not same and stamp<=row.get('authTime',stamp)):
             raise SessionError('Confirm your password to establish or recover this application session.','SESSION_SIGN_IN_REQUIRED')
-        if digest not in active and len(active)>=20:raise ClinicalError('Too many sessions. Sign out an older session first.',409)
+        # At the 20-session limit a new sign-in signs out the oldest session
+        # (earliest expiry; non-expiring sessions first) instead of locking the user out.
+        while digest not in active and len(active)>=20:
+            oldest=min(active,key=lambda key:(active[key] is not None,active[key] or 0))
+            active.pop(oldest)
+            tx.set(db.collection('accountSessions').document(oldest),{'revoked':True,'revokedAt':now,'revokedReason':'session-limit'},merge=True)
         absolute=None if disabled else stamp+ABSOLUTE_SECONDS
         expiry=None if disabled else min(now+IDLE_SECONDS,absolute)
         active[digest]=expiry
