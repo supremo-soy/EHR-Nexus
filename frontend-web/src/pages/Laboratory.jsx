@@ -118,7 +118,6 @@ function LaboratoryContent() {
     }
   };
   return <div className="mx-auto max-w-[1600px] space-y-6">
-    <UploadSecurityQueue/>
     <DocumentNotification onOpen={row=>{upsert(row);setReviewIntent('document');setReviewSession(value=>value+1);setSelectedLab(row);}}/>
     <header><p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><FlaskConical size={15} aria-hidden="true" />Diagnostics</p><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{userRole==='Doctor'?'Documents & results':'Laboratory reports'}</h1><p className={'mt-2 text-sm ' + muted}>{userRole==='Doctor'?'Review patient documents, then verify selected lab results when needed.':'Manage uploaded reports and review results before clinical verification.'}</p></header>
     {userRole !== 'Doctor' && <details open aria-label="Add laboratory report" className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 sm:p-5">
@@ -140,6 +139,7 @@ function LaboratoryContent() {
       {uploadMessage && <p role="status" className={'mt-3 text-xs ' + muted}>{uploadMessage}</p>}
     </details>}
     <LaboratoryQueue onReadReport={userRole==='Doctor' ? () => setParserOpen(true) : undefined} labs={labs} loading={loading} error={error} onReload={reload} doctorView={userRole==='Doctor'} onOpen={(row,intent)=>{setReviewIntent(intent);setSelectedLab(row);}} onChart={id => navigate('/dashboard/patients', userRole === 'Doctor' ? { state: { patientRecordId: id } } : undefined)} />
+    <UploadSecurityQueue/>
     <SmartLabParserModal isOpen={parserOpen} onClose={() => setParserOpen(false)} patients={patients.map(patient => ({ ...patient, name: patientName(patient) }))} patientChoices={choices.map(patient => ({ ...patient, name: patientName(patient) }))} patientSearch={patientSearch} onPatientSearch={value => { setPatientSearch(value); setPatientCursor(null); setPatientPage({ rows: [], next: null }); setPatientLoading(true); }} patientId={patientId} onPatientChange={setPatientId} onSaved={row => { upsert(row); addToast(row?.state === 'verified' ? 'Lab results saved and verified.' : 'Report saved.', 'success'); }} />
     <LabDetailsModal documentFirst={userRole==='Doctor'} initialIntent={reviewIntent} isOpen={!!selectedLab} onClose={() => setSelectedLab(null)} key={selectedLab ? labQueueKey(selectedLab)+':'+reviewSession : 'closed'} lab={selectedLab} patients={patients.map(patient => ({ ...patient, name: patientName(patient) }))} onImport={row => { setSelectedLab(null); setPatientId(patients.some(patient => patient.id === row.patientId) ? row.patientId : ''); setParserOpen(true); }} onReviewed={row => { upsert(row); setSelectedLab(row); }} />
   </div>;
