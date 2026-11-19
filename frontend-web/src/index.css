@@ -57,12 +57,3 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* Uniform icons: neutral (grey) icons use the brand blue in every portal.
-   Status icons (amber, red, green) and icons on solid buttons keep their own colors. */
-:root:not(.dark) svg.lucide:is([class*="text-slate-"],[class*="text-gray-"]),
-:root:not(.dark) [class*="_svg]:text-slate-"] svg.lucide,
-:root:not(.dark) :is(.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-700) > svg.lucide:not([class*="text-"]) { color: #2563eb; }
-:root.dark svg.lucide:is([class*="text-slate-"],[class*="text-gray-"]),
-:root.dark [class*="_svg]:text-slate-"] svg.lucide,
-:root.dark :is(.text-slate-300,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-700) > svg.lucide:not([class*="text-"]) { color: #60a5fa; }
-
