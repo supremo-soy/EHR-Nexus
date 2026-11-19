@@ -53,6 +53,8 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
   outline: 3px solid #2563eb;
   outline-offset: 3px;
 }
+/* Headings and regions focused by the app on page change (for screen readers) show no box. */
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

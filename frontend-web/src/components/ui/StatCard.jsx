@@ -23,17 +23,17 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
   };
 
   return (
-    <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `${title}: ${value}` : undefined} onKeyDown={event => { if (onClick && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onClick(); } }} onClick={onClick} className={cn(plain ? 'p-5' : 'p-6', "rounded-2xl border flex flex-col justify-between relative overflow-hidden group transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500", plain ? 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500' : 'shadow-xs duration-300 hover:shadow-md hover:-translate-y-1', onClick && "cursor-pointer", !plain && themeClasses[colorTheme], className)}>
-      <div className="flex justify-between items-start mb-4">
+    <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `${title}: ${value}` : undefined} onKeyDown={event => { if (onClick && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onClick(); } }} onClick={onClick} className={cn(plain ? 'p-3.5 sm:p-5' : 'p-4 sm:p-6', "rounded-2xl border flex flex-col justify-between relative overflow-hidden group transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500", plain ? 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500' : 'shadow-xs duration-300 hover:shadow-md hover:-translate-y-1', onClick && "cursor-pointer", !plain && themeClasses[colorTheme], className)}>
+      <div className="flex justify-between items-start gap-2 mb-1 sm:mb-4">
         <div>
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">{title}</p>
-          <h3 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{value}</h3>
+          <p className="text-xs sm:text-sm font-medium leading-snug text-slate-600 dark:text-slate-300 mb-1">{title}</p>
+          <h3 className="text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{value}</h3>
         </div>
-        <div className={cn("p-3 rounded-xl", iconColors[colorTheme])}>
+        <div className={cn("p-3 rounded-xl hidden sm:block", iconColors[colorTheme])}>
           <Icon size={20} />
         </div>
       </div>
-      {description && <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p>}
+      {description && <p className="hidden sm:block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p>}
 
       {trend && (
         <div className="flex items-center gap-2 mt-2">

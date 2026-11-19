@@ -82,7 +82,7 @@ function Overview() {
       </div>
 
       {error && <div role="alert" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">The overview could not be refreshed. Previously loaded records may be out of date.<button type="button" disabled={refreshing} onClick={load} className="ml-2 font-semibold underline">Retry overview</button></div>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <StatCard plain title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-blue-600 dark:[&_svg]:text-blue-300 [&_div.p-3]:bg-blue-50 dark:[&_div.p-3]:bg-blue-900/30" description="Open today's schedule" onClick={() => navigate('/dashboard/appointments')} />
         <StatCard plain title="Draft Consultations" value={data.stats.consultations.value} icon={Clock} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-blue-600 dark:[&_svg]:text-blue-300 [&_div.p-3]:bg-blue-50 dark:[&_div.p-3]:bg-blue-900/30" description="Continue unfinished visit notes" onClick={() => navigate('/dashboard/consultations')} />
         <StatCard plain title="Documents Awaiting Review" value={data.stats.labResults.value} icon={FlaskConical} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-blue-600 dark:[&_svg]:text-blue-300 [&_div.p-3]:bg-blue-50 dark:[&_div.p-3]:bg-blue-900/30" description="Review uploaded patient documents" onClick={() => navigate('/dashboard/laboratories')} />
