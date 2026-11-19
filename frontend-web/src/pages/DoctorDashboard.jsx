@@ -63,17 +63,17 @@ function Overview() {
           <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Welcome back, {userProfile?.name || currentUser?.displayName || currentUser?.email || 'colleague'}. Here's what's happening today.</p>
         </div>
 
-        <div className="flex flex-wrap gap-2"><button type="button" aria-label="Refresh clinical overview" disabled={refreshing} onClick={load} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><RefreshCw size={15} className={refreshing ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Refresh</button>
+        <div className="flex w-full items-center gap-2 sm:w-auto"><button type="button" aria-label="Refresh clinical overview" disabled={refreshing} onClick={load} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><RefreshCw size={15} className={refreshing ? 'motion-safe:animate-spin' : ''} aria-hidden="true" /><span className="hidden sm:inline">Refresh</span></button>
           <button
             onClick={handleFindPatient}
-            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm font-semibold"
+            className="flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 sm:flex-none sm:gap-2 sm:px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-xs sm:text-sm font-semibold"
           >
             <Search size={18} aria-hidden="true" />
             Find Patient
           </button>
           <button
             onClick={() => navigate('/dashboard/consultations')}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors text-sm font-semibold"
+            className="flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 sm:flex-none sm:gap-2 sm:px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors text-xs sm:text-sm font-semibold"
           >
             <PlayCircle size={18} aria-hidden="true" />
             Start Consultation
