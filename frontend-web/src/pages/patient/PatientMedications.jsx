@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Ban, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock3, FileText, LoaderCircle, Pill, RefreshCw, Search, UserRound } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
+import StatusPill from '../../components/ui/StatusPill';
 import { useAuth } from '../../context/AuthContext';
 import { displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { medicationRecords } from '../../utils/patientMedications';
@@ -18,7 +19,7 @@ function MedicationCard({ medication }) {
     <div className="min-w-0 flex-1 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0"><h3 className="break-words text-base font-semibold text-slate-900 dark:text-slate-100">{medication.name}</h3>{medication.generic && medication.generic !== medication.name && <p className={'mt-0.5 break-words text-xs ' + muted}>{medication.generic}</p>}</div>
-        <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-700/60 dark:text-slate-200"><span aria-hidden="true" className={'h-1.5 w-1.5 rounded-full ' + dots[medication.status]} />{statuses[medication.status]}</span>
+        <StatusPill tone={{ active: 'done', completed: 'neutral', discontinued: 'problem' }[medication.status] || 'neutral'}>{statuses[medication.status]}</StatusPill>
       </div>
       <dl className="flex flex-wrap gap-2">{[['Dosage', medication.dosage], ['How often', medication.frequency], ['Duration', medication.duration]].map(([label, value]) => <div key={label} className="rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-600"><dt className={'text-[10px] font-semibold uppercase tracking-wider ' + muted}>{label}</dt><dd className="whitespace-pre-wrap break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{value || 'Not recorded'}</dd></div>)}{medication.quantity && <div className="rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-600"><dt className={'text-[10px] font-semibold uppercase tracking-wider ' + muted}>Prescribed quantity</dt><dd className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{medication.quantity}</dd></div>}</dl>
       {medication.instructions && <div className="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-900/30"><h4 className={'mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ' + muted}><ClipboardList size={13} aria-hidden="true" />Prescription instructions</h4><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{medication.instructions}</p></div>}
