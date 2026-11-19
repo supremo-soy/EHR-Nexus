@@ -13,6 +13,7 @@ from flask import current_app
 from firebase_admin import firestore
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image
 from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.pagesizes import letter as letter_size
 from services.clinical_contract import ClinicalError, CLINIC_TZ, atomic, read, canonical_patient_id, object_payload, text
 from services.patient_identity import record_ids
 from services.operations import bounded_rows
@@ -74,7 +75,12 @@ def load_source(db, row, kind, key, tx=None):
     if patient_name == 'Name not recorded' and row.get('type') in ('Medical Certificate', 'Referral Letter'):
         raise ClinicalError('Record the patient name before generating a clinical letter')
     content['patientName'] = patient_name
-    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name}
+    letter = {}
+    if kind == 'consultation':
+        soap = source.get('soap') or {}
+        letter = {'complaints': plain_notes(soap.get('subjective') or ''), 'diagnosis': source.get('finalDiagnosis') or soap.get('assessment') or '',
+                  'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob')}
+    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name, 'letter': letter}
 
 def sources(db, actor, key):
     snap = db.collection('requests').document(key).get()
@@ -103,43 +109,84 @@ def sources(db, actor, key):
             result.append({'id': source.id, 'type': kind, 'date': data['date'], 'doctorId': data.get('doctorId'), 'label': (source.to_dict().get('test') or 'Verified lab report') if kind == 'lab' else 'Finalized consultation'})
     return sorted(result, key=lambda item: (item['date'], item['id']), reverse=True)[:100]
 
+def _age(letter):
+    if letter.get('age') not in (None, ''):
+        return letter['age']
+    born = history_date(letter.get('dob')) if letter.get('dob') else None
+    if not born:
+        return None
+    today = datetime.now(CLINIC_TZ).date(); born = born.date()
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+def _short(value, limit=600):
+    value = str(value or '').strip()
+    return value if len(value) <= limit else value[:limit].rsplit(' ', 1)[0] + '...'
+
+def _signature_image(doctor, folder):
+    signature = doctor.get('signatureUrl') or ''
+    try:
+        if signature.startswith('data:image/'):
+            data = BytesIO(base64.b64decode(signature.split(',', 1)[1], validate=True))
+        else:
+            from services.uploads import filename_from_url
+            path = folder / filename_from_url(signature)
+            if path.is_symlink() or path.resolve().parent != folder: raise ValueError()
+            data = str(path)
+        return Image(data, width=130, height=45, kind='proportional')
+    except Exception:
+        raise ClinicalError('Your saved signature cannot be rendered. Update it in your profile.', 409)
+
 def render_pdf(row, source, statement='', doctor=None):
+    from services.document_layout import letterhead, patient_line, patient_details, section, signature_block, divider, safe, STYLES
     name = f'document_{uuid.uuid4().hex}.pdf'
     folder = Path(current_app.config['UPLOAD_FOLDER']).resolve()
     folder.mkdir(parents=True, exist_ok=True)
-    styles = getSampleStyleSheet()
-    story = []
-    def paragraph(value, style='Normal'):
-        story.append(Paragraph(escape(str(value)).replace('\n', '<br/>'), styles[style])); story.append(Spacer(1, 10))
-    paragraph(current_app.config.get('CLINIC_DOCUMENT_INFO', {}).get('name') or 'EHR Nexus', 'Title')
+    clinic = current_app.config.get('CLINIC_DOCUMENT_INFO', {}) or {}
     clinical = row.get('type') in ('Medical Certificate', 'Referral Letter')
-    paragraph(row['type'], 'Heading1')
-    paragraph('FINAL — clinician reviewed' if doctor else 'DRAFT — clinician review required' if clinical else 'Copy of verified/finalized records')
-    paragraph(f"Patient: {source['patientName']}")
-    paragraph(f"Source record date: {source['date']}")
-    paragraph(f"Prepared: {datetime.now(CLINIC_TZ).strftime('%Y-%m-%d %H:%M')} (Asia/Manila)")
-    if not (doctor and row['type'] == 'Medical Certificate'):
-        for line in source['lines']: paragraph(plain_notes(line))
+    story = []
+    today = datetime.now(CLINIC_TZ).strftime('%B %d, %Y').replace(' 0', ' ')
     if clinical:
-        paragraph('Clinician statement', 'Heading2')
-        paragraph(statement if doctor else 'The reviewing doctor must complete the certification or referral wording, dates and instructions. These are not inferred from the recorded diagnosis.')
-    if doctor:
-        signature = doctor.get('signatureUrl') or ''
-        try:
-            if signature.startswith('data:image/'):
-                data = BytesIO(base64.b64decode(signature.split(',', 1)[1], validate=True))
-            else:
-                from services.uploads import filename_from_url
-                path = folder / filename_from_url(signature)
-                if path.is_symlink() or path.resolve().parent != folder: raise ValueError()
-                data = str(path)
-            story.append(Image(data, width=130, height=45, kind='proportional'))
-        except Exception:
-            raise ClinicalError('Your saved signature cannot be rendered. Update it in your profile.', 409)
-        paragraph(doctor['name'])
-        paragraph(f"License: {doctor.get('prcNumber') or doctor.get('license')}")
+        letter = source.get('letter') or {}
+        author = doctor
+        if author is None and source.get('doctorId'):
+            try:
+                author = firestore.client().collection('users').document(source['doctorId']).get().to_dict() or {}
+            except Exception:
+                author = {}
+        letterhead(story, author or {}, clinic)
+        if not doctor:
+            story.append(Paragraph("DRAFT — for the doctor's review. Not valid until signed.", STYLES['note'])); story.append(Spacer(1, 6))
+        referral = row['type'] == 'Referral Letter'
+        details = patient_details(letter.get('sex'), _age(letter))
+        if not referral:
+            story.append(Paragraph('MEDICAL CERTIFICATE', STYLES['title'])); story.append(Spacer(1, 8))
+        patient_line(story, source['patientName'], details, today)
+        if referral:
+            story.append(Spacer(1, 10)); story.append(Paragraph('Doctor Referral Form', STYLES['title']))
+        story.append(Spacer(1, 4))
+        section(story, 'Reason for Referring' if referral else 'Complaints', _short(letter.get('complaints')))
+        section(story, 'Diagnosis', _short(letter.get('diagnosis'), 300))
+        if doctor:
+            section(story, 'Referral Details' if referral else 'Recommendation', statement)
+        else:
+            section(story, 'Recorded Plan', _short(letter.get('plan')))
+            section(story, 'Referral Details' if referral else 'Recommendation', 'To be completed by the reviewing doctor: certification or referral wording, dates and instructions are not inferred from the record.')
+        story.append(Spacer(1, 12)); story.append(Paragraph(f"Consultation date: {safe(source['date'])}", STYLES['meta']))
+        if doctor:
+            signature_block(story, _signature_image(doctor, folder), doctor)
+    else:
+        styles = getSampleStyleSheet()
+        def paragraph(value, style='Normal'):
+            story.append(Paragraph(escape(str(value)).replace('\n', '<br/>'), styles[style])); story.append(Spacer(1, 10))
+        paragraph(clinic.get('name') or 'EHR Nexus', 'Title')
+        paragraph(row['type'], 'Heading1')
+        paragraph('Copy of verified/finalized records')
+        paragraph(f"Patient: {source['patientName']}")
+        paragraph(f"Source record date: {source['date']}")
+        paragraph(f"Prepared: {datetime.now(CLINIC_TZ).strftime('%Y-%m-%d %H:%M')} (Asia/Manila)")
+        for line in source['lines']: paragraph(plain_notes(line))
     try:
-        SimpleDocTemplate(str(folder / name)).build(story)
+        SimpleDocTemplate(str(folder / name), pagesize=letter_size, leftMargin=54, rightMargin=54, topMargin=48, bottomMargin=48).build(story)
     except Exception:
         (folder / name).unlink(missing_ok=True)
         raise ClinicalError('The document could not be rendered. No request state was changed.', 503)

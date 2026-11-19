@@ -85,7 +85,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         fontSize=36,
         leading=44,
         fontName='Times-BoldItalic',
-        spaceAfter=50
+        spaceAfter=8
     )
 
     med_name_style = ParagraphStyle(
@@ -93,116 +93,81 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
         parent=styles['Normal'],
         fontSize=11,
         fontName='Helvetica-Bold',
-        spaceAfter=2
+        leftIndent=12,
+        spaceAfter=1
+    )
+
+    med_line_style = ParagraphStyle(
+        'MedLineStyle',
+        parent=styles['Normal'],
+        fontSize=10,
+        leftIndent=12,
+        spaceAfter=1
     )
 
     med_detail_style = ParagraphStyle(
         'MedDetailStyle',
         parent=styles['Normal'],
         fontSize=10,
-        leftIndent=20,
-        spaceAfter=6
+        leftIndent=30,
+        spaceAfter=4
     )
 
-    # HEADER (Hospital Info)
-    logo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'brand', 'ehr-nexus-logo.png')
-    if os.path.isfile(logo_path):
-        logo = Image(logo_path, width=190, height=190 * 725 / 2170, mask='auto')
-        logo.hAlign = 'CENTER'
-        Story.append(logo)
-        Story.append(Spacer(1, 6))
-    clinic_name = hospital_info.get('name') or 'Clinic details not recorded'
-    Story.append(Paragraph(f"<b>{escape(clinic_name)}</b>", title_style))
-    if hospital_info.get('address'):
-        Story.append(Paragraph(escape(hospital_info['address']), header_style))
-    if hospital_info.get('contact'):
-        Story.append(Paragraph(f"Contact: {escape(hospital_info['contact'])}", header_style))
-    Story.append(Spacer(1, 15))
+    from services.document_layout import letterhead, patient_line, patient_details, divider, safe, STYLES
+    letterhead(Story, doctor_info, hospital_info)
 
-    # DOCTOR & PRESCRIPTION INFO
-    # Create a 2-column table for Doctor Info and Prescription Info
-    doc_data = [
-        [Paragraph(f"<b>Doctor:</b> {doctor_info.get('name', 'N/A')}", info_style),
-         Paragraph(f"<b>Date:</b> {prescription_data.get('date', datetime.datetime.now().strftime('%B %d, %Y'))}", info_style)],
-        [Paragraph(f"<b>Specialty:</b> {doctor_info.get('specialty', 'General Practice')}", info_style),
-         Paragraph("", info_style)],
-        [Paragraph(f"<b>PRC No:</b> {escape(doctor_info.get('prcNumber') or 'Not recorded')}", info_style),
-         Paragraph("", info_style)],
-        [Paragraph(f"<b>PTR No:</b> {escape(doctor_info.get('ptrNumber') or 'Not recorded')}", info_style),
-         Paragraph("", info_style)]
-    ]
-    
-    doc_table = Table(doc_data, colWidths=[3*inch, 3*inch])
-    doc_table.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-    ]))
-    Story.append(doc_table)
-    Story.append(Spacer(1, 15))
-    
-    # Divider
-    Story.append(Table([['']], colWidths=[6.5*inch], style=[('LINEBELOW', (0,0), (-1,0), 1, colors.black)]))
-    Story.append(Spacer(1, 15))
-
-    # PATIENT INFO
+    # PATIENT (left) and prescription date (right)
     patient_mrn = patient_info.get('mrn') or ''
     if patient_mrn in (patient_info.get('id'), patient_info.get('patientId'), patient_info.get('uid')) or re.search(r'[A-Za-z0-9_-]{20,}', str(patient_mrn)):
         patient_mrn = ''
-    patient_data = [
-        [Paragraph(f"<b>Patient Name:</b> {patient_info.get('name', 'N/A')}", info_style),
-         Paragraph(f"<b>MRN:</b> {patient_mrn}" if patient_mrn else "", info_style)],
-        [Paragraph(f"<b>Age:</b> {patient_info.get('age') if patient_info.get('age') is not None else 'Unrecorded'}", info_style),
-         Paragraph(f"<b>Sex:</b> {patient_info.get('gender', 'N/A')}", info_style)]
-    ]
-    
-    pat_table = Table(patient_data, colWidths=[3*inch, 3*inch])
-    pat_table.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-    ]))
-    Story.append(pat_table)
-    Story.append(Spacer(1, 15))
-    
+    details = patient_details(patient_info.get('gender') or patient_info.get('sex'), patient_info.get('age'))
+    if patient_mrn:
+        details = (details + ' · ' if details else '') + f'MRN: {patient_mrn}'
+    prescribed = prescription_data.get('date', datetime.datetime.now().strftime('%B %d, %Y'))
+    patient_line(Story, patient_info.get('name', 'N/A'), details, f'Prescribed on: {prescribed}')
+    Story.append(Spacer(1, 10))
+
     # Rx Symbol
     Story.append(Paragraph("Rx", rx_style))
-    Story.append(Spacer(1, 30))
-    
-    # MEDICATIONS
+
+    # MEDICATIONS: generic name (bold), brand in brackets, strength and quantity, then the Sig indented
     medications = prescription_data.get('medications', [])
-    details = prescription_data.get('details', '')
-    
-    if not medications and not details and 'name' in prescription_data:
+    details_text = prescription_data.get('details', '')
+
+    if not medications and not details_text and 'name' in prescription_data:
         medications = [prescription_data]
-        
-    if not medications and details:
-        # If the doctor typed details manually but no structured medications exist
-        for line in details.split('\n'):
+
+    if not medications and details_text:
+        for line in details_text.split('\n'):
             line = line.strip()
             if line:
                 is_medicine_name = not line.lower().startswith('sig') and not line.lower().startswith('take') and not line.lower().startswith('dispense')
-                style_to_use = med_name_style if is_medicine_name else med_detail_style
-                Story.append(Paragraph(line, style_to_use))
+                Story.append(Paragraph(safe(line), med_name_style if is_medicine_name else med_detail_style))
         Story.append(Spacer(1, 12))
     else:
         for med in medications:
-            med_name = med.get('genericName') or med.get('name') or 'Unknown Medication'
-            dosage = med.get('dosage', '')
-            med_title = f"<b>{med_name}</b>"
-            if dosage and dosage not in med_name:
-                med_title += f" <b>{dosage}</b>"
-                
-            Story.append(Paragraph(med_title, med_name_style))
-            
+            generic = med.get('genericName') or med.get('name') or 'Unknown Medication'
+            brand = med.get('name') if med.get('genericName') and med.get('name') and med.get('name') != med.get('genericName') else ''
+            Story.append(Paragraph(f"<b>{safe(generic)}</b>", med_name_style))
+            if brand:
+                Story.append(Paragraph(f"({safe(brand)})", med_line_style))
+            strength = str(med.get('dosage') or '').strip()
+            quantity = med.get('quantity')
+            if quantity is not None:
+                quantity = int(quantity) if float(quantity).is_integer() else quantity
+                strength = (strength + ' ' if strength else '') + f'#{quantity}'
+            if strength:
+                Story.append(Paragraph(safe(strength), med_line_style))
             sig_text = med.get('sig') or med.get('instructions') or f"{med.get('frequency', '')} for {med.get('duration', '')}".strip()
-            if sig_text:
+            if sig_text and sig_text != 'for':
                 if not sig_text.lower().startswith('sig'):
-                    sig_text = f"Sig: {sig_text}"
-                Story.append(Paragraph(sig_text, med_detail_style))
-                
+                    sig_text = f"Sig. {sig_text}"
+                Story.append(Paragraph(safe(sig_text), med_detail_style))
             Story.append(Spacer(1, 10))
 
-    Story.append(Spacer(1, 30))
+    Story.append(Spacer(1, 20))
 
     # SIGNATURE AREA
-    sig_data = []
     
     # Try to load doctor signature if provided and exists
     signature_img = None
@@ -232,28 +197,11 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
                 except Exception as e:
                     logging.getLogger('operations').error('operation_failed exception_type=%s', type(e).__name__)
                 
-    if signature_img:
-        sig_data.append([signature_img])
-    else:
-        sig_data.append([Spacer(1, 0.6*inch)])
-        
-    sig_data.append([Paragraph(f"<b>{doctor_info.get('name', 'Doctor Signature')}</b>", ParagraphStyle('Center', alignment=1))])
-    license_no = doctor_info.get('license') or doctor_info.get('prcNumber') or 'Not recorded'
-    sig_data.append([Paragraph(f"Lic No: {escape(license_no)}", ParagraphStyle('Center', alignment=1))])
-    
-    # Push signature to the right
-    sig_table = Table(sig_data, colWidths=[2.5*inch])
-    sig_table.setStyle(TableStyle([
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('VALIGN', (0,0), (-1,-1), 'BOTTOM'),
-        ('LINEABOVE', (0,1), (0,1), 1, colors.black) # Line for signature if image fails, or just above name
-    ]))
-    
-    # Table to layout signature on the right
-    layout_data = [['', sig_table]]
-    layout_table = Table(layout_data, colWidths=[4*inch, 2.5*inch])
-    Story.append(layout_table)
-    
+    from services.document_layout import signature_block
+    signature_block(Story, signature_img, doctor_info)
+    Story.append(Spacer(1, 18))
+    Story.append(Paragraph('(End of Prescription)', STYLES['note']))
+
     # Generate the PDF
     if preview_output is None:
         doc.build(Story)
