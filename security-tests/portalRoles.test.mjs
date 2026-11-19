@@ -25,6 +25,6 @@ test.each([['Patient','Patient portal'],['Secretary','Secretary portal']])('%s i
 test('administrator account creation directs doctor onboarding to clinic registration', async () => {
   await act(async () => root.render(h(UserManagement)));
   await act(async () => [...host.querySelectorAll('button')].find(node => node.textContent.includes('Create account')).click());
-  expect([...document.querySelectorAll('select[name="role"] option')].map(option => option.value)).toEqual(['Patient', 'Secretary', 'Administrator']);
+  expect([...document.querySelectorAll('select[name="role"] option')].map(option => option.value)).toEqual(['Secretary', 'Administrator']);
   expect([...document.querySelectorAll('[role="dialog"] button')].some(node => node.textContent.includes('Register a clinic or invite a doctor'))).toBe(true);
 });
