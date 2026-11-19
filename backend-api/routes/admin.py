@@ -121,11 +121,19 @@ def create_user():
             patient = {**patient_input({**names, 'email': email.strip()}, create=True), 'uid': uid,
                        'status': 'Active', 'created_at': firestore.SERVER_TIMESTAMP, 'updated_at': firestore.SERVER_TIMESTAMP}
             row['patientId'] = uid
+        clinic_id = data.get('clinic') if role == 'Patient' else None
+        if clinic_id is not None and not isinstance(clinic_id, str):
+            raise ClinicalError('Select a registered clinic')
         def persist(tx):
             account_recovery.assert_primary(db, tx, op_id)
             actor = read(db.collection('users').document(request.user['uid']), tx).to_dict() or {}
             if actor.get('role') != 'Administrator' or actor.get('isActive', True) is not True:
                 raise ClinicalError('Administrator access changed. Sign in again.', 403)
+            if patient is not None and clinic_id:
+                # Register the patient to a clinic so its doctors and secretaries can see the record.
+                from services.clinic_registration import clinic_ref, clinic_view
+                registered = clinic_view(read(clinic_ref(db, clinic_id), tx))
+                patient.update(clinic=registered['name'], clinicId=registered['id'])
             tx.create(db.collection('users').document(uid), row)
             if patient is not None:
                 tx.create(db.collection('patients').document(uid), patient)
