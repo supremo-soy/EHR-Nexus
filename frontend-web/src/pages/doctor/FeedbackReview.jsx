@@ -80,10 +80,10 @@ export default function FeedbackReview() {
     </header>
 
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-      {[{ key: 'all', label: 'Feedback records', Icon: ClipboardCheck, color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/50' },
-        { key: 'pending', label: 'Awaiting review', Icon: Clock3, color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/50' },
-        { key: 'reviewed', label: 'Reviewed outcomes', Icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50' },
-        { key: 'legacy', label: 'Legacy records', Icon: FileText, color: 'text-slate-500 bg-slate-100 dark:bg-slate-700' }].map(({ key, label, Icon, color }) => <div key={key} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-800"><span className={`rounded-xl p-2.5 hidden sm:block ${color}`}><Icon size={20} aria-hidden="true" /></span><div><p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{unavailable ? <span aria-label="Count unavailable">&mdash;</span> : counts[key]}</p></div></div>)}
+      {[{ key: 'all', label: 'Feedback records', Icon: ClipboardCheck, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300' },
+        { key: 'pending', label: 'Awaiting review', Icon: Clock3, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300' },
+        { key: 'reviewed', label: 'Reviewed outcomes', Icon: CheckCircle2, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300' },
+        { key: 'legacy', label: 'Legacy records', Icon: FileText, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300' }].map(({ key, label, Icon, color }) => <div key={key} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-800"><span className={`rounded-xl p-2.5 hidden sm:block ${color}`}><Icon size={20} aria-hidden="true" /></span><div><p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{unavailable ? <span aria-label="Count unavailable">&mdash;</span> : counts[key]}</p></div></div>)}
     </div>
 
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800">

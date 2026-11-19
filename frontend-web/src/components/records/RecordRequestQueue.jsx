@@ -100,15 +100,15 @@ export default function RecordRequestQueue({ doctor = false }) {
   };
   const metrics = [
     { label: 'Open requests', value: open.length, note: 'Awaiting completion', icon: Inbox, tone: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300' },
-    { label: 'Overdue', value: overdue, note: overdue ? 'Needs attention' : 'No overdue requests', icon: CalendarClock, tone: overdue ? 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300' },
-    { label: 'Released', value: released.length, note: 'Available to patients', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300' },
-    { label: 'Average turnaround', value: average, note: meanHours === null ? 'No timed completions yet' : 'From submission to completion', icon: Clock3, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300' },
+    { label: 'Overdue', value: overdue, note: overdue ? 'Needs attention' : 'No overdue requests', icon: CalendarClock, tone: overdue ? 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300' },
+    { label: 'Released', value: released.length, note: 'Available to patients', icon: CheckCircle2, tone: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300' },
+    { label: 'Average turnaround', value: average, note: meanHours === null ? 'No timed completions yet' : 'From submission to completion', icon: Clock3, tone: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300' },
   ];
   const clearFilters = () => { setSearch(''); setStatus('All'); setOverdueOnly(false); };
   const filtered = Boolean(search || status !== 'All' || overdueOnly);
   return <div className="space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300"><FileCheck2 size={16} aria-hidden="true" />{doctor ? 'Clinical review' : 'Document services'}</div><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{doctor ? 'Document approvals' : 'Record Requests'}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">{doctor ? 'Review assigned documents and sign the final version.' : 'Manage patient documents, from the initial request to release.'}</p></div>
+      <div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"><FileCheck2 size={16} aria-hidden="true" />{doctor ? 'Clinical review' : 'Document services'}</div><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{doctor ? 'Document approvals' : 'Record Requests'}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">{doctor ? 'Review assigned documents and sign the final version.' : 'Manage patient documents, from the initial request to release.'}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <button className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800" disabled={loading || busy || Boolean(error) || !visible.length} onClick={exportTracking}><Download size={15} aria-hidden="true" />Export tracking CSV</button>
         <button className={button} disabled={loading || busy} onClick={load}><RefreshCw size={15} className={loading ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Refresh</button>
