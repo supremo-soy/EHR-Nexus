@@ -88,6 +88,8 @@ def create_user():
         raise ClinicalError('Select a supported account role')
     if role == 'Doctor':
         raise ClinicalError('Use clinic and doctor registration to invite a doctor.')
+    if role == 'Patient':
+        raise ClinicalError('Administrators cannot create patient accounts. Patients register through the patient portal or a clinic invitation.')
     if role == 'Secretary':
         if data.get('password'): raise ClinicalError('Secretary accounts use private password-setup invitations; do not submit a password.')
         from services.secretary_invitations import create_invitation

@@ -28,7 +28,7 @@ class QualityPhase3Tests(unittest.TestCase):
 
     def create(self):
         return self.call('admin', 'post', '/admin/users', json={'f_name':'Quality', 'l_name':'Account',
-            'role':'Patient', 'email':'quality@example.test', 'password':'synthetic-password'})
+            'role':'Administrator', 'email':'quality@example.test', 'password':'synthetic-password'})
 
     def test_create_lost_commit_ack_never_deletes_committed_identity(self):
         def uncertain(db, operation):
@@ -38,8 +38,7 @@ class QualityPhase3Tests(unittest.TestCase):
         self.assertEqual(result.status_code, 503, result.json)
         op = self.db.data['account_operations'][result.json['recoveryId']]
         self.assertEqual(op['state'], 'complete')
-        self.assertIn(op['uid'], self.db.data['patients'])
-        self.assertEqual(self.db.data['users'][op['uid']]['patientId'], op['uid'])
+        self.assertEqual(self.db.data['users'][op['uid']]['role'], 'Administrator')
         self.delete_user.assert_not_called()
         self.assertEqual(self.create_user.call_args.kwargs['disabled'], True)
         self.assertNotIn('synthetic-password', str(self.db.data))

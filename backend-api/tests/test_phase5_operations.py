@@ -383,19 +383,17 @@ class Phase5OperationsTests(unittest.TestCase):
         self.assertIsNone(response.json['uploadStorage']['freePercent'])
         self.assertEqual(response.json['queue']['pending'], 0)
 
-    def test_account_profile_and_patient_commit_together_with_unknown_facts(self):
-        from unittest.mock import MagicMock
-        with patch('routes.admin.uuid4', return_value=MagicMock(hex='new-account')), patch('routes.admin.firebase_auth.update_user'), patch('routes.admin.firebase_auth.create_user', return_value=MagicMock(uid='new-account')), patch('routes.admin.firebase_auth.set_custom_user_claims'):
+    def test_administrators_cannot_create_patient_accounts(self):
+        from unittest.mock import patch as _patch
+        with _patch('routes.admin.firebase_auth.create_user') as create:
             response = self.fixture.call('admin', 'post', '/admin/users', json={'email': 'synthetic@example.test', 'password': 'synthetic-password', 'role': 'Patient', 'f_name': 'Synthetic', 'l_name': 'Patient'})
-        self.assertEqual(response.status_code, 201, response.json)
-        self.assertEqual(self.db.data['users']['new-account']['patientId'], 'new-account')
-        self.assertIsNone(self.db.data['patients']['new-account']['age'])
-        self.assertEqual(self.db.data['patients']['new-account']['gender'], 'unknown')
+        self.assertEqual(response.status_code, 400)
+        create.assert_not_called()
 
     def test_failed_account_profile_commit_compensates_created_auth_account(self):
         from unittest.mock import MagicMock
         with patch('routes.admin.uuid4', return_value=MagicMock(hex='new-account')), patch('routes.admin.firebase_auth.create_user', return_value=MagicMock(uid='new-account')), patch('routes.admin.firebase_auth.set_custom_user_claims'), patch('routes.admin.firebase_auth.delete_user') as cleanup, patch('routes.admin.atomic', side_effect=RuntimeError('Synthetic audit outage')):
-            response = self.fixture.call('admin', 'post', '/admin/users', json={'email': 'synthetic@example.test', 'password': 'synthetic-password', 'role': 'Patient', 'f_name': 'Synthetic', 'l_name': 'Patient'})
+            response = self.fixture.call('admin', 'post', '/admin/users', json={'email': 'synthetic@example.test', 'password': 'synthetic-password', 'role': 'Administrator', 'f_name': 'Synthetic', 'l_name': 'Patient'})
         self.assertEqual(response.status_code, 503)
         cleanup.assert_called_once_with('new-account')
         self.assertNotIn('new-account', self.db.data['users'])
