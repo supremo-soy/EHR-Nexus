@@ -68,3 +68,17 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 /* Small status dots and solid amber buttons become neutral grey. */
 :root :is(.bg-amber-400,.bg-amber-500,.bg-amber-600,.bg-yellow-400,.bg-yellow-500) { background-color: #94a3b8; }
 :root :is(.bg-amber-600,.bg-amber-700).text-white, :root .hover\:bg-amber-700:hover { background-color: #475569; }
+
+/* Status pills: fixed colors with one meaning each (see components/ui/StatusPill.jsx). */
+.status-pill { background-color: var(--pill-bg); color: var(--pill-fg); }
+.status-pill > i { background-color: var(--pill-dot); }
+.status-pill-done { --pill-bg: #ecfdf5; --pill-fg: #047857; --pill-dot: #10b981; }
+.status-pill-waiting { --pill-bg: #eff6ff; --pill-fg: #1d4ed8; --pill-dot: #3b82f6; }
+.status-pill-review { --pill-bg: #eef2ff; --pill-fg: #4338ca; --pill-dot: #6366f1; }
+.status-pill-problem { --pill-bg: #fff1f2; --pill-fg: #be123c; --pill-dot: #f43f5e; }
+.status-pill-neutral { --pill-bg: #f1f5f9; --pill-fg: #334155; --pill-dot: #94a3b8; }
+:root.dark .status-pill-done { --pill-bg: rgb(16 185 129 / .16); --pill-fg: #6ee7b7; }
+:root.dark .status-pill-waiting { --pill-bg: rgb(59 130 246 / .18); --pill-fg: #93c5fd; }
+:root.dark .status-pill-review { --pill-bg: rgb(99 102 241 / .2); --pill-fg: #a5b4fc; }
+:root.dark .status-pill-problem { --pill-bg: rgb(244 63 94 / .18); --pill-fg: #fda4af; }
+:root.dark .status-pill-neutral { --pill-bg: rgb(148 163 184 / .16); --pill-fg: #cbd5e1; }
