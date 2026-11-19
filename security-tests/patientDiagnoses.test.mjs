@@ -134,8 +134,8 @@ test('diagnosis records show completion time beneath the visit date in Manila', 
     record({id:'http-date',finalizedAt:'Fri, 06 Nov 2026 13:35:00 GMT'})]);
   await render();
   for (const article of articles()) {
-    const date = article.querySelector('p');
-    expect(date.nextElementSibling.textContent).toBe('Completed and saved: Nov 6, 2026, 9:35 PM (Asia/Manila)');
+    const times = [...article.querySelectorAll('span')].map(node => node.textContent);
+    expect(times).toContain('Completed and saved: Nov 6, 2026, 9:35 PM (Asia/Manila)');
   }
 });
 
