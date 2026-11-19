@@ -66,22 +66,3 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 :root.dark [class*="_svg]:text-slate-"] svg.lucide,
 :root.dark :is(.text-slate-300,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-700) > svg.lucide:not([class*="text-"]) { color: #60a5fa; }
 
-/* Frosted look (light theme): a soft tinted backdrop with translucent, blurred cards. */
-:root:not(.dark) .portal-frame {
-  background-color: #eef3fb;
-  background-image:
-    radial-gradient(48rem 32rem at 0% 0%, rgb(191 219 254 / .55), transparent 70%),
-    radial-gradient(40rem 30rem at 100% 10%, rgb(199 210 254 / .45), transparent 70%),
-    radial-gradient(44rem 30rem at 60% 100%, rgb(186 230 253 / .4), transparent 70%);
-  background-attachment: fixed;
-}
-:root:not(.dark) .portal-frame :is(.rounded-2xl,.rounded-xl).bg-white,
-:root:not(.dark) .portal-frame :is(aside,header).bg-white {
-  background-color: rgb(255 255 255 / .62);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
-  border-color: rgb(255 255 255 / .75);
-  box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 10px 30px -14px rgb(30 64 175 / .18);
-}
-:root:not(.dark) .portal-frame :is(.rounded-2xl,.rounded-xl).bg-white :is(thead:not(.sticky), .bg-white) { background-color: transparent; }
-:root:not(.dark) .portal-frame :is(.rounded-2xl,.rounded-xl).bg-white thead.sticky.sticky { background-color: rgb(241 245 251 / .92); }
