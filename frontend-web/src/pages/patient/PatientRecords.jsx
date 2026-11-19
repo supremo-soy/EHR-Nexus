@@ -69,6 +69,7 @@ export default function PatientRecords() {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
+        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><FileBadge size={16} aria-hidden="true" />Your documents</p>
         <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Records & Certificates</h1>
         <p className="text-slate-500 dark:text-slate-400 mt-1">Share reports with your doctor, or request official clinic documents.</p>
       </div>

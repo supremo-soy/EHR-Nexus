@@ -111,7 +111,7 @@ function SchedulingSession() {
   </li>;
   return <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-6 pb-6 text-slate-800 dark:text-slate-100">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"><CalendarDays size={16} />Your clinic schedule</p><h1 className="text-3xl font-bold tracking-tight">Appointments</h1><p className={`mt-2 text-sm ${muted}`}>Plan your day, review requests, and manage upcoming visits.</p></div>
+      <div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><CalendarDays size={16} />Your clinic schedule</p><h1 className="text-3xl font-bold tracking-tight">Appointments</h1><p className={`mt-2 text-sm ${muted}`}>Plan your day, review requests, and manage upcoming visits.</p></div>
       <div className="flex flex-wrap gap-2"><button className={quiet} disabled={loading || busy} onClick={() => load(true)}><RefreshCw size={15} className={loading ? 'motion-safe:animate-spin' : ''} />Refresh appointments</button><button className={primary} onClick={() => setBook(true)}><Plus size={16} />Book appointment</button></div>
     </header>
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200"><p>{error}{records !== null && <span className="mt-1 block text-xs">Previously loaded appointments remain visible.</span>}</p><button className={quiet} disabled={loading} onClick={() => load(true)}>Retry</button></div>}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StatCard from '../components/ui/StatCard';
-import { Users, Calendar, FlaskConical, Clock, PlayCircle, RefreshCw, Search } from 'lucide-react';
+import { Users, Calendar, FlaskConical, Clock, PlayCircle, RefreshCw, Search, Stethoscope } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { FrontendAPI } from '../services/api';
 import PatientVolumeChart from '../components/dashboard/PatientVolumeChart';
@@ -59,7 +59,7 @@ function Overview() {
 
       <div className="flex flex-wrap gap-4 justify-between items-center">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">Clinical overview</h1>
+          <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary dark:text-blue-300"><Stethoscope size={16} aria-hidden="true" />Doctor workspace</p><h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">Clinical overview</h1>
           <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Welcome back, {userProfile?.name || currentUser?.displayName || currentUser?.email || 'colleague'}. Here's what's happening today.</p>
         </div>
 

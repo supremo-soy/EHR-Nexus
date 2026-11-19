@@ -74,7 +74,7 @@ export default function FeedbackReview() {
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-4">
         <div className="rounded-2xl bg-blue-100/70 p-3.5 text-primary dark:bg-blue-950/50"><BrainCircuit size={28} aria-hidden="true" /></div>
-        <div><p className="text-xs font-semibold uppercase tracking-widest text-primary mb-1">Clinical quality</p><h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">AI feedback review</h1><p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Review finding suggestions and document clinical outcomes.</p></div>
+        <div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><BrainCircuit size={16} aria-hidden="true" />Clinical quality</p><h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">AI feedback review</h1><p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Review finding suggestions and document clinical outcomes.</p></div>
       </div>
       <button type="button" disabled={loading || busy} onClick={() => setAttempt(value => value + 1)} className="inline-flex items-center justify-center gap-2 self-start sm:self-auto rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button>
     </header>

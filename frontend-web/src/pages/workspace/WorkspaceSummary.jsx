@@ -90,7 +90,7 @@ export default function WorkspaceSummary() {
 
   return <div className="mx-auto max-w-5xl space-y-5 text-slate-800 dark:text-slate-100">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Review before follow-up</p><h1 className="text-3xl font-bold tracking-tight">Consultation summary</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">Everything entered for {patient.name}'s consultation. Edit a section to update the original inputs.</p></div>
+      <div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Review before follow-up</p><h1 className="text-3xl font-bold tracking-tight">Consultation summary</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">Everything entered for {patient.name}'s consultation. Edit a section to update the original inputs.</p></div>
       <button type="button" disabled={!canEdit} onClick={() => save(false)} className={quiet}><Save size={16}/>{busy ? 'Saving...' : 'Save draft'}</button>
     </header>
     <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
