@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { BrainCircuit, ArrowRight, ArrowLeft, RefreshCw, BookOpen, Search, Plus, Check, X, ShieldAlert, LoaderCircle } from 'lucide-react';
+import { BrainCircuit, ArrowRight, ArrowLeft, RefreshCw, BookOpen, Search, Plus, Check, X, ShieldAlert } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
 import { searchICD10, ICD10_CATEGORIES, ICD10_DATABASE } from '../../utils/icd10Data';
@@ -8,6 +8,7 @@ import { analyzeDiagnostics, hasDiagnosticFindings } from '../../utils/diagnosti
 import { diagnosticInputIssues } from '../../utils/diagnosticInputs';
 import FindingReviewPanel from '../../components/consultations/FindingReviewPanel';
 import DiagnosticEvidence from '../../components/consultations/DiagnosticEvidence';
+import AiAnalyzingAnimation from '../../components/consultations/AiAnalyzingAnimation';
 import { diagnosticSourceKey } from '../../utils/workspaceFlow';
 
 const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700';
@@ -167,7 +168,7 @@ export default function DiagnosticEngine() {
           {calculatorResult.coverage.unmappedFindings?.length > 0 && <p className="mt-2">Outside the condition mappings: {calculatorResult.coverage.unmappedFindings.join(', ')}.</p>}
           <details className="mt-2"><summary className="cursor-pointer">Library coverage and withheld matches</summary><p className="mt-2">{calculatorResult.coverage.supportedConditions.join(', ')}</p><ul className="mt-2 space-y-2">{calculatorResult.coverage.withheldCandidates.map(item=><li key={item.condition}><strong>{item.condition}:</strong> {item.reasons.join('; ')}.{item.missingFindings.length > 0 && ` Not documented or unresolved: ${item.missingFindings.join(', ')}.`}</li>)}</ul></details>
         </div>}
-        {visibleAnalysis.status === 'loading' && <div role="status" className="flex items-center gap-3 py-5 text-sm text-slate-600 dark:text-slate-300"><LoaderCircle size={20} className="animate-spin text-primary"/>Analyzing documented findings. You can continue to Assessment &amp; Plan.</div>}
+        {visibleAnalysis.status === 'loading' && <AiAnalyzingAnimation/>}
         {visibleAnalysis.status === 'error' && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"><h3 className="font-semibold">Analysis could not complete</h3><p className="mt-1">{visibleAnalysis.error}</p></div>}
         {visibleAnalysis.status === 'pending' && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200"><h3 className="font-semibold">Calculation is still queued or running</h3><p className="mt-1">The worker has not returned a result yet. Check the existing job to continue waiting.</p></div>}
         {visibleAnalysis.status === 'missing-findings' && <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900/40"><h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Add findings to use diagnostic support</h3><p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">An Assessment alone does not generate a ranking. Record symptoms and examination findings in Clinical Notes (S&amp;O), or continue with your own assessment.</p><button type="button" onClick={()=>goTo('consultation')} className={`${buttonClass} mt-3`}><ArrowLeft size={14}/>Edit clinical notes</button></div>}
