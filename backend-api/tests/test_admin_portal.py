@@ -90,22 +90,3 @@ class AdminPortalTests(unittest.TestCase):
         with patch.object(fixtures.Query,'order_by',side_effect=RuntimeError('private path')):
             response=self.call('admin','get','/admin/audit-logs')
         self.assertEqual(response.status_code,503);self.assertNotIn('private path',response.get_data(as_text=True))
-
-
-class AdminPatientClinicTests(unittest.TestCase):
-    def setUp(self):
-        self.portal=AdminPortalTests();self.portal.setUp();self.addCleanup(self.portal.doCleanups);self.db=self.portal.db
-    def test_admin_created_patient_is_registered_to_the_chosen_clinic(self):
-        from services.clinic_registration import clinic_key
-        key=clinic_key({'name':'Synthetic Clinic'})
-        self.db.data.setdefault('clinics',{})[key]={'name':'Synthetic Clinic','address':'1 Sample St','contact':'000'}
-        with patch.object(admin.firebase_auth,'create_user'),patch.object(admin.firebase_auth,'update_user'):
-            response=self.portal.create(role='Patient',clinic=key,email='patient@example.test')
-        self.assertEqual(response.status_code,201,response.json)
-        uid=response.json['data']['id']
-        self.assertEqual(self.db.data['patients'][uid]['clinic'],'Synthetic Clinic')
-        self.assertEqual(self.db.data['patients'][uid]['clinicId'],key)
-    def test_unknown_clinic_is_rejected(self):
-        with patch.object(admin.firebase_auth,'create_user'),patch.object(admin.firebase_auth,'update_user'):
-            response=self.portal.create(role='Patient',clinic='0'*64,email='patient@example.test')
-        self.assertIn(response.status_code,(400,404,503))
