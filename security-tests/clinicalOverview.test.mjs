@@ -19,11 +19,11 @@ const render=(Component=DoctorDashboard,props={})=>act(async()=>root.render(Reac
 const button=name=>[...host.querySelectorAll('button,[role="button"]')].find(n=>n.getAttribute('aria-label')===name||n.textContent.trim()===name);
 const click=name=>act(async()=>button(name).click());
 async function change(selector,value){await act(async()=>{const node=host.querySelector(selector);const proto=node.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(node,value);node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));});}
-test('doctor stats have neutral surfaces with the original icon colors and working navigation',async()=>{
+test('doctor stats have neutral surfaces with neutral icons and working navigation',async()=>{
   await render();expect(host.textContent).toContain('Saved Doctor Name');expect(host.textContent).not.toContain('Welcome back, Old name');
   const cards=[...host.querySelectorAll('[role="button"]')];expect(cards).toHaveLength(4);
   for(const card of cards){expect(card.className).toContain('bg-white');expect(card.className).not.toContain('gradient');}
-  for(const color of ['blue','purple','emerald','amber'])expect(host.querySelector('.text-'+color+'-600')).not.toBeNull();
+  for(const color of ['blue','purple','emerald','amber'])expect(host.querySelector('.text-'+color+'-600')).toBeNull();
   await click('Documents Awaiting Review: 2');expect(host.querySelector('#path').textContent).toBe('/dashboard/laboratories');
 });
 test('chart preserves daily counts and honest summaries across period changes',async()=>{

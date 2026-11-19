@@ -141,7 +141,8 @@ def retry_read(db, user, report_id, data):
             raise ClinicalError('An assigned laboratory report is required')
         if row.get('state') == 'verified' or row.get('replacedBy') or row.get('documentReviewState') == 'replacement-requested':
             raise ClinicalError('This report is verified or awaiting replacement', 409)
-        if row.get('processingState', 'not-started') not in ('failed', 'not-started', 'partially-extracted'):
+        # Unverified reports can be read again, for example after a reader update.
+        if row.get('processingState', 'not-started') not in ('failed', 'not-started', 'partially-extracted', 'extracted'):
             raise ClinicalError('This report is already being read or has completed extraction', 409)
         generation = row.get('processingGeneration', 0) + 1
         key = create_read_job(tx, db, row, report_id, generation)
