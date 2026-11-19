@@ -116,12 +116,12 @@ test('AI can be skipped and leaving a completed AI job resumes it without creati
   expect(router.state.location.pathname).toMatch(/\/diagnostic-engine$/);
   await click('Assessment and Plan');
   expect(router.state.location.pathname).toMatch(/\/assessment$/);
-  await nav('AI support (optional)'); await waitFor(() => Boolean(button('Accept')));
+  await nav('AI support'); await waitFor(() => Boolean(button('Accept')));
   expect(mocks.api.correlateDiagnostics).toHaveBeenCalledOnce();
-  await nav('Assessment & Plan'); await nav('AI support (optional)'); await waitFor(() => Boolean(button('Accept')));
+  await nav('Assessment & Plan'); await nav('AI support'); await waitFor(() => Boolean(button('Accept')));
   expect(mocks.api.correlateDiagnostics).toHaveBeenCalledOnce(); expect(mocks.api.getTaskStatus.mock.calls.length).toBeGreaterThan(1);
   await nav('Clinical Notes (S&O)'); await change(document.querySelector('[aria-label="Enter patient symptoms..."]'), 'Changed current finding');
-  await nav('AI support (optional)'); await waitFor(() => mocks.api.correlateDiagnostics.mock.calls.length === 2);
+  await nav('AI support'); await waitFor(() => mocks.api.correlateDiagnostics.mock.calls.length === 2);
   expect(mocks.api.correlateDiagnostics.mock.calls[1][2].subjective).toBe('Changed current finding');
 });
 
@@ -192,7 +192,7 @@ test('saved finding corrections stay connected when navigating away from AI supp
   await click('Save correction & rerun');
   await waitFor(() => mocks.api.correlateDiagnostics.mock.calls.length === 2);
   expect(mocks.api.correlateDiagnostics.mock.calls[1][2].findingReviewIds).toEqual(['synthetic-correction']);
-  await nav('Assessment & Plan'); await nav('AI support (optional)');
+  await nav('Assessment & Plan'); await nav('AI support');
   await waitFor(() => mocks.api.getTaskStatus.mock.calls.length >= 3);
   expect(mocks.api.correlateDiagnostics).toHaveBeenCalledTimes(2);
 });

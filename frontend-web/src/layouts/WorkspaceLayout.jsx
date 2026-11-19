@@ -108,7 +108,7 @@ function PatientWorkspace() {
   const steps = [
     { path: `/workspace/${patient.id}/overview`, label: 'Overview', icon: User },
     { path: `/workspace/${patient.id}/consultation`, label: 'Clinical Notes (S&O)', icon: FileText },
-    { path: `/workspace/${patient.id}/diagnostic-engine`, label: 'AI support (optional)', icon: Activity },
+    { path: `/workspace/${patient.id}/diagnostic-engine`, label: 'AI support', icon: Activity },
     { path: `/workspace/${patient.id}/assessment`, label: 'Assessment & Plan', icon: ClipboardList },
     { path: `/workspace/${patient.id}/orders`, label: 'Rx prescriptions & labs', icon: FlaskConical },
     { path: `/workspace/${patient.id}/summary`, label: 'Summary', icon: FileText },

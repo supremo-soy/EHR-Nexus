@@ -73,7 +73,7 @@ function ConsultationSession(){
   const draftRows=drafts.filter(row=>presentAppointment(row).patientLabel.toLowerCase().includes(search.trim().toLowerCase()));
   const resource=tab==='history'?history:{...queue,refresh:refreshQueue};
   const selectTab=value=>{setTab(value);setSearch('');setStatus('all');resetQueue();};
-  const openDraft=row=>navigate(consultationPath(row.patientId,row.appointmentId,row.canResume?'consultation':'overview'));
+  const openDraft=row=>navigate(consultationPath(row.patientId,row.appointmentId,'overview'));
   const applyFilters=event=>{
     event.preventDefault();
     if(startDate&&endDate&&startDate>endDate){setFilterError('Start date must be on or before end date.');return;}
