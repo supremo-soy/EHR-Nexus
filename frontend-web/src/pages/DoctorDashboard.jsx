@@ -97,7 +97,7 @@ function Overview() {
           <PatientVolumeChart data={data.chartData} previousData={data.previousChartData} />
         </div>
 
-        <div className="min-w-0 [&>section]:h-full">
+        <div className="relative min-w-0 min-h-[28rem] [&>section]:xl:absolute [&>section]:xl:inset-0 [&>section]:xl:flex [&>section]:xl:flex-col">
           <AiInsightsPanel alerts={data.alerts} />
         </div>
 
