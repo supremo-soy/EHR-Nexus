@@ -23,7 +23,7 @@ export default function SmartLabParserModal(props) {
   return props.isOpen ? <ReaderSession {...props} /> : null;
 }
 
-function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved }) {
+function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved, patientChoices, patientSearch, onPatientSearch }) {
   const [file, setFile] = useState(null), [preview, setPreview] = useState(null), [zoom, setZoom] = useState(0);
   const [step, setStep] = useState('choose'), [status, setStatus] = useState(''), [error, setError] = useState('');
   const [lab, setLab] = useState(null), [edits, setEdits] = useState({}), [editing, setEditing] = useState(null);
@@ -113,10 +113,13 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved 
   return <Modal isOpen onClose={step === 'saving' ? () => {} : onClose} title="Lab report reader" width="max-w-7xl" panelClassName="lg:h-[90dvh] lg:max-h-[90dvh]" bodyClassName="min-h-0 lg:overflow-hidden">
     <div className="flex flex-col lg:h-full">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/30 sm:px-6">
+        {onPatientSearch && !lab && <label className="min-w-0 flex-1 text-xs font-medium text-slate-500 lg:max-w-xs">Find patient by name
+          <input type="search" aria-label="Find patient by name" className={`${input} mt-1`} value={patientSearch || ''} disabled={busy} onChange={e => onPatientSearch(e.target.value)} placeholder="Type a patient's name..." />
+        </label>}
         <label className="min-w-0 flex-1 text-xs font-medium text-slate-500 lg:max-w-sm">Patient for this report
           <select aria-label="Assign to patient" className={`${input} mt-1 font-semibold`} value={patientId} disabled={busy || Boolean(lab)} onChange={e => onPatientChange(e.target.value)}>
             <option value="">Choose a patient</option>
-            {patients.map(p => <option key={p.id} value={p.id}>{p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim()}{medicalRecordNumber(p) ? ` / MRN: ${medicalRecordNumber(p)}` : ''}</option>)}
+            {(patientChoices ? [...(selected && !patientChoices.some(p => p.id === selected.id) ? [selected] : []), ...patientChoices] : patients).map(p => <option key={p.id} value={p.id}>{p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim()}{medicalRecordNumber(p) ? ` / MRN: ${medicalRecordNumber(p)}` : ''}</option>)}
           </select>
         </label>
         <ol className="flex items-center gap-2 text-xs text-slate-400" aria-label="Reading steps">
