@@ -81,7 +81,7 @@ export default function Modal({ isOpen, onClose, title, children, position = 'ce
     <div aria-hidden="true" className="absolute inset-0 bg-slate-900/60" onClick={onClose} />
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
       className={cn('relative bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl flex flex-col overflow-hidden',
-        position === 'right' ? 'absolute right-0 top-0 bottom-0 w-full sm:w-[600px] lg:w-[800px]' : `w-full ${width} rounded-2xl max-h-[90dvh] mx-4`, panelClassName)}>
+        position === 'right' ? 'absolute right-0 top-0 bottom-0 w-full sm:w-[600px] lg:w-[800px]' : `ehr-modal w-full ${width} rounded-2xl max-h-[90dvh] mx-4`, panelClassName)}>
       <div className="px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-600 flex shrink-0 justify-between items-center gap-3">
         <h2 id={titleId} className="min-w-0 break-words text-xl font-bold">{title || 'Dialog'}</h2>
         <button type="button" onClick={onClose} aria-label="Close dialog" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 text-slate-600 dark:text-slate-300 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700"><X size={20} aria-hidden="true" /></button>

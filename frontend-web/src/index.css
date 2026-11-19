@@ -82,3 +82,18 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 :root.dark .status-pill-review { --pill-bg: rgb(99 102 241 / .2); --pill-fg: #a5b4fc; }
 :root.dark .status-pill-problem { --pill-bg: rgb(244 63 94 / .18); --pill-fg: #fda4af; }
 :root.dark .status-pill-neutral { --pill-bg: rgb(148 163 184 / .16); --pill-fg: #cbd5e1; }
+
+/* Phone layout (below lg): bottom tab bar, compact header, content that fits the screen. */
+@media (max-width: 1023px) {
+  .portal-frame #main-content { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  .portal-frame .portal-header { height: 3.5rem; }
+  .portal-frame #main-content h1 { overflow-wrap: anywhere; }
+  .portal-frame #main-content :where(pre, code) { white-space: pre-wrap; }
+  .portal-frame #main-content :where(img, video, canvas, iframe) { max-width: 100%; }
+}
+@media (max-width: 639px) {
+  .portal-frame #main-content { padding-left: 0.75rem; padding-right: 0.75rem; padding-top: 1rem; }
+  .portal-frame #main-content h1.text-3xl, .portal-frame #main-content h1.sm\:text-3xl { font-size: 1.5rem; line-height: 2rem; }
+  /* Dialogs become bottom sheets that use the full width. */
+  .ehr-modal { margin: 0 !important; max-width: 100% !important; align-self: flex-end; border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; max-height: 92dvh !important; }
+}
