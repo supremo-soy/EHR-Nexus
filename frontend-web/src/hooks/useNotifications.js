@@ -65,8 +65,8 @@ export function useNotifications() {
     if (!uid || sessionBlocked) return;
     const poll = () => { if (!document.hidden) fetchNotifications(false); };
     poll();
-    // Check every 20 seconds, and immediately when the user returns to the tab.
-    const interval = setInterval(poll, 20000);
+    // Check every minute (Firestore read quota), and immediately when the user returns to the tab.
+    const interval = setInterval(poll, 60000);
     document.addEventListener('visibilitychange', poll);
     return () => { clearInterval(interval); document.removeEventListener('visibilitychange', poll); };
   }, [uid, sessionBlocked, fetchNotifications]);

@@ -133,7 +133,7 @@ def payment_loop(db, worker_id, stop=None):
         stop.wait(60)
 
 
-def notification_loop(db, stop, interval=10):
+def notification_loop(db, stop, interval=60):
     """Deliver in-app notifications promptly; separate from the 60-second payment maintenance cycle."""
     from services.appointment_notification_outbox import process_pending_notifications
     from services.workflow_notifications import process_pending_notifications as process_workflow_notifications
