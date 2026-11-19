@@ -14,14 +14,14 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 :where(button, input, select, textarea) { font-family: inherit; }
 :where(button, a, input, select, textarea):disabled { cursor: not-allowed; }
 :root:not(.dark) :is(.text-slate-400,.text-slate-500) { color: #475569; }
-:root:not(.dark) :is(.text-teal-500,.text-teal-600) { color: #0f766e; }
+:root:not(.dark) :is(.text-teal-500,.text-teal-600) { color: var(--color-blue-700); }
 :root:not(.dark) :is(.text-amber-500,.text-amber-600,.text-orange-500,.text-orange-600) { color: #9a3412; }
 :root:not(.dark) .text-danger { color: #b91c1c; }
 :root.dark .text-danger { color: #fca5a5; }
 :root:not(.dark) :is(.text-primary,.text-blue-600) { color: #1d4ed8; }
-.bg-teal-600 { background-color: #0f766e; }
-.bg-emerald-600 { background-color: #047857; }
-:root.dark .text-purple-600 { color: #c084fc; }
+.bg-teal-600 { background-color: var(--color-blue-700); }
+.bg-emerald-600 { background-color: var(--color-slate-700); }
+:root.dark .text-purple-600 { color: var(--color-slate-300); }
 /* The administration sidebar uses a dark surface in both themes. */
 :root .bg-slate-900 :is(.text-slate-400,.text-slate-500) { color: #adb9c8; }
 @media (pointer: coarse) { :where(button, select, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; } }

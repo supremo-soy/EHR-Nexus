@@ -219,7 +219,7 @@ def ocr_image(image, *, timeout=60, layout=None):
         with tempfile.TemporaryDirectory(prefix='ehr-ocr-') as folder:
             source = Path(folder)/'page.png'; image.save(source)
             run = subprocess.run([node, str(Path(__file__).with_name('document_ocr.cjs')), str(source)],
-                                 capture_output=True, timeout=65, check=True,
+                                 capture_output=True, timeout=timeout + 5, check=True,
                                  env={**os.environ, 'OCR_PSM': str(layout or '')})
             data = json.loads(run.stdout)
             words = data['words']
@@ -320,7 +320,7 @@ def read_image_page(image, remaining_retries):
     text, metadata = ocr_image(prepared)
     engine = metadata.get('engineIdentity') or {}
     retry_count = len(ALTERNATE_ROTATIONS)
-    if (remaining_retries < retry_count or engine.get('implementation') != 'native-tesseract'
+    if (remaining_retries < retry_count or engine.get('implementation') not in ('native-tesseract', 'tesseract.js')
             or len(text) > 200000 or parse_and_extract_lab_document(text)['biomarkers']):
         return text, metadata, remaining_retries
 
@@ -332,7 +332,7 @@ def read_image_page(image, remaining_retries):
         try:
             with prepared.rotate(angle, expand=True, fillcolor='white') as rotated:
                 candidate, reading = ocr_image(rotated, timeout=ROTATION_RETRY_TIMEOUT_SECONDS)
-        except RuntimeError:
+        except (RuntimeError, subprocess.SubprocessError):
             return text, metadata, remaining_retries
         if len(candidate) > 200000:
             continue

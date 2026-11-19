@@ -60,21 +60,21 @@ function Overview() {
 
       <div className="flex flex-wrap gap-4 justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Clinical overview</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Welcome back, {userProfile?.name || currentUser?.displayName || currentUser?.email || 'colleague'}. Here's what's happening today.</p>
+          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">Clinical overview</h1>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Welcome back, {userProfile?.name || currentUser?.displayName || currentUser?.email || 'colleague'}. Here's what's happening today.</p>
         </div>
 
         <div className="flex flex-wrap gap-2"><button type="button" aria-label="Refresh clinical overview" disabled={refreshing} onClick={load} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><RefreshCw size={15} className={refreshing ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Refresh</button>
           <button
             onClick={handleFindPatient}
-            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm font-medium hover-lift"
+            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm font-semibold"
           >
             <Search size={18} aria-hidden="true" />
             Find Patient
           </button>
           <button
             onClick={() => navigate('/dashboard/consultations')}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-sm font-medium hover-lift"
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors text-sm font-semibold"
           >
             <PlayCircle size={18} aria-hidden="true" />
             Start Consultation
@@ -84,10 +84,10 @@ function Overview() {
 
       {error && <div role="alert" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">The overview could not be refreshed. Previously loaded records may be out of date.<button type="button" disabled={refreshing} onClick={load} className="ml-2 font-semibold underline">Retry overview</button></div>}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard plain title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} colorTheme="blue" description="Open today's schedule" onClick={() => navigate('/dashboard/appointments')} />
-        <StatCard plain title="Draft Consultations" value={data.stats.consultations.value} icon={Clock} colorTheme="purple" description="Continue unfinished visit notes" onClick={() => navigate('/dashboard/consultations')} />
-        <StatCard plain title="Documents Awaiting Review" value={data.stats.labResults.value} icon={FlaskConical} colorTheme="emerald" description="Review uploaded patient documents" onClick={() => navigate('/dashboard/laboratories')} />
-        <StatCard plain title="Active Patients" value={data.stats.activePatients.value} icon={Users} colorTheme="amber" description="Browse your patient directory" onClick={() => navigate('/dashboard/patients')} />
+        <StatCard plain title="Today's Appointments" value={data.stats.appointments.value} icon={Calendar} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-slate-600 dark:[&_svg]:text-slate-300 [&_div.p-3]:bg-slate-100 dark:[&_div.p-3]:bg-slate-700" description="Open today's schedule" onClick={() => navigate('/dashboard/appointments')} />
+        <StatCard plain title="Draft Consultations" value={data.stats.consultations.value} icon={Clock} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-slate-600 dark:[&_svg]:text-slate-300 [&_div.p-3]:bg-slate-100 dark:[&_div.p-3]:bg-slate-700" description="Continue unfinished visit notes" onClick={() => navigate('/dashboard/consultations')} />
+        <StatCard plain title="Documents Awaiting Review" value={data.stats.labResults.value} icon={FlaskConical} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-slate-600 dark:[&_svg]:text-slate-300 [&_div.p-3]:bg-slate-100 dark:[&_div.p-3]:bg-slate-700" description="Review uploaded patient documents" onClick={() => navigate('/dashboard/laboratories')} />
+        <StatCard plain title="Active Patients" value={data.stats.activePatients.value} icon={Users} colorTheme="default" className="rounded-xl tabular-nums [&_svg]:text-slate-600 dark:[&_svg]:text-slate-300 [&_div.p-3]:bg-slate-100 dark:[&_div.p-3]:bg-slate-700" description="Browse your patient directory" onClick={() => navigate('/dashboard/patients')} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)] items-start gap-6">

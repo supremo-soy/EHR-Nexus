@@ -15,32 +15,26 @@ import {displayAppointmentDate} from '../utils/appointmentPresentation';
 const panel='rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const quiet='inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:hover:bg-slate-700';
 const actionBase='inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:ring-offset-slate-800';
+const rowAction=actionBase+' border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700';
 const actionColors={
-  details:actionBase+' border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900',
-  upload:actionBase+' border-violet-600 bg-violet-600 text-white hover:border-violet-700 hover:bg-violet-700',
-  pdf:actionBase+' border-indigo-600 bg-indigo-600 text-white hover:border-indigo-700 hover:bg-indigo-700',
-  review:actionBase+' border-emerald-700 bg-emerald-700 text-white hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600',
-  progress:actionBase+' border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900',
+  details:rowAction,
+  upload:rowAction,
+  pdf:rowAction,
+  review:rowAction,
+  progress:rowAction,
   cancel:actionBase+' border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200 dark:hover:bg-rose-900',
   confirm:actionBase+' border-rose-700 bg-rose-700 text-white hover:border-rose-800 hover:bg-rose-800',
 };
 const input='min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
 const badge='inline-flex self-start items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold';
-const badgeColors={
-  pending:'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
-  processing:'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
-  submitted:'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200',
-  completed:'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
-  cancelled:'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200',
-  neutral:'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200',
-};
+const neutralBadge='border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
 function Status({row}){
   const key=['submitted','completed','cancelled'].includes(row.bucket)?row.bucket:['pending','processing'].includes(row.status)?row.status:'neutral';
   const Icon=key==='pending'?Clock:key==='processing'?RefreshCw:key==='completed'?FileCheck2:key==='submitted'?ClipboardList:null;
-  return <span className={badge+' '+badgeColors[key]}>{Icon&&<Icon size={12} aria-hidden="true"/>}{row.label}</span>;
+  return <span className={badge+' '+neutralBadge}>{Icon&&<Icon size={12} aria-hidden="true"/>}{row.label}</span>;
 }
 function Priority({row}){
-  const color=row.priority==='STAT'?badgeColors.cancelled:row.priority==='Urgent'?'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200':row.priority==='Routine'?badgeColors.processing:badgeColors.neutral;
+  const color=row.priority==='STAT'?'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200':row.priority==='Urgent'?'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200':neutralBadge;
   return <span className={badge+' '+color}>{['STAT','Urgent'].includes(row.priority)&&<AlertTriangle size={12} aria-hidden="true"/>}{row.priority}</span>;
 }
 export default function Orders(){const {currentUser,userRole}=useAuth();return <OrdersSession key={currentUser?.uid+':'+userRole}/>;}
@@ -99,7 +93,7 @@ function OrdersSession(){
     </div>;
   };
   return <div className="mx-auto max-w-[1600px] space-y-5"><header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight"><ClipboardList size={26} className="text-blue-600"/>Clinical orders</h1><p className="mt-2 text-sm text-slate-500">Track requests, review attached results, and access issued prescriptions.</p></div><div className="flex gap-2"><button type="button" disabled={loading} onClick={load} className={quiet}><RefreshCw size={15} className={loading?'motion-safe:animate-spin':''}/>Refresh orders</button>{userRole==='Doctor'&&<button type="button" onClick={()=>setCreate(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"><Plus size={17}/>New order</button>}</div></header>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['open','Open orders',Clock,'text-blue-600'],['submitted','Awaiting result review',ClipboardList,'text-violet-500'],['urgent','Urgent / STAT',AlertTriangle,'text-amber-600'],['completed','Completed',FileCheck2,'text-emerald-600']].map(([key,label,Icon,color])=><button key={key} type="button" aria-label={'Show '+label.toLowerCase()} aria-pressed={view===key} onClick={()=>{setView(key);reset();}} className={`${panel} p-4 text-left aria-pressed:ring-1 aria-pressed:ring-blue-500`}><span className="flex items-center justify-between gap-2 text-xs text-slate-500">{label}<Icon size={17} className={color}/></span><span className="mt-2 block text-2xl font-semibold">{orders===null?'—':rows.filter(row=>key==='urgent'?row.urgent:row.bucket===key).length}</span><span className="mt-1 block text-[11px] text-slate-500">Within loaded orders</span></button>)}</div>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['open','Open orders',Clock,'text-slate-500'],['submitted','Awaiting result review',ClipboardList,'text-slate-500'],['urgent','Urgent / STAT',AlertTriangle,'text-amber-600'],['completed','Completed',FileCheck2,'text-slate-500']].map(([key,label,Icon,color])=><button key={key} type="button" aria-label={'Show '+label.toLowerCase()} aria-pressed={view===key} onClick={()=>{setView(key);reset();}} className={`${panel} p-4 text-left aria-pressed:ring-1 aria-pressed:ring-blue-500`}><span className="flex items-center justify-between gap-2 text-xs text-slate-500">{label}<Icon size={17} className={color}/></span><span className="mt-2 block text-2xl font-semibold">{orders===null?'—':rows.filter(row=>key==='urgent'?row.urgent:row.bucket===key).length}</span><span className="mt-1 block text-[11px] text-slate-500">Within loaded orders</span></button>)}</div>
     {error&&<div role="alert" className={`${panel} p-4 text-sm`}><p>{orders?'Orders could not be refreshed. Previously loaded records remain available.':'Orders could not be loaded.'}</p><button type="button" disabled={loading} onClick={load} className="mt-2 min-h-9 font-semibold underline">Retry orders</button></div>}
     {actionError&&<p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm text-amber-800 dark:border-amber-800 dark:text-amber-200">{actionError}</p>}
     <section aria-label="Clinical order queue" className={`${panel} overflow-hidden`}><div className="grid gap-4 border-b border-slate-100 p-4 dark:border-slate-700 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(220px,360px)]"><div className="flex flex-wrap gap-2">{[['open','Open'],['submitted','Awaiting review'],['completed','Completed'],['cancelled','Cancelled'],['all','All orders']].map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>{setView(key);setPage(0);}} className={quiet+' aria-pressed:border-blue-600 aria-pressed:bg-blue-600 aria-pressed:text-white aria-pressed:hover:bg-blue-700 dark:aria-pressed:border-blue-500 dark:aria-pressed:bg-blue-600 dark:aria-pressed:hover:bg-blue-700'}>{label}</button>)}</div><label className="relative block"><Search size={16} className="absolute left-3 top-3.5 text-slate-400"/><input type="search" aria-label="Search clinical orders" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}} placeholder="Search patient, request, medication or instructions" className={`${input} w-full pl-10`}/></label><div className="flex flex-wrap items-end gap-3 xl:col-span-2">{[['Order type',type,value=>setType(value),[['all','All types'],['prescription','Prescriptions'],['laboratory','Laboratory requests'],['imaging','Imaging'],['referral','Referrals'],['other','Other types']]],['Order priority',priority,value=>setPriority(value),[['all','All priorities'],['STAT','STAT'],['Urgent','Urgent'],['Routine','Routine']]],['Sort orders',sort,value=>setSort(value),[['newest','Newest first'],['oldest','Oldest first'],['patient','Patient A–Z'],['priority','Priority first']]],['Orders per page',size,value=>setSize(Number(value)),[10,20,50].map(value=>[value,value+' per page'])]].map(([label,value,change,options])=><label key={label} className="min-w-0 text-xs text-slate-500">{label}<select aria-label={label} value={value} onChange={event=>{change(event.target.value);setPage(0);}} className={`${input} mt-1.5 block max-w-full`}>{options.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>)}{(query||type!=='all'||priority!=='all')&&<button type="button" onClick={reset} className={quiet}>Clear order filters</button>}</div></div>
