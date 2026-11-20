@@ -69,7 +69,8 @@ class WideClinicalContractTests(unittest.TestCase):
         self.assertEqual(document.status_code, 200, document.json)
 
     def test_legacy_invalid_frozen_snapshot_requires_review_and_is_never_rewritten(self):
-        signed = self.flow.call('doctor-a', 'post', '/consultations/complete', json=self.flow.command)
+        with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=RuntimeError('synthetic')):
+            signed = self.flow.call('doctor-a', 'post', '/consultations/complete', json=self.flow.command)
         self.assertEqual(signed.status_code, 200, signed.json)
         order_id = next(key for key, row in self.db.data['orders'].items() if row['type'] == 'Prescription')
         self.db.data['document_jobs'][order_id]['prescription']['medications'][0]['sig'] = {'legacy': 'invalid'}

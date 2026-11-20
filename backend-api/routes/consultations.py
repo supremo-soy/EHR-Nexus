@@ -238,13 +238,36 @@ def update_consultation(consultation_id):
     row = atomic(db, update)
     return jsonify(status='success', consultation={**{k: v for k, v in row.items() if k not in ('date', 'created_at', 'updated_at')}, 'id': ref.id}), 200
 
+def _issue_prescription_pdfs(outcome):
+    """Prepare the signed prescription PDF straight after signing; returns its state.
+
+    The signature is already committed and the stored completion is never changed, so
+    replays stay identical. A failure leaves the order 'pending' or 'failed' and the
+    doctor can still use Generate/Retry PDF on the Orders page.
+    """
+    if not isinstance(outcome, dict) or outcome.get('documentStatus') != 'pending':
+        return 'not-required'
+    from services.documents import generate_document_job
+    state = 'not-required'
+    for order_id in outcome.get('orderIds') or []:
+        if not str(order_id).endswith('-rx'):
+            continue
+        try:
+            generate_document_job(db, request.user, order_id)
+            state = 'ready'
+        except Exception as exc:  # never undo a committed signature
+            logging.getLogger(__name__).warning('Automatic prescription PDF not prepared: %s', type(exc).__name__)
+            return 'pending'
+    return state
+
+
 @consultations_bp.route('/complete', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor'])
 @clinical_errors
 def complete():
     outcome = complete_encounter(db, request.user, request.get_json(silent=True))
-    return jsonify(status='success', completion=outcome), 200
+    return jsonify(status='success', completion=outcome, prescriptionPdf=_issue_prescription_pdfs(outcome)), 200
 
 @consultations_bp.route('/<consultation_id>/finalize', methods=['POST'])
 @requires_auth
@@ -263,7 +286,7 @@ def finalize_consultation(consultation_id):
             return jsonify(status='success', completion=row['completion']), 200
         payload = {'idempotencyKey': f'finalize:{consultation_id}', 'expectedRevision': row.get('revision', 0)}
     outcome = complete_encounter(db, request.user, payload, consultation_id)
-    return jsonify(status='success', completion=outcome), 200
+    return jsonify(status='success', completion=outcome, prescriptionPdf=_issue_prescription_pdfs(outcome)), 200
 
 @consultations_bp.route('/<consultation_id>/addenda', methods=['POST'])
 @requires_auth

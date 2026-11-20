@@ -96,7 +96,7 @@ export default function WorkspaceFollowUp() {
       if (result.completion?.status !== 'Finalized') throw new Error('Signing was not acknowledged. Retry this completion.');
       try { await draft.clearDraft(); } catch { if (mounted.current) addToast('Encounter signed. Draft cleanup failed; discard the recovered draft on your next visit.', 'info'); }
       if (!mounted.current) return;
-      addToast(result.completion.documentStatus === 'pending' ? 'Encounter signed and records saved. Prescription PDF is pending; generate it from Orders.' : 'Encounter signed and records saved.', 'success');
+      addToast(result.prescriptionPdf === 'pending' ? 'Encounter signed and records saved. The prescription PDF could not be prepared automatically; use Generate PDF in Orders.' : 'Encounter signed and records saved.', 'success');
       navigate('/dashboard');
     } catch (failure) {
       if (!mounted.current) return;

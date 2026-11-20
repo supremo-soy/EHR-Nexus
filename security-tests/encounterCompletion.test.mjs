@@ -28,7 +28,7 @@ beforeEach(async () => {
   mocks.api.getDoctorAvailability.mockResolvedValue(['09:00', '10:00']);
   mocks.draft.saveDraft.mockResolvedValue({});
   mocks.draft.clearDraft.mockResolvedValue({});
-  mocks.api.completeEncounter.mockResolvedValue({ completion: { status: 'Finalized', documentStatus: 'pending' } });
+  mocks.api.completeEncounter.mockResolvedValue({ completion: { status: 'Finalized', documentStatus: 'pending' }, prescriptionPdf: 'pending' });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await act(async () => root.render(React.createElement(Harness)));
 });
@@ -71,7 +71,7 @@ test('HTTP timeout preserves the signing key because the commit may have succeed
 test('only authoritative finalization clears the draft and reports pending documents', async () => {
   await sign();
   expect(mocks.draft.clearDraft).toHaveBeenCalledTimes(1);
-  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('PDF is pending'), 'success');
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('could not be prepared automatically'), 'success');
   expect(mocks.draft.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(mocks.api.completeEncounter.mock.invocationCallOrder[0]);
 });
 test('a non-finalized response is recoverable and does not claim completion', async () => {

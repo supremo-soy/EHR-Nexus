@@ -276,8 +276,27 @@ class Phase2WorkflowTests(unittest.TestCase):
             patient_input({'allergyStatus': 'none-known'}, {'allergies': ['Synthetic allergy']})
         self.assertIsNone(patient_input({'dob': None}, {'dob': '2000-01-01', 'age': 26})['age'])
 
+    def test_signing_prepares_the_prescription_pdf_automatically(self):
+        def synthetic_pdf(*args,**kwargs):
+            from pathlib import Path
+            (Path(kwargs['upload_dir'])/kwargs['filename']).write_bytes(b'%PDF synthetic generated document')
+        with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=synthetic_pdf) as generator:
+            result = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['prescriptionPdf'], 'ready')
+        # The stored signing outcome is unchanged so exact replays still match.
+        self.assertEqual(result.json['completion']['documentStatus'], 'pending')
+        order_id = result.json['completion']['orderIds'][0]
+        self.assertEqual(self.db.data['orders'][order_id]['documentStatus'], 'ready')
+        self.assertTrue(self.db.data['orders'][order_id]['pdfUrl'].startswith('/api/v1/upload/prescription_'))
+        self.assertEqual(generator.call_count, 1)
+
     def test_pdf_failure_is_retryable_without_duplicating_clinical_records(self):
-        result = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        # The automatic PDF after signing also fails; the signature must still stand.
+        with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=RuntimeError('synthetic')):
+            result = self.call('doctor-a', 'post', '/consultations/complete', json=self.command)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['prescriptionPdf'], 'pending')
         order_id = result.json['completion']['orderIds'][0]
         sentinel='PRIVATE_EXPORT_SENTINEL sk_test_fixture_only C:\\private\\patient.txt'
         with patch('routes.pdf_generator.generate_prescription_pdf', side_effect=RuntimeError(sentinel)), self.assertLogs('operations',level='INFO') as captured:
