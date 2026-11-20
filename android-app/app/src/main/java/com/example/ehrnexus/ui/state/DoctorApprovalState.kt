@@ -35,6 +35,9 @@ class DoctorApprovalState(store:SessionManager,api:EhrApiService,private val con
     var upload by mutableStateOf<JsonObject?>(null);private set
     var scan by mutableStateOf<JsonObject?>(null);private set
     var statement by mutableStateOf("");var reason by mutableStateOf("");var acknowledged by mutableStateOf(false)
+    // Referral form fields (same as the website): specialty is required, doctor and remarks optional.
+    var referredSpecialty by mutableStateOf("");var referredDoctor by mutableStateOf("")
+    val isReferral get()=row?.text("type")=="Referral Letter"
     var viewedDigest by mutableStateOf<String?>(null);private set
     var viewedSignedDigest by mutableStateOf<String?>(null);private set
     var ready by mutableStateOf(false);private set
@@ -77,7 +80,12 @@ class DoctorApprovalState(store:SessionManager,api:EhrApiService,private val con
             require(sourceCurrent && acknowledged && viewedDigest==current.text("draftDigest"))
             val profile=requireNotNull(review?.text("profileFingerprint"))
             if(kind=="finalize") {
-                require(ClinicManagement.flag(requireNotNull(review),"canGenerateFinal") && statement.trim().isNotEmpty() && statement.length<=6000)
+                require(ClinicManagement.flag(requireNotNull(review),"canGenerateFinal") && statement.length<=6000)
+                if(current.text("type")=="Referral Letter") {
+                    require(referredSpecialty.trim().isNotEmpty() && referredSpecialty.length<=150 && referredDoctor.length<=150)
+                    body.addProperty("referredSpecialty",referredSpecialty.trim())
+                    if(referredDoctor.isNotBlank())body.addProperty("referredDoctor",referredDoctor.trim())
+                } else require(statement.trim().isNotEmpty())
                 body.addProperty("statement",statement.trim());body.addProperty("expectedProfileFingerprint",profile)
             }else {
                 require(scan?.text("scanState")=="clean" && viewedSignedDigest==upload?.text("sha256"))

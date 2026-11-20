@@ -745,14 +745,31 @@ private fun DoctorRequestActionDialog(
                                         }
                                     }
 
+                                    if (model.isReferral) {
+                                        OutlinedTextField(
+                                            value = model.referredSpecialty,
+                                            onValueChange = { model.referredSpecialty = it.take(150); model.acknowledged = false },
+                                            label = { Text("Referred specialty (required)") },
+                                            placeholder = { Text("e.g. Pediatrics, Cardiology") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        OutlinedTextField(
+                                            value = model.referredDoctor,
+                                            onValueChange = { model.referredDoctor = it.take(150); model.acknowledged = false },
+                                            label = { Text("Referred doctor (optional)") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                     OutlinedTextField(
                                         value = model.statement,
                                         onValueChange = {
                                             model.statement = it
                                             model.acknowledged = false
                                         },
-                                        label = { Text("Clinician statement (max 6,000 chars)") },
-                                        placeholder = { Text("Enter the certification or referral wording, dates and instructions clinically confirmed.") },
+                                        label = { Text(if (model.isReferral) "Remarks (optional, max 6,000 chars)" else "Clinician statement (max 6,000 chars)") },
+                                        placeholder = { Text(if (model.isReferral) "Anything the receiving doctor should know." else "Enter the certification wording, dates and instructions clinically confirmed.") },
                                         minLines = 4,
                                         maxLines = 8,
                                         modifier = Modifier.fillMaxWidth()
@@ -780,7 +797,7 @@ private fun DoctorRequestActionDialog(
 
                                     Button(
                                         onClick = { model.actOnRequest("finalize") },
-                                        enabled = model.actionable && model.acknowledged && model.statement.trim().isNotEmpty() && model.statement.length <= 6000,
+                                        enabled = model.actionable && model.acknowledged && model.statement.length <= 6000 && (if (model.isReferral) model.referredSpecialty.isNotBlank() else model.statement.trim().isNotEmpty()),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(if (model.busy) "Signing..." else "Sign and approve final document")
