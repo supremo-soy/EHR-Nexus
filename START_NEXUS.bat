@@ -26,7 +26,9 @@ echo             Starting EHR Nexus System
 echo ===================================================
 where node >nul 2>nul
 if errorlevel 1 goto missing_node
-if not exist "frontend-web\node_modules" goto missing_web
+rem Check the installed tools, not just the folder: an emptied node_modules still "exists".
+if not exist "frontend-web\node_modules\.bin\vite.cmd" goto missing_web
+if not exist "frontend-web\node_modules\react\package.json" goto missing_web
 "%NEXUS_PYTHON%" --version
 if errorlevel 1 goto missing_python
 "%NEXUS_AI_PYTHON%" "%~dp0Ai-System\start_ai_service.py" --check
@@ -130,7 +132,9 @@ echo [ERROR] Python was not found. Set up the backend Python 3.12 environment.
 pause
 exit /b 1
 :missing_web
-echo [ERROR] Frontend dependencies are missing. Run npm ci in frontend-web.
+echo [ERROR] Frontend dependencies are missing or incomplete.
+echo         Fix: open a terminal in the frontend-web folder and run:  npm ci
+echo         (takes about 10 minutes; needs internet). Then run START_NEXUS.bat again.
 pause
 exit /b 1
 :missing_ai
