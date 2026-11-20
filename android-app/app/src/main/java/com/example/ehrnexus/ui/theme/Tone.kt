@@ -21,6 +21,7 @@ data class StatusPalette(
     val problem: Color, val problemContainer: Color, val problemBorder: Color,
     val teal: Color, val tealContainer: Color,
     val violet: Color, val violetContainer: Color, val violetBorder: Color,
+    val neutral: Color, val neutralContainer: Color,
 )
 
 val LightStatusPalette = StatusPalette(
@@ -30,6 +31,7 @@ val LightStatusPalette = StatusPalette(
     problem = Color(0xFFB91C1C), problemContainer = Color(0xFFFEF2F2), problemBorder = Color(0xFFFECACA),
     teal = Color(0xFF0F766E), tealContainer = Color(0xFFF0FDFA),
     violet = Color(0xFF6D28D9), violetContainer = Color(0xFFF5F3FF), violetBorder = Color(0xFFDDD6FE),
+    neutral = Color(0xFF475569), neutralContainer = Color(0xFFF1F5F9),
 )
 
 val DarkStatusPalette = StatusPalette(
@@ -39,6 +41,7 @@ val DarkStatusPalette = StatusPalette(
     problem = Color(0xFFFECDD3), problemContainer = Color(0xFF4C0519), problemBorder = Color(0xFF9F1239),
     teal = Color(0xFF99F6E4), tealContainer = Color(0xFF042F2E),
     violet = Color(0xFFDDD6FE), violetContainer = Color(0xFF2E1065), violetBorder = Color(0xFF5B21B6),
+    neutral = Color(0xFFCBD5E1), neutralContainer = Color(0xFF29384C),
 )
 
 val LocalStatusPalette = staticCompositionLocalOf { LightStatusPalette }

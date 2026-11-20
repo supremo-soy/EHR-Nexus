@@ -54,7 +54,7 @@ fun patientVisitState(status: String?): String = when (status?.trim()?.lowercase
     else -> "unknown"
 }
 
-fun patientVisitStatus(status: String?): StatusPresentation {
+fun patientVisitStatus(status: String?, palette: com.example.ehrnexus.ui.theme.StatusPalette = com.example.ehrnexus.ui.theme.LightStatusPalette): StatusPresentation {
     val key = patientVisitState(status)
     val label = when (key) {
         "finalized" -> "Finalized"
@@ -64,9 +64,9 @@ fun patientVisitStatus(status: String?): StatusPresentation {
         else -> "Status not recorded"
     }
     return when (key) {
-        "finalized" -> StatusPresentation(label, Tone.successContainer, Tone.success, Icons.Default.CheckCircle)
-        "progress" -> StatusPresentation(label, Tone.sunken, Tone.muted, Icons.Default.Schedule)
-        else -> StatusPresentation(label, Tone.sunken, Tone.muted, Icons.Default.History)
+        "finalized" -> StatusPresentation(label, palette.successContainer, palette.success, Icons.Default.CheckCircle)
+        "progress" -> StatusPresentation(label, palette.neutralContainer, palette.neutral, Icons.Default.Schedule)
+        else -> StatusPresentation(label, palette.neutralContainer, palette.neutral, Icons.Default.History)
     }
 }
 

@@ -142,24 +142,24 @@ data class StatusPresentation(
     val icon: ImageVector
 )
 
-fun appointmentStatusPresentation(status: String?): StatusPresentation {
+fun appointmentStatusPresentation(status: String?, palette: com.example.ehrnexus.ui.theme.StatusPalette = com.example.ehrnexus.ui.theme.LightStatusPalette): StatusPresentation {
     val key = appointmentStatusKey(status)
     return when (key) {
-        "confirmed" -> StatusPresentation("Confirmed", Tone.successContainer, Tone.success, Icons.Default.CheckCircle)
-        "pending" -> StatusPresentation("Under review", Tone.sunken, Tone.muted, Icons.Default.Schedule)
-        "awaiting_payment" -> StatusPresentation("Awaiting payment", Tone.violetContainer, Tone.violet, Icons.Default.Payment)
-        "payment_review" -> StatusPresentation("Payment needs review", Tone.sunken, Tone.muted, Icons.Default.Warning)
-        "completed" -> StatusPresentation("Completed", Tone.infoContainer, Tone.info, Icons.Default.TaskAlt)
-        "cancelled" -> StatusPresentation("Cancelled", Tone.sunken, Tone.muted, Icons.Default.Cancel)
-        "declined" -> StatusPresentation("Declined", Tone.problemContainer, Tone.problem, Icons.Default.HighlightOff)
-        "expired" -> StatusPresentation("Expired", Tone.sunken, Tone.muted, Icons.Default.HistoryToggleOff)
-        else -> StatusPresentation("Status not recorded", Tone.sunken, Tone.muted, Icons.AutoMirrored.Filled.HelpOutline)
+        "confirmed" -> StatusPresentation("Confirmed", palette.successContainer, palette.success, Icons.Default.CheckCircle)
+        "pending" -> StatusPresentation("Under review", palette.neutralContainer, palette.neutral, Icons.Default.Schedule)
+        "awaiting_payment" -> StatusPresentation("Awaiting payment", palette.violetContainer, palette.violet, Icons.Default.Payment)
+        "payment_review" -> StatusPresentation("Payment needs review", palette.neutralContainer, palette.neutral, Icons.Default.Warning)
+        "completed" -> StatusPresentation("Completed", palette.infoContainer, palette.info, Icons.Default.TaskAlt)
+        "cancelled" -> StatusPresentation("Cancelled", palette.neutralContainer, palette.neutral, Icons.Default.Cancel)
+        "declined" -> StatusPresentation("Declined", palette.problemContainer, palette.problem, Icons.Default.HighlightOff)
+        "expired" -> StatusPresentation("Expired", palette.neutralContainer, palette.neutral, Icons.Default.HistoryToggleOff)
+        else -> StatusPresentation("Status not recorded", palette.neutralContainer, palette.neutral, Icons.AutoMirrored.Filled.HelpOutline)
     }
 }
 
 @Composable
 fun PatientStatusBadge(status: String?, modifier: Modifier = Modifier) {
-    val pres = appointmentStatusPresentation(status)
+    val pres = appointmentStatusPresentation(status, com.example.ehrnexus.ui.theme.LocalStatusPalette.current)
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = pres.containerColor,
@@ -223,18 +223,18 @@ fun parsePatientVitals(row: JsonObject): PatientVitals? {
     return PatientVitals(bp, hr, temp, rr, o2)
 }
 
-fun requestStatusPresentation(status: String?): StatusPresentation {
+fun requestStatusPresentation(status: String?, palette: com.example.ehrnexus.ui.theme.StatusPalette = com.example.ehrnexus.ui.theme.LightStatusPalette): StatusPresentation {
     val key = status?.trim()?.lowercase(Locale.ENGLISH) ?: ""
     return when {
         key in listOf("released", "ready for download") ->
-            StatusPresentation("Ready for download", Tone.successContainer, Tone.success, Icons.Default.Download)
+            StatusPresentation("Ready for download", palette.successContainer, palette.success, Icons.Default.Download)
         key in listOf("approved", "ready for release") ->
-            StatusPresentation("Ready for release", Tone.violetContainer, Tone.violet, Icons.Default.CheckCircle)
+            StatusPresentation("Ready for release", palette.violetContainer, palette.violet, Icons.Default.CheckCircle)
         key in listOf("processing", "in progress", "in-progress") ->
-            StatusPresentation("In progress", Tone.infoContainer, Tone.info, Icons.Default.Schedule)
+            StatusPresentation("In progress", palette.infoContainer, palette.info, Icons.Default.Schedule)
         key in listOf("rejected", "declined", "cancelled", "canceled") ->
-            StatusPresentation("Declined", Tone.problemContainer, Tone.problem, Icons.Default.Cancel)
+            StatusPresentation("Declined", palette.problemContainer, palette.problem, Icons.Default.Cancel)
         else ->
-            StatusPresentation("Submitted", Tone.sunken, Tone.muted, Icons.Default.Pending)
+            StatusPresentation("Submitted", palette.neutralContainer, palette.neutral, Icons.Default.Pending)
     }
 }

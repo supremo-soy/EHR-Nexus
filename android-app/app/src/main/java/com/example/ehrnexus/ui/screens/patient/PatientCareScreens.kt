@@ -1329,7 +1329,7 @@ data class LabStatusPresentation(
 
 
 
-fun labPresentation(row: JsonObject): LabStatusPresentation {
+fun labPresentation(row: JsonObject, palette: com.example.ehrnexus.ui.theme.StatusPalette = com.example.ehrnexus.ui.theme.LightStatusPalette): LabStatusPresentation {
 
     val status = row.text("status")?.trim()?.lowercase(Locale.ENGLISH) ?: ""
 
@@ -1351,9 +1351,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Cancelled",
 
-            containerColor = Tone.sunken,
+            containerColor = palette.neutralContainer,
 
-            contentColor = Tone.muted,
+            contentColor = palette.neutral,
 
             canUpload = false
 
@@ -1363,9 +1363,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Reviewed by clinic",
 
-            containerColor = Tone.successContainer,
+            containerColor = palette.successContainer,
 
-            contentColor = Tone.success,
+            contentColor = palette.success,
 
             canUpload = false
 
@@ -1375,9 +1375,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Submitted for review",
 
-            containerColor = Tone.infoContainer,
+            containerColor = palette.infoContainer,
 
-            contentColor = Tone.info,
+            contentColor = palette.info,
 
             canUpload = false
 
@@ -1387,9 +1387,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Awaiting upload",
 
-            containerColor = Tone.sunken,
+            containerColor = palette.neutralContainer,
 
-            contentColor = Tone.muted,
+            contentColor = palette.neutral,
 
             canUpload = canUpload
 
@@ -1645,7 +1645,7 @@ private fun PatientConsultationDetailDialog(
     val type = cleanClinicalText(row.text("type") ?: "Consultation")
 
     val status = row.text("status")
-    val presentation = patientVisitStatus(status)
+    val presentation = patientVisitStatus(status, com.example.ehrnexus.ui.theme.LocalStatusPalette.current)
 
     val isFinalized = patientVisitState(status) == "finalized"
 
@@ -1921,7 +1921,7 @@ private fun PatientRequestDetailsDialog(
 
     val remarks = cleanClinicalText(row.text("remarks") ?: row.text("reviewNotes"))
 
-    val pres = requestStatusPresentation(status)
+    val pres = requestStatusPresentation(status, com.example.ehrnexus.ui.theme.LocalStatusPalette.current)
 
 
 
@@ -4200,7 +4200,7 @@ fun PatientLabOrderItem(
 
     val title = cleanClinicalText(order.text("details") ?: order.text("test") ?: order.text("name") ?: "Laboratory request")
 
-    val state = labPresentation(order)
+    val state = labPresentation(order, com.example.ehrnexus.ui.theme.LocalStatusPalette.current)
 
     val orderId = order.recordId() ?: ""
 
@@ -4873,7 +4873,7 @@ private fun PatientVisitCard(row: JsonObject) {
     val doctor = formatDoctorName(patientVisitDoctor(row))
     val type = cleanClinicalText(row.text("type") ?: "Consultation").ifBlank { "Consultation" }
     val status = row.text("status")
-    val presentation = patientVisitStatus(status)
+    val presentation = patientVisitStatus(status, com.example.ehrnexus.ui.theme.LocalStatusPalette.current)
     val isFinalized = patientVisitState(status) == "finalized"
     val diagnosis = cleanClinicalText(row.text("finalDiagnosis"))
     val soapObj = row["soap"]?.takeIf { it.isJsonObject }?.asJsonObject
@@ -5513,7 +5513,7 @@ private fun PatientRequestCard(
 
     val status = row.text("status") ?: "Submitted"
 
-    val pres = requestStatusPresentation(status)
+    val pres = requestStatusPresentation(status, com.example.ehrnexus.ui.theme.LocalStatusPalette.current)
 
 
 
@@ -5966,6 +5966,7 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                         }
                     }
 
+                    val dashColor = Tone.line
                     // Dashed file choose box
                     Box(
                         modifier = Modifier
@@ -5978,7 +5979,7 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
                                 )
                                 drawRoundRect(
-                                    color = Tone.line,
+                                    color = dashColor,
                                     cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
                                     style = stroke
                                 )
