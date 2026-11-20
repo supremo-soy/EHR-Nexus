@@ -85,11 +85,13 @@ function OrdersSession(){
   const actions=(row,inside=false)=>{
     const canPreviewSignature = row.kind === 'prescription' && row.raw.documentStatus === 'ready' &&
       userRole === 'Doctor' && row.raw.doctorId === currentUser?.uid;
-    const available=Boolean(row.raw.documentStatus==='requires-review'||row.raw.pdfUrl||canGenerate(row)||row.canUpload&&row.raw.patientId||row.raw.resultId||row.raw.resultUrl);
+    const labRequest=row.kind==='laboratory'&&row.raw.type==='Laboratory Request'&&row.bucket!=='cancelled';
+    const available=Boolean(labRequest||row.raw.documentStatus==='requires-review'||row.raw.pdfUrl||canGenerate(row)||row.canUpload&&row.raw.patientId||row.raw.resultId||row.raw.resultUrl);
     if(inside&&!available)return null;
     return <div className="flex flex-wrap gap-2">
-      {row.raw.documentStatus==='requires-review'&&<p role="status" className="w-full text-sm text-amber-800 dark:text-amber-200">This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.</p>}
+      {row.raw.documentStatus==='requires-review'&&<p role="status" className="w-full text-sm text-slate-700 dark:text-slate-200">This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.</p>}
       {!inside&&<button type="button" aria-label={'Open order details for '+row.patient+': '+row.type} onClick={()=>{setSelected(row.id);setCancel(false);setActionError('');}} className={actionColors.details}><Eye size={14}/>Details</button>}
+      {labRequest&&<button type="button" disabled={Boolean(working[row.id])} onClick={()=>openFile(row.raw,`/orders/${encodeURIComponent(row.id)}/lab-request.pdf`)} className={actionColors.pdf}><FileText size={14}/>Lab request PDF</button>}
       {row.raw.pdfUrl&&!pdfRecovery[row.id]?<button type="button" disabled={Boolean(working[row.id])} onClick={()=>openFile(row.raw, canPreviewSignature ? `/orders/${encodeURIComponent(row.id)}/prescription-preview.pdf` : row.raw.pdfUrl)} className={actionColors.pdf}><FileText size={14}/>View PDF</button>:canGenerate(row)?<button type="button" disabled={Boolean(working[row.id])} onClick={()=>generate(row.raw)} className={actionColors.pdf}><FileText size={14}/>{working[row.id]==='pdf'?'Preparing PDF...':pdfRecovery[row.id]||row.raw.documentStatus==='failed'?'Retry PDF':'Generate PDF'}</button>:null}
       {inside&&canPreviewSignature&&row.raw.pdfUrl&&!pdfRecovery[row.id]&&<button type="button" disabled={Boolean(working[row.id])} onClick={()=>openFile(row.raw,row.raw.pdfUrl)} className={actionColors.details}>Original issued PDF</button>}
       {row.canUpload&&row.raw.patientId&&<button type="button" disabled={Boolean(working[row.id])} onClick={()=>setUpload(row.raw)} className={actionColors.upload}><Upload size={14}/>Attach result</button>}

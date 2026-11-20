@@ -29,6 +29,7 @@ function OrderItem({ order, onOpen, onUpload, opening }) {
     {lab && orderText(order.resultNotes) && <p className={'mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed ' + muted}><span className="font-semibold">Submitted note: </span>{orderText(order.resultNotes)}</p>}
     {lab && state.label === 'Submitted for review' && <p className={'mt-3 text-xs ' + muted}>Your file has been submitted. The clinic still needs to review it.</p>}
     {(order.pdfUrl || (lab && (state.canUpload || order.resultUrl))) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
+      {lab && order.id && !['cancelled', 'canceled'].includes(String(order.status || '').toLowerCase()) && <button type="button" className={button} disabled={opening} onClick={() => onOpen(`/orders/${encodeURIComponent(order.id)}/lab-request.pdf`)}><FileText size={14} aria-hidden="true" />Open lab request</button>}
       {order.pdfUrl && <button type="button" className={button} disabled={opening} onClick={() => onOpen(order.pdfUrl)}><FileText size={14} aria-hidden="true" />Open {prescription ? 'prescription PDF' : 'order document'}</button>}
       {lab && order.resultUrl && <button type="button" className={button} disabled={opening} onClick={() => onOpen(order.resultUrl)}><FileText size={14} aria-hidden="true" />View submitted result</button>}
       {lab && state.canUpload && <button type="button" className={primary} onClick={() => onUpload(order)}><UploadCloud size={14} aria-hidden="true" />Upload lab result</button>}

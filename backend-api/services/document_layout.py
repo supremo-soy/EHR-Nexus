@@ -70,11 +70,13 @@ def letterhead(story, doctor, clinic):
     divider(story)
 
 
-def patient_line(story, name, details, date_text):
+def patient_line(story, name, details, date_text, extra=()):
     """Patient name (bold) and 'Sex, age' on the left; the date on the right."""
     left = [Paragraph(safe(name or 'Name not recorded'), STYLES['patient'])]
     if details:
         left.append(Paragraph(safe(details), STYLES['meta']))
+    for line in extra:
+        left.append(Paragraph(safe(line), STYLES['meta']))
     table = Table([[left, Paragraph(safe(date_text or ''), STYLES['date'])]], colWidths=[WIDTH * 0.62, WIDTH * 0.38])
     table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
     story.append(table)

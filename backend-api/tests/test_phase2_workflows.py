@@ -276,6 +276,26 @@ class Phase2WorkflowTests(unittest.TestCase):
             patient_input({'allergyStatus': 'none-known'}, {'allergies': ['Synthetic allergy']})
         self.assertIsNone(patient_input({'dob': None}, {'dob': '2000-01-01', 'age': 26})['age'])
 
+    def test_lab_request_pdf_lists_the_visit_tests_for_its_doctor_and_patient_only(self):
+        from services.lab_request_pdf import preparation
+        command = {**self.command, 'labs': [{'name': 'Fasting blood sugar'}, {'name': 'Urinalysis', 'priority': 'Urgent'}]}
+        signed = self.call('doctor-a', 'post', '/consultations/complete', json=command)
+        self.assertEqual(signed.status_code, 200, signed.json)
+        ids = signed.json['completion']['orderIds']
+        lab_id = next(key for key in ids if '-lab-' in key)
+        rx_id = next(key for key in ids if key.endswith('-rx'))
+        for user in ('doctor-a', 'patient-a'):
+            response = self.call(user, 'get', f'/orders/{lab_id}/lab-request.pdf')
+            self.assertEqual(response.status_code, 200, (user, response.get_json(silent=True)))
+            self.assertEqual(response.mimetype, 'application/pdf')
+            self.assertTrue(response.data.startswith(b'%PDF'))
+        for user in ('doctor-b', 'patient-b'):
+            self.assertEqual(self.call(user, 'get', f'/orders/{lab_id}/lab-request.pdf').status_code, 403, user)
+        self.assertEqual(self.call('doctor-a', 'get', f'/orders/{rx_id}/lab-request.pdf').status_code, 404)
+        self.assertEqual(preparation('FBS'), '8 to 10 hours fasting required')
+        self.assertIn('fasting', preparation('Lipid Profile (Total Cholesterol, HDL, LDL)'))
+        self.assertEqual(preparation('Complete Blood Count'), '')
+
     def test_signing_prepares_the_prescription_pdf_automatically(self):
         def synthetic_pdf(*args,**kwargs):
             from pathlib import Path

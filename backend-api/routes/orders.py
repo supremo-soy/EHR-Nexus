@@ -250,3 +250,25 @@ def prescription_preview(order_id):
     log_action(uid, None, 'Doctor', 'READ_PRESCRIPTION_PREVIEW', 'orders/' + order_id)
     output.seek(0)
     return send_file(output, mimetype='application/pdf', download_name='prescription-preview.pdf', max_age=0)
+
+
+@orders_bp.get('/<order_id>/lab-request.pdf')
+@requires_auth
+@requires_role(STAFF_ROLES + ['Patient'])
+@clinical_errors
+def lab_request_pdf(order_id):
+    """Printable Laboratory Request for a signed lab order (and the visit's other tests)."""
+    from services.clinical_contract import document_id
+    from services.lab_request_pdf import render
+    document_id(order_id, 'orderId')
+    db = firestore.client()
+    snap = db.collection('orders').document(order_id).get()
+    if not snap.exists: raise ClinicalError('Laboratory request not found', 404)
+    order = snap.to_dict(); user = request.user
+    if order.get('type') != 'Laboratory Request': raise ClinicalError('Laboratory request not found', 404)
+    require_patient_reference(db, user, order.get('patientId'))
+    if user['role'] == 'Patient' and order.get('patientId') not in patient_ids_for(user): raise ClinicalError('Access denied', 403)
+    if user['role'] == 'Doctor' and order.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']): raise ClinicalError('Access denied', 403)
+    output = render(db, order)
+    log_action(user['uid'], None, user['role'], 'READ_LAB_REQUEST', 'orders/' + order_id)
+    return send_file(output, mimetype='application/pdf', download_name='laboratory-request.pdf', max_age=0)
