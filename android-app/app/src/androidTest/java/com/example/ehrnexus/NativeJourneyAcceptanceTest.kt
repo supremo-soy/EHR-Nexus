@@ -170,15 +170,16 @@ class NativeJourneyAcceptanceTest {
         assertEquals(2,body["expectedRevision"].asInt);assertEquals(digest,body.text("expectedDraftDigest"));assertEquals(original,SessionManager(context).readDoctorOperation("document-approval/synthetic-review"))
     }
 
-    @Test fun doctorOrdersNextPageLoadsMoreRowsAndDoesNotReadLegacyPatientList() {
+    @Test fun doctorOrdersFollowServerCursorAndDoNotReadLegacyPatientList() {
         session("Doctor")
         server.respond={method,path,_->if(method=="GET" && path=="/api/v1/orders") {
             if(server.requests.last().target.contains("cursor=next"))200 to """{"items":[{"id":"second-order","patient":"Second page patient","type":"Imaging","details":"Second page instructions","status":"pending"}],"hasMore":false,"nextCursor":null}"""
             else 200 to """{"items":[{"id":"first-order","patient":"First page patient","type":"Imaging","details":"First page instructions","status":"pending"}],"hasMore":true,"nextCursor":"next"}"""
         }else 503 to "{}"}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
-        awaitText("First page patient");awaitEnabled("Next");rule.onNodeWithText("Next").performClick();awaitText("Second page patient")
-        // The phone list keeps loaded rows and adds the next page beneath them.
+        // The phone follows the server cursor itself and lists both pages together;
+        // Next/Previous only page through rows already on the device.
+        awaitText("First page patient");awaitText("Second page patient")
         awaitText("Showing 1–2 of 2 loaded orders")
         assertTrue(server.requests.any {it.path=="/api/v1/orders" && it.target.contains("cursor=next")})
         assertTrue(server.requests.none {it.path.startsWith("/api/v1/patients")})
