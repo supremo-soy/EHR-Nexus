@@ -136,7 +136,7 @@ def _signature_image(doctor, folder):
     except Exception:
         raise ClinicalError('Your saved signature cannot be rendered. Update it in your profile.', 409)
 
-def render_pdf(row, source, statement='', doctor=None):
+def render_pdf(row, source, statement='', doctor=None, referred=None):
     from services.document_layout import letterhead, patient_line, patient_details, section, signature_block, divider, safe, STYLES
     name = f'document_{uuid.uuid4().hex}.pdf'
     folder = Path(current_app.config['UPLOAD_FOLDER']).resolve()
@@ -164,13 +164,25 @@ def render_pdf(row, source, statement='', doctor=None):
         if referral:
             story.append(Spacer(1, 10)); story.append(Paragraph('Doctor Referral Form', STYLES['title']))
         story.append(Spacer(1, 4))
-        section(story, 'Reason for Referring' if referral else 'Complaints', _short(letter.get('complaints')))
-        section(story, 'Diagnosis', _short(letter.get('diagnosis'), 300))
-        if doctor:
-            section(story, 'Referral Details' if referral else 'Recommendation', statement)
+        if referral:
+            # Referral form: Referred Doctor (name, specialty), Reason for Referring, optional Remarks.
+            referred = referred or {}
+            if doctor:
+                lines = ([referred['doctor']] if referred.get('doctor') else []) + ['Specialty : ' + referred.get('specialty', '')]
+                section(story, 'Referred Doctor', chr(10).join(lines))
+            else:
+                section(story, 'Referred Doctor', 'To be completed by the reviewing doctor.')
+            section(story, 'Reason for Referring', _short(letter.get('complaints')))
+            if doctor and statement:
+                section(story, 'Remarks', statement)
         else:
-            section(story, 'Recorded Plan', _short(letter.get('plan')))
-            section(story, 'Referral Details' if referral else 'Recommendation', 'To be completed by the reviewing doctor: certification or referral wording, dates and instructions are not inferred from the record.')
+            section(story, 'Complaints', _short(letter.get('complaints')))
+            section(story, 'Diagnosis', _short(letter.get('diagnosis'), 300))
+            if doctor:
+                section(story, 'Recommendation', statement)
+            else:
+                section(story, 'Recorded Plan', _short(letter.get('plan')))
+                section(story, 'Recommendation', 'To be completed by the reviewing doctor: certification wording, dates and instructions are not inferred from the record.')
         story.append(Spacer(1, 12)); story.append(Paragraph(f"Consultation date: {safe(source['date'])}", STYLES['meta']))
         if doctor:
             signature_block(story, _signature_image(doctor, folder), doctor)
@@ -193,7 +205,7 @@ def render_pdf(row, source, statement='', doctor=None):
     return name
 
 def generate(db, actor, key, payload, final=False):
-    data = object_payload(payload, {'expectedRevision', 'sourceType', 'sourceId', 'doctorId', 'statement', 'signedAcknowledged', 'expectedDraftDigest', 'expectedProfileFingerprint'})
+    data = object_payload(payload, {'expectedRevision', 'sourceType', 'sourceId', 'doctorId', 'statement', 'signedAcknowledged', 'expectedDraftDigest', 'expectedProfileFingerprint', 'referredSpecialty', 'referredDoctor'})
     snap = db.collection('requests').document(key).get()
     if not snap.exists: raise ClinicalError('Request not found', 404)
     row = snap.to_dict()
@@ -211,7 +223,15 @@ def generate(db, actor, key, payload, final=False):
             raise ClinicalError('Only the assigned doctor can finalize this draft', 403)
         kind, source_id = source_ref.get('type'), source_ref.get('id')
         if not source_id: raise ClinicalError('This request has no generated draft. Upload a signed final PDF instead.')
-        statement = text(data.get('statement'), 'Clinician statement', True)
+        referred = None
+        if row.get('type') == 'Referral Letter':
+            referred = {'specialty': text(data.get('referredSpecialty'), 'Referred specialty', True),
+                        'doctor': text(data.get('referredDoctor') or '', 'Referred doctor', False)}
+            if len(referred['specialty']) > 120 or len(referred['doctor']) > 150:
+                raise ClinicalError('Referred doctor or specialty is too long')
+            statement = text(data.get('statement') or '', 'Remarks', False)
+        else:
+            statement = text(data.get('statement'), 'Clinician statement', True)
         if len(statement) > 6000: raise ClinicalError('Clinician statement must be 6,000 characters or fewer')
         if data.get('signedAcknowledged') is not True: raise ClinicalError('Confirm your clinical review before signing')
         profile = db.collection('users').document(actor['uid']).get().to_dict() or {}
@@ -229,13 +249,13 @@ def generate(db, actor, key, payload, final=False):
     else:
         if actor['role'] not in ('Secretary', 'Administrator') or row.get('status') != 'Processing':
             raise ClinicalError('Start processing before generating a draft', 403)
-        kind, source_id, statement, profile = data.get('sourceType'), data.get('sourceId'), '', None
+        kind, source_id, statement, profile, referred = data.get('sourceType'), data.get('sourceId'), '', None, None
     source = load_source(db, row, kind, source_id)
     if final and source['fingerprint'] != source_ref.get('fingerprint'):
         raise ClinicalError('Source record changed. Return the request for a new draft.', 409)
     if not final and row.get('type') in ('Medical Certificate', 'Referral Letter') and source.get('doctorId') != data.get('doctorId'):
         raise ClinicalError('Choose the doctor who finalized this consultation')
-    filename = render_pdf(row, source, statement, profile)
+    filename = render_pdf(row, source, statement, profile, referred)
     url = '/api/v1/upload/' + filename
     from services.record_request_workflow import transition
     from services.upload_clearance import trusted_generated,bytes_at,folder,safe_path

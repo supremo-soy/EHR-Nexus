@@ -9,6 +9,9 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
   const [sources, setSources] = useState([]);
   const [sourceId, setSourceId] = useState('');
   const [statement, setStatement] = useState('');
+  const [referredSpecialty, setReferredSpecialty] = useState('');
+  const [referredDoctor, setReferredDoctor] = useState('');
+  const referral = row.type === 'Referral Letter';
   const [file, setFile] = useState(null);
   const [doctors, setDoctors] = useState([]);
   const [doctorId, setDoctorId] = useState(row.assignedDoctorId || '');
@@ -37,7 +40,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
       }
       let result;
       if (action === 'generate') { const source = sources.find(item => item.id === sourceId); result = await FrontendAPI.generateRequestDraft(row.id, { expectedRevision: row.revision || 0, sourceType: source?.type, sourceId, ...(clinical ? { doctorId } : {}) }); }
-      else if (action === 'finalize') result = await FrontendAPI.finalizeRequestDraft(row.id, { expectedRevision: row.revision || 0, statement, signedAcknowledged: confirmed });
+      else if (action === 'finalize') result = await FrontendAPI.finalizeRequestDraft(row.id, { expectedRevision: row.revision || 0, statement, signedAcknowledged: confirmed, ...(referral ? { referredSpecialty, referredDoctor } : {}) });
       else result = await FrontendAPI.requestAction(row.id, { ...data, ...(action === 'due' ? { dueDate } : {}) });
       if (result?.request?.id !== row.id) throw new Error('The change could not be confirmed. Reload this request.');
       onSaved(result.request);
@@ -64,7 +67,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
         </>}
         {action === 'finalize' && <>
           <button type="button" className="font-semibold text-teal-600" onClick={() => FrontendAPI.viewDocument(row.draftFileUrl)}>Open draft for clinical review</button>
-          <label className="block text-sm font-semibold">Clinician statement<textarea aria-label="Clinician statement" required rows={6} maxLength={6000} value={statement} onChange={event => setStatement(event.target.value)} className={input} placeholder="Enter the certification or referral wording, dates and instructions you have clinically confirmed." /></label>
+          {referral && <><label className="block text-sm font-semibold">Referred specialty<input aria-label="Referred specialty" required maxLength={120} value={referredSpecialty} onChange={event => setReferredSpecialty(event.target.value)} className={input} placeholder="e.g. Pediatrics" /></label><label className="block text-sm font-semibold">Referred doctor <span className="font-normal text-slate-500">(optional)</span><input aria-label="Referred doctor" maxLength={150} value={referredDoctor} onChange={event => setReferredDoctor(event.target.value)} className={input} placeholder="e.g. Dr. Maria Santos" /></label></>}<label className="block text-sm font-semibold">{referral ? <>Remarks <span className="font-normal text-slate-500">(optional)</span></> : 'Clinician statement'}<textarea aria-label="Clinician statement" required={!referral} rows={referral ? 3 : 6} maxLength={6000} value={statement} onChange={event => setStatement(event.target.value)} className={input} placeholder="Enter the certification or referral wording, dates and instructions you have clinically confirmed." /></label>
           <label className="flex gap-2 text-sm"><input aria-label="Confirm generated signature" required type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I reviewed the draft and source record, confirm this statement, and authorize applying my saved signature to the final PDF.</label>
         </>}
         {['prepare', 'approve'].includes(action) && <>
