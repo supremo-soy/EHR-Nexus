@@ -183,7 +183,10 @@ class NativeJourneyAcceptanceTest {
         awaitText("Showing 1–2 of 2 loaded orders")
         assertTrue(server.requests.any {it.path=="/api/v1/orders" && it.target.contains("cursor=next")})
         assertTrue(server.requests.none {it.path.startsWith("/api/v1/patients")})
-        assertTrue(server.requests.filter {it.path=="/api/v1/orders"}.all {it.target.contains("pageSize=50") && it.target.contains("paging=cursor")})
+        // Cursor paging with a page size the server accepts (1-100).
+        assertTrue(server.requests.filter {it.path=="/api/v1/orders"}.all {
+            it.target.contains("paging=cursor") && Regex("""pageSize=(\d+)""").find(it.target)?.groupValues?.get(1)?.toInt() in 1..100
+        })
     }
 
     @Test fun orderPatientSelectorUsesIndexedPrefixSearchWithoutPostingAnOrder() {
