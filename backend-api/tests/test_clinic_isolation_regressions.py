@@ -29,6 +29,25 @@ class ClinicIsolationRegressionTests(unittest.TestCase):
             self.db.data['clinics'][key_a]['administratorDoctorId'] = 'doctor-b'
             self.assertEqual(self.call('doctor-a', 'put', '/profile/clinic-details/' + key_a, json={**data, 'expectedRevision': 1}).status_code, 403)
 
+    def test_clinic_phone_and_email_are_stored_separately(self):
+        from services.clinic_registration import split_contact
+        key = 'a' * 64
+        self.db.data['clinics'] = {key: {'name': 'Clinic A', 'address': 'Address A', 'contact': '0917 000 0000 / clinic@example.test', 'administratorDoctorId': 'doctor-a'}}
+        self.db.data['users']['doctor-a'].update(managedClinicIds=[key], affiliations=[{'id': key, 'name': 'Clinic A'}])
+        with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
+            listed = self.call('doctor-a', 'get', '/profile/clinic-details').json['data'][0]
+            # Older combined contact is split for the form.
+            self.assertEqual((listed['phone'], listed['email']), ('0917 000 0000', 'clinic@example.test'))
+            bad = self.call('doctor-a', 'put', '/profile/clinic-details/' + key, json={'address': 'A', 'phone': '', 'email': 'not-an-email', 'expectedRevision': 0})
+            self.assertEqual(bad.status_code, 400)
+            empty = self.call('doctor-a', 'put', '/profile/clinic-details/' + key, json={'address': 'A', 'phone': '', 'email': '', 'expectedRevision': 0})
+            self.assertEqual(empty.status_code, 400)
+            saved = self.call('doctor-a', 'put', '/profile/clinic-details/' + key, json={'address': 'A', 'phone': '032 123 4567', 'email': 'front@example.test', 'expectedRevision': 0})
+            self.assertEqual(saved.status_code, 200, saved.json)
+        row = self.db.data['clinics'][key]
+        self.assertEqual((row['phone'], row['email'], row['contact']), ('032 123 4567', 'front@example.test', '032 123 4567 / front@example.test'))
+        self.assertEqual(split_contact({'contact': 'clinic@example.test'}), ('', 'clinic@example.test'))
+
     def test_consultation_history_excludes_foreign_merged_identity(self):
         self.db.data['users']['doctor-a'].update(managedClinicIds=['clinic-a'], affiliations=[{'id': 'clinic-a', 'name': 'Clinic A'}])
         self.db.data['patients']['record-a']['clinic'] = 'Clinic A'

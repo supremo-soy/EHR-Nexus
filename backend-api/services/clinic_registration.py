@@ -67,6 +67,24 @@ def list_clinics(db, actor):
                    if not snap.to_dict().get('pendingDoctorInvitation')),
                   key=lambda row: row['name'].casefold())
 
+def split_contact(row):
+    """Phone and email for a clinic; older rows kept both in one 'contact' field."""
+    phone, email = row.get('phone') or '', row.get('email') or ''
+    if not phone and not email and row.get('contact'):
+        for part in str(row['contact']).replace(';', '/').split('/'):
+            part = part.strip()
+            if not part: continue
+            if '@' in part and not email: email = part
+            elif not phone: phone = part
+    return phone, email
+
+def clinic_email(value):
+    value = bounded_text(value, 'Clinic email', 120, False) or ''
+    import re
+    if value and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', value):
+        raise ClinicalError('Enter a valid clinic email address.')
+    return value
+
 def doctor_clinic_details(db, actor):
     profile = read(db.collection('users').document(actor['uid'])).to_dict() or {}
     if actor.get('role') != 'Doctor' or profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId'):
@@ -77,15 +95,22 @@ def doctor_clinic_details(db, actor):
         if not snap.exists: continue
         row = snap.to_dict() or {}
         if row.get('pendingDoctorInvitation'): continue
+        phone, email = split_contact(row)
         result.append({'id': key, 'name': row.get('name', ''), 'address': row.get('address', ''),
-                       'contact': row.get('contact', ''), 'canEdit': row.get('administratorDoctorId') == actor['uid'],
+                       'contact': row.get('contact', ''), 'phone': phone, 'email': email, 'canEdit': row.get('administratorDoctorId') == actor['uid'],
                        'revision': row.get('detailsRevision', 0)})
     return result
 
 def update_doctor_clinic(db, actor, key, payload):
-    data = object_payload(payload, {'address', 'contact', 'expectedRevision'})
+    data = object_payload(payload, {'address', 'contact', 'phone', 'email', 'expectedRevision'})
     address = bounded_text(data.get('address'), 'Clinic address', 250, True)
-    contact = bounded_text(data.get('contact'), 'Clinic contact', 100, True)
+    if 'phone' in data or 'email' in data:
+        phone = bounded_text(data.get('phone'), 'Clinic phone', 60, False) or ''
+        email = clinic_email(data.get('email'))
+        if not phone and not email: raise ClinicalError('Enter a clinic phone number or email address.')
+    else:  # older clients send one combined field
+        phone, email = split_contact({'contact': bounded_text(data.get('contact'), 'Clinic contact', 100, True)})
+    contact = ' / '.join(part for part in (phone, email) if part)
     if type(data.get('expectedRevision')) is not int: raise ClinicalError('Reload clinic details before saving.', 409)
     ref = clinic_ref(db, key)
     def update(tx):
@@ -95,7 +120,7 @@ def update_doctor_clinic(db, actor, key, payload):
             raise ClinicalError('Only the assigned clinic administrator can edit clinic details.', 403)
         revision = row.get('detailsRevision', 0)
         if revision != data['expectedRevision']: raise ClinicalError('Clinic details changed. Reload before saving.', 409)
-        tx.update(ref, {'address': address, 'contact': contact, 'detailsRevision': revision + 1})
+        tx.update(ref, {'address': address, 'contact': contact, 'phone': phone, 'email': email, 'detailsRevision': revision + 1})
         tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_DETAILS_UPDATE', [ref.path], 'success'))
     atomic(db, update)
 

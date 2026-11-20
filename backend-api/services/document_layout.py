@@ -56,8 +56,12 @@ def letterhead(story, doctor, clinic):
         story.append(Paragraph(safe(clinic['name']), STYLES['clinic']))
     if clinic.get('address'):
         story.append(Paragraph(safe(clinic['address']), STYLES['line']))
-    if clinic.get('contact'):
-        story.append(Paragraph('Tel No.: ' + safe(clinic['contact']), STYLES['line']))
+    from services.clinic_registration import split_contact
+    phone, email = split_contact(clinic)
+    if phone:
+        story.append(Paragraph('Tel No.: ' + safe(phone), STYLES['line']))
+    if email:
+        story.append(Paragraph('Email: ' + safe(email), STYLES['line']))
     prc = doctor.get('prcNumber') or doctor.get('license')
     story.append(Spacer(1, 4))
     story.append(Paragraph('PRC No.: ' + safe(prc or 'Not recorded'), STYLES['line']))

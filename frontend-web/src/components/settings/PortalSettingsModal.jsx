@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowUpRight, Bell, Clock3, LoaderCircle, MessageSquare, Palette, ShieldCheck, UserCircle, Users } from 'lucide-react';
+import { ArrowUpRight, Bell, Building2, Clock3, LoaderCircle, MessageSquare, Palette, ShieldCheck, UserCircle, Users } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getThemeMode, useTheme } from '../../hooks/useTheme';
@@ -17,7 +17,8 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const { currentUser, userRole, userProfile, setUserProfile, applySessionPolicy } = useAuth();
   const { setTheme } = useTheme();
   const navigate = useNavigate(); const location = useLocation();
-  const [tab, setTab] = useState(() => ['appearance','profile','notifications','security'].includes(initialTab) ? initialTab : 'appearance');
+  const [tab, setTab] = useState(() => ['appearance','profile','clinic','notifications','security'].includes(initialTab) ? initialTab : 'appearance');
+  const [clinicSaves, setClinicSaves] = useState(0);
   const [profileVisited, setProfileVisited] = useState(initialTab === 'profile');
   const selectTab = value => { if (value === 'profile') setProfileVisited(true); setTab(value); };
   const [account, setAccount] = useState(null);
@@ -91,7 +92,7 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
     ...(!administrator ? [{ title: 'AI Feedback Review', description: 'Review AI suggestions and clinician feedback.', path: '/dashboard/feedback', icon: MessageSquare, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300' }] : []),
     { title: administrator ? 'User Management' : 'Staff Management', description: administrator ? 'Invite staff and manage portal access.' : 'Add front-desk staff and manage your team.', path: administrator ? '/admin/users' : '/dashboard/staff', icon: Users, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300' },
   ] : [];
-  const tabs = [['appearance', 'Appearance', Palette], ['profile', 'Profile', UserCircle], ['notifications', 'Notifications', Bell], ['security', 'Security', ShieldCheck], ...(tools.length ? [['tools', 'Workspace tools', Users]] : [])];
+  const tabs = [['appearance', 'Appearance', Palette], ['profile', 'Profile', UserCircle], ...(userRole === 'Doctor' ? [['clinic', 'Clinic', Building2]] : []), ['notifications', 'Notifications', Bell], ['security', 'Security', ShieldCheck], ...(tools.length ? [['tools', 'Workspace tools', Users]] : [])];
   const dirty = account && JSON.stringify(normalizePreferences(account.preferences)) !== JSON.stringify(preferences);
   const keyboard = event => {
     const buttons = [...tabButtons.current.querySelectorAll('button')]; const index = buttons.indexOf(document.activeElement);
@@ -108,11 +109,12 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
           {tab === 'appearance' && <AppearancePane preferences={preferences} onChange={preview} busy={busy} />}
           {tab === 'notifications' && <NotificationPreferencesPane preferences={preferences} onChange={preview} busy={busy} />}
           {(['Patient','Doctor'].includes(userRole) ? profileVisited : tab === 'profile') && <div hidden={tab !== 'profile'} className="space-y-6"><ProfilePane account={account} draft={draft} onChangeDraft={setDraft} onSave={save} onPhoto={photo} onRemovePhoto={() => save({ removePhoto: true })} busy={busy} />
-            {userRole === 'Doctor' && <div className="border-t border-slate-100 pt-6 dark:border-slate-700"><DoctorDetailsPane busy={busy} run={run} /></div>}
+            {userRole === 'Doctor' && <div className="border-t border-slate-100 pt-6 dark:border-slate-700"><DoctorDetailsPane section="profile" busy={busy} run={run} refreshKey={clinicSaves} /></div>}
             {userRole === 'Patient' && <div className="border-t border-slate-100 pt-6 dark:border-slate-700"><PatientDetailsPane busy={busy} run={run} onReload={() => { setMessage(''); setError(false); }} /></div>}
           </div>}
           {tab === 'security' && <><ScreenTimeoutSetting value={preferences.screenTimeoutMinutes} busy={busy} onChange={minutes => save({ preferences: { ...saved.current, screenTimeoutMinutes: minutes } })} /><SecurityPane /></>}
-          {tab === 'tools' && <div className="space-y-4"><div><h3 className="text-base font-semibold">Workspace tools</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tools available for your account role.</p></div>{tools.map(tool => <button type="button" key={tool.path} onClick={() => { onClose(); navigate(tool.path); }} className="group flex min-h-20 w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:border-blue-700 dark:hover:bg-blue-900/10"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tool.tone}`}><tool.icon size={19} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{tool.title}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{tool.description}</span>{location.pathname === tool.path && <span className="mt-1 block text-[10px] text-blue-600 dark:text-blue-300">Current page</span>}</span><ArrowUpRight size={17} className="shrink-0 text-slate-400" aria-hidden="true" /></button>)}{userRole === 'Doctor' && <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><ClinicDetailsPane /></div>}</div>}
+          {tab === 'tools' && <div className="space-y-4"><div><h3 className="text-base font-semibold">Workspace tools</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tools available for your account role.</p></div>{tools.map(tool => <button type="button" key={tool.path} onClick={() => { onClose(); navigate(tool.path); }} className="group flex min-h-20 w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:border-blue-700 dark:hover:bg-blue-900/10"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tool.tone}`}><tool.icon size={19} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{tool.title}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{tool.description}</span>{location.pathname === tool.path && <span className="mt-1 block text-[10px] text-blue-600 dark:text-blue-300">Current page</span>}</span><ArrowUpRight size={17} className="shrink-0 text-slate-400" aria-hidden="true" /></button>)}</div>}
+          {tab === 'clinic' && userRole === 'Doctor' && <div className="space-y-6"><div className="rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-700"><ClinicDetailsPane /></div><DoctorDetailsPane section="clinic" busy={busy} run={run} onSaved={() => setClinicSaves(count => count + 1)} /></div>}
         </>}
       </section>
     </div>
