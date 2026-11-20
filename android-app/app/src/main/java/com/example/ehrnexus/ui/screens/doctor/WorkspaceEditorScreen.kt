@@ -939,7 +939,7 @@ fun ConsultationScreen(
                             ) {
                                 Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Preview Rx Prescription Note Pad", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Preview Rx prescription", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
 
                             val meds = model.form["ordersMeds"]?.takeIf { it.isJsonArray }?.asJsonArray
@@ -1224,7 +1224,7 @@ fun ConsultationScreen(
                             ) {
                                 Icon(Icons.Default.Visibility, null, modifier = Modifier.size(16.dp), tint = WebBlue)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Preview Prescription Note Pad", fontSize = 12.sp, color = WebBlue, fontWeight = FontWeight.SemiBold)
+                                Text("Preview prescription", fontSize = 12.sp, color = WebBlue, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1551,25 +1551,19 @@ fun ConsultationScreen(
         }
     }
 
-    // Preview Rx Prescription Modal (Doctor's Note Pad matching web version)
+    // Preview Rx: unsigned server PDF in the signed prescription layout (same as web)
     if (previewRx) {
         val meds = model.form["ordersMeds"]?.takeIf { it.isJsonArray }?.asJsonArray
-        PrescriptionNotePadModal(
-            patientName = patientName,
-            patient = model.patient,
-            medications = meds,
-            doctorName = store.getUserName(),
-            doctor = model.professional,
-            onDismiss = { previewRx = false },
-            onAddMedication = if (model.editable) {
-                {
-                    previewRx = false
-                    model.beginMedication()
-                }
-            } else null,
-            onRemoveMedication = if (model.editable) {
-                { idx -> model.removeProposal("ordersMeds", idx) }
-            } else null
+        if (meds == null || meds.size() == 0) AlertDialog(
+            onDismissRequest = { previewRx = false },
+            confirmButton = { TextButton(onClick = { previewRx = false }) { Text("OK") } },
+            title = { Text("Nothing to preview yet") },
+            text = { Text("Add a medicine first to preview the prescription.") }
+        ) else ProtectedDocumentDialog(
+            kind = "rx-draft",
+            id = model.patient?.recordId() ?: patientId,
+            draftMedications = meds,
+            onDismiss = { previewRx = false }
         )
     }
 

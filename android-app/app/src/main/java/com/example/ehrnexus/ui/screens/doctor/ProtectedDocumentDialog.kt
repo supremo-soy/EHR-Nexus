@@ -35,7 +35,7 @@ import java.io.IOException
 import java.util.UUID
 
 /** No API URL or bearer credential is passed to the OS or another application. */
-@Composable internal fun ProtectedDocumentDialog(kind:String,id:String,onViewed:()->Unit={},onDismiss:()->Unit) {
+@Composable internal fun ProtectedDocumentDialog(kind:String,id:String,draftMedications:com.google.gson.JsonArray?=null,onViewed:()->Unit={},onDismiss:()->Unit) {
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val store=remember {SessionManager(context)};val snapshot=remember {store.snapshot()};val origin=remember {store.getBaseUrl()};val owner=remember {store.getUserId()}
     val api=remember {RetrofitClient.getInstance(context).getApiService()}
@@ -48,8 +48,14 @@ import java.util.UUID
     var zoom by remember {mutableStateOf(1f)};var action by remember {mutableStateOf<String?>(null)}
     val viewed by rememberUpdatedState(onViewed)
     suspend fun source():JsonObject {
-        guard();require(kind in listOf("order","order-preview","lab-request","document","request","approval-draft","approval-final","approval-upload"))
+        guard();require(kind in listOf("order","order-preview","lab-request","rx-draft","document","request","approval-draft","approval-final","approval-upload"))
         if (kind == "order-preview") require(store.getUserRole() == "Doctor")
+        if (kind == "rx-draft") {
+            // Unsigned preview built by the server from the medicines added so far; nothing is stored.
+            require(store.getUserRole() == "Doctor")
+            if (draftMedications == null || draftMedications.size() == 0) throw IllegalStateException()
+            return JsonObject().apply { addProperty("id", id); addProperty("revision", draftMedications.toString().hashCode().toString()) }
+        }
         if(kind=="approval-upload") {
             require(store.getUserRole()=="Doctor")
             ProtectedDocument.filename(origin,"/api/v1/upload/$id")
@@ -66,7 +72,7 @@ import java.util.UUID
         if(kind=="request")require(row.text("status")=="Released")
         return row
     }
-    fun ref(row:JsonObject)=if(kind=="lab-request")"/api/v1/orders/$id/lab-request.pdf" else row.text(when(kind){"order","order-preview"->"pdfUrl";"approval-draft"->"draftFileUrl";"approval-final"->"finalFileUrl";else->"fileUrl"})?:throw IOException()
+    fun ref(row:JsonObject)=if(kind=="rx-draft")"/api/v1/orders/prescription-draft.pdf" else if(kind=="lab-request")"/api/v1/orders/$id/lab-request.pdf" else row.text(when(kind){"order","order-preview"->"pdfUrl";"approval-draft"->"draftFileUrl";"approval-final"->"finalFileUrl";else->"fileUrl"})?:throw IOException()
     fun version(row:JsonObject)=listOf("status","draftDigest","finalDigest","scanState","releasedAt","documentStatus","sourceChecksum","fileChecksum","verificationStatus","revision","filename").joinToString("|"){row[it]?.toString().orEmpty()}
     suspend fun authorize():File {
         guard();val loaded=file?:throw IOException()
@@ -77,12 +83,12 @@ import java.util.UUID
         busy=true;message=null;file?.delete();file=null;bitmap=null
         var temporary:File?=null
         try {
-            val row=source();val url=ref(row);val name=if(kind=="lab-request")"" else ProtectedDocument.filename(origin,url)
+            val row=source();val url=ref(row);val name=if(kind=="lab-request" || kind=="rx-draft")"" else ProtectedDocument.filename(origin,url)
             val loaded=withContext(Dispatchers.IO) {
                 val directory=File(context.cacheDir,"native_documents").apply {mkdirs()}
                 directory.listFiles()?.filter {!ProtectedDocument.fresh(it.lastModified())}?.forEach {it.delete()}
                 val result=File(directory,UUID.randomUUID().toString()+".bin");temporary=result
-                val response=when(kind){"order-preview"->api.readPrescriptionPreview(id);"lab-request"->api.readLabRequest(id);"request"->api.readReleasedPatientDocument(id);"approval-draft"->api.readDoctorRequestDocument(id,"draft");"approval-final"->api.readDoctorRequestDocument(id,"final");else->api.downloadDocument(name)};if(!response.isSuccessful)throw SafeApiException(response.code())
+                val response=when(kind){"rx-draft"->api.readPrescriptionDraft(JsonObject().apply {addProperty("patientId",id);add("medications",draftMedications!!.deepCopy())});"order-preview"->api.readPrescriptionPreview(id);"lab-request"->api.readLabRequest(id);"request"->api.readReleasedPatientDocument(id);"approval-draft"->api.readDoctorRequestDocument(id,"draft");"approval-final"->api.readDoctorRequestDocument(id,"final");else->api.downloadDocument(name)};if(!response.isSuccessful)throw SafeApiException(response.code())
                 (response.body()?:throw IOException()).use {body->
                     require(body.contentLength()<=ProtectedDocument.maxBytes)
                     body.byteStream().use {input->result.outputStream().use {output->
@@ -97,6 +103,7 @@ import java.util.UUID
             message=when {
                 kind == "order-preview" -> "Prescription preview with the current profile signature."
                 kind == "lab-request" -> "Laboratory request. Show or print this at the laboratory."
+                kind == "rx-draft" -> "Unsigned preview. The signed prescription PDF is made when you sign the consultation."
                 kind == "document" -> "Original document. Viewing does not verify its clinical contents."
                 kind == "request" -> "Exact released clinic document."
                 kind.startsWith("approval") -> "Clinic approval document. Review this exact version before signing or approving."

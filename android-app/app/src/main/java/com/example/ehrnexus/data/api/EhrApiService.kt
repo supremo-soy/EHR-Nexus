@@ -292,6 +292,10 @@ interface EhrApiService {
     suspend fun readLabRequest(@Path("id") id: String): Response<okhttp3.ResponseBody>
 
     @Streaming
+    @POST("orders/prescription-draft.pdf")
+    suspend fun readPrescriptionDraft(@Body body: com.google.gson.JsonObject): Response<okhttp3.ResponseBody>
+
+    @Streaming
     @GET("orders/{id}/prescription-preview.pdf")
     suspend fun readPrescriptionPreview(@Path("id") id: String): Response<okhttp3.ResponseBody>
 
