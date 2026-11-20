@@ -18,8 +18,12 @@ def errors(func):
     def wrapped(*args, **kwargs):
         try: return func(*args, **kwargs)
         except ClinicalError as exc: return expected_error(exc)
-        except Exception:
-            logging.getLogger('operations').error('account_operation_failed')
+        except Exception as exc:
+            kind = type(exc).__name__
+            logging.getLogger('operations').error('account_operation_failed exception_type=%s', kind)
+            if kind in ('ResourceExhausted', 'TooManyRequests'):
+                return jsonify(status='error', code='DATABASE_QUOTA',
+                               message='The clinic database has reached its usage limit for now. Try again later.'), 429
             return jsonify(status='error', message='Account service unavailable. Please reload before retrying.'), 503
     return wrapped
 
