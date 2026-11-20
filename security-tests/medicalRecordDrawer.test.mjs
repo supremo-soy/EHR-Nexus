@@ -1,15 +1,15 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
-const mocks = vi.hoisted(() => ({ user: { uid: 'private-doctor' }, read: vi.fn(), close: vi.fn() }));
-vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user }) }));
+const mocks = vi.hoisted(() => ({ user: { uid: 'private-doctor' }, role: 'Doctor', read: vi.fn(), close: vi.fn() }));
+vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user, userRole: mocks.role }) }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getConsultations: mocks.read } }));
 import MedicalRecordDrawer from '../frontend-web/src/components/patients/MedicalRecordDrawer.jsx';
 import { recordVitals, recordAllergies, medicalEncounters } from '../frontend-web/src/utils/medicalRecordPresentation.js';
 const patient = { id: 'sAJteNsRp0ZHRWcagdBqw0TRJri2', name: 'Alex Rivera', gender: 'male', ageProvenance: 'unknown', vitals: { bp: '120/80 mmHg', hr: '72 bpm', temp: '98.6 f', weight: '150 lbs' }, activeProblems: ['Recorded condition'], allergies: ['Penicillin'], allergyStatus: 'known' };
 const visits = () => Array.from({ length: 7 }, (_, i) => ({ id: 'private-visit-' + i, date: '2026-10-' + String(14 - i).padStart(2, '0'), status: i === 0 ? 'Finalized' : 'Draft', doctorName: 'Dr. Sample Reviewer', soap: { subjective: '<p>Recorded symptoms &amp; history.</p>', assessment: '<p>Assessment paragraph.</p><p>' + 'Full recorded detail. '.repeat(100) + 'END OF ASSESSMENT</p>', plan: '<p>Recorded care instructions.</p>' } }));
 let host, root;
-beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.user = { uid: 'private-doctor' }; mocks.read.mockResolvedValue(visits()); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.user = { uid: 'private-doctor' }; mocks.role = 'Doctor'; mocks.read.mockResolvedValue(visits()); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 const render = (data = patient, open = true) => act(async () => root.render(React.createElement(MedicalRecordDrawer, { patient: data, isOpen: open, onClose: mocks.close })));
 const text = () => document.body.textContent;
@@ -39,3 +39,13 @@ test('failed reloads retain existing notes and make stale history explicit', asy
 test('switching patients ignores delayed encounter responses from the previous patient', async () => { let finish; mocks.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await render(); mocks.read.mockResolvedValue([{ id: 'private-new', date: '2026-10-13', soap: { plan: 'New patient note' } }]); await render({ ...patient, id: 'private-new-patient', name: 'Jamie Cruz' }); await act(async () => finish(visits())); expect(text()).toContain('New patient note'); expect(text()).not.toContain('Assessment paragraph.'); });
 test('switching accounts and closing discard prior record state', async () => { await render(); mocks.user = { uid: 'private-other-doctor' }; mocks.read.mockResolvedValue([]); await render(); expect(text()).not.toContain('Assessment paragraph.'); expect(text()).toContain('No encounters recorded'); await render(patient, false); expect(document.querySelector('[role="dialog"]')).toBeNull(); });
 test('Escape closes the drawer and unknown labels never fabricate patient identity', async () => { await render({ ...patient, name: patient.id }); expect(text()).toContain('Patient name unavailable'); expect(text()).not.toContain(patient.id); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); expect(mocks.close).toHaveBeenCalledOnce(); });
+
+test('doctors can go from the patient record straight into the consultation steps', async () => {
+  const start = vi.fn();
+  await act(async () => root.render(React.createElement(MedicalRecordDrawer, { patient, isOpen: true, onClose: mocks.close, onStartConsultation: start })));
+  await click('Start consultation');
+  expect(start).toHaveBeenCalledWith(expect.objectContaining({ id: patient.id }));
+  mocks.role = 'Secretary';
+  await act(async () => root.render(React.createElement(MedicalRecordDrawer, { patient: { ...patient }, isOpen: true, onClose: mocks.close, onStartConsultation: start })));
+  expect(button('Start consultation')).toBeUndefined();
+});

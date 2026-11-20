@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { consultationPath } from '../utils/consultationQueue';
 import { Search, UserPlus, FileText, Phone, Mail, Users, RefreshCw, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/ToastProvider';
@@ -46,7 +47,7 @@ function RecordAction({ patient, onOpen }) {
   return <button type="button" aria-label={'Open record for ' + patientName(patient)} onClick={() => onOpen({ ...patient, name: patientName(patient) })} className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-blue-600 hover:bg-blue-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:bg-slate-700"><FileText size={15} aria-hidden="true" />Open record</button>;
 }
 
-function LinkedPatientRecord({ patientId, onClose }) {
+function LinkedPatientRecord({ patientId, onClose, onStartConsultation }) {
   const [patient, setPatient] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -65,7 +66,7 @@ function LinkedPatientRecord({ patientId, onClose }) {
     load();
     return () => { active = false; };
   }, [patientId, attempt]);
-  if (patient) return <MedicalRecordDrawer isOpen onClose={onClose} patient={patient} />;
+  if (patient) return <MedicalRecordDrawer isOpen onClose={onClose} patient={patient} onStartConsultation={onStartConsultation} />;
   return <Modal isOpen title="Patient record" onClose={onClose}>
     <div className="space-y-3 p-5">
       {error ? <>
@@ -81,6 +82,7 @@ function Directory() {
   const { addToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  const startConsultation = patient => navigate(consultationPath(patient.id, null, 'overview'));
   const linkedId = location.state?.patientRecordId;
   const uid = currentUser?.uid;
   const [search, setSearch] = useState(''), [status, setStatus] = useState('All'), [gender, setGender] = useState('All');
@@ -140,8 +142,8 @@ function Directory() {
       {!waiting && !currentError && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 dark:border-slate-700"><p role="status" className={'text-xs ' + muted}>Page {cursors.length} · {patients.length} {patients.length === 1 ? 'patient' : 'patients'} shown</p><div className="flex gap-2"><button type="button" aria-label="Previous patient page" disabled={cursors.length === 1 || !!savingId} onClick={() => setCursors(values => values.slice(0, -1))} className={quiet}><ChevronLeft size={15} aria-hidden="true" />Previous</button><button type="button" aria-label="Next patient page" disabled={!page?.hasMore || !!savingId} onClick={() => setCursors(values => [...values, page.nextCursor])} className={quiet}>Next<ChevronRight size={15} aria-hidden="true" /></button></div></footer>}
     </section>
     <NewPatientModal isOpen={isNewPatientOpen} onClose={() => setIsNewPatientOpen(false)} onPatientCreated={reload} />
-    {selected && <MedicalRecordDrawer key={selected.id} isOpen onClose={() => setSelected(null)} patient={selected} />}
-    {typeof linkedId === 'string' && linkedId && <LinkedPatientRecord key={location.key} patientId={linkedId}
+    {selected && <MedicalRecordDrawer key={selected.id} isOpen onClose={() => setSelected(null)} patient={selected} onStartConsultation={startConsultation} />}
+    {typeof linkedId === 'string' && linkedId && <LinkedPatientRecord key={location.key} patientId={linkedId} onStartConsultation={startConsultation}
       onClose={() => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null })} />}
   </div>;
 }

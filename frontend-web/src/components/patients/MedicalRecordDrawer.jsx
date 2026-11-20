@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Activity, FileText, ShieldAlert, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, LoaderCircle, Search, UserRound, X } from 'lucide-react';
+import { Activity, ArrowRight, Stethoscope, FileText, ShieldAlert, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, LoaderCircle, Search, UserRound, X } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
@@ -18,7 +18,9 @@ function ClinicalNote({ note }) {
     <div role="region" aria-label={'Full ' + note.title.toLowerCase()} tabIndex={0} className="max-h-72 overflow-y-auto overscroll-contain border-t border-slate-100 p-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700"><p className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]">{note.text}</p></div>
   </details>;
 }
-function RecordContents({ patient, onClose }) {
+function RecordContents({ patient, onClose, onStartConsultation }) {
+  const { userRole } = useAuth();
+  const startConsultation = () => onStartConsultation(patient);
   const [encounters, setEncounters] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState(null);
   const [search, setSearch] = useState(''), [page, setPage] = useState(0), [expanded, setExpanded] = useState(null);
   const active = useRef(false), pending = useRef(false);
@@ -44,6 +46,7 @@ function RecordContents({ patient, onClose }) {
   return <Modal isOpen onClose={onClose} position="right" title="Patient record">
     <div className="space-y-5 p-4 sm:p-6">
       <header className={box + ' p-4'}><div className="flex items-start gap-3"><span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-lg font-semibold text-blue-600 dark:bg-blue-900/20 dark:text-blue-300">{initials}</span><div className="min-w-0"><h3 className="break-words text-xl font-semibold">{name}</h3><p className={'mt-1 text-xs leading-relaxed ' + muted}>{['Age unverified', 'Unknown age'].includes(age) ? 'Age not confirmed' : age} · {gender}</p>{patient.dob && <p className={'mt-1 text-xs ' + muted}>DOB: {patientDate(patient.dob)}</p>}{medicalRecordNumber(patient) && <p className={'mt-1 text-xs ' + muted}>MRN: {medicalRecordNumber(patient)}</p>}</div></div></header>
+      {userRole === 'Doctor' && onStartConsultation && <div className="flex flex-col gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-blue-900/50 dark:bg-blue-950/30"><p className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><Stethoscope size={16} className="shrink-0 text-blue-600 dark:text-blue-300" aria-hidden="true" />Open this patient in the consultation steps, starting at Overview.</p><button type="button" onClick={startConsultation} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Start consultation<ArrowRight size={16} aria-hidden="true" /></button></div>}
       <section aria-labelledby="record-vitals"><h3 id="record-vitals" className="mb-3 flex items-center gap-2 text-sm font-semibold"><Activity size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Recorded vital signs</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{vitals.map(vital => <div key={vital.label} className={box + ' p-3'}><p className={'text-[11px] ' + muted}>{vital.label}</p><p className="mt-2 break-words text-base font-semibold">{vital.value}{vital.unit && <span className={'ml-1 text-xs font-normal ' + muted}>{vital.unit}</span>}</p>{vital.note && <p className={'mt-1 text-[10px] ' + muted}>{vital.note}</p>}</div>)}</div></section>
       <div className="grid gap-3 sm:grid-cols-2"><section className={box + ' p-4'} aria-labelledby="record-problems"><h3 id="record-problems" className="mb-3 flex items-center gap-2 text-sm font-semibold"><FileText size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Active problems</h3>{problems.length ? <ul className="max-h-40 space-y-2 overflow-y-auto text-sm">{problems.map((text, index) => <li key={index} className="break-words border-b border-slate-100 pb-2 last:border-0 last:pb-0 dark:border-slate-700">{text}</li>)}</ul> : <p className={'text-xs ' + muted}>No active problems recorded.</p>}</section><section className={box + ' p-4'} aria-labelledby="record-allergies"><h3 id="record-allergies" className="mb-3 flex items-center gap-2 text-sm font-semibold"><ShieldAlert size={17} className="text-rose-500 dark:text-rose-300" aria-hidden="true" />Allergies</h3>{allergies.listed.length ? <ul className="max-h-40 space-y-2 overflow-y-auto">{allergies.listed.map((text, index) => <li key={index} className="break-words rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 dark:border-rose-800 dark:text-rose-300">{text}</li>)}</ul> : <p className={'text-xs ' + muted}>{allergies.message}</p>}</section></div>
       <section aria-labelledby="record-encounters" className={box}>
@@ -56,7 +59,7 @@ function RecordContents({ patient, onClose }) {
     </div>
   </Modal>;
 }
-export default function MedicalRecordDrawer({ isOpen, onClose, patient }) {
+export default function MedicalRecordDrawer({ isOpen, onClose, patient, onStartConsultation }) {
   const { currentUser } = useAuth();
-  return isOpen && patient?.id ? <RecordContents key={currentUser?.uid + ':' + patient.id} patient={patient} onClose={onClose} /> : null;
+  return isOpen && patient?.id ? <RecordContents key={currentUser?.uid + ':' + patient.id} patient={patient} onClose={onClose} onStartConsultation={onStartConsultation} /> : null;
 }
