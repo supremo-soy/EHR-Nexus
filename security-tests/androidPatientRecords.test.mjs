@@ -26,3 +26,14 @@ test('shared request types and upload bound match existing Patient workflow',()=
   expect(data.request).not.toHaveProperty('patientId');
   expect(data.request).not.toHaveProperty('status');
 });
+
+test('fixed-length courses past their last day are labelled finished', async () => {
+  const { courseFinished, medicationRecords: records } = await import('../frontend-web/src/utils/patientMedications');
+  const today = '2026-11-20';
+  expect(courseFinished({ duration: '7 days', startDate: '2026-11-10' }, today)).toBe(true);
+  expect(courseFinished({ duration: '1 week', startDate: '2026-11-14' }, today)).toBe(false);
+  expect(courseFinished({ duration: 'maintenance', startDate: '2020-01-01' }, today)).toBe(false);
+  expect(courseFinished({ duration: '1 month', startDate: '2026-09-01T00:00:00' }, today)).toBe(true);
+  expect(records([{ id: 'a', name: 'Amoxicillin', status: 'Active', duration: '7 days', startDate: '2020-01-01' }])[0].status).toBe('finished');
+  expect(records([{ id: 'b', name: 'Amlodipine', status: 'Active', duration: 'maintenance', startDate: '2020-01-01' }])[0].status).toBe('active');
+});

@@ -40,7 +40,7 @@ test('prescription fields render exactly as recorded with a single doctor prefix
   expect(host.textContent).not.toContain('Recorded refill date');
 });
 
-test('missing values are explicit, and duration or age never changes the recorded status', async () => {
+test('missing values are explicit, and an elapsed fixed course is labelled finished', async () => {
   mocks.read.mockResolvedValue([medication({ name: '', dosage: null, frequency: null, duration: null, sig: null,
     startDate: null, status: null, prescribedBy: 'sAJteNsRp0ZHRWcagdBqw0TRJri2', doctorId: 'sAJteNsRp0ZHRWcagdBqw0TRJri2' }),
     medication({ id: 'old', name: 'Older record', startDate: '2000-01-01', duration: '1 day' })]);
@@ -50,7 +50,7 @@ test('missing values are explicit, and duration or age never changes the recorde
   expect(cards()[1].textContent).toContain('Date not recorded');
   expect(cards()[1].textContent).toContain('Clinician not recorded');
   expect(host.textContent).not.toContain('sAJteNsRp0ZHRWcagdBqw0TRJri2');
-  expect(cards()[0].textContent).toContain('Active');
+  expect(cards()[0].textContent).toContain('Course finished');
 });
 
 test('only an explicitly recorded refill date and quantity are displayed', async () => {
