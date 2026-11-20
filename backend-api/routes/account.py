@@ -14,14 +14,16 @@ from utils.auth import requires_auth, requires_role
 account_bp = Blueprint('account', __name__)
 
 def _local_trace(kind):
-    # Full traceback on this machine only (logs/ is git-ignored) so failures can be diagnosed.
+    # Code locations and exception type only (no message, which may hold clinical data);
+    # on this machine only (logs/ is git-ignored) so failures can be diagnosed.
+    import sys
     import traceback
     from pathlib import Path
     try:
         folder = Path(__file__).resolve().parent.parent / 'logs'
         folder.mkdir(exist_ok=True)
         with open(folder / 'account-errors.log', 'a', encoding='utf-8') as handle:
-            handle.write('--- ' + datetime.now(timezone.utc).isoformat() + ' ' + kind + chr(10) + traceback.format_exc() + chr(10))
+            handle.write('--- ' + datetime.now(timezone.utc).isoformat() + ' ' + kind + chr(10) + ''.join(traceback.format_tb(sys.exc_info()[2])) + chr(10))
     except OSError:
         pass
 
