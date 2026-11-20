@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -78,11 +80,11 @@ private val categories = listOf(
     "General & Symptoms"
 )
 
-private val WebBlue = Color(0xFF2563EB)
-private val WebBlueLight = Color(0xFFEFF6FF)
-private val WebEmerald = Color(0xFF059669)
-private val WebEmeraldLight = Color(0xFFECFDF5)
-private val CardBorder = Color(0xFFE2E8F0)
+private val WebBlue: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.accent
+private val WebBlueLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.infoContainer
+private val WebEmerald: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.success
+private val WebEmeraldLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.successContainer
+private val CardBorder: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.line
 
 @Composable
 internal fun WorkspaceCoding(model: WorkspaceEditorState) {
@@ -140,7 +142,7 @@ internal fun WorkspaceCoding(model: WorkspaceEditorState) {
                     Text(
                         text = "Search reference codes to add to diagnosis or assessment notes.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF64748B)
+                        color = Tone.muted
                     )
                 }
             }
@@ -220,7 +222,7 @@ internal fun WorkspaceCoding(model: WorkspaceEditorState) {
                 Text(
                     text = "${filteredCodes.size} codes found",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF64748B),
+                    color = Tone.muted,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -276,7 +278,7 @@ internal fun WorkspaceCoding(model: WorkspaceEditorState) {
                             Text(
                                 text = "Category: $category",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF64748B)
+                                color = Tone.muted
                             )
 
                             // Actions

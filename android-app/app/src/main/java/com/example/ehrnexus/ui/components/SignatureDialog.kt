@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.components
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.util.Base64
@@ -67,7 +69,7 @@ fun SignatureDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
-                        .background(Color(0xFFFAFAFA), shape = RoundedCornerShape(8.dp))
+                        .background(Tone.sunken, shape = RoundedCornerShape(8.dp))
                         .border(1.dp, CardBorder, shape = RoundedCornerShape(8.dp))
                 ) {
                     Canvas(

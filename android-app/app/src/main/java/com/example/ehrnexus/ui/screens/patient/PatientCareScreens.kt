@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import com.example.ehrnexus.ui.theme.Tone
+
 
 
 import com.example.ehrnexus.ui.components.NativeAppBar
@@ -436,9 +438,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                             icon = Icons.Default.CalendarToday,
 
-                            tone = Color(0xFF1D4ED8),
+                            tone = Tone.info,
 
-                            bgColor = Color(0xFFEFF6FF),
+                            bgColor = Tone.infoContainer,
 
                             onClick = { onNavigate("patient_appointments") },
 
@@ -456,9 +458,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                             icon = Icons.Default.Schedule,
 
-                            tone = Color(0xFFD97706),
+                            tone = Tone.muted,
 
-                            bgColor = Color(0xFFFEF3C7),
+                            bgColor = Tone.sunken,
 
                             onClick = { onNavigate("patient_appointments") },
 
@@ -480,9 +482,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                             icon = Icons.AutoMirrored.Filled.Assignment,
 
-                            tone = Color(0xFF0F766E),
+                            tone = Tone.teal,
 
-                            bgColor = Color(0xFFF0FDFA),
+                            bgColor = Tone.tealContainer,
 
                             onClick = { onNavigate("patient_orders") },
 
@@ -500,9 +502,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                             icon = Icons.Default.History,
 
-                            tone = Color(0xFF7C3AED),
+                            tone = Tone.violet,
 
-                            bgColor = Color(0xFFF5F3FF),
+                            bgColor = Tone.violetContainer,
 
                             onClick = { onNavigate("patient_history") },
 
@@ -576,9 +578,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                                 shape = RoundedCornerShape(16.dp),
 
-                                color = if (isConfirmed) Color(0xFFEFF6FF) else Color(0xFFFFFBEB),
+                                color = if (isConfirmed) Tone.infoContainer else Tone.sunken,
 
-                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isConfirmed) Color(0xFFBFDBFE) else Color(0xFFFDE68A)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isConfirmed) Tone.infoBorder else Tone.line),
 
                                 modifier = Modifier.fillMaxWidth()
 
@@ -624,7 +626,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                                     if (!isConfirmed) {
 
-                                        Text("This is your requested time. The clinic still needs to confirm your appointment.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB45309))
+                                        Text("This is your requested time. The clinic still needs to confirm your appointment.", style = MaterialTheme.typography.bodySmall, color = Tone.muted)
 
                                     }
 
@@ -684,7 +686,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                                Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = Tone.teal, modifier = Modifier.size(18.dp))
 
                                 Text("Your care orders", fontWeight = FontWeight.Bold, fontSize = 15.sp)
 
@@ -730,11 +732,11 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                                         ) {
 
-                                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFF0FDFA), modifier = Modifier.size(36.dp)) {
+                                            Surface(shape = RoundedCornerShape(8.dp), color = Tone.tealContainer, modifier = Modifier.size(36.dp)) {
 
                                                 Box(contentAlignment = Alignment.Center) {
 
-                                                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = Tone.teal, modifier = Modifier.size(18.dp))
 
                                                 }
 
@@ -794,9 +796,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                         icon = Icons.Default.MedicalServices,
 
-                        tone = Color(0xFF6D28D9),
+                        tone = Tone.violet,
 
-                        bgColor = Color(0xFFF5F3FF),
+                        bgColor = Tone.violetContainer,
 
                         onClick = { onNavigate("patient_diagnoses") },
 
@@ -812,9 +814,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                         icon = Icons.Default.Medication,
 
-                        tone = Color(0xFF0F766E),
+                        tone = Tone.teal,
 
-                        bgColor = Color(0xFFF0FDFA),
+                        bgColor = Tone.tealContainer,
 
                         onClick = { onNavigate("patient_medications") },
 
@@ -830,9 +832,9 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                         icon = Icons.Default.Description,
 
-                        tone = Color(0xFF1D4ED8),
+                        tone = Tone.info,
 
-                        bgColor = Color(0xFFEFF6FF),
+                        bgColor = Tone.infoContainer,
 
                         onClick = { onNavigate("patient_records") },
 
@@ -872,11 +874,11 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                     ) {
 
-                        Surface(shape = CircleShape, color = Color(0xFFDBEAFE), modifier = Modifier.size(40.dp)) {
+                        Surface(shape = CircleShape, color = Tone.infoContainer, modifier = Modifier.size(40.dp)) {
 
                             Box(contentAlignment = Alignment.Center) {
 
-                                Icon(Icons.Default.History, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.History, contentDescription = null, tint = Tone.info, modifier = Modifier.size(20.dp))
 
                             }
 
@@ -1189,11 +1191,11 @@ private fun QuickRequestCard(
 
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEFF6FF), modifier = Modifier.size(32.dp)) {
+            Surface(shape = RoundedCornerShape(8.dp), color = Tone.infoContainer, modifier = Modifier.size(32.dp)) {
 
                 Box(contentAlignment = Alignment.Center) {
 
-                    Icon(icon, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(18.dp))
+                    Icon(icon, contentDescription = null, tint = Tone.info, modifier = Modifier.size(18.dp))
 
                 }
 
@@ -1349,9 +1351,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Cancelled",
 
-            containerColor = Color(0xFFF1F5F9),
+            containerColor = Tone.sunken,
 
-            contentColor = Color(0xFF475569),
+            contentColor = Tone.muted,
 
             canUpload = false
 
@@ -1361,9 +1363,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Reviewed by clinic",
 
-            containerColor = Color(0xFFECFDF5),
+            containerColor = Tone.successContainer,
 
-            contentColor = Color(0xFF047857),
+            contentColor = Tone.success,
 
             canUpload = false
 
@@ -1373,9 +1375,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Submitted for review",
 
-            containerColor = Color(0xFFEFF6FF),
+            containerColor = Tone.infoContainer,
 
-            contentColor = Color(0xFF1D4ED8),
+            contentColor = Tone.info,
 
             canUpload = false
 
@@ -1385,9 +1387,9 @@ fun labPresentation(row: JsonObject): LabStatusPresentation {
 
             label = "Awaiting upload",
 
-            containerColor = Color(0xFFFFFBEB),
+            containerColor = Tone.sunken,
 
-            contentColor = Color(0xFFB45309),
+            contentColor = Tone.muted,
 
             canUpload = canUpload
 
@@ -1723,9 +1725,9 @@ private fun PatientConsultationDetailDialog(
 
                             shape = RoundedCornerShape(12.dp),
 
-                            color = Color(0xFFF8FAFC),
+                            color = Tone.sunken,
 
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
 
                             modifier = Modifier.fillMaxWidth()
 
@@ -1733,7 +1735,7 @@ private fun PatientConsultationDetailDialog(
 
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-                                Text(presentation.label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF334155))
+                                Text(presentation.label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Tone.ink)
 
                                 Text(
 
@@ -1741,7 +1743,7 @@ private fun PatientConsultationDetailDialog(
 
                                     fontSize = 12.sp,
 
-                                    color = Color(0xFF64748B)
+                                    color = Tone.muted
 
                                 )
 
@@ -1761,9 +1763,9 @@ private fun PatientConsultationDetailDialog(
 
                                 shape = RoundedCornerShape(12.dp),
 
-                                color = Color(0xFFF5F3FF),
+                                color = Tone.violetContainer,
 
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDD6FE)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.violetBorder),
 
                                 modifier = Modifier.fillMaxWidth()
 
@@ -1771,11 +1773,11 @@ private fun PatientConsultationDetailDialog(
 
                                 Column(Modifier.padding(12.dp)) {
 
-                                    Text("RECORDED DIAGNOSIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6D28D9), letterSpacing = 1.sp)
+                                    Text("RECORDED DIAGNOSIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Tone.violet, letterSpacing = 1.sp)
 
                                     Spacer(Modifier.height(4.dp))
 
-                                    Text(diagnosis, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C1D95))
+                                    Text(diagnosis, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Tone.violet)
 
                                 }
 
@@ -1845,9 +1847,9 @@ private fun PatientConsultationDetailDialog(
 
                                 shape = RoundedCornerShape(10.dp),
 
-                                color = Color(0xFFFFFBEB),
+                                color = Tone.sunken,
 
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
 
                                 modifier = Modifier.fillMaxWidth()
 
@@ -1855,11 +1857,11 @@ private fun PatientConsultationDetailDialog(
 
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-                                    Text("Addenda / Amendments from Clinician", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                                    Text("Addenda / Amendments from Clinician", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Tone.muted)
 
                                     addendaArr.forEach { update ->
                                         Text(formatClinicDate(update.day), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(update.text, fontSize = 12.sp, color = Color(0xFF92400E))
+                                        Text(update.text, fontSize = 12.sp, color = Tone.ink)
 
                                     }
 
@@ -2504,9 +2506,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                                 icon = Icons.Default.Medication,
 
-                                color = Color(0xFF0F766E),
+                                color = Tone.teal,
 
-                                bgColor = Color(0xFFF0FDFA),
+                                bgColor = Tone.tealContainer,
 
                                 modifier = Modifier.weight(1f).clickable {
 
@@ -2526,9 +2528,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                                 icon = Icons.Default.Science,
 
-                                color = Color(0xFF6D28D9),
+                                color = Tone.violet,
 
-                                bgColor = Color(0xFFF5F3FF),
+                                bgColor = Tone.violetContainer,
 
                                 modifier = Modifier.weight(1f).clickable {
 
@@ -2548,9 +2550,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                                 icon = Icons.Default.UploadFile,
 
-                                color = Color(0xFFB45309),
+                                color = Tone.muted,
 
-                                bgColor = Color(0xFFFFFBEB),
+                                bgColor = Tone.sunken,
 
                                 modifier = Modifier.weight(1f).clickable {
 
@@ -2582,9 +2584,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             icon = Icons.Default.MedicalServices,
 
-                            color = Color(0xFF6D28D9),
+                            color = Tone.violet,
 
-                            bgColor = Color(0xFFF5F3FF),
+                            bgColor = Tone.violetContainer,
 
                             modifier = Modifier.weight(1f)
 
@@ -2600,9 +2602,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             icon = Icons.Default.CalendarToday,
 
-                            color = Color(0xFF0F766E),
+                            color = Tone.teal,
 
-                            bgColor = Color(0xFFF0FDFA),
+                            bgColor = Tone.tealContainer,
 
                             modifier = Modifier.weight(1f)
 
@@ -2630,9 +2632,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                                 icon = Icons.Default.Medication,
 
-                                color = Color(0xFF047857),
+                                color = Tone.success,
 
-                                bgColor = Color(0xFFECFDF5),
+                                bgColor = Tone.successContainer,
 
                                 modifier = Modifier.weight(1f)
 
@@ -2648,9 +2650,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                                 icon = Icons.Default.History,
 
-                                color = Color(0xFF1D4ED8),
+                                color = Tone.info,
 
-                                bgColor = Color(0xFFEFF6FF),
+                                bgColor = Tone.infoContainer,
 
                                 modifier = Modifier.weight(1f)
 
@@ -2678,9 +2680,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             icon = Icons.Default.History,
 
-                            color = Color(0xFF1D4ED8),
+                            color = Tone.info,
 
-                            bgColor = Color(0xFFEFF6FF),
+                            bgColor = Tone.infoContainer,
 
                             modifier = Modifier.weight(0.9f)
 
@@ -2696,9 +2698,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             icon = Icons.Default.CheckCircle,
 
-                            color = Color(0xFF047857),
+                            color = Tone.success,
 
-                            bgColor = Color(0xFFECFDF5),
+                            bgColor = Tone.successContainer,
 
                             modifier = Modifier.weight(0.9f)
 
@@ -2714,9 +2716,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             icon = Icons.Default.CalendarToday,
 
-                            color = Color(0xFF2563EB),
+                            color = Tone.accent,
 
-                            bgColor = Color(0xFFEFF6FF),
+                            bgColor = Tone.infoContainer,
 
                             modifier = Modifier.weight(1.2f)
 
@@ -2752,13 +2754,13 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .background(Color(0xFFEFF6FF), RoundedCornerShape(12.dp)),
+                                        .background(Tone.infoContainer, RoundedCornerShape(12.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Description,
                                         contentDescription = null,
-                                        tint = Color(0xFF2563EB),
+                                        tint = Tone.accent,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -2768,7 +2770,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                         text = "Request clinic documents",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF0F172A)
+                                        color = Tone.ink
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
@@ -2782,7 +2784,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowRight,
                                     contentDescription = "Create request",
-                                    tint = Color(0xFF64748B),
+                                    tint = Tone.muted,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -2794,9 +2796,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             shape = RoundedCornerShape(14.dp),
 
-                            color = Color(0xFFEFF6FF),
+                            color = Tone.infoContainer,
 
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.infoBorder),
 
                             modifier = Modifier.fillMaxWidth().clickable { onNavigate("patient_documents") }
 
@@ -2812,11 +2814,11 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             ) {
 
-                                Icon(Icons.Default.UploadFile, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.UploadFile, contentDescription = null, tint = Tone.info, modifier = Modifier.size(18.dp))
 
-                                Text("Need to upload lab or imaging files for your doctor? View Uploaded Documents", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1D4ED8), modifier = Modifier.weight(1f))
+                                Text("Need to upload lab or imaging files for your doctor? View Uploaded Documents", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Tone.info, modifier = Modifier.weight(1f))
 
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Tone.info, modifier = Modifier.size(16.dp))
 
                             }
 
@@ -2856,9 +2858,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             shape = RoundedCornerShape(14.dp),
 
-                            color = Color(0xFFF5F3FF),
+                            color = Tone.violetContainer,
 
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDD6FE)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.violetBorder),
 
                             modifier = Modifier.fillMaxWidth().clickable { onNavigate("patient_records") }
 
@@ -2874,11 +2876,11 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             ) {
 
-                                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFF6D28D9), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Tone.violet, modifier = Modifier.size(18.dp))
 
-                                Text("Need an official clinic certificate or test copy? Request Clinic Documents", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF6D28D9), modifier = Modifier.weight(1f))
+                                Text("Need an official clinic certificate or test copy? Request Clinic Documents", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Tone.violet, modifier = Modifier.weight(1f))
 
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color(0xFF6D28D9), modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Tone.violet, modifier = Modifier.size(16.dp))
 
                             }
 
@@ -3794,9 +3796,9 @@ fun PatientOrderGroupCard(
 
                     label = if (group.linked) "From visit" else "Individual order",
 
-                    containerColor = if (group.linked) Color(0xFFEFF6FF) else Color(0xFFF1F5F9),
+                    containerColor = if (group.linked) Tone.infoContainer else Tone.sunken,
 
-                    contentColor = if (group.linked) Color(0xFF1D4ED8) else Color(0xFF475569)
+                    contentColor = if (group.linked) Tone.info else Tone.muted
 
                 )
 
@@ -3892,7 +3894,7 @@ fun PatientOrderGroupCard(
 
                         fontWeight = FontWeight.Bold,
 
-                        color = Color(0xFF0F766E),
+                        color = Tone.teal,
 
                         letterSpacing = 0.5.sp
 
@@ -3922,7 +3924,7 @@ fun PatientOrderGroupCard(
 
                         fontWeight = FontWeight.Bold,
 
-                        color = Color(0xFF6D28D9),
+                        color = Tone.violet,
 
                         letterSpacing = 0.5.sp
 
@@ -3996,9 +3998,9 @@ fun PatientPrescriptionOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit)
 
         shape = RoundedCornerShape(14.dp),
 
-        color = Color(0xFFF0FDFA).copy(alpha = 0.5f),
+        color = Tone.tealContainer.copy(alpha = 0.5f),
 
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCCFBF1)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.tealContainer),
 
         modifier = Modifier.fillMaxWidth()
 
@@ -4018,11 +4020,11 @@ fun PatientPrescriptionOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit)
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFCCFBF1), modifier = Modifier.size(28.dp)) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Tone.tealContainer, modifier = Modifier.size(28.dp)) {
 
                         Box(contentAlignment = Alignment.Center) {
 
-                            Icon(Icons.Default.Medication, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Medication, contentDescription = null, tint = Tone.teal, modifier = Modifier.size(16.dp))
 
                         }
 
@@ -4042,9 +4044,9 @@ fun PatientPrescriptionOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit)
 
                     label = status.replaceFirstChar { it.uppercase() },
 
-                    containerColor = Color(0xFFECFDF5),
+                    containerColor = Tone.successContainer,
 
-                    contentColor = Color(0xFF047857)
+                    contentColor = Tone.success
 
                 )
 
@@ -4058,7 +4060,7 @@ fun PatientPrescriptionOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit)
 
                     meds.forEachIndexed { idx, med ->
 
-                        if (idx > 0) HorizontalDivider(color = Color(0xFFCCFBF1).copy(alpha = 0.6f))
+                        if (idx > 0) HorizontalDivider(color = Tone.tealContainer.copy(alpha = 0.6f))
 
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
@@ -4134,7 +4136,7 @@ fun PatientPrescriptionOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit)
 
                             if (!med.sig.isNullOrBlank()) {
 
-                                Text("Instructions: ${med.sig}", fontSize = 11.sp, color = Color(0xFF134E4A))
+                                Text("Instructions: ${med.sig}", fontSize = 11.sp, color = Tone.teal)
 
                             }
 
@@ -4214,9 +4216,9 @@ fun PatientLabOrderItem(
 
         shape = RoundedCornerShape(14.dp),
 
-        color = Color(0xFFF5F3FF).copy(alpha = 0.5f),
+        color = Tone.violetContainer.copy(alpha = 0.5f),
 
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDD6FE)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.violetBorder),
 
         modifier = Modifier.fillMaxWidth()
 
@@ -4236,11 +4238,11 @@ fun PatientLabOrderItem(
 
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
 
-                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFDDD6FE), modifier = Modifier.size(28.dp).padding(top = 2.dp)) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Tone.violetBorder, modifier = Modifier.size(28.dp).padding(top = 2.dp)) {
 
                         Box(contentAlignment = Alignment.Center) {
 
-                            Icon(Icons.Default.Science, contentDescription = null, tint = Color(0xFF6D28D9), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Science, contentDescription = null, tint = Tone.violet, modifier = Modifier.size(16.dp))
 
                         }
 
@@ -4300,7 +4302,7 @@ fun PatientLabOrderItem(
 
                     fontSize = 11.sp,
 
-                    color = Color(0xFF1D4ED8)
+                    color = Tone.info
 
                 )
 
@@ -4446,7 +4448,7 @@ fun PatientGenericOrderItem(order: JsonObject, onOpenDoc: (String) -> Unit) {
 
                 }
 
-                PatientGenericBadge(status, Color(0xFFF1F5F9), Color(0xFF475569))
+                PatientGenericBadge(status, Tone.sunken, Tone.muted)
 
             }
 
@@ -4568,27 +4570,27 @@ private fun PatientMedicationCard(row: JsonObject) {
 
                     containerColor = when (status) {
 
-                        "active" -> Color(0xFFECFDF5)
+                        "active" -> Tone.successContainer
 
-                        "completed" -> Color(0xFFEFF6FF)
+                        "completed" -> Tone.infoContainer
 
-                        "discontinued" -> Color(0xFFFEF2F2)
+                        "discontinued" -> Tone.problemContainer
 
-                        "finished" -> Color(0xFFF1F5F9)
+                        "finished" -> Tone.sunken
 
-                        else -> Color(0xFFF1F5F9)
+                        else -> Tone.sunken
 
                     },
 
                     contentColor = when (status) {
 
-                        "active" -> Color(0xFF047857)
+                        "active" -> Tone.success
 
-                        "completed" -> Color(0xFF1D4ED8)
+                        "completed" -> Tone.info
 
-                        "discontinued" -> Color(0xFFB91C1C)
+                        "discontinued" -> Tone.problem
 
-                        else -> Color(0xFF475569)
+                        else -> Tone.muted
 
                     }
 
@@ -4672,13 +4674,13 @@ private fun PatientMedicationCard(row: JsonObject) {
 
                     shape = RoundedCornerShape(8.dp),
 
-                    color = Color(0xFFFFFBEB),
+                    color = Tone.sunken,
 
                     modifier = Modifier.fillMaxWidth()
 
                 ) {
 
-                    Text("Clinic note: $reconciliationReason", fontSize = 11.sp, color = Color(0xFF92400E), modifier = Modifier.padding(8.dp))
+                    Text("Clinic note: $reconciliationReason", fontSize = 11.sp, color = Tone.ink, modifier = Modifier.padding(8.dp))
 
                 }
 
@@ -4752,21 +4754,21 @@ private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") 
 
                 Text("$date · Asia/Manila", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
 
-                PatientGenericBadge("Finalized visit", Color(0xFFECFDF5), Color(0xFF047857), Icons.Default.CheckCircle)
+                PatientGenericBadge("Finalized visit", Tone.successContainer, Tone.success, Icons.Default.CheckCircle)
 
             }
 
 
 
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF8FAFC), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Tone.sunken, border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line), modifier = Modifier.fillMaxWidth()) {
 
                 Column(Modifier.padding(14.dp)) {
 
-                    Text("RECORDED DIAGNOSIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), letterSpacing = 1.sp)
+                    Text("RECORDED DIAGNOSIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Tone.ink, letterSpacing = 1.sp)
 
                     Spacer(Modifier.height(4.dp))
 
-                    Text(diagnosis, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                    Text(diagnosis, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Tone.ink)
 
                 }
 
@@ -4807,14 +4809,14 @@ private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") 
                 TextButton(
                     onClick = { expanded = !expanded },
                     contentPadding = PaddingValues(0.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF0F172A))
+                    colors = ButtonDefaults.textButtonColors(contentColor = Tone.ink)
                 ) {
 
                     Text(
                         text = if (expanded) "Hide care instructions" else "Read assessment & instructions",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F172A)
+                        color = Tone.ink
                     )
 
                 }
@@ -4831,9 +4833,9 @@ private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") 
 
                     shape = RoundedCornerShape(10.dp),
 
-                    color = Color(0xFFFFFBEB),
+                    color = Tone.sunken,
 
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
 
                     modifier = Modifier.fillMaxWidth()
 
@@ -4841,13 +4843,13 @@ private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") 
 
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-                        Text("Updates from doctor", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                        Text("Updates from doctor", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Tone.muted)
 
                         addendaArr.forEach { item ->
 
                             val text = item.asJsonObject.text("text") ?: ""
 
-                            Text(cleanClinicalText(text), fontSize = 12.sp, color = Color(0xFF92400E))
+                            Text(cleanClinicalText(text), fontSize = 12.sp, color = Tone.ink)
 
                         }
 
@@ -4886,7 +4888,7 @@ private fun PatientVisitCard(row: JsonObject) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0))
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line)
     ) {
         Column(
             modifier = Modifier
@@ -4905,14 +4907,14 @@ private fun PatientVisitCard(row: JsonObject) {
                 // Calendar icon in blue square container
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFEFF6FF),
+                    color = Tone.infoContainer,
                     modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = null,
-                            tint = Color(0xFF2563EB),
+                            tint = Tone.accent,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -4927,13 +4929,13 @@ private fun PatientVisitCard(row: JsonObject) {
                         text = date,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F172A)
+                        color = Tone.ink
                     )
                     Text(
                         text = type,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF0F172A)
+                        color = Tone.ink
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -4942,20 +4944,20 @@ private fun PatientVisitCard(row: JsonObject) {
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = null,
-                            tint = Color(0xFF64748B),
+                            tint = Tone.muted,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = doctor,
                             fontSize = 12.sp,
-                            color = Color(0xFF64748B)
+                            color = Tone.muted
                         )
                     }
                     Text(
                         text = if (expanded) "Hide visit details" else "View visit details",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF2563EB),
+                        color = Tone.accent,
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
@@ -4974,7 +4976,7 @@ private fun PatientVisitCard(row: JsonObject) {
                     Icon(
                         imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                         contentDescription = if (expanded) "Collapse" else "Expand",
-                        tint = Color(0xFF94A3B8),
+                        tint = Tone.faint,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -4982,14 +4984,14 @@ private fun PatientVisitCard(row: JsonObject) {
 
             // Expanded content
             if (expanded) {
-                HorizontalDivider(color = Color(0xFFF1F5F9))
+                HorizontalDivider(color = Tone.sunken)
 
                 if (isFinalized) {
                     // Recorded diagnosis card
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDBEAFE)),
+                        color = Tone.sunken,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.infoContainer),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -5000,13 +5002,13 @@ private fun PatientVisitCard(row: JsonObject) {
                                 text = "Recorded diagnosis",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1D4ED8)
+                                color = Tone.info
                             )
                             Text(
                                 text = diagnosis.ifBlank { "No final diagnosis recorded for this visit." },
                                 fontSize = 14.sp,
                                 fontWeight = if (diagnosis.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (diagnosis.isNotBlank()) Color(0xFF0F172A) else Color(0xFF64748B),
+                                color = if (diagnosis.isNotBlank()) Tone.ink else Tone.muted,
                                 lineHeight = 20.sp
                             )
                         }
@@ -5024,12 +5026,12 @@ private fun PatientVisitCard(row: JsonObject) {
                                     text = "Assessment & care plan",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF0F172A)
+                                    color = Tone.ink
                                 )
                                 Text(
                                     text = "Select a note to read more",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF64748B)
+                                    color = Tone.muted
                                 )
                             }
 
@@ -5039,7 +5041,7 @@ private fun PatientVisitCard(row: JsonObject) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -5053,14 +5055,14 @@ private fun PatientVisitCard(row: JsonObject) {
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = Color(0xFFEFF6FF),
+                                                color = Tone.infoContainer,
                                                 modifier = Modifier.size(36.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
                                                         imageVector = Icons.Default.MedicalServices,
                                                         contentDescription = null,
-                                                        tint = Color(0xFF2563EB),
+                                                        tint = Tone.accent,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -5070,27 +5072,27 @@ private fun PatientVisitCard(row: JsonObject) {
                                                     text = "Doctor assessment",
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = Color(0xFF0F172A)
+                                                    color = Tone.ink
                                                 )
                                                 Text(
                                                     text = if (assessExpanded) "Collapse note" else "Read full assessment",
                                                     fontSize = 11.sp,
-                                                    color = Color(0xFF64748B)
+                                                    color = Tone.muted
                                                 )
                                             }
                                             Icon(
                                                 imageVector = if (assessExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                 contentDescription = null,
-                                                tint = Color(0xFF94A3B8),
+                                                tint = Tone.faint,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
                                         if (assessExpanded) {
-                                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                                            HorizontalDivider(color = Tone.sunken)
                                             Text(
                                                 text = assessment,
                                                 fontSize = 13.sp,
-                                                color = Color(0xFF0F172A),
+                                                color = Tone.ink,
                                                 lineHeight = 19.sp,
                                                 modifier = Modifier.padding(14.dp)
                                             )
@@ -5105,7 +5107,7 @@ private fun PatientVisitCard(row: JsonObject) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -5119,14 +5121,14 @@ private fun PatientVisitCard(row: JsonObject) {
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = Color(0xFFECFDF5),
+                                                color = Tone.successContainer,
                                                 modifier = Modifier.size(36.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.Assignment,
                                                         contentDescription = null,
-                                                        tint = Color(0xFF0D9488),
+                                                        tint = Tone.teal,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -5136,27 +5138,27 @@ private fun PatientVisitCard(row: JsonObject) {
                                                     text = "Care plan",
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = Color(0xFF0F172A)
+                                                    color = Tone.ink
                                                 )
                                                 Text(
                                                     text = if (planExpanded) "Collapse note" else "Read full care plan",
                                                     fontSize = 11.sp,
-                                                    color = Color(0xFF64748B)
+                                                    color = Tone.muted
                                                 )
                                             }
                                             Icon(
                                                 imageVector = if (planExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                 contentDescription = null,
-                                                tint = Color(0xFF94A3B8),
+                                                tint = Tone.faint,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
                                         if (planExpanded) {
-                                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                                            HorizontalDivider(color = Tone.sunken)
                                             Text(
                                                 text = plan,
                                                 fontSize = 13.sp,
-                                                color = Color(0xFF0F172A),
+                                                color = Tone.ink,
                                                 lineHeight = 19.sp,
                                                 modifier = Modifier.padding(14.dp)
                                             )
@@ -5173,7 +5175,7 @@ private fun PatientVisitCard(row: JsonObject) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -5192,14 +5194,14 @@ private fun PatientVisitCard(row: JsonObject) {
                                     Icon(
                                         imageVector = if (vitalsExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
                                         contentDescription = null,
-                                        tint = Color(0xFF0F172A),
+                                        tint = Tone.ink,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
                                         text = "Recorded measurements",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF0F172A)
+                                        color = Tone.ink
                                     )
                                 }
 
@@ -5211,42 +5213,42 @@ private fun PatientVisitCard(row: JsonObject) {
                                         vitals.bloodPressure?.let { bp ->
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFFF8FAFC),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                                color = Tone.sunken,
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.sunken),
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(Modifier.padding(10.dp)) {
-                                                    Text("Blood pressure", fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Text("Blood pressure", fontSize = 11.sp, color = Tone.muted)
                                                     Spacer(Modifier.height(4.dp))
-                                                    Text(bp, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                                    Text(bp, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Tone.ink)
                                                 }
                                             }
                                         }
                                         vitals.heartRate?.let { hr ->
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFFF8FAFC),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                                color = Tone.sunken,
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.sunken),
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(Modifier.padding(10.dp)) {
-                                                    Text("Heart rate", fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Text("Heart rate", fontSize = 11.sp, color = Tone.muted)
                                                     Spacer(Modifier.height(4.dp))
-                                                    Text(hr, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                                    Text(hr, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Tone.ink)
                                                 }
                                             }
                                         }
                                         vitals.temperature?.let { temp ->
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFFF8FAFC),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                                color = Tone.sunken,
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.sunken),
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(Modifier.padding(10.dp)) {
-                                                    Text("Temperature", fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Text("Temperature", fontSize = 11.sp, color = Tone.muted)
                                                     Spacer(Modifier.height(4.dp))
-                                                    Text(temp, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                                    Text(temp, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Tone.ink)
                                                 }
                                             }
                                         }
@@ -5260,8 +5262,8 @@ private fun PatientVisitCard(row: JsonObject) {
                     if (addendaArr.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            color = Tone.sunken,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -5272,18 +5274,18 @@ private fun PatientVisitCard(row: JsonObject) {
                                     text = "Doctor updates (${addendaArr.size})",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFB45309)
+                                    color = Tone.muted
                                 )
                                 addendaArr.forEach { update ->
                                     Text(
                                         text = formatClinicDate(update.day),
                                         fontSize = 11.sp,
-                                        color = Color(0xFF92400E)
+                                        color = Tone.ink
                                     )
                                     Text(
                                         text = update.text,
                                         fontSize = 12.sp,
-                                        color = Color(0xFF0F172A),
+                                        color = Tone.ink,
                                         lineHeight = 17.sp
                                     )
                                 }
@@ -5294,8 +5296,8 @@ private fun PatientVisitCard(row: JsonObject) {
                     // Non-finalized visit notice
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        color = Tone.sunken,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -5311,12 +5313,12 @@ private fun PatientVisitCard(row: JsonObject) {
                                 },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF0F172A)
+                                color = Tone.ink
                             )
                             Text(
                                 text = patientVisitNotice(status),
                                 fontSize = 12.sp,
-                                color = Color(0xFF64748B),
+                                color = Tone.muted,
                                 lineHeight = 17.sp
                             )
                         }
@@ -5385,21 +5387,21 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
                     containerColor = when (reviewState) {
 
-                        "reviewed" -> Color(0xFFECFDF5)
+                        "reviewed" -> Tone.successContainer
 
-                        "replacement-requested" -> Color(0xFFFEF2F2)
+                        "replacement-requested" -> Tone.problemContainer
 
-                        else -> Color(0xFFF1F5F9)
+                        else -> Tone.sunken
 
                     },
 
                     contentColor = when (reviewState) {
 
-                        "reviewed" -> Color(0xFF047857)
+                        "reviewed" -> Tone.success
 
-                        "replacement-requested" -> Color(0xFFB91C1C)
+                        "replacement-requested" -> Tone.problem
 
-                        else -> Color(0xFF475569)
+                        else -> Tone.muted
 
                     }
 
@@ -5419,9 +5421,9 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
                     shape = RoundedCornerShape(10.dp),
 
-                    color = Color(0xFFFEF2F2),
+                    color = Tone.problemContainer,
 
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFECACA)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Tone.problemBorder),
 
                     modifier = Modifier.fillMaxWidth()
 
@@ -5429,9 +5431,9 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 
-                        Text("Doctor's replacement request note:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
+                        Text("Doctor's replacement request note:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Tone.problem)
 
-                        Text(replacementReason, fontSize = 12.sp, color = Color(0xFF991B1B))
+                        Text(replacementReason, fontSize = 12.sp, color = Tone.problem)
 
                     }
 
@@ -5712,9 +5714,9 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
 
                 shape = RoundedCornerShape(12.dp),
 
-                color = Color(0xFFECFDF5),
+                color = Tone.successContainer,
 
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.successBorder),
 
                 modifier = Modifier.fillMaxWidth()
 
@@ -5724,13 +5726,13 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF047857), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Tone.success, modifier = Modifier.size(20.dp))
 
-                        Text("Request Submitted Successfully", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF065F46))
+                        Text("Request Submitted Successfully", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Tone.success)
 
                     }
 
-                    Text("Your request has been received by clinic staff. Official records and certificates take 1 to 3 business days to prepare and certify.", fontSize = 12.sp, color = Color(0xFF047857))
+                    Text("Your request has been received by clinic staff. Official records and certificates take 1 to 3 business days to prepare and certify.", fontSize = 12.sp, color = Tone.success)
 
                 }
 
@@ -5802,7 +5804,7 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
                 onClick = { model.submit() },
                 enabled = model.ready && !model.busy && model.reason.isNotBlank(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                colors = ButtonDefaults.buttonColors(containerColor = Tone.accent),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Send document request", fontWeight = FontWeight.SemiBold)
@@ -5908,26 +5910,26 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                         text = titleText,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = Tone.ink
                     )
                     IconButton(onClick = close, enabled = !model.busy) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF64748B))
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Tone.muted)
                     }
                 }
 
                 if (model.submitted != null) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFECFDF5),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                        color = Tone.successContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.successBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF047857), modifier = Modifier.size(22.dp))
-                                Text("Document Submitted Successfully", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF065F46))
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Tone.success, modifier = Modifier.size(22.dp))
+                                Text("Document Submitted Successfully", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Tone.success)
                             }
-                            Text("Your document has been submitted and is awaiting doctor review.", fontSize = 12.sp, color = Color(0xFF047857))
+                            Text("Your document has been submitted and is awaiting doctor review.", fontSize = 12.sp, color = Tone.success)
                         }
                     }
                     Row(
@@ -5937,7 +5939,7 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                         Button(
                             onClick = close,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.accent)
                         ) {
                             Text("Done")
                         }
@@ -5946,20 +5948,20 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                     Text(
                         text = "This document will be linked to your patient record for doctor review. You do not need to enter lab results.",
                         fontSize = 13.sp,
-                        color = Color(0xFF64748B),
+                        color = Tone.muted,
                         lineHeight = 18.sp
                     )
 
                     model.replacement?.let { rep ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            color = Tone.sunken,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Replacement requested", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF92400E))
-                                Text(rep.text("replacementReason") ?: "Please provide a clearer or correct report.", fontSize = 12.sp, color = Color(0xFF78350F))
+                                Text("Replacement requested", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Tone.ink)
+                                Text(rep.text("replacementReason") ?: "Please provide a clearer or correct report.", fontSize = 12.sp, color = Tone.ink)
                             }
                         }
                     }
@@ -5969,14 +5971,14 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFF8FAFC))
+                            .background(Tone.sunken)
                             .drawBehind {
                                 val stroke = Stroke(
                                     width = 2.dp.toPx(),
                                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
                                 )
                                 drawRoundRect(
-                                    color = Color(0xFFCBD5E1),
+                                    color = Tone.line,
                                     cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
                                     style = stroke
                                 )
@@ -5991,20 +5993,20 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                             Icon(
                                 imageVector = Icons.Default.Description,
                                 contentDescription = null,
-                                tint = Color(0xFF3B82F6),
+                                tint = Tone.accent,
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
                                 text = model.selectedFileName ?: "Choose or drop your report",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF0F172A),
+                                color = Tone.ink,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "PDF or image, up to 15 MB. Security scanning must finish before preview, reading or submission.",
                                 fontSize = 11.sp,
-                                color = Color(0xFF64748B),
+                                color = Tone.muted,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 15.sp,
                                 modifier = Modifier.padding(horizontal = 8.dp)
@@ -6019,8 +6021,8 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                                 },
                                 enabled = !model.busy,
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A)),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1))
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Tone.ink),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line)
                             ) {
                                 Text(
                                     text = if (model.command != null || model.selectedFileName != null) "Change file" else "Choose file",
@@ -6192,14 +6194,14 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                     if (!model.message.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFEF2F2),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFECACA)),
+                            color = Tone.problemContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.problemBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = model.message ?: "",
                                 fontSize = 12.sp,
-                                color = Color(0xFFB91C1C),
+                                color = Tone.problem,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -6217,13 +6219,13 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                             onClick = close,
                             enabled = !model.busy
                         ) {
-                            Text("Cancel", color = Color(0xFF64748B), fontSize = 14.sp)
+                            Text("Cancel", color = Tone.muted, fontSize = 14.sp)
                         }
 
                         Button(
                             onClick = { model.uploadAndSubmit() },
                             enabled = !model.busy && (model.command != null || model.selectedFileName != null),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.accent),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             if (model.busy) {

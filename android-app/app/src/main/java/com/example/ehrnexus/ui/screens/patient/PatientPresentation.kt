@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -143,15 +145,15 @@ data class StatusPresentation(
 fun appointmentStatusPresentation(status: String?): StatusPresentation {
     val key = appointmentStatusKey(status)
     return when (key) {
-        "confirmed" -> StatusPresentation("Confirmed", Color(0xFFECFDF5), Color(0xFF047857), Icons.Default.CheckCircle)
-        "pending" -> StatusPresentation("Under review", Color(0xFFFFFBEB), Color(0xFFB45309), Icons.Default.Schedule)
-        "awaiting_payment" -> StatusPresentation("Awaiting payment", Color(0xFFF5F3FF), Color(0xFF6D28D9), Icons.Default.Payment)
-        "payment_review" -> StatusPresentation("Payment needs review", Color(0xFFFFFBEB), Color(0xFFB45309), Icons.Default.Warning)
-        "completed" -> StatusPresentation("Completed", Color(0xFFEFF6FF), Color(0xFF1D4ED8), Icons.Default.TaskAlt)
-        "cancelled" -> StatusPresentation("Cancelled", Color(0xFFF1F5F9), Color(0xFF475569), Icons.Default.Cancel)
-        "declined" -> StatusPresentation("Declined", Color(0xFFFEF2F2), Color(0xFFB91C1C), Icons.Default.HighlightOff)
-        "expired" -> StatusPresentation("Expired", Color(0xFFF1F5F9), Color(0xFF475569), Icons.Default.HistoryToggleOff)
-        else -> StatusPresentation("Status not recorded", Color(0xFFF1F5F9), Color(0xFF475569), Icons.AutoMirrored.Filled.HelpOutline)
+        "confirmed" -> StatusPresentation("Confirmed", Tone.successContainer, Tone.success, Icons.Default.CheckCircle)
+        "pending" -> StatusPresentation("Under review", Tone.sunken, Tone.muted, Icons.Default.Schedule)
+        "awaiting_payment" -> StatusPresentation("Awaiting payment", Tone.violetContainer, Tone.violet, Icons.Default.Payment)
+        "payment_review" -> StatusPresentation("Payment needs review", Tone.sunken, Tone.muted, Icons.Default.Warning)
+        "completed" -> StatusPresentation("Completed", Tone.infoContainer, Tone.info, Icons.Default.TaskAlt)
+        "cancelled" -> StatusPresentation("Cancelled", Tone.sunken, Tone.muted, Icons.Default.Cancel)
+        "declined" -> StatusPresentation("Declined", Tone.problemContainer, Tone.problem, Icons.Default.HighlightOff)
+        "expired" -> StatusPresentation("Expired", Tone.sunken, Tone.muted, Icons.Default.HistoryToggleOff)
+        else -> StatusPresentation("Status not recorded", Tone.sunken, Tone.muted, Icons.AutoMirrored.Filled.HelpOutline)
     }
 }
 
@@ -225,14 +227,14 @@ fun requestStatusPresentation(status: String?): StatusPresentation {
     val key = status?.trim()?.lowercase(Locale.ENGLISH) ?: ""
     return when {
         key in listOf("released", "ready for download") ->
-            StatusPresentation("Ready for download", Color(0xFFECFDF5), Color(0xFF047857), Icons.Default.Download)
+            StatusPresentation("Ready for download", Tone.successContainer, Tone.success, Icons.Default.Download)
         key in listOf("approved", "ready for release") ->
-            StatusPresentation("Ready for release", Color(0xFFF5F3FF), Color(0xFF6D28D9), Icons.Default.CheckCircle)
+            StatusPresentation("Ready for release", Tone.violetContainer, Tone.violet, Icons.Default.CheckCircle)
         key in listOf("processing", "in progress", "in-progress") ->
-            StatusPresentation("In progress", Color(0xFFEFF6FF), Color(0xFF1D4ED8), Icons.Default.Schedule)
+            StatusPresentation("In progress", Tone.infoContainer, Tone.info, Icons.Default.Schedule)
         key in listOf("rejected", "declined", "cancelled", "canceled") ->
-            StatusPresentation("Declined", Color(0xFFFEF2F2), Color(0xFFB91C1C), Icons.Default.Cancel)
+            StatusPresentation("Declined", Tone.problemContainer, Tone.problem, Icons.Default.Cancel)
         else ->
-            StatusPresentation("Submitted", Color(0xFFFFFBEB), Color(0xFFB45309), Icons.Default.Pending)
+            StatusPresentation("Submitted", Tone.sunken, Tone.muted, Icons.Default.Pending)
     }
 }

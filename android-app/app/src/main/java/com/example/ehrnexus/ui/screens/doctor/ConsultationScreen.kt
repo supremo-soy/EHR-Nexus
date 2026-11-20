@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.activity.compose.BackHandler
 import com.example.ehrnexus.data.api.loadConsultations
 
@@ -361,8 +363,8 @@ private fun LegacyConsultationScreen(
                                 .background(
                                     when {
                                         isCurrent -> PrimaryBlue
-                                        isPassed -> Color(0xFFDCFCE7)
-                                        else -> Color(0xFFF1F5F9)
+                                        isPassed -> Tone.successContainer
+                                        else -> Tone.sunken
                                     }
                                 )
                                 .clickable { currentStep = index }
@@ -374,7 +376,7 @@ private fun LegacyConsultationScreen(
                                         Icons.Default.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
-                                        tint = Color(0xFF15803D)
+                                        tint = Tone.success
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                 }
@@ -384,7 +386,7 @@ private fun LegacyConsultationScreen(
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                     color = when {
                                         isCurrent -> SurfaceWhite
-                                        isPassed -> Color(0xFF15803D)
+                                        isPassed -> Tone.success
                                         else -> TextMuted
                                     }
                                 )
@@ -689,7 +691,7 @@ private fun Step1Overview(
                         modifier = Modifier
                             .size(50.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFEFF6FF)),
+                            .background(Tone.infoContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.Person, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(28.dp))
@@ -708,8 +710,8 @@ private fun Step1Overview(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = if (allergies.isNotEmpty()) Color(0xFFFFF1F2) else Color(0xFFF0FDF4)),
-            border = androidx.compose.foundation.BorderStroke(1.dp, if (allergies.isNotEmpty()) Color(0xFFFECDD3) else Color(0xFFBBF7D0))
+            colors = CardDefaults.cardColors(containerColor = if (allergies.isNotEmpty()) Tone.problemContainer else Tone.successContainer),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (allergies.isNotEmpty()) Tone.problemBorder else Tone.successBorder)
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
@@ -718,7 +720,7 @@ private fun Step1Overview(
                 Icon(
                     if (allergies.isNotEmpty()) Icons.Default.Warning else Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = if (allergies.isNotEmpty()) Color(0xFFE11D48) else Color(0xFF16A34A),
+                    tint = if (allergies.isNotEmpty()) Tone.problem else Tone.success,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -727,12 +729,12 @@ private fun Step1Overview(
                         text = if (allergies.isNotEmpty()) "Active Allergies" else if (patient?.allergyStatus == "none-known") "No Known Drug Allergies (recorded)" else "Allergy status unrecorded",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                        color = if (allergies.isNotEmpty()) Color(0xFF9F1239) else Color(0xFF166534)
+                        color = if (allergies.isNotEmpty()) Tone.problem else Tone.success
                     )
                     Text(
                         text = if (allergies.isNotEmpty()) allergies.joinToString(", ") else if (patient?.allergyStatus == "none-known") "No known allergies explicitly recorded." else "Allergy history must be confirmed.",
                         fontSize = 12.sp,
-                        color = if (allergies.isNotEmpty()) Color(0xFFBE123C) else Color(0xFF15803D)
+                        color = if (allergies.isNotEmpty()) Tone.problem else Tone.success
                     )
                 }
             }
@@ -986,8 +988,8 @@ private fun Step3AiDiagnostics(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE))
+            colors = CardDefaults.cardColors(containerColor = Tone.infoContainer),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.infoBorder)
         ) {
             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Psychology, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(28.dp))
@@ -1008,15 +1010,15 @@ private fun Step3AiDiagnostics(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A))
+                    colors = CardDefaults.cardColors(containerColor = Tone.sunken),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Tone.line)
                 ) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = Tone.muted, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text(text = card.summary ?: "Clinical Alert", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF92400E))
-                            Text(text = card.detail ?: "", fontSize = 12.sp, color = Color(0xFFB45309))
+                            Text(text = card.summary ?: "Clinical Alert", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Tone.ink)
+                            Text(text = card.detail ?: "", fontSize = 12.sp, color = Tone.muted)
                         }
                     }
                 }
@@ -1050,7 +1052,7 @@ private fun Step3AiDiagnostics(
                             if (item.displayProbability.isNotBlank()) {
                                 Box(
                                     modifier = Modifier
-                                        .background(Color(0xFFEFF6FF), shape = RoundedCornerShape(8.dp))
+                                        .background(Tone.infoContainer, shape = RoundedCornerShape(8.dp))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(text = item.displayProbability, color = PrimaryBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1070,7 +1072,7 @@ private fun Step3AiDiagnostics(
 
                         if (!item.summary.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(text = item.summary, fontSize = 13.sp, color = Color(0xFF334155))
+                            Text(text = item.summary, fontSize = 13.sp, color = Tone.ink)
                         }
 
                         item.provenance?.let { p ->
@@ -1090,7 +1092,7 @@ private fun Step3AiDiagnostics(
                                     Button(
                                         onClick = { onAddMed(med) },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F9)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Tone.sunken),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(12.dp))
@@ -1111,12 +1113,12 @@ private fun Step3AiDiagnostics(
                                     Button(
                                         onClick = { onAddLab(lab) },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3E8FF)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Tone.violetContainer),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF7E22CE), modifier = Modifier.size(12.dp))
+                                        Icon(Icons.Default.Add, contentDescription = null, tint = Tone.violet, modifier = Modifier.size(12.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text(text = lab, fontSize = 11.sp, color = Color(0xFF7E22CE), fontWeight = FontWeight.Bold)
+                                        Text(text = lab, fontSize = 11.sp, color = Tone.violet, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1329,13 +1331,13 @@ private fun Step5OrdersLabs(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F2)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFECDD3))
+                colors = CardDefaults.cardColors(containerColor = Tone.problemContainer),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.problemBorder)
             ) {
                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE11D48), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = Tone.problem, modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text(text = "WARNING: Potential medication allergy conflict detected!", color = Color(0xFF9F1239), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(text = "WARNING: Potential medication allergy conflict detected!", color = Tone.problem, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -1407,7 +1409,7 @@ private fun Step5OrdersLabs(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                .background(Color(0xFFF8FAFC), shape = RoundedCornerShape(8.dp))
+                                .background(Tone.sunken, shape = RoundedCornerShape(8.dp))
                                 .border(1.dp, BorderSlate, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1418,7 +1420,7 @@ private fun Step5OrdersLabs(
                                 Text(text = "${rx.dosage} • ${rx.frequency} • ${rx.duration}", fontSize = 12.sp, color = TextMuted)
                             }
                             IconButton(onClick = { onRemovePrescription(rx) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Tone.problem, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1451,7 +1453,7 @@ private fun Step5OrdersLabs(
                             onNewLabPriorityChange(if (newLabPriority == "Routine") "Stat" else "Routine")
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (newLabPriority == "Stat") Color(0xFFEF4444) else Color(0xFFE2E8F0)
+                            containerColor = if (newLabPriority == "Stat") Tone.problem else Tone.line
                         ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
@@ -1468,7 +1470,7 @@ private fun Step5OrdersLabs(
                 Button(
                     onClick = onAddLab,
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7E22CE)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Tone.violet),
                     modifier = Modifier.align(Alignment.End)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1487,18 +1489,18 @@ private fun Step5OrdersLabs(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                .background(Color(0xFFFAF5FF), shape = RoundedCornerShape(8.dp))
-                                .border(1.dp, Color(0xFFE9D5FF), RoundedCornerShape(8.dp))
+                                .background(Tone.violetContainer, shape = RoundedCornerShape(8.dp))
+                                .border(1.dp, Tone.violetBorder, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = lab.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF581C87))
-                                Text(text = "Priority: ${lab.priority}", fontSize = 12.sp, color = Color(0xFF7E22CE))
+                                Text(text = lab.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Tone.violet)
+                                Text(text = "Priority: ${lab.priority}", fontSize = 12.sp, color = Tone.violet)
                             }
                             IconButton(onClick = { onRemoveLab(lab) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Tone.problem, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1624,7 +1626,7 @@ private fun Step6FollowUpFinalize(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) PrimaryBlue else Color(0xFFF1F5F9))
+                                .background(if (selected) PrimaryBlue else Tone.sunken)
                                 .clickable { onFollowUpChange(item) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
@@ -1655,7 +1657,7 @@ private fun Step6FollowUpFinalize(
                     Text(text = "Doctor's Digital Signature", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextDark)
                     Button(
                         onClick = onOpenSignature,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEFF6FF)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Tone.infoContainer),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
@@ -1672,14 +1674,14 @@ private fun Step6FollowUpFinalize(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp)
-                            .background(Color(0xFFF8FAFC), shape = RoundedCornerShape(8.dp))
-                            .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(8.dp)),
+                            .background(Tone.sunken, shape = RoundedCornerShape(8.dp))
+                            .border(1.dp, Tone.successBorder, RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Tone.success, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Digital Signature Captured & Verified", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
+                            Text(text = "Digital Signature Captured & Verified", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Tone.success)
                         }
                     }
                 } else {

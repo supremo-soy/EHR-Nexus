@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.account
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import com.example.ehrnexus.ui.components.NativeAppBar
 import com.example.ehrnexus.ui.components.DoctorCard
 import androidx.activity.compose.BackHandler
@@ -149,8 +151,8 @@ import kotlinx.coroutines.*
     title: String,
     description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconTint: Color = Color(0xFF64748B),
-    iconBg: Color = Color(0xFFF1F5F9),
+    iconTint: Color = Tone.muted,
+    iconBg: Color = Tone.sunken,
     onClick: () -> Unit
 ) {
     Surface(
@@ -361,8 +363,8 @@ import kotlinx.coroutines.*
                 item {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFF0FDFA),
-                        border = BorderStroke(1.dp, Color(0xFFCCFBF1)),
+                        color = Tone.tealContainer,
+                        border = BorderStroke(1.dp, Tone.tealContainer),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column {
@@ -375,7 +377,7 @@ import kotlinx.coroutines.*
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFFCCFBF1),
+                                    color = Tone.tealContainer,
                                     border = BorderStroke(3.dp, Color.White),
                                     shadowElevation = 1.dp,
                                     modifier = Modifier.size(72.dp)
@@ -395,7 +397,7 @@ import kotlinx.coroutines.*
                                                 text = initials,
                                                 fontSize = 24.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF0F766E)
+                                                color = Tone.teal
                                             )
                                         }
                                     }
@@ -409,12 +411,12 @@ import kotlinx.coroutines.*
                                         text = model.name.ifBlank { "Account Profile" },
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF0F172A)
+                                        color = Tone.ink
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = Color.White,
-                                        border = BorderStroke(1.dp, Color(0xFFCCFBF1))
+                                        color = Tone.card,
+                                        border = BorderStroke(1.dp, Tone.tealContainer)
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -424,21 +426,21 @@ import kotlinx.coroutines.*
                                             Icon(
                                                 imageVector = Icons.Default.Person,
                                                 contentDescription = null,
-                                                tint = Color(0xFF0F766E),
+                                                tint = Tone.teal,
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Text(
                                                 text = if (model.role == "Doctor") "Doctor" else "${model.role} account",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFF0F766E)
+                                                color = Tone.teal
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            HorizontalDivider(color = Color(0xFFCCFBF1), thickness = 1.dp)
+                            HorizontalDivider(color = Tone.tealContainer, thickness = 1.dp)
 
                             Column(
                                 modifier = Modifier
@@ -455,14 +457,14 @@ import kotlinx.coroutines.*
                                         onClick = { signaturePicker = false; picker.launch("image/*") },
                                         enabled = enabled && model.account != null,
                                         shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-                                        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Tone.card),
+                                        border = BorderStroke(1.dp, Tone.line),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.CameraAlt,
                                             contentDescription = null,
-                                            tint = Color(0xFF334155),
+                                            tint = Tone.ink,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
@@ -470,7 +472,7 @@ import kotlinx.coroutines.*
                                             if (hasPhoto) "Replace photo" else "Add profile photo",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF334155)
+                                            color = Tone.ink
                                         )
                                     }
 
@@ -479,11 +481,11 @@ import kotlinx.coroutines.*
                                             onClick = { model.removePhoto() },
                                             enabled = enabled,
                                             shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-                                            border = BorderStroke(1.dp, Color(0xFFFECACA)),
+                                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Tone.card),
+                                            border = BorderStroke(1.dp, Tone.problemBorder),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                         ) {
-                                            Text("Remove photo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDC2626))
+                                            Text("Remove photo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Tone.problem)
                                         }
                                     }
                                 }
@@ -491,7 +493,7 @@ import kotlinx.coroutines.*
                                 Text(
                                     "PNG, JPEG or WebP, up to 2 MB. Photo changes save immediately.",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF64748B),
+                                    color = Tone.muted,
                                     lineHeight = 15.sp
                                 )
                             }
@@ -531,8 +533,8 @@ import kotlinx.coroutines.*
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFF8FAFC),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                color = Tone.sunken,
+                                border = BorderStroke(1.dp, Tone.line),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -548,25 +550,25 @@ import kotlinx.coroutines.*
                                             Icon(
                                                 imageVector = Icons.Default.Email,
                                                 contentDescription = null,
-                                                tint = Color(0xFF64748B),
+                                                tint = Tone.muted,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
                                                 "Sign-in email",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = Color(0xFF64748B)
+                                                color = Tone.muted
                                             )
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(4.dp),
-                                            color = Color(0xFFF1F5F9)
+                                            color = Tone.sunken
                                         ) {
                                             Text(
                                                 "Read only",
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFF64748B),
+                                                color = Tone.muted,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -575,7 +577,7 @@ import kotlinx.coroutines.*
                                         text = store.getUserEmail().orEmpty().ifBlank { "Not recorded" },
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF334155)
+                                        color = Tone.ink
                                     )
                                 }
                             }
@@ -596,7 +598,7 @@ import kotlinx.coroutines.*
                                     onClick = { model.save() },
                                     enabled = enabled && model.account != null && isDirty && AccountInput.text(model.name, 150, true) && AccountInput.phone(model.phone),
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                                    colors = ButtonDefaults.buttonColors(containerColor = Tone.accent)
                                 ) {
                                     Text("Save profile", fontWeight = FontWeight.SemiBold)
                                 }
@@ -634,8 +636,8 @@ import kotlinx.coroutines.*
                                 Surface(
                                     onClick = { if (enabled) model.preferences = model.preferences.copy(theme = valKey) },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) Color(0xFFEFF6FF) else MaterialTheme.colorScheme.surface,
-                                    border = if (isSelected) BorderStroke(2.dp, Color(0xFF2563EB)) else BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    color = if (isSelected) Tone.infoContainer else MaterialTheme.colorScheme.surface,
+                                    border = if (isSelected) BorderStroke(2.dp, Tone.accent) else BorderStroke(1.dp, Tone.line),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(88.dp)
@@ -650,7 +652,7 @@ import kotlinx.coroutines.*
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = null,
-                                            tint = if (isSelected) Color(0xFF1D4ED8) else Color(0xFF64748B),
+                                            tint = if (isSelected) Tone.info else Tone.muted,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(Modifier.height(6.dp))
@@ -658,7 +660,7 @@ import kotlinx.coroutines.*
                                             text = title,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color(0xFF1D4ED8) else Color(0xFF334155),
+                                            color = if (isSelected) Tone.info else Tone.ink,
                                             textAlign = TextAlign.Center,
                                             maxLines = 1
                                         )
@@ -667,7 +669,7 @@ import kotlinx.coroutines.*
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = "Selected",
-                                                tint = Color(0xFF1D4ED8),
+                                                tint = Tone.info,
                                                 modifier = Modifier.size(13.dp)
                                             )
                                         }
@@ -702,13 +704,13 @@ import kotlinx.coroutines.*
 
                         // Preview text
                         Surface(
-                            color = Color(0xFFF8FAFC),
+                            color = Tone.sunken,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                            border = BorderStroke(1.dp, Tone.sunken),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.padding(14.dp)) {
-                                Text("Preview text", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF0F172A))
+                                Text("Preview text", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Tone.ink)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     "Patient and document information should feel comfortable to read.",
@@ -717,7 +719,7 @@ import kotlinx.coroutines.*
                                         "larger" -> 16.sp
                                         else -> 12.sp
                                     },
-                                    color = Color(0xFF64748B)
+                                    color = Tone.muted
                                 )
                             }
                         }
@@ -726,7 +728,7 @@ import kotlinx.coroutines.*
                             onClick = { model.savePreferences() },
                             enabled = enabled && model.account != null,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.accent),
                             modifier = Modifier.align(Alignment.End)
                         ) {
                             Text("Save preferences", fontWeight = FontWeight.SemiBold)
@@ -1016,9 +1018,9 @@ import kotlinx.coroutines.*
 
                             model.passwordMessage?.let { msg ->
                                 Surface(
-                                    color = if (model.passwordError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f) else Color(0xFFDCFCE7),
+                                    color = if (model.passwordError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f) else Tone.successContainer,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, if (model.passwordError) MaterialTheme.colorScheme.error.copy(alpha = 0.3f) else Color(0xFF86EFAC)),
+                                    border = BorderStroke(1.dp, if (model.passwordError) MaterialTheme.colorScheme.error.copy(alpha = 0.3f) else Tone.successBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -1029,13 +1031,13 @@ import kotlinx.coroutines.*
                                         Icon(
                                             if (model.passwordError) Icons.Default.ErrorOutline else Icons.Default.CheckCircle,
                                             contentDescription = null,
-                                            tint = if (model.passwordError) MaterialTheme.colorScheme.error else Color(0xFF15803D),
+                                            tint = if (model.passwordError) MaterialTheme.colorScheme.error else Tone.success,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
                                             msg,
                                             fontSize = 12.sp,
-                                            color = if (model.passwordError) MaterialTheme.colorScheme.onErrorContainer else Color(0xFF166534),
+                                            color = if (model.passwordError) MaterialTheme.colorScheme.onErrorContainer else Tone.success,
                                             lineHeight = 16.sp,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -1153,7 +1155,7 @@ import kotlinx.coroutines.*
                                     )
                                 },
                                 enabled = canSubmit,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Tone.teal),
                                 modifier = Modifier.align(Alignment.End)
                             ) {
                                 if (model.passwordBusy) {
@@ -1294,13 +1296,13 @@ import kotlinx.coroutines.*
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFFCCFBF1)),
+                                    .background(Tone.tealContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.People,
                                     contentDescription = null,
-                                    tint = Color(0xFF0F766E),
+                                    tint = Tone.teal,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -1347,13 +1349,13 @@ import kotlinx.coroutines.*
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFFEDE9FE)),
+                                    .background(Tone.violetContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.RateReview,
                                     contentDescription = null,
-                                    tint = Color(0xFF7C3AED),
+                                    tint = Tone.violet,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -1394,7 +1396,7 @@ import kotlinx.coroutines.*
                 showPasswordSuccessDialog = false
                 onLogout()
             },
-            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF10B981)) },
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Tone.success) },
             title = { Text("Password updated") },
             text = { Text("Your password has been updated successfully. Please sign in again with your new password.") },
             confirmButton = {
@@ -1403,7 +1405,7 @@ import kotlinx.coroutines.*
                         showPasswordSuccessDialog = false
                         onLogout()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                    colors = ButtonDefaults.buttonColors(containerColor = Tone.teal)
                 ) {
                     Text("Sign in again")
                 }

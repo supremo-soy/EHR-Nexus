@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1168,8 +1170,8 @@ fun DoctorConsultationHistoryCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        colors = CardDefaults.cardColors(containerColor = Tone.card),
+        border = BorderStroke(1.dp, Tone.line),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1203,13 +1205,13 @@ fun DoctorConsultationHistoryCard(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .background(Color(0xFFEFF6FF), RoundedCornerShape(12.dp)),
+                                .background(Tone.infoContainer, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Description,
                                 contentDescription = null,
-                                tint = Color(0xFF2563EB),
+                                tint = Tone.accent,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -1218,7 +1220,7 @@ fun DoctorConsultationHistoryCard(
                             text = patientName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E293B),
+                            color = Tone.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1227,8 +1229,8 @@ fun DoctorConsultationHistoryCard(
                     // View / Close consultation action button + Chevron
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFEFF6FF),
-                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                        color = Tone.infoContainer,
+                        border = BorderStroke(1.dp, Tone.infoBorder)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1239,14 +1241,14 @@ fun DoctorConsultationHistoryCard(
                                 text = if (expanded) "Close consultation" else "View consultation",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1D4ED8),
+                                color = Tone.info,
                                 maxLines = 1,
                                 softWrap = false
                             )
                             Icon(
                                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = Color(0xFF2563EB),
+                                tint = Tone.accent,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -1264,16 +1266,16 @@ fun DoctorConsultationHistoryCard(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = when {
-                            isFinalized -> Color(0xFFECFDF5)
-                            isDraft -> Color(0xFFF5F3FF)
-                            else -> Color(0xFFF1F5F9)
+                            isFinalized -> Tone.successContainer
+                            isDraft -> Tone.violetContainer
+                            else -> Tone.sunken
                         },
                         border = BorderStroke(
                             1.dp,
                             when {
-                                isFinalized -> Color(0xFFA7F3D0)
-                                isDraft -> Color(0xFFDDD6FE)
-                                else -> Color(0xFFE2E8F0)
+                                isFinalized -> Tone.successBorder
+                                isDraft -> Tone.violetBorder
+                                else -> Tone.line
                             }
                         )
                     ) {
@@ -1286,9 +1288,9 @@ fun DoctorConsultationHistoryCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = when {
-                                isFinalized -> Color(0xFF065F46)
-                                isDraft -> Color(0xFF5B21B6)
-                                else -> Color(0xFF475569)
+                                isFinalized -> Tone.success
+                                isDraft -> Tone.violet
+                                else -> Tone.muted
                             },
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
@@ -1299,7 +1301,7 @@ fun DoctorConsultationHistoryCard(
                         text = dateLabel,
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B)
+                        color = Tone.muted
                     )
 
                     // Line 4: Time completed / saved (FULL text, no ellipsis cutoff)
@@ -1307,7 +1309,7 @@ fun DoctorConsultationHistoryCard(
                         text = timeLabel,
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 11.5.sp,
-                        color = Color(0xFF64748B)
+                        color = Tone.muted
                     )
 
                     // Line 5: Final diagnosis
@@ -1316,7 +1318,7 @@ fun DoctorConsultationHistoryCard(
                             text = diagnosis,
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 12.sp,
-                            color = Color(0xFF64748B)
+                            color = Tone.muted
                         )
                     }
                 }
@@ -1324,7 +1326,7 @@ fun DoctorConsultationHistoryCard(
 
             // Expanded Consultation Body (Photos 3, 4, 5)
             if (expanded) {
-                HorizontalDivider(thickness = 1.dp, color = Color(0xFFF1F5F9))
+                HorizontalDivider(thickness = 1.dp, color = Tone.sunken)
 
                 Column(
                     modifier = Modifier
@@ -1343,16 +1345,16 @@ fun DoctorConsultationHistoryCard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF2563EB))
-                                Text("Loading consultation record...", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Tone.accent)
+                                Text("Loading consultation record...", style = MaterialTheme.typography.bodySmall, color = Tone.muted)
                             }
                         }
                     } else if (error != null) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFEF2F2),
-                            border = BorderStroke(1.dp, Color(0xFFFECACA))
+                            color = Tone.problemContainer,
+                            border = BorderStroke(1.dp, Tone.problemBorder)
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
@@ -1361,7 +1363,7 @@ fun DoctorConsultationHistoryCard(
                                 Text(
                                     text = error ?: "An error occurred",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF991B1B)
+                                    color = Tone.problem
                                 )
                                 OutlinedButton(
                                     onClick = { loadRecord() },
@@ -1384,8 +1386,8 @@ fun DoctorConsultationHistoryCard(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                            colors = CardDefaults.cardColors(containerColor = Tone.sunken),
+                            border = BorderStroke(1.dp, Tone.line)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1400,20 +1402,20 @@ fun DoctorConsultationHistoryCard(
                                     Icon(
                                         imageVector = Icons.Default.Description,
                                         contentDescription = null,
-                                        tint = Color(0xFF2563EB),
+                                        tint = Tone.accent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = "Consultation - $patientName",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1E293B)
+                                        color = Tone.ink
                                     )
                                 }
                                 Text(
                                     text = dateLabel,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF64748B)
+                                    color = Tone.muted
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1422,13 +1424,13 @@ fun DoctorConsultationHistoryCard(
                                     Icon(
                                         imageVector = Icons.Default.Business,
                                         contentDescription = null,
-                                        tint = Color(0xFF64748B),
+                                        tint = Tone.muted,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = "EHR Nexus Clinic / Hospital",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF64748B)
+                                        color = Tone.muted
                                     )
                                 }
                             }
@@ -1456,8 +1458,8 @@ fun DoctorConsultationHistoryCard(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                colors = CardDefaults.cardColors(containerColor = Tone.card),
+                                border = BorderStroke(1.dp, Tone.line)
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -1469,7 +1471,7 @@ fun DoctorConsultationHistoryCard(
                                     Text(
                                         text = "Signed note · $signingDoctor. Signed content is retained.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF334155),
+                                        color = Tone.ink,
                                         fontWeight = FontWeight.Medium
                                     )
 
@@ -1479,13 +1481,13 @@ fun DoctorConsultationHistoryCard(
                                                 Surface(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = Color(0xFFF8FAFC),
-                                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                                    color = Tone.sunken,
+                                                    border = BorderStroke(1.dp, Tone.line)
                                                 ) {
                                                     Text(
                                                         text = "Addendum: $itemText",
                                                         style = MaterialTheme.typography.bodySmall,
-                                                        color = Color(0xFF334155),
+                                                        color = Tone.ink,
                                                         modifier = Modifier.padding(10.dp)
                                                     )
                                                 }
@@ -1497,7 +1499,7 @@ fun DoctorConsultationHistoryCard(
                                         text = "Signed addendum",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1E293B)
+                                        color = Tone.ink
                                     )
 
                                     OutlinedTextField(
@@ -1513,7 +1515,7 @@ fun DoctorConsultationHistoryCard(
                                         Text(
                                             text = addendumMsg!!,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (addendumMsg!!.contains("Failed") || addendumMsg!!.contains("error", ignoreCase = true)) Color(0xFFDC2626) else Color(0xFF16A34A)
+                                            color = if (addendumMsg!!.contains("Failed") || addendumMsg!!.contains("error", ignoreCase = true)) Tone.problem else Tone.success
                                         )
                                     }
 
@@ -1546,7 +1548,7 @@ fun DoctorConsultationHistoryCard(
                                         },
                                         enabled = addendumText.isNotBlank() && !isSavingAddendum,
                                         shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                                        colors = ButtonDefaults.buttonColors(containerColor = Tone.accent)
                                     ) {
                                         Text(if (isSavingAddendum) "Appending..." else "Append signed addendum", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -1559,8 +1561,8 @@ fun DoctorConsultationHistoryCard(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                            colors = CardDefaults.cardColors(containerColor = Tone.card),
+                            border = BorderStroke(1.dp, Tone.line)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1572,7 +1574,7 @@ fun DoctorConsultationHistoryCard(
                                     text = "Progress Notes",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1E293B)
+                                    color = Tone.ink
                                 )
 
                                 listOf("subjective", "objective", "assessment", "plan").forEach { field ->
@@ -1582,7 +1584,7 @@ fun DoctorConsultationHistoryCard(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.5.sp,
-                                            color = Color(0xFF64748B)
+                                            color = Tone.muted
                                         )
 
                                         val rawVal = soap?.text(field).orEmpty()
@@ -1591,7 +1593,7 @@ fun DoctorConsultationHistoryCard(
                                             Text(
                                                 text = cleanVal,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = Color(0xFF1E293B),
+                                                color = Tone.ink,
                                                 lineHeight = 18.sp
                                             )
                                         } else {
@@ -1599,7 +1601,7 @@ fun DoctorConsultationHistoryCard(
                                                 text = "None",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontStyle = FontStyle.Italic,
-                                                color = Color(0xFF94A3B8)
+                                                color = Tone.faint
                                             )
                                         }
                                     }
@@ -1622,14 +1624,14 @@ fun DoctorConsultationHistoryCard(
                                 Icon(
                                     imageVector = Icons.Default.DriveFileRenameOutline,
                                     contentDescription = null,
-                                    tint = Color(0xFF2563EB),
+                                    tint = Tone.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "Issued Medical Documents & Prescriptions",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1E293B)
+                                    color = Tone.ink
                                 )
                             }
 
@@ -1637,14 +1639,14 @@ fun DoctorConsultationHistoryCard(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFF8FAFC),
-                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                    color = Tone.sunken,
+                                    border = BorderStroke(1.dp, Tone.line)
                                 ) {
                                     Text(
                                         text = "No medical documents or prescriptions issued for this consultation.",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontStyle = FontStyle.Italic,
-                                        color = Color(0xFF94A3B8),
+                                        color = Tone.faint,
                                         modifier = Modifier.padding(20.dp),
                                         textAlign = TextAlign.Center
                                     )
@@ -1670,7 +1672,7 @@ fun DoctorConsultationHistoryCard(
                                     Icon(
                                         imageVector = Icons.Default.Science,
                                         contentDescription = null,
-                                        tint = Color(0xFF9333EA),
+                                        tint = Tone.violet,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
@@ -1678,7 +1680,7 @@ fun DoctorConsultationHistoryCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp,
-                                        color = Color(0xFF9333EA)
+                                        color = Tone.violet
                                     )
                                 }
 
@@ -1691,8 +1693,8 @@ fun DoctorConsultationHistoryCard(
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                                        border = BorderStroke(1.dp, Color(0xFFF3E8FF))
+                                        colors = CardDefaults.cardColors(containerColor = Tone.card),
+                                        border = BorderStroke(1.dp, Tone.violetContainer)
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -1712,14 +1714,14 @@ fun DoctorConsultationHistoryCard(
                                                     Icon(
                                                         imageVector = Icons.Default.Science,
                                                         contentDescription = null,
-                                                        tint = Color(0xFF9333EA),
+                                                        tint = Tone.violet,
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                     Text(
                                                         text = testName,
                                                         style = MaterialTheme.typography.bodyMedium,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFF1E293B)
+                                                        color = Tone.ink
                                                     )
                                                 }
 
@@ -1730,7 +1732,7 @@ fun DoctorConsultationHistoryCard(
                                                     Text(
                                                         text = priority,
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = Color(0xFF64748B)
+                                                        color = Tone.muted
                                                     )
 
                                                     if (hasResult) {
@@ -1741,14 +1743,14 @@ fun DoctorConsultationHistoryCard(
                                                             Icon(
                                                                 imageVector = Icons.Default.CheckCircle,
                                                                 contentDescription = null,
-                                                                tint = Color(0xFF059669),
+                                                                tint = Tone.success,
                                                                 modifier = Modifier.size(12.dp)
                                                             )
                                                             Text(
                                                                 text = "Result Available",
                                                                 fontSize = 11.sp,
                                                                 fontWeight = FontWeight.Bold,
-                                                                color = Color(0xFF059669)
+                                                                color = Tone.success
                                                             )
                                                         }
                                                     } else {
@@ -1759,14 +1761,14 @@ fun DoctorConsultationHistoryCard(
                                                             Icon(
                                                                 imageVector = Icons.Default.Schedule,
                                                                 contentDescription = null,
-                                                                tint = Color(0xFFD97706),
+                                                                tint = Tone.muted,
                                                                 modifier = Modifier.size(12.dp)
                                                             )
                                                             Text(
                                                                 text = "Awaiting Result",
                                                                 fontSize = 11.sp,
                                                                 fontWeight = FontWeight.Bold,
-                                                                color = Color(0xFFD97706)
+                                                                color = Tone.muted
                                                             )
                                                         }
                                                     }
@@ -1783,10 +1785,10 @@ fun DoctorConsultationHistoryCard(
                                                     },
                                                     shape = RoundedCornerShape(8.dp),
                                                     colors = ButtonDefaults.outlinedButtonColors(
-                                                        containerColor = Color(0xFFEFF6FF),
-                                                        contentColor = Color(0xFF2563EB)
+                                                        containerColor = Tone.infoContainer,
+                                                        contentColor = Tone.accent
                                                     ),
-                                                    border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                                                    border = BorderStroke(1.dp, Tone.infoBorder),
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                                 ) {
                                                     Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(12.dp))
@@ -1805,13 +1807,13 @@ fun DoctorConsultationHistoryCard(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFFEF3C7),
-                                border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                                color = Tone.sunken,
+                                border = BorderStroke(1.dp, Tone.line)
                             ) {
                                 Text(
                                     text = "Older orders for this date could not be linked to a single visit. Review them in Clinical Orders before assigning them to this consultation.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF92400E),
+                                    color = Tone.ink,
                                     modifier = Modifier.padding(12.dp)
                                 )
                             }
@@ -1943,8 +1945,8 @@ fun HistoricalPrescriptionPad(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+        colors = CardDefaults.cardColors(containerColor = Tone.card),
+        border = BorderStroke(1.dp, Tone.line),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -1967,7 +1969,7 @@ fun HistoricalPrescriptionPad(
                             }
                         },
                         shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Tone.accent),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
@@ -1988,14 +1990,14 @@ fun HistoricalPrescriptionPad(
                     text = clinicName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0F172A),
+                    color = Tone.ink,
                     textAlign = TextAlign.Center
                 )
                 if (clinicAddress.isNotBlank()) {
                     Text(
                         text = clinicAddress,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF334155),
+                        color = Tone.ink,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -2003,7 +2005,7 @@ fun HistoricalPrescriptionPad(
                     Text(
                         text = "Contact: $clinicContact",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF334155),
+                        color = Tone.ink,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -2018,22 +2020,22 @@ fun HistoricalPrescriptionPad(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.weight(1.3f)
                 ) {
-                    Text("Doctor: $formattedDocName", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
-                    Text("Specialty: $specialty", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
-                    Text("PRC No: $prcNo", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
-                    Text("PTR No: $ptrNo", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
+                    Text("Doctor: $formattedDocName", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Tone.ink)
+                    Text("Specialty: $specialty", style = MaterialTheme.typography.bodySmall, color = Tone.ink)
+                    Text("PRC No: $prcNo", style = MaterialTheme.typography.bodySmall, color = Tone.ink)
+                    Text("PTR No: $ptrNo", style = MaterialTheme.typography.bodySmall, color = Tone.ink)
                 }
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.weight(0.7f)
                 ) {
-                    Text("Date: $rxDate", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                    Text("Date: $rxDate", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Tone.ink)
                 }
             }
 
             // Horizontal Divider (Thick Line)
-            HorizontalDivider(thickness = 2.dp, color = Color(0xFF1E293B))
+            HorizontalDivider(thickness = 2.dp, color = Tone.ink)
 
             // Patient Details Grid
             Row(
@@ -2044,8 +2046,8 @@ fun HistoricalPrescriptionPad(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.weight(1.3f)
                 ) {
-                    Text("Patient Name: $rxPatientName", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
-                    Text("Age: $rxAge", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
+                    Text("Patient Name: $rxPatientName", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Tone.ink)
+                    Text("Age: $rxAge", style = MaterialTheme.typography.bodySmall, color = Tone.ink)
                 }
                 Column(
                     horizontalAlignment = Alignment.End,
@@ -2053,9 +2055,9 @@ fun HistoricalPrescriptionPad(
                     modifier = Modifier.weight(0.7f)
                 ) {
                     if (rxMrn.isNotBlank()) {
-                        Text("MRN: $rxMrn", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
+                        Text("MRN: $rxMrn", style = MaterialTheme.typography.bodySmall, color = Tone.ink)
                     }
-                    Text("Sex: $rxGender", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
+                    Text("Sex: $rxGender", style = MaterialTheme.typography.bodySmall, color = Tone.ink)
                 }
             }
 
@@ -2067,7 +2069,7 @@ fun HistoricalPrescriptionPad(
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Bold,
                     fontSize = 36.sp,
-                    color = Color(0xFF0F172A)
+                    color = Tone.ink
                 ),
                 modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
             )
@@ -2077,14 +2079,14 @@ fun HistoricalPrescriptionPad(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFF8FAFC),
-                    border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                    color = Tone.sunken,
+                    border = BorderStroke(1.dp, Tone.line)
                 ) {
                     Text(
                         text = "No medications prescribed yet.",
                         style = MaterialTheme.typography.bodySmall,
                         fontStyle = FontStyle.Italic,
-                        color = Color(0xFF94A3B8),
+                        color = Tone.faint,
                         modifier = Modifier.padding(20.dp),
                         textAlign = TextAlign.Center
                     )
@@ -2107,14 +2109,14 @@ fun HistoricalPrescriptionPad(
                                     text = med.name,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0F172A)
+                                    color = Tone.ink
                                 )
                                 if (med.dosage.isNotBlank()) {
                                     Text(
                                         text = med.dosage,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF1E293B)
+                                        color = Tone.ink
                                     )
                                 }
                             }
@@ -2123,7 +2125,7 @@ fun HistoricalPrescriptionPad(
                                     text = "Sig: ${med.sig}",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF475569)
+                                    color = Tone.muted
                                 )
                             }
                         }
@@ -2155,18 +2157,18 @@ fun HistoricalPrescriptionPad(
                     } else {
                         Spacer(Modifier.height(12.dp))
                     }
-                    HorizontalDivider(thickness = 1.5.dp, color = Color(0xFF1E293B))
+                    HorizontalDivider(thickness = 1.5.dp, color = Tone.ink)
                     Text(
                         text = formattedDocName,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = Tone.ink
                     )
                     if (licNo.isNotBlank() && licNo != "Not recorded") {
                         Text(
                             text = "Lic No: $licNo",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF64748B)
+                            color = Tone.muted
                         )
                     }
                     if (signatureNotice.isNotBlank()) {
@@ -2174,7 +2176,7 @@ fun HistoricalPrescriptionPad(
                             text = signatureNotice,
                             fontSize = 10.sp,
                             fontStyle = FontStyle.Italic,
-                            color = Color(0xFF64748B),
+                            color = Tone.muted,
                             textAlign = TextAlign.Center,
                             lineHeight = 14.sp,
                             modifier = Modifier.padding(top = 2.dp)

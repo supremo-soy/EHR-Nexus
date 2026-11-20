@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -957,7 +959,7 @@ fun DiagnosticReportCard(
                         Icon(
                             imageVector = if (report.isPdf) Icons.Default.PictureAsPdf else Icons.Default.Image,
                             contentDescription = null,
-                            tint = if (report.isPdf) Color(0xFFE11D48) else Color(0xFF2563EB),
+                            tint = if (report.isPdf) Tone.problem else Tone.accent,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
@@ -1017,14 +1019,14 @@ fun DiagnosticReportCard(
                     text = "Multiple patient labels detected in source",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFB91C1C)
+                    color = Tone.problem
                 )
             } else if (!report.assigned) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Assign a patient before review",
                     fontSize = 11.sp,
-                    color = Color(0xFFB45309)
+                    color = Tone.muted
                 )
             } else if (!report.replacedBy.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1038,7 +1040,7 @@ fun DiagnosticReportCard(
                 Text(
                     text = "${report.observations.size} extracted results · Unverified",
                     fontSize = 11.sp,
-                    color = Color(0xFFB45309)
+                    color = Tone.muted
                 )
             }
 
@@ -1068,7 +1070,7 @@ fun DiagnosticReportCard(
                                     text = "${obs.value} ${obs.unit.orEmpty()}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (obs.isAbnormal) Color(0xFFB91C1C) else MaterialTheme.colorScheme.onSurface
+                                    color = if (obs.isAbnormal) Tone.problem else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -1134,9 +1136,9 @@ fun DiagnosticReportCard(
 @Composable
 fun DiagnosticReviewBadge(label: String, state: String) {
     val (bgColor, fgColor) = when {
-        state == "verified" || label.contains("Reviewed", ignoreCase = true) -> Color(0xFFD1FAE5) to Color(0xFF065F46)
-        label.contains("Replacement", ignoreCase = true) || label.contains("Replaced", ignoreCase = true) -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
-        else -> Color(0xFFFEF3C7) to Color(0xFF92400E)
+        state == "verified" || label.contains("Reviewed", ignoreCase = true) -> Tone.successContainer to Tone.success
+        label.contains("Replacement", ignoreCase = true) || label.contains("Replaced", ignoreCase = true) -> Tone.problemContainer to Tone.problem
+        else -> Tone.sunken to Tone.ink
     }
 
     Surface(
@@ -1253,15 +1255,15 @@ internal fun DiagnosticSourceDialog(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFFEF3C7),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                color = Tone.sunken,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.muted),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
                                         text = "Server source or revision changed. Your draft edits are retained for comparison. Review latest saved observations before confirming again.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF92400E),
+                                        color = Tone.ink,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     OutlinedButton(
@@ -1269,7 +1271,7 @@ internal fun DiagnosticSourceDialog(
                                         enabled = !model.busy,
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
-                                        Text("Replace open edits with latest saved observations", fontSize = 11.sp, color = Color(0xFF92400E))
+                                        Text("Replace open edits with latest saved observations", fontSize = 11.sp, color = Tone.ink)
                                     }
                                 }
                             }
@@ -1313,17 +1315,17 @@ internal fun DiagnosticSourceDialog(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFFFE4E6),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF43F5E)),
+                                color = Tone.problemContainer,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.problem),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF9F1239), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Warning, contentDescription = null, tint = Tone.problem, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Multiple patient labels were detected. Request separate patient documents before verification. The original remains available.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF9F1239),
+                                        color = Tone.problem,
                                         lineHeight = 16.sp
                                     )
                                 }
@@ -1335,16 +1337,16 @@ internal fun DiagnosticSourceDialog(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFFEF3C7),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                color = Tone.sunken,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Tone.muted),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Older report format", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF92400E))
+                                    Text("Older report format", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Tone.ink)
                                     Text(
                                         text = "Its observations cannot be verified here. Re-import the original document through Smart OCR to create a patient-assigned canonical report.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF92400E)
+                                        color = Tone.ink
                                     )
                                 }
                             }
@@ -1437,7 +1439,7 @@ internal fun DiagnosticSourceDialog(
                                     Text(
                                         text = "Security scan: ${sc.text("scanState") ?: "checked"}",
                                         fontSize = 11.sp,
-                                        color = if (scanClean) Color(0xFF065F46) else Color(0xFFB91C1C),
+                                        color = if (scanClean) Tone.success else Tone.problem,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -1501,7 +1503,7 @@ internal fun DiagnosticSourceDialog(
                                         OutlinedButton(
                                             onClick = { confirmAction = "replacement" },
                                             enabled = model.editable && !model.dirty && model.reason.trim().isNotEmpty() && !row?.text("patientId").isNullOrBlank(),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Tone.problem),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
@@ -1511,7 +1513,7 @@ internal fun DiagnosticSourceDialog(
                                         Text(
                                             text = "Replacement requested: ${row.text("replacementReason") ?: "No reason recorded"}",
                                             fontSize = 12.sp,
-                                            color = Color(0xFF9F1239),
+                                            color = Tone.problem,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -1664,7 +1666,7 @@ internal fun DiagnosticSourceDialog(
                                         Button(
                                             onClick = { confirmAction = "verify" },
                                             enabled = canVerify,
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Tone.success),
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {

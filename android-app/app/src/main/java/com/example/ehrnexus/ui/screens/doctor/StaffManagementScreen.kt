@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,7 +68,7 @@ fun StaffManagementScreen(
                     Text(
                         text = "CLINIC CO-ADMIN",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            color = Color(0xFF2563EB),
+                            color = Tone.accent,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp
                         )
@@ -81,7 +83,7 @@ fun StaffManagementScreen(
                     Text(
                         text = "Manage staff for your own clinic and send, resend or cancel your secretary invitations. Each secretary privately sets their own password.",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color(0xFF64748B),
+                            color = Tone.muted,
                             lineHeight = 20.sp
                         )
                     )
@@ -94,13 +96,13 @@ fun StaffManagementScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFFFFBEB),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                        color = Tone.sunken,
+                        border = BorderStroke(1.dp, Tone.line)
                     ) {
                         Text(
                             text = "You already have permission to manage your clinic staff. Invitation email needs administrator configuration: secure email delivery must be configured on the server before invitations can be sent. Existing secretary accounts remain available.",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF92400E),
+                                color = Tone.ink,
                                 lineHeight = 18.sp
                             ),
                             modifier = Modifier.padding(16.dp)
@@ -116,13 +118,13 @@ fun StaffManagementScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isRejected) Color(0xFFFEF2F2) else Color(0xFFECFDF5),
-                        border = BorderStroke(1.dp, if (isRejected) Color(0xFFFECACA) else Color(0xFFA7F3D0))
+                        color = if (isRejected) Tone.problemContainer else Tone.successContainer,
+                        border = BorderStroke(1.dp, if (isRejected) Tone.problemBorder else Tone.successBorder)
                     ) {
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = if (isRejected) Color(0xFF991B1B) else Color(0xFF065F46),
+                                color = if (isRejected) Tone.problem else Tone.success,
                                 lineHeight = 18.sp
                             ),
                             modifier = Modifier.padding(14.dp)
@@ -137,8 +139,8 @@ fun StaffManagementScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                        color = Tone.sunken,
+                        border = BorderStroke(1.dp, Tone.line)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -205,7 +207,7 @@ fun StaffManagementScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    border = BorderStroke(1.dp, Tone.line),
                     shadowElevation = 0.5.dp
                 ) {
                     Column(
@@ -320,7 +322,7 @@ fun StaffManagementScreen(
                         Text(
                             text = "Invitations expire after 48 hours; password links may expire sooner. Access stays blocked until the recipient completes activation.",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF64748B),
+                                color = Tone.muted,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
                             )
@@ -337,9 +339,9 @@ fun StaffManagementScreen(
                             enabled = model.editable && model.emailConfigured && isFormComplete,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2563EB),
+                                containerColor = Tone.accent,
                                 contentColor = Color.White,
-                                disabledContainerColor = Color(0xFF94A3B8),
+                                disabledContainerColor = Tone.faint,
                                 disabledContentColor = Color.White
                             ),
                             modifier = Modifier
@@ -362,7 +364,7 @@ fun StaffManagementScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    border = BorderStroke(1.dp, Tone.line),
                     shadowElevation = 0.5.dp
                 ) {
                     Column(
@@ -405,14 +407,14 @@ fun StaffManagementScreen(
                         if (model.ready && model.invitations.isEmpty()) {
                             Text(
                                 text = "No secretary invitations yet.",
-                                style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF64748B)),
+                                style = MaterialTheme.typography.bodyMedium.copy(color = Tone.muted),
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 model.invitations.forEachIndexed { index, row ->
                                     if (index > 0) {
-                                        HorizontalDivider(color = Color(0xFFF1F5F9))
+                                        HorizontalDivider(color = Tone.sunken)
                                     }
                                     InvitationRowItem(
                                         row = row,
@@ -434,7 +436,7 @@ fun StaffManagementScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    border = BorderStroke(1.dp, Tone.line),
                     shadowElevation = 0.5.dp
                 ) {
                     Column(
@@ -464,14 +466,14 @@ fun StaffManagementScreen(
                         if (model.ready && model.staff.isEmpty()) {
                             Text(
                                 text = "No clinic secretaries yet.",
-                                style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF64748B)),
+                                style = MaterialTheme.typography.bodyMedium.copy(color = Tone.muted),
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 model.staff.forEachIndexed { index, row ->
                                     if (index > 0) {
-                                        HorizontalDivider(color = Color(0xFFF1F5F9))
+                                        HorizontalDivider(color = Tone.sunken)
                                     }
                                     ClinicSecretaryRowItem(row = row)
                                 }
@@ -588,7 +590,7 @@ private fun InvitationRowItem(
             Text(
                 text = email,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    color = Color(0xFF64748B)
+                    color = Tone.muted
                 )
             )
         }
@@ -596,7 +598,7 @@ private fun InvitationRowItem(
             Text(
                 text = clinic,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color(0xFF64748B),
+                    color = Tone.muted,
                     fontSize = 12.sp
                 )
             )
@@ -605,11 +607,11 @@ private fun InvitationRowItem(
         // Status badge pill
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = if (isActiveState) Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
+            color = if (isActiveState) Tone.successContainer else Tone.sunken
         ) {
             Text(
                 text = stateLabel,
-                color = if (isActiveState) Color(0xFF065F46) else Color(0xFF92400E),
+                color = if (isActiveState) Tone.success else Tone.ink,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -620,7 +622,7 @@ private fun InvitationRowItem(
         Text(
             text = "Email: $deliveryText",
             style = MaterialTheme.typography.bodySmall.copy(
-                color = Color(0xFF64748B),
+                color = Tone.muted,
                 fontSize = 12.sp
             )
         )
@@ -639,8 +641,8 @@ private fun InvitationRowItem(
                         enabled = !busy && configured,
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFEFF6FF),
-                            contentColor = Color(0xFF1D4ED8)
+                            containerColor = Tone.infoContainer,
+                            contentColor = Tone.info
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
@@ -657,9 +659,9 @@ private fun InvitationRowItem(
                         enabled = !busy,
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFFDC2626)
+                            contentColor = Tone.problem
                         ),
-                        border = BorderStroke(1.dp, Color(0xFFFECACA)),
+                        border = BorderStroke(1.dp, Tone.problemBorder),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
@@ -711,7 +713,7 @@ private fun ClinicSecretaryRowItem(row: JsonObject) {
                 Text(
                     text = email,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        color = Color(0xFF64748B)
+                        color = Tone.muted
                     )
                 )
             }
@@ -720,7 +722,7 @@ private fun ClinicSecretaryRowItem(row: JsonObject) {
         Text(
             text = rightText,
             style = MaterialTheme.typography.bodySmall.copy(
-                color = Color(0xFF64748B),
+                color = Tone.muted,
                 fontSize = 13.sp
             ),
             textAlign = TextAlign.End

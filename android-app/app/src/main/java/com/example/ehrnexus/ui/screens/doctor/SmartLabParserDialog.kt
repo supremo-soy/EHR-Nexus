@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -631,7 +633,7 @@ fun SmartLabParserDialog(
                 }
                 if (stale) {
                     Surface(
-                        color = Color(0xFFFEF3C7),
+                        color = Tone.sunken,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -639,7 +641,7 @@ fun SmartLabParserDialog(
                     ) {
                         Text(
                             "Source text changed. Extract again before saving these observations.",
-                            color = Color(0xFF92400E),
+                            color = Tone.ink,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -882,7 +884,7 @@ fun SmartLabParserDialog(
                                             if (attentionCount > 0) "$attentionCount results have source fields to check."
                                             else "Save after comparing all results with the source.",
                                             fontSize = 10.sp,
-                                            color = if (attentionCount > 0) Color(0xFFB45309) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (attentionCount > 0) Tone.muted else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -986,7 +988,7 @@ fun SmartLabParserDialog(
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(
                                 1.dp,
-                                if (row.needsReview && !row.reviewed) Color(0xFFF59E0B)
+                                if (row.needsReview && !row.reviewed) Tone.muted
                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             ),
                             modifier = Modifier.fillMaxWidth()
@@ -1006,12 +1008,12 @@ fun SmartLabParserDialog(
                                     // Number or CheckCircle
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (row.reviewed) Color(0xFFECFDF5) else MaterialTheme.colorScheme.surfaceVariant,
+                                        color = if (row.reviewed) Tone.successContainer else MaterialTheme.colorScheme.surfaceVariant,
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             if (row.reviewed) {
-                                                Icon(Icons.Default.CheckCircle, contentDescription = "Reviewed", tint = Color(0xFF059669), modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.CheckCircle, contentDescription = "Reviewed", tint = Tone.success, modifier = Modifier.size(16.dp))
                                             } else {
                                                 Text("${rowIndex + 1}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
@@ -1028,13 +1030,13 @@ fun SmartLabParserDialog(
                                                 row.name.ifBlank { "Unnamed observation" },
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (row.name.isBlank()) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface
+                                                color = if (row.name.isBlank()) Tone.problem else MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
                                                 "${row.value.ifBlank { "Result missing" }} ${row.unit.ifBlank { "" }}",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = if (row.value.isBlank()) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface
+                                                color = if (row.value.isBlank()) Tone.problem else MaterialTheme.colorScheme.onSurface
                                             )
                                         }
                                         Row(
@@ -1051,7 +1053,7 @@ fun SmartLabParserDialog(
                                                 if (row.reviewed) "Compared" else if (row.needsReview) "Check source" else "Not compared",
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = if (row.reviewed) Color(0xFF059669) else if (row.needsReview) Color(0xFFB45309) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = if (row.reviewed) Tone.success else if (row.needsReview) Tone.muted else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -1097,7 +1099,7 @@ fun SmartLabParserDialog(
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Delete observation", tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Default.Delete, contentDescription = "Delete observation", tint = Tone.problem, modifier = Modifier.size(18.dp))
                                             }
                                         }
 

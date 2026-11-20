@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import com.example.ehrnexus.ui.components.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -207,8 +209,8 @@ private fun toIsoDate(display: String): String {
                         count = confirmedRows.size,
                         detail = "Today & upcoming",
                         icon = Icons.Default.CalendarToday,
-                        tone = Color(0xFF047857),
-                        bgColor = Color(0xFFECFDF5),
+                        tone = Tone.success,
+                        bgColor = Tone.successContainer,
                         onClick = { model.view = "upcoming"; model.statusFilter = "confirmed" },
                         modifier = Modifier.weight(1f)
                     )
@@ -217,8 +219,8 @@ private fun toIsoDate(display: String): String {
                         count = pendingRows.size,
                         detail = "Awaiting approval",
                         icon = Icons.Default.Schedule,
-                        tone = Color(0xFFB45309),
-                        bgColor = Color(0xFFFFFBEB),
+                        tone = Tone.muted,
+                        bgColor = Tone.sunken,
                         onClick = { model.view = "upcoming"; model.statusFilter = "pending" },
                         modifier = Modifier.weight(1f)
                     )
@@ -227,8 +229,8 @@ private fun toIsoDate(display: String): String {
                         count = historyRows.size,
                         detail = "Past & closed",
                         icon = Icons.Default.History,
-                        tone = Color(0xFF1D4ED8),
-                        bgColor = Color(0xFFEFF6FF),
+                        tone = Tone.info,
+                        bgColor = Tone.infoContainer,
                         onClick = { model.view = "history"; model.statusFilter = "" },
                         modifier = Modifier.weight(1f)
                     )
@@ -519,8 +521,8 @@ fun PatientAppointmentItemCard(
                 // Calendar Date Badge
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (upcoming) Color(0xFFEFF6FF) else MaterialTheme.colorScheme.surfaceVariant,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (upcoming) Color(0xFFBFDBFE) else MaterialTheme.colorScheme.outlineVariant),
+                    color = if (upcoming) Tone.infoContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (upcoming) Tone.infoBorder else MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.width(56.dp).height(64.dp)
                 ) {
                     Column(
@@ -528,8 +530,8 @@ fun PatientAppointmentItemCard(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(monthShort, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Color(0xFF1D4ED8) else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(dayNumber, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Color(0xFF1D4ED8) else MaterialTheme.colorScheme.onSurface)
+                        Text(monthShort, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Tone.info else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(dayNumber, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Tone.info else MaterialTheme.colorScheme.onSurface)
                         Text(yearNumber, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -546,8 +548,8 @@ fun PatientAppointmentItemCard(
                         Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
                         Text(formatClinicTime(appointment.time), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (isToday) {
-                            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFDBEAFE)) {
-                                Text("Today", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1D4ED8))
+                            Surface(shape = RoundedCornerShape(6.dp), color = Tone.infoContainer) {
+                                Text("Today", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Tone.info)
                             }
                         }
                     }
@@ -786,13 +788,13 @@ fun PatientCancelDialog(
         // Sandbox indicator banner
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xFFEFF6FF),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
+            color = Tone.infoContainer,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.infoBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Shield, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(16.dp))
-                Text("Sandbox · Test mode: no real charges", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1D4ED8))
+                Icon(Icons.Default.Shield, contentDescription = null, tint = Tone.info, modifier = Modifier.size(16.dp))
+                Text("Sandbox · Test mode: no real charges", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Tone.info)
             }
         }
 
@@ -827,13 +829,13 @@ fun PatientCancelDialog(
             }
         } else if (model.saved != null) {
             // Confirmed request
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFECFDF5), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0)), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(16.dp), color = Tone.successContainer, border = androidx.compose.foundation.BorderStroke(1.dp, Tone.successBorder), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF047857), modifier = Modifier.size(20.dp))
-                        Text("Appointment request submitted!", fontWeight = FontWeight.Bold, color = Color(0xFF047857), fontSize = 16.sp)
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Tone.success, modifier = Modifier.size(20.dp))
+                        Text("Appointment request submitted!", fontWeight = FontWeight.Bold, color = Tone.success, fontSize = 16.sp)
                     }
-                    Text("Your request was sent to the clinic for approval. You will receive an update once confirmed.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF065F46))
+                    Text("Your request was sent to the clinic for approval. You will receive an update once confirmed.", style = MaterialTheme.typography.bodyMedium, color = Tone.success)
                     Button(onClick = { onOpen(requireNotNull(model.saved?.recordId())) }, modifier = Modifier.fillMaxWidth()) {
                         Text("View appointment details")
                     }
@@ -1282,13 +1284,13 @@ private fun StepTab(number: Int, title: String, active: Boolean, completed: Bool
         // Sandbox indicator
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xFFEFF6FF),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
+            color = Tone.infoContainer,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.infoBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Shield, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(16.dp))
-                Text("Test mode: no real charges · PayMongo checkout", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1D4ED8))
+                Icon(Icons.Default.Shield, contentDescription = null, tint = Tone.info, modifier = Modifier.size(16.dp))
+                Text("Test mode: no real charges · PayMongo checkout", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Tone.info)
             }
         }
 
@@ -1335,18 +1337,18 @@ private fun StepTab(number: Int, title: String, active: Boolean, completed: Bool
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = if (isPaid) Color(0xFFECFDF5) else MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (isPaid) Color(0xFFA7F3D0) else MaterialTheme.colorScheme.outlineVariant),
+                color = if (isPaid) Tone.successContainer else MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (isPaid) Tone.successBorder else MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (isPaid) "Accepted consultation fee" else "Amount to pay now", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatMoney(amountDueMinor), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = if (isPaid) Color(0xFF047857) else MaterialTheme.colorScheme.onSurface)
+                    Text(formatMoney(amountDueMinor), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = if (isPaid) Tone.success else MaterialTheme.colorScheme.onSurface)
 
                     if (isPaid) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF047857), modifier = Modifier.size(16.dp))
-                            Text("Payment verified. Your appointment is confirmed.", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color(0xFF047857))
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Tone.success, modifier = Modifier.size(16.dp))
+                            Text("Payment verified. Your appointment is confirmed.", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Tone.success)
                         }
                     } else if (isAwaitingPayment && !deadline.isNullOrBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

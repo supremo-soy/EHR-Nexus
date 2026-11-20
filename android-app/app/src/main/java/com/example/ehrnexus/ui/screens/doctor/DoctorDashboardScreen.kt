@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -293,8 +295,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.appointments?.value ?: "0",
                                 description = "Open today's schedule",
                                 icon = Icons.Default.CalendarToday,
-                                badgeBackgroundColor = Color(0xFFEFF6FF),
-                                badgeIconColor = Color(0xFF2563EB),
+                                badgeBackgroundColor = Tone.infoContainer,
+                                badgeIconColor = Tone.accent,
                                 onClick = onNavigateToScheduling,
                                 modifier = Modifier.weight(1f)
                             )
@@ -303,8 +305,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.consultations?.value ?: "0",
                                 description = "Continue unfinished visit notes",
                                 icon = Icons.Default.EditNote,
-                                badgeBackgroundColor = Color(0xFFF5F3FF),
-                                badgeIconColor = Color(0xFF9333EA),
+                                badgeBackgroundColor = Tone.violetContainer,
+                                badgeIconColor = Tone.violet,
                                 onClick = onNavigateToConsultations,
                                 modifier = Modifier.weight(1f)
                             )
@@ -318,8 +320,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.labResults?.value ?: "0",
                                 description = "Review uploaded patient documents",
                                 icon = Icons.Default.Science,
-                                badgeBackgroundColor = Color(0xFFECFDF5),
-                                badgeIconColor = Color(0xFF059669),
+                                badgeBackgroundColor = Tone.successContainer,
+                                badgeIconColor = Tone.success,
                                 onClick = onNavigateToDiagnostics,
                                 modifier = Modifier.weight(1f)
                             )
@@ -328,8 +330,8 @@ fun DoctorDashboardScreen(
                                 value = data.stats?.activePatients?.value ?: "0",
                                 description = "Browse your patient directory",
                                 icon = Icons.Default.People,
-                                badgeBackgroundColor = Color(0xFFFFFBEB),
-                                badgeIconColor = Color(0xFFD97706),
+                                badgeBackgroundColor = Tone.sunken,
+                                badgeIconColor = Tone.muted,
                                 onClick = onNavigateToPatients,
                                 modifier = Modifier.weight(1f)
                             )

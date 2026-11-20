@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,20 +34,20 @@ import com.example.ehrnexus.ui.state.WorkspaceEditorState
 import com.google.gson.*
 
 // Visual colors matching frontend web
-private val WebBlue = Color(0xFF2563EB)
-private val WebBlueLight = Color(0xFFEFF6FF)
-private val WebBlueBorder = Color(0xFFBFDBFE)
-private val WebEmerald = Color(0xFF059669)
-private val WebEmeraldLight = Color(0xFFECFDF5)
-private val WebAmber = Color(0xFFD97706)
-private val WebAmberLight = Color(0xFFFFFBEB)
-private val WebPurple = Color(0xFF9333EA)
-private val WebPurpleLight = Color(0xFFFAF5FF)
-private val WebRose = Color(0xFFE11D48)
-private val WebRoseLight = Color(0xFFFFF1F2)
-private val CardBorder = Color(0xFFE2E8F0)
-private val SlateText = Color(0xFF1E293B)
-private val SlateMuted = Color(0xFF64748B)
+private val WebBlue: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.accent
+private val WebBlueLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.infoContainer
+private val WebBlueBorder: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.infoBorder
+private val WebEmerald: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.success
+private val WebEmeraldLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.successContainer
+private val WebAmber: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.muted
+private val WebAmberLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.sunken
+private val WebPurple: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.violet
+private val WebPurpleLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.violetContainer
+private val WebRose: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.problem
+private val WebRoseLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.problemContainer
+private val CardBorder: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.line
+private val SlateText: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.ink
+private val SlateMuted: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.muted
 
 private val workspaceSteps = linkedMapOf(
     "Overview" to "Overview",
@@ -750,7 +752,7 @@ fun ConsultationScreen(
                 item {
                     NoteSectionCard(
                         badgeLetter = "O",
-                        badgeColor = Color(0xFF0D9488), // Teal
+                        badgeColor = Tone.teal, // Teal
                         title = "OBJECTIVE / EXAMINATION",
                         subtitle = "Physical exam findings, vital sign observations, and diagnostic data."
                     ) {
@@ -1843,14 +1845,14 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                 if (unsupp.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFEEF2FF),
-                        border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
+                        color = Tone.reviewContainer,
+                        border = BorderStroke(1.dp, Tone.reviewBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "Unsupported ingredients: ${unsupp.joinToString(", ")}. Consult a current drug reference.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF3730A3),
+                            color = Tone.review,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
@@ -1892,8 +1894,8 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                 if (allergyUnknown) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-                        color = Color(0xFFFFFBEB),
+                        border = BorderStroke(1.dp, Tone.line),
+                        color = Tone.sunken,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = model.editable) { model.unknownAllergy = !model.unknownAllergy }
@@ -1912,7 +1914,7 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                             Text(
                                 text = "Allergy history remains unknown. I reviewed and documented this uncertainty.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF92400E),
+                                color = Tone.ink,
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(top = 2.dp)
@@ -1934,8 +1936,8 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFFFDBA74)),
-                            color = Color(0xFFFFF7ED),
+                            border = BorderStroke(1.dp, Tone.line),
+                            color = Tone.sunken,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -1946,12 +1948,12 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                                     text = "$severity: $title",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF9A3412)
+                                    color = Tone.ink
                                 )
                                 Text(
                                     text = description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF9A3412),
+                                    color = Tone.ink,
                                     lineHeight = 18.sp
                                 )
                                 Row(
@@ -1972,7 +1974,7 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                                     Text(
                                         text = "I reviewed this conflict and explicitly override it for the documented reason.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF9A3412),
+                                        color = Tone.ink,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }

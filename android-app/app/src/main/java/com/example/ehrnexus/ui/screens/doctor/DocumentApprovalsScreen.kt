@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -110,8 +112,8 @@ fun DocumentApprovalsScreen(
                             count = metrics.openCount.toString(),
                             note = "Awaiting completion",
                             icon = Icons.Default.Inbox,
-                            badgeBackgroundColor = Color(0xFFEFF6FF),
-                            badgeIconColor = Color(0xFF2563EB),
+                            badgeBackgroundColor = Tone.infoContainer,
+                            badgeIconColor = Tone.accent,
                             modifier = Modifier.weight(1f)
                         )
                         ApprovalMetricCard(
@@ -119,8 +121,8 @@ fun DocumentApprovalsScreen(
                             count = metrics.overdueCount.toString(),
                             note = if (metrics.overdueCount > 0) "Needs attention" else "No overdue requests",
                             icon = Icons.Default.Schedule,
-                            badgeBackgroundColor = if (metrics.overdueCount > 0) Color(0xFFFFFBEB) else Color(0xFFF1F5F9),
-                            badgeIconColor = if (metrics.overdueCount > 0) Color(0xFFD97706) else Color(0xFF64748B),
+                            badgeBackgroundColor = if (metrics.overdueCount > 0) Tone.sunken else Tone.sunken,
+                            badgeIconColor = if (metrics.overdueCount > 0) Tone.muted else Tone.muted,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -133,8 +135,8 @@ fun DocumentApprovalsScreen(
                             count = metrics.releasedCount.toString(),
                             note = "Available to patients",
                             icon = Icons.Default.CheckCircle,
-                            badgeBackgroundColor = Color(0xFFECFDF5),
-                            badgeIconColor = Color(0xFF059669),
+                            badgeBackgroundColor = Tone.successContainer,
+                            badgeIconColor = Tone.success,
                             modifier = Modifier.weight(1f)
                         )
                         ApprovalMetricCard(
@@ -142,8 +144,8 @@ fun DocumentApprovalsScreen(
                             count = metrics.averageTurnaroundText,
                             note = "From submission to completion",
                             icon = Icons.Default.Timer,
-                            badgeBackgroundColor = Color(0xFFF5F3FF),
-                            badgeIconColor = Color(0xFF7C3AED),
+                            badgeBackgroundColor = Tone.violetContainer,
+                            badgeIconColor = Tone.violet,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -422,7 +424,7 @@ private fun DoctorApprovalRequestCard(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (row.isOverdue) Modifier.border(1.dp, Color(0xFFF59E0B), RoundedCornerShape(12.dp))
+                if (row.isOverdue) Modifier.border(1.dp, Tone.muted, RoundedCornerShape(12.dp))
                 else Modifier
             )
     ) {
@@ -477,14 +479,14 @@ private fun DoctorApprovalRequestCard(
                         text = "Target: ${row.formattedDueDate ?: "Not set"}",
                         fontSize = 12.sp,
                         fontWeight = if (row.isOverdue) FontWeight.Bold else FontWeight.Normal,
-                        color = if (row.isOverdue) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (row.isOverdue) Tone.muted else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (row.isOverdue) {
                         Surface(
-                            color = Color(0xFFFEF3C7),
+                            color = Tone.sunken,
                             shape = RoundedCornerShape(4.dp)
                         ) {
-                            Text("Overdue", color = Color(0xFF92400E), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                            Text("Overdue", color = Tone.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                         }
                     }
                 }
@@ -568,13 +570,13 @@ private fun DoctorApprovalRequestCard(
 @Composable
 fun ApprovalStatusChip(rawStatus: String, label: String) {
     val (bg, fg) = when (rawStatus) {
-        "Pending Review", "Pending" -> Color(0xFFFEF3C7) to Color(0xFF92400E)
-        "Processing" -> Color(0xFFDBEAFE) to Color(0xFF1E40AF)
-        "Awaiting Doctor Approval" -> Color(0xFFEDE9FE) to Color(0xFF5B21B6)
-        "Approved" -> Color(0xFFCCFBF1) to Color(0xFF0F766E)
-        "Released" -> Color(0xFFD1FAE5) to Color(0xFF065F46)
-        "Declined" -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
-        else -> Color(0xFFF1F5F9) to Color(0xFF475569)
+        "Pending Review", "Pending" -> Tone.sunken to Tone.ink
+        "Processing" -> Tone.infoContainer to Tone.info
+        "Awaiting Doctor Approval" -> Tone.violetContainer to Tone.violet
+        "Approved" -> Tone.tealContainer to Tone.teal
+        "Released" -> Tone.successContainer to Tone.success
+        "Declined" -> Tone.problemContainer to Tone.problem
+        else -> Tone.sunken to Tone.muted
     }
 
     Surface(
@@ -680,7 +682,7 @@ private fun DoctorRequestActionDialog(
                                 }
                                 Text("${pres.type} · ${pres.reason ?: "No reason provided"}", fontSize = 12.sp)
                                 if (pres.dueDate != null) {
-                                    Text("Target date: ${pres.formattedDueDate} ${if (pres.isOverdue) "(Overdue)" else ""}", fontSize = 12.sp, color = if (pres.isOverdue) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Target date: ${pres.formattedDueDate} ${if (pres.isOverdue) "(Overdue)" else ""}", fontSize = 12.sp, color = if (pres.isOverdue) Tone.muted else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -948,8 +950,8 @@ private fun DoctorRequestActionDialog(
                                     ) {
                                         Text("Target date: ${pres.formattedDueDate}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         if (pres.isOverdue) {
-                                            Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(4.dp)) {
-                                                Text("Overdue", color = Color(0xFF92400E), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                            Surface(color = Tone.sunken, shape = RoundedCornerShape(4.dp)) {
+                                                Text("Overdue", color = Tone.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                             }
                                         }
                                     }
@@ -958,11 +960,11 @@ private fun DoctorRequestActionDialog(
                                 val declineReason = row?.text("declineReason")
                                 if (!declineReason.isNullOrBlank()) {
                                     Surface(
-                                        color = Color(0xFFFFE4E6),
+                                        color = Tone.problemContainer,
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text("Decline reason: $declineReason", color = Color(0xFF9F1239), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                                        Text("Decline reason: $declineReason", color = Tone.problem, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                                     }
                                 }
 
@@ -970,11 +972,11 @@ private fun DoctorRequestActionDialog(
                                 if (approvalObj != null) {
                                     val doctorName = approvalObj.text("doctorName") ?: "Doctor"
                                     Surface(
-                                        color = Color(0xFFD1FAE5),
+                                        color = Tone.successContainer,
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text("Reviewed and signed by $doctorName.", color = Color(0xFF065F46), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                                        Text("Reviewed and signed by $doctorName.", color = Tone.success, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                                     }
                                 }
 

@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import com.example.ehrnexus.data.api.loadLaboratoryResults
 
 import androidx.compose.animation.AnimatedVisibility
@@ -205,7 +207,7 @@ private fun LegacyDiagnosticsScreen(
                         DiagnosticStatPill(
                             title = "Processing OCR",
                             count = processingCount,
-                            color = Color(0xFFF59E0B),
+                            color = Tone.muted,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -478,9 +480,9 @@ fun DiagnosticCard(
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = when {
-                        lab.isReady -> Color(0xFFD1FAE5)
+                        lab.isReady -> Tone.successContainer
                         lab.isProcessing -> PrimaryBlue.copy(alpha = 0.1f)
-                        else -> Color(0xFFFEF3C7)
+                        else -> Tone.sunken
                     }
                 ) {
                     Row(
@@ -490,15 +492,15 @@ fun DiagnosticCard(
                         if (lab.isReady) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Ready for Review", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF065F46))
+                            Text("Ready for Review", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Tone.success)
                         } else if (lab.isProcessing) {
                             CircularProgressIndicator(modifier = Modifier.size(10.dp), color = PrimaryBlue, strokeWidth = 1.5.dp)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Processing OCR", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PrimaryBlue)
                         } else {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = Tone.muted, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Duplicate", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                            Text("Duplicate", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Tone.muted)
                         }
                     }
                 }

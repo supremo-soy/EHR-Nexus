@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -216,21 +218,21 @@ fun SchedulingScreen(
                         title = "Confirmed",
                         count = metrics.confirmed,
                         icon = Icons.Default.CheckCircle,
-                        color = Color(0xFF10B981),
+                        color = Tone.success,
                         modifier = Modifier.weight(1f)
                     )
                     AppointmentMetricCard(
                         title = "Pending",
                         count = metrics.pending,
                         icon = Icons.Default.Schedule,
-                        color = Color(0xFFF59E0B),
+                        color = Tone.muted,
                         modifier = Modifier.weight(1f)
                     )
                     AppointmentMetricCard(
                         title = "Done",
                         count = metrics.completed,
                         icon = Icons.Default.FactCheck,
-                        color = Color(0xFF8B5CF6),
+                        color = Tone.violet,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -398,7 +400,7 @@ fun SchedulingScreen(
                                     Text(
                                         text = "Date not recorded ($undatedCount)",
                                         fontSize = 12.sp,
-                                        color = if (model.undatedOnly) MaterialTheme.colorScheme.primary else Color(0xFFD97706),
+                                        color = if (model.undatedOnly) MaterialTheme.colorScheme.primary else Tone.muted,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -434,10 +436,10 @@ fun SchedulingScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Schedule, contentDescription = null, tint = Tone.muted, modifier = Modifier.size(18.dp))
                                 Text("Pending requests", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
-                            Badge(containerColor = Color(0xFFFEF3C7), contentColor = Color(0xFF92400E)) {
+                            Badge(containerColor = Tone.sunken, contentColor = Tone.ink) {
                                 Text("${allPending.size} pending", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                             }
                         }
@@ -861,10 +863,10 @@ fun SchedulingScreen(
                                             Text("${SchedulingPresentation.displayAppointmentDate(row.dateKey)} · ${row.timeLabel}", fontSize = 12.sp)
                                             Text("Visit type: ${row.typeLabel}", fontSize = 12.sp)
                                             if (row.unassigned) {
-                                                Text("Doctor assignment needed", fontSize = 11.sp, color = Color(0xFFD97706), fontWeight = FontWeight.SemiBold)
+                                                Text("Doctor assignment needed", fontSize = 11.sp, color = Tone.muted, fontWeight = FontWeight.SemiBold)
                                             }
                                             if (row.dateKey.isNotBlank() && row.dateKey < today) {
-                                                Text("Requested date has passed", fontSize = 11.sp, color = Color(0xFFD97706), fontWeight = FontWeight.SemiBold)
+                                                Text("Requested date has passed", fontSize = 11.sp, color = Tone.muted, fontWeight = FontWeight.SemiBold)
                                             }
                                             Row(
                                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -1012,7 +1014,7 @@ private fun AppointmentAgendaCard(
                 Text(
                     text = "Doctor: ${if (row.unassigned) "Unassigned" else row.doctorLabel}",
                     fontSize = 12.sp,
-                    color = if (row.unassigned) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (row.unassigned) Tone.muted else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -1061,13 +1063,13 @@ private fun AppointmentAgendaCard(
 @Composable
 fun AppointmentStatusChip(statusKey: String, statusLabel: String) {
     val (bg, fg) = when (statusKey) {
-        "pending" -> Color(0xFFFEF3C7) to Color(0xFF92400E)
-        "awaiting_payment" -> Color(0xFFEDE9FE) to Color(0xFF5B21B6)
-        "confirmed" -> Color(0xFFDBEAFE) to Color(0xFF1E40AF)
-        "completed" -> Color(0xFFD1FAE5) to Color(0xFF065F46)
-        "cancelled" -> Color(0xFFF1F5F9) to Color(0xFF475569)
-        "declined" -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
-        else -> Color(0xFFF1F5F9) to Color(0xFF475569)
+        "pending" -> Tone.sunken to Tone.ink
+        "awaiting_payment" -> Tone.violetContainer to Tone.violet
+        "confirmed" -> Tone.infoContainer to Tone.info
+        "completed" -> Tone.successContainer to Tone.success
+        "cancelled" -> Tone.sunken to Tone.muted
+        "declined" -> Tone.problemContainer to Tone.problem
+        else -> Tone.sunken to Tone.muted
     }
 
     Surface(
@@ -1153,7 +1155,7 @@ private fun DoctorAppointmentDetailsDialog(
                             Button(
                                 onClick = onApprove,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857))
+                                colors = ButtonDefaults.buttonColors(containerColor = Tone.success)
                             ) {
                                 Text("Approve", fontSize = 12.sp)
                             }
@@ -1411,7 +1413,7 @@ private fun DoctorScheduleAppointmentModal(
                     Text(
                         "Approval opens sandbox payment for the patient. The visit is confirmed only after verified payment.",
                         fontSize = 11.sp,
-                        color = Color(0xFF6D28D9)
+                        color = Tone.violet
                     )
                 }
 
@@ -1646,7 +1648,7 @@ private fun DoctorNewAppointmentDialog(
                             Text(
                                 text = if (model.readyToBook) "Ready to confirm this appointment" else "Complete the required selections to continue",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (model.readyToBook) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (model.readyToBook) Tone.success else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1670,7 +1672,7 @@ private fun DoctorNewAppointmentDialog(
                                         .height(48.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF0D9488),
+                                        containerColor = Tone.teal,
                                         contentColor = Color.White,
                                         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1756,12 +1758,12 @@ private fun DoctorNewAppointmentDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Surface(
-                                        color = Color(0xFFCCFBF1),
+                                        color = Tone.tealContainer,
                                         shape = CircleShape,
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text("1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F766E))
+                                            Text("1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Tone.teal)
                                         }
                                     }
                                     Text(
@@ -1828,8 +1830,8 @@ private fun DoctorNewAppointmentDialog(
                                 if (model.selectedPatient != null) {
                                     val sel = model.selectedPatient!!
                                     Surface(
-                                        color = Color(0xFFF0FDF4),
-                                        border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                                        color = Tone.successContainer,
+                                        border = BorderStroke(1.dp, Tone.successBorder),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
@@ -1839,7 +1841,7 @@ private fun DoctorNewAppointmentDialog(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             Surface(
-                                                color = Color(0xFFDCFCE7),
+                                                color = Tone.successContainer,
                                                 shape = CircleShape,
                                                 modifier = Modifier.size(36.dp)
                                             ) {
@@ -1847,18 +1849,18 @@ private fun DoctorNewAppointmentDialog(
                                                     Icon(
                                                         Icons.Default.Check,
                                                         contentDescription = null,
-                                                        tint = Color(0xFF15803D),
+                                                        tint = Tone.success,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("Selected Patient *", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF15803D))
+                                                Text("Selected Patient *", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Tone.success)
                                                 Text(
                                                     sel.displayName,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 14.sp,
-                                                    color = Color(0xFF166534)
+                                                    color = Tone.success
                                                 )
                                             }
                                             OutlinedButton(
@@ -2004,12 +2006,12 @@ private fun DoctorNewAppointmentDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Surface(
-                                        color = Color(0xFFCCFBF1),
+                                        color = Tone.tealContainer,
                                         shape = CircleShape,
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text("2", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F766E))
+                                            Text("2", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Tone.teal)
                                         }
                                     }
                                     Text(
@@ -2074,10 +2076,10 @@ private fun DoctorNewAppointmentDialog(
                                         listOf("Walk-in", "Online").forEach { t ->
                                             val isSelected = model.type == t
                                             Surface(
-                                                color = if (isSelected) Color(0xFFCCFBF1) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                color = if (isSelected) Tone.tealContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                                 border = BorderStroke(
                                                     1.5.dp,
-                                                    if (isSelected) Color(0xFF0F766E) else Color.Transparent
+                                                    if (isSelected) Tone.teal else Color.Transparent
                                                 ),
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier
@@ -2094,7 +2096,7 @@ private fun DoctorNewAppointmentDialog(
                                                         Icon(
                                                             Icons.Default.Check,
                                                             contentDescription = null,
-                                                            tint = Color(0xFF0F766E),
+                                                            tint = Tone.teal,
                                                             modifier = Modifier.size(16.dp)
                                                         )
                                                         Spacer(Modifier.width(6.dp))
@@ -2103,7 +2105,7 @@ private fun DoctorNewAppointmentDialog(
                                                         t,
                                                         fontSize = 13.sp,
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isSelected) Color(0xFF0F766E) else MaterialTheme.colorScheme.onSurface
+                                                        color = if (isSelected) Tone.teal else MaterialTheme.colorScheme.onSurface
                                                     )
                                                 }
                                             }
@@ -2196,7 +2198,7 @@ private fun DoctorNewAppointmentDialog(
                                         Icon(
                                             Icons.Default.Schedule,
                                             contentDescription = null,
-                                            tint = Color(0xFF0F766E),
+                                            tint = Tone.teal,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
@@ -2207,14 +2209,14 @@ private fun DoctorNewAppointmentDialog(
                                     }
                                     if (model.slotsFor == model.slotKey() && model.slots.isNotEmpty()) {
                                         Surface(
-                                            color = Color(0xFFCCFBF1),
+                                            color = Tone.tealContainer,
                                             shape = RoundedCornerShape(8.dp)
                                         ) {
                                             Text(
                                                 "${model.slots.size} available",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF0F766E),
+                                                color = Tone.teal,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
@@ -2301,10 +2303,10 @@ private fun DoctorNewAppointmentDialog(
                                                     val isSelected = model.time == slot
                                                     val (label, _) = SchedulingPresentation.appointmentTime(slot)
                                                     Surface(
-                                                        color = if (isSelected) Color(0xFFCCFBF1) else MaterialTheme.colorScheme.surface,
+                                                        color = if (isSelected) Tone.tealContainer else MaterialTheme.colorScheme.surface,
                                                         border = BorderStroke(
                                                             1.5.dp,
-                                                            if (isSelected) Color(0xFF0F766E) else MaterialTheme.colorScheme.outlineVariant
+                                                            if (isSelected) Tone.teal else MaterialTheme.colorScheme.outlineVariant
                                                         ),
                                                         shape = RoundedCornerShape(10.dp),
                                                         modifier = Modifier
@@ -2321,7 +2323,7 @@ private fun DoctorNewAppointmentDialog(
                                                                 Icon(
                                                                     Icons.Default.Check,
                                                                     contentDescription = null,
-                                                                    tint = Color(0xFF0F766E),
+                                                                    tint = Tone.teal,
                                                                     modifier = Modifier.size(14.dp)
                                                                 )
                                                                 Spacer(Modifier.width(4.dp))
@@ -2330,7 +2332,7 @@ private fun DoctorNewAppointmentDialog(
                                                                 label,
                                                                 fontSize = 12.sp,
                                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                                color = if (isSelected) Color(0xFF0F766E) else MaterialTheme.colorScheme.onSurface
+                                                                color = if (isSelected) Tone.teal else MaterialTheme.colorScheme.onSurface
                                                             )
                                                         }
                                                     }
@@ -2405,7 +2407,7 @@ private fun DoctorNewAppointmentDialog(
                                     Icon(
                                         Icons.Default.CalendarToday,
                                         contentDescription = null,
-                                        tint = Color(0xFF0F766E),
+                                        tint = Tone.teal,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
@@ -2469,7 +2471,7 @@ private fun DoctorNewAppointmentDialog(
                                     Icon(
                                         Icons.Default.CheckCircle,
                                         contentDescription = null,
-                                        tint = Color(0xFF0F766E),
+                                        tint = Tone.teal,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(

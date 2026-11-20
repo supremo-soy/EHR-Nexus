@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -733,8 +735,8 @@ private fun DoctorEncounterCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-        color = Color.White
+        border = BorderStroke(1.dp, Tone.line),
+        color = Tone.card
     ) {
         Column(
             modifier = Modifier
@@ -753,14 +755,14 @@ private fun DoctorEncounterCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFEFF6FF)),
+                        .background(Tone.infoContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.CalendarToday,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = Color(0xFF2563EB)
+                        tint = Tone.accent
                     )
                 }
 
@@ -780,7 +782,7 @@ private fun DoctorEncounterCard(
                             text = displayDate,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF0F172A)
+                            color = Tone.ink
                         )
 
                         // Status pill badge
@@ -788,15 +790,15 @@ private fun DoctorEncounterCard(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(
                                 1.dp,
-                                if (isDraft) Color(0xFFFDE68A) else Color(0xFFE2E8F0)
+                                if (isDraft) Tone.line else Tone.line
                             ),
-                            color = if (isDraft) Color(0xFFFFFBEB) else Color(0xFFF8FAFC)
+                            color = if (isDraft) Tone.sunken else Tone.sunken
                         ) {
                             Text(
                                 text = statusLabel,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDraft) Color(0xFFB45309) else Color(0xFF475569),
+                                color = if (isDraft) Tone.muted else Tone.muted,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
@@ -806,7 +808,7 @@ private fun DoctorEncounterCard(
                     Text(
                         text = type,
                         fontSize = 13.sp,
-                        color = Color(0xFF1E293B),
+                        color = Tone.ink,
                         modifier = Modifier.padding(top = 2.dp)
                     )
 
@@ -819,13 +821,13 @@ private fun DoctorEncounterCard(
                             imageVector = Icons.Default.Person,
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
-                            tint = Color(0xFF64748B)
+                            tint = Tone.muted
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = doctor,
                             fontSize = 12.sp,
-                            color = Color(0xFF64748B)
+                            color = Tone.muted
                         )
                     }
 
@@ -833,7 +835,7 @@ private fun DoctorEncounterCard(
                     Text(
                         text = if (expanded) "Hide encounter details" else "Read encounter details",
                         fontSize = 11.sp,
-                        color = Color(0xFF64748B),
+                        color = Tone.muted,
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 }
@@ -844,7 +846,7 @@ private fun DoctorEncounterCard(
                 Icon(
                     imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = Color(0xFF94A3B8),
+                    tint = Tone.faint,
                     modifier = Modifier
                         .size(20.dp)
                         .padding(top = 2.dp)
@@ -855,7 +857,7 @@ private fun DoctorEncounterCard(
             if (expanded) {
                 HorizontalDivider(
                     modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
-                    color = Color(0xFFF1F5F9),
+                    color = Tone.sunken,
                     thickness = 1.dp
                 )
 
@@ -863,7 +865,7 @@ private fun DoctorEncounterCard(
                     Text(
                         text = "This encounter is still in progress. Its notes have not been finalized.",
                         fontSize = 12.sp,
-                        color = Color(0xFFB45309),
+                        color = Tone.muted,
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
                 }
@@ -875,22 +877,22 @@ private fun DoctorEncounterCard(
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        color = Color.White
+                        border = BorderStroke(1.dp, Tone.line),
+                        color = Tone.card
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
                                 text = "Recorded diagnosis",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF64748B)
+                                color = Tone.muted
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = diagnosis,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF0F172A),
+                                color = Tone.ink,
                                 lineHeight = 18.sp
                             )
                         }
@@ -911,7 +913,7 @@ private fun DoctorEncounterCard(
                     Text(
                         text = "No clinical notes recorded for this encounter.",
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B),
+                        color = Tone.muted,
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }
@@ -922,7 +924,7 @@ private fun DoctorEncounterCard(
                         text = "Recorded addenda",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F172A),
+                        color = Tone.ink,
                         modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
                     )
                     Column(
@@ -933,21 +935,21 @@ private fun DoctorEncounterCard(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                                color = Color(0xFFF8FAFC)
+                                border = BorderStroke(1.dp, Tone.line),
+                                color = Tone.sunken
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
                                         text = addendum.date.ifBlank { "Date not recorded" },
                                         fontSize = 11.sp,
-                                        color = Color(0xFF64748B)
+                                        color = Tone.muted
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         text = addendum.text,
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
-                                        color = Color(0xFF334155)
+                                        color = Tone.ink
                                     )
                                 }
                             }
@@ -989,8 +991,8 @@ private fun EncounterMiniNoteCard(note: EncounterSoapNote) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-        color = Color.White
+        border = BorderStroke(1.dp, Tone.line),
+        color = Tone.card
     ) {
         Column(
             modifier = Modifier
@@ -1008,7 +1010,7 @@ private fun EncounterMiniNoteCard(note: EncounterSoapNote) {
                     text = note.title,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF0F172A)
+                    color = Tone.ink
                 )
 
                 Row(
@@ -1018,13 +1020,13 @@ private fun EncounterMiniNoteCard(note: EncounterSoapNote) {
                     Text(
                         text = if (noteOpen) "Collapse note" else "Read full note",
                         fontSize = 11.sp,
-                        color = Color(0xFF64748B)
+                        color = Tone.muted
                     )
                     Icon(
                         imageVector = if (noteOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = Color(0xFF94A3B8)
+                        tint = Tone.faint
                     )
                 }
             }
@@ -1036,13 +1038,13 @@ private fun EncounterMiniNoteCard(note: EncounterSoapNote) {
                     overflow = TextOverflow.Ellipsis,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
-                    color = Color(0xFF64748B),
+                    color = Tone.muted,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             } else {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 8.dp),
-                    color = Color(0xFFF1F5F9),
+                    color = Tone.sunken,
                     thickness = 1.dp
                 )
                 Box(
@@ -1055,7 +1057,7 @@ private fun EncounterMiniNoteCard(note: EncounterSoapNote) {
                         text = note.text,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
-                        color = Color(0xFF334155)
+                        color = Tone.ink
                     )
                 }
             }

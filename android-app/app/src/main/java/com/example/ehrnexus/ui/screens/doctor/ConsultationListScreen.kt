@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import com.example.ehrnexus.data.api.loadAppointments
 import com.example.ehrnexus.data.api.loadOrders
 import com.example.ehrnexus.data.api.loadDoctorConsultationsHistory
@@ -199,7 +201,7 @@ private fun LegacyConsultationListScreen(
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 12.dp)
                     .fillMaxWidth()
-                    .background(Color(0xFFE2E8F0), shape = RoundedCornerShape(12.dp))
+                    .background(Tone.line, shape = RoundedCornerShape(12.dp))
                     .padding(4.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -224,7 +226,7 @@ private fun LegacyConsultationListScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Box(
                                     modifier = Modifier
-                                        .background(if (activeTab == 0) PrimaryBlue else Color(0xFFCBD5E1), shape = CircleShape)
+                                        .background(if (activeTab == 0) PrimaryBlue else Tone.line, shape = CircleShape)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
@@ -259,7 +261,7 @@ private fun LegacyConsultationListScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Box(
                                     modifier = Modifier
-                                        .background(if (activeTab == 1) PrimaryBlue else Color(0xFFCBD5E1), shape = CircleShape)
+                                        .background(if (activeTab == 1) PrimaryBlue else Tone.line, shape = CircleShape)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
@@ -405,7 +407,7 @@ private fun ActiveQueueContent(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
                         modifier = Modifier.size(54.dp),
-                        tint = Color(0xFFCBD5E1)
+                        tint = Tone.line
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -464,7 +466,7 @@ private fun QueueAppointmentCard(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFEFF6FF)),
+                        .background(Tone.infoContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -633,7 +635,7 @@ private fun HistoryContent(
                         Icons.Default.Description,
                         contentDescription = null,
                         modifier = Modifier.size(54.dp),
-                        tint = Color(0xFFCBD5E1)
+                        tint = Tone.line
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -701,7 +703,7 @@ private fun ConsultationHistoryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF8FAFC))
+                    .background(Tone.sunken)
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -711,7 +713,7 @@ private fun ConsultationHistoryCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFEFF6FF)),
+                            .background(Tone.infoContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -745,14 +747,14 @@ private fun ConsultationHistoryCard(
                 Box(
                     modifier = Modifier
                         .background(
-                            if (isFinalized) Color(0xFFDCFCE7) else Color(0xFFFEF3C7),
+                            if (isFinalized) Tone.successContainer else Tone.sunken,
                             shape = RoundedCornerShape(8.dp)
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = consultation.displayStatus,
-                        color = if (isFinalized) Color(0xFF15803D) else Color(0xFFB45309),
+                        color = if (isFinalized) Tone.success else Tone.muted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -811,7 +813,7 @@ private fun ConsultationHistoryCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFFAFAFA))
+                    .background(Tone.sunken)
                     .padding(16.dp)
             ) {
                 Row(
@@ -866,7 +868,7 @@ private fun ConsultationHistoryCard(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .background(Color(0xFFEFF6FF), shape = RoundedCornerShape(6.dp))
+                                        .background(Tone.infoContainer, shape = RoundedCornerShape(6.dp))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Icon(
@@ -902,7 +904,7 @@ private fun ConsultationHistoryCard(
                         text = "Laboratory Requests (${labOrders.size})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
-                        color = Color(0xFF7E22CE)
+                        color = Tone.violet
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -912,15 +914,15 @@ private fun ConsultationHistoryCard(
                         labOrders.forEach { lab ->
                             Box(
                                 modifier = Modifier
-                                    .background(Color(0xFFF3E8FF), shape = RoundedCornerShape(6.dp))
-                                    .border(1.dp, Color(0xFFD8B4FE), RoundedCornerShape(6.dp))
+                                    .background(Tone.violetContainer, shape = RoundedCornerShape(6.dp))
+                                    .border(1.dp, Tone.violetBorder, RoundedCornerShape(6.dp))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "${lab.details ?: "Lab Request"} (${lab.priority ?: "Routine"})",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF6B21A8)
+                                    color = Tone.violet
                                 )
                             }
                         }
@@ -938,7 +940,7 @@ private fun SoapFieldItem(title: String, content: String?) {
             text = title.uppercase(),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF64748B),
+            color = Tone.muted,
             letterSpacing = 0.5.sp
         )
         Spacer(modifier = Modifier.height(2.dp))
@@ -953,7 +955,7 @@ private fun SoapFieldItem(title: String, content: String?) {
             Text(
                 text = "None",
                 fontSize = 12.sp,
-                color = Color(0xFF94A3B8),
+                color = Tone.faint,
                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
             )
         }

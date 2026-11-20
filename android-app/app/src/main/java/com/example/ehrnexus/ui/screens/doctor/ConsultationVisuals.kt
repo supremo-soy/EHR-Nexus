@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,18 +44,18 @@ import com.google.gson.JsonObject
  */
 
 // Colors aligned with frontend web design
-private val WebBlue = Color(0xFF2563EB)
-private val WebBlueLight = Color(0xFFEFF6FF)
-private val WebBlueBorder = Color(0xFFBFDBFE)
-private val WebEmerald = Color(0xFF059669)
-private val WebEmeraldLight = Color(0xFFECFDF5)
-private val WebAmber = Color(0xFFD97706)
-private val WebAmberLight = Color(0xFFFFFBEB)
-private val WebRose = Color(0xFFE11D48)
-private val WebRoseLight = Color(0xFFFFF1F2)
-private val SlateText = Color(0xFF1E293B)
-private val SlateMuted = Color(0xFF64748B)
-private val CardBorderColor = Color(0xFFE2E8F0)
+private val WebBlue: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.accent
+private val WebBlueLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.infoContainer
+private val WebBlueBorder: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.infoBorder
+private val WebEmerald: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.success
+private val WebEmeraldLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.successContainer
+private val WebAmber: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.muted
+private val WebAmberLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.sunken
+private val WebRose: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.problem
+private val WebRoseLight: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.problemContainer
+private val SlateText: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.ink
+private val SlateMuted: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.muted
+private val CardBorderColor: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.line
 
 data class StepInfo(
     val key: String,
@@ -446,7 +448,7 @@ fun VitalsMeasurementGrid(
                         Icon(
                             Icons.Default.Favorite,
                             contentDescription = null,
-                            tint = Color(0xFFEF4444),
+                            tint = Tone.problem,
                             modifier = Modifier.size(16.dp)
                         )
                     },
@@ -468,7 +470,7 @@ fun VitalsMeasurementGrid(
                         Icon(
                             Icons.Default.FavoriteBorder,
                             contentDescription = null,
-                            tint = Color(0xFFF43F5E),
+                            tint = Tone.problem,
                             modifier = Modifier.size(16.dp)
                         )
                     },
@@ -495,7 +497,7 @@ fun VitalsMeasurementGrid(
                             Icon(
                                 Icons.Default.Thermostat,
                                 contentDescription = null,
-                                tint = Color(0xFFF97316),
+                                tint = Tone.muted,
                                 modifier = Modifier.size(16.dp)
                             )
                         },
@@ -547,7 +549,7 @@ fun VitalsMeasurementGrid(
                         Icon(
                             Icons.Default.Scale,
                             contentDescription = null,
-                            tint = Color(0xFF3B82F6),
+                            tint = Tone.accent,
                             modifier = Modifier.size(16.dp)
                         )
                     },
@@ -569,7 +571,7 @@ fun VitalsMeasurementGrid(
                         Icon(
                             Icons.Default.Straighten,
                             contentDescription = null,
-                            tint = Color(0xFF6366F1),
+                            tint = Tone.review,
                             modifier = Modifier.size(16.dp)
                         )
                     },
@@ -960,7 +962,7 @@ fun ConflictAlertBanner(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isCritical) Color(0xFF881337) else Color(0xFF78350F)
+                    color = if (isCritical) Tone.problem else Tone.ink
                 )
             }
         }
@@ -1313,7 +1315,7 @@ fun PrescriptionNotePadModal(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFFF1F5F9),
+        containerColor = Tone.sunken,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     ) {
         Column(
@@ -1359,8 +1361,8 @@ fun PrescriptionNotePadModal(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                colors = CardDefaults.cardColors(containerColor = Tone.card),
+                border = BorderStroke(1.dp, Tone.line),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
@@ -1373,8 +1375,8 @@ fun PrescriptionNotePadModal(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFFEF3C7),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                        color = Tone.sunken,
+                        border = BorderStroke(1.dp, Tone.line)
                     ) {
                         Row(
                             modifier = Modifier.padding(10.dp),
@@ -1384,14 +1386,14 @@ fun PrescriptionNotePadModal(
                             Icon(
                                 Icons.Default.Info,
                                 contentDescription = null,
-                                tint = Color(0xFFB45309),
+                                tint = Tone.muted,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "Unsigned draft · Review and sign the consultation to issue this prescription.",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF78350F)
+                                color = Tone.ink
                             )
                         }
                     }
@@ -1430,7 +1432,7 @@ fun PrescriptionNotePadModal(
                             text = "Clinic details not recorded",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF0F172A),
+                            color = Tone.ink,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1461,25 +1463,25 @@ fun PrescriptionNotePadModal(
                                 text = "Doctor: $formattedDocName",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E293B)
+                                color = Tone.ink
                             )
                             Text(
                                 text = "Specialty: ${doctor?.specialty?.takeIf { it.isNotBlank() } ?: "General Medicine"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF334155)
+                                color = Tone.ink
                             )
                             Text(
                                 text = "PRC No: ${doctor?.prcNumber?.takeIf { it.isNotBlank() } ?: "N/A"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF334155)
+                                color = Tone.ink
                             )
                             Text(
                                 text = "PTR No: ${doctor?.ptrNumber?.takeIf { it.isNotBlank() } ?: "N/A"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF334155)
+                                color = Tone.ink
                             )
                         }
                         Column(
@@ -1491,13 +1493,13 @@ fun PrescriptionNotePadModal(
                                 text = "Date: $todayFormatted",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E293B)
+                                color = Tone.ink
                             )
                         }
                     }
 
                     // 4. Horizontal Divider Line (thick slate line)
-                    HorizontalDivider(thickness = 2.dp, color = Color(0xFF1E293B))
+                    HorizontalDivider(thickness = 2.dp, color = Tone.ink)
 
                     // 5. Patient Details Grid
                     val ageVal = patient?.get("age")?.let { recordDisplayText(it) }?.takeIf { it.isNotBlank() }?.let { "$it yrs" } ?: "--"
@@ -1521,13 +1523,13 @@ fun PrescriptionNotePadModal(
                                 text = "Patient Name: $patientName",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E293B)
+                                color = Tone.ink
                             )
                             Text(
                                 text = "Age: $ageVal",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF334155)
+                                color = Tone.ink
                             )
                         }
                         Column(
@@ -1540,14 +1542,14 @@ fun PrescriptionNotePadModal(
                                     text = "MRN: $mrnVal",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF334155)
+                                    color = Tone.ink
                                 )
                             }
                             Text(
                                 text = "Sex: $sexVal",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF334155)
+                                color = Tone.ink
                             )
                         }
                     }
@@ -1562,7 +1564,7 @@ fun PrescriptionNotePadModal(
                             fontStyle = FontStyle.Italic,
                             fontWeight = FontWeight.Bold,
                             fontSize = 34.sp,
-                            color = Color(0xFF0F172A)
+                            color = Tone.ink
                         )
                     )
 
@@ -1572,7 +1574,7 @@ fun PrescriptionNotePadModal(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFF8FAFC),
+                            color = Tone.sunken,
                             border = BorderStroke(1.dp, CardBorderColor)
                         ) {
                             Text(
@@ -1606,8 +1608,8 @@ fun PrescriptionNotePadModal(
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFFF8FAFC),
-                                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                        color = Tone.sunken,
+                                        border = BorderStroke(1.dp, Tone.line)
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -1625,7 +1627,7 @@ fun PrescriptionNotePadModal(
                                                     text = "${idx + 1}.",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF0F172A)
+                                                    color = Tone.ink
                                                 )
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Row(
@@ -1636,14 +1638,14 @@ fun PrescriptionNotePadModal(
                                                             text = name,
                                                             style = MaterialTheme.typography.bodyMedium,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = Color(0xFF0F172A)
+                                                            color = Tone.ink
                                                         )
                                                         if (dosage.isNotBlank()) {
                                                             Text(
                                                                 text = dosage,
                                                                 style = MaterialTheme.typography.bodySmall,
                                                                 fontWeight = FontWeight.SemiBold,
-                                                                color = Color(0xFF475569)
+                                                                color = Tone.muted
                                                             )
                                                         }
                                                     }
@@ -1651,7 +1653,7 @@ fun PrescriptionNotePadModal(
                                                         Text(
                                                             text = "Sig: $sigLine",
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            color = Color(0xFF475569)
+                                                            color = Tone.muted
                                                         )
                                                     }
                                                     if (qty.isNotBlank()) {
@@ -1672,7 +1674,7 @@ fun PrescriptionNotePadModal(
                                                     Icon(
                                                         Icons.Default.Delete,
                                                         contentDescription = "Remove medication",
-                                                        tint = Color(0xFFEF4444),
+                                                        tint = Tone.problem,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -1696,17 +1698,17 @@ fun PrescriptionNotePadModal(
                             modifier = Modifier.width(180.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            HorizontalDivider(thickness = 1.5.dp, color = Color(0xFF1E293B))
+                            HorizontalDivider(thickness = 1.5.dp, color = Tone.ink)
                             Text(
                                 text = formattedDocName,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A)
+                                color = Tone.ink
                             )
                             Text(
                                 text = "Lic No: ${doctor?.license?.takeIf { it.isNotBlank() } ?: "N/A"}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF64748B)
+                                color = Tone.muted
                             )
                         }
                     }

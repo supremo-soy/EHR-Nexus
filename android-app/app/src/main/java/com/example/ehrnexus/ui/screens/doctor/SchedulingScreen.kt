@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import com.example.ehrnexus.data.api.loadAppointments
 
 import androidx.compose.animation.AnimatedVisibility
@@ -256,7 +258,7 @@ private fun LegacySchedulingScreen(
                         SchedulingModeChip(
                             label = if (pendingCount > 0) "Pending ($pendingCount)" else "Pending",
                             selected = viewMode == SchedulingViewMode.PENDING,
-                            badgeColor = if (pendingCount > 0) Color(0xFFF59E0B) else null,
+                            badgeColor = if (pendingCount > 0) Tone.muted else null,
                             onClick = { viewMode = SchedulingViewMode.PENDING },
                             modifier = Modifier.weight(1.2f)
                         )
@@ -956,8 +958,8 @@ private fun PendingRequestsTriageView(
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFFEF3C7),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f)),
+                    color = Tone.sunken,
+                    border = BorderStroke(1.dp, Tone.muted.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -965,12 +967,12 @@ private fun PendingRequestsTriageView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.PendingActions, contentDescription = null, tint = Color(0xFFD97706))
+                        Icon(Icons.Default.PendingActions, contentDescription = null, tint = Tone.muted)
                         Text(
                             text = "${pendingAppointments.size} patient booking request(s) awaiting your triage.",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF92400E)
+                            color = Tone.ink
                         )
                     }
                 }
@@ -999,7 +1001,7 @@ private fun AppointmentItemCard(
 ) {
     val statusColor = when {
         appointment.isConfirmed -> SuccessGreen
-        appointment.isPending -> Color(0xFFF59E0B)
+        appointment.isPending -> Tone.muted
         appointment.isCompleted -> PrimaryBlue
         appointment.isDeclined -> DangerRed
         else -> TextMuted
@@ -1087,7 +1089,7 @@ private fun AppointmentItemCard(
                 if (appointment.isTelehealth) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFFEDE9FE)
+                        color = Tone.violetContainer
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),

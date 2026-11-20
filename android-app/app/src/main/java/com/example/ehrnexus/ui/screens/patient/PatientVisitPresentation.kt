@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.patient
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.Color
@@ -62,9 +64,9 @@ fun patientVisitStatus(status: String?): StatusPresentation {
         else -> "Status not recorded"
     }
     return when (key) {
-        "finalized" -> StatusPresentation(label, Color(0xFFECFDF5), Color(0xFF047857), Icons.Default.CheckCircle)
-        "progress" -> StatusPresentation(label, Color(0xFFFFFBEB), Color(0xFFB45309), Icons.Default.Schedule)
-        else -> StatusPresentation(label, Color(0xFFF1F5F9), Color(0xFF475569), Icons.Default.History)
+        "finalized" -> StatusPresentation(label, Tone.successContainer, Tone.success, Icons.Default.CheckCircle)
+        "progress" -> StatusPresentation(label, Tone.sunken, Tone.muted, Icons.Default.Schedule)
+        else -> StatusPresentation(label, Tone.sunken, Tone.muted, Icons.Default.History)
     }
 }
 

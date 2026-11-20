@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.screens.doctor
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -210,7 +212,7 @@ fun ClinicalOrdersScreen(
                     count = if (rawOrders == null) "—" else submittedCount.toString(),
                     icon = Icons.Default.FactCheck,
                     isSelected = activeView == "submitted",
-                    color = Color(0xFF7C3AED), // Violet
+                    color = Tone.violet, // Violet
                     onClick = { activeView = "submitted"; resetFilters() },
                     modifier = Modifier.weight(1f)
                 )
@@ -219,7 +221,7 @@ fun ClinicalOrdersScreen(
                     count = if (rawOrders == null) "—" else urgentCount.toString(),
                     icon = Icons.Default.Warning,
                     isSelected = activeView == "urgent",
-                    color = Color(0xFFD97706), // Amber
+                    color = Tone.muted, // Amber
                     onClick = { activeView = "urgent"; resetFilters() },
                     modifier = Modifier.weight(1f)
                 )
@@ -228,7 +230,7 @@ fun ClinicalOrdersScreen(
                     count = if (rawOrders == null) "—" else completedCount.toString(),
                     icon = Icons.Default.CheckCircle,
                     isSelected = activeView == "completed",
-                    color = Color(0xFF059669), // Emerald
+                    color = Tone.success, // Emerald
                     onClick = { activeView = "completed"; resetFilters() },
                     modifier = Modifier.weight(1f)
                 )
@@ -273,8 +275,8 @@ fun ClinicalOrdersScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFFEF3C7), // Amber 100
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B))
+                    color = Tone.sunken, // Amber 100
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Tone.muted)
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -284,16 +286,16 @@ fun ClinicalOrdersScreen(
                         Text(
                             text = actionErr,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF92400E),
+                            color = Tone.ink,
                             modifier = Modifier.weight(1f)
                         )
                         if (actionErr.contains("changed", ignoreCase = true)) {
                             TextButton(onClick = { model.load(force = true); model.clearActionError() }) {
-                                Text("Reload", fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                                Text("Reload", fontWeight = FontWeight.Bold, color = Tone.ink)
                             }
                         } else {
                             IconButton(onClick = { model.clearActionError() }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Color(0xFF92400E), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Tone.ink, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -806,9 +808,9 @@ fun ClinicalOrderCard(
                     shape = RoundedCornerShape(6.dp),
                     color = when (order.kind) {
                         ClinicalOrderKind.PRESCRIPTION -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                        ClinicalOrderKind.LABORATORY -> Color(0xFFEDE9FE) // Violet 100
-                        ClinicalOrderKind.IMAGING -> Color(0xFFE0F2FE) // Sky 100
-                        ClinicalOrderKind.REFERRAL -> Color(0xFFFEF3C7) // Amber 100
+                        ClinicalOrderKind.LABORATORY -> Tone.violetContainer // Violet 100
+                        ClinicalOrderKind.IMAGING -> Tone.infoContainer // Sky 100
+                        ClinicalOrderKind.REFERRAL -> Tone.sunken // Amber 100
                         ClinicalOrderKind.OTHER -> MaterialTheme.colorScheme.surfaceVariant
                     }
                 ) {
@@ -818,9 +820,9 @@ fun ClinicalOrderCard(
                         fontWeight = FontWeight.SemiBold,
                         color = when (order.kind) {
                             ClinicalOrderKind.PRESCRIPTION -> MaterialTheme.colorScheme.primary
-                            ClinicalOrderKind.LABORATORY -> Color(0xFF6D28D9)
-                            ClinicalOrderKind.IMAGING -> Color(0xFF0369A1)
-                            ClinicalOrderKind.REFERRAL -> Color(0xFFB45309)
+                            ClinicalOrderKind.LABORATORY -> Tone.violet
+                            ClinicalOrderKind.IMAGING -> Tone.info
+                            ClinicalOrderKind.REFERRAL -> Tone.muted
                             ClinicalOrderKind.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -850,7 +852,7 @@ fun ClinicalOrderCard(
                     Text(
                         text = "This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.",
                         fontSize = 11.sp,
-                        color = Color(0xFFB45309)
+                        color = Tone.muted
                     )
                 } else if (order.pdfUrl.isNullOrBlank() && !canGenerate) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -905,7 +907,7 @@ fun ClinicalOrderCard(
                     if (!order.pdfUrl.isNullOrBlank() && !isPdfRecovery) {
                         Button(
                             onClick = onViewPdf,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)), // Indigo
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.review), // Indigo
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(8.dp)
                         ) {
@@ -917,7 +919,7 @@ fun ClinicalOrderCard(
                         Button(
                             onClick = onGeneratePdf,
                             enabled = !isWorking,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.review),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(8.dp)
                         ) {
@@ -941,7 +943,7 @@ fun ClinicalOrderCard(
                     if (!order.resultId.isNullOrBlank() || !order.resultUrl.isNullOrBlank()) {
                         Button(
                             onClick = onViewResult,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)), // Emerald
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.success), // Emerald
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(8.dp)
                         ) {
@@ -959,10 +961,10 @@ fun ClinicalOrderCard(
 @Composable
 fun OrderStatusBadge(bucket: ClinicalOrderBucket, label: String) {
     val (bgColor, fgColor, icon) = when (bucket) {
-        ClinicalOrderBucket.OPEN -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), Icons.Default.Schedule)
-        ClinicalOrderBucket.SUBMITTED -> Triple(Color(0xFFEDE9FE), Color(0xFF6D28D9), Icons.Default.FactCheck)
-        ClinicalOrderBucket.COMPLETED -> Triple(Color(0xFFD1FAE5), Color(0xFF065F46), Icons.Default.CheckCircle)
-        ClinicalOrderBucket.CANCELLED -> Triple(Color(0xFFFFE4E6), Color(0xFF9F1239), Icons.Default.Cancel)
+        ClinicalOrderBucket.OPEN -> Triple(Tone.sunken, Tone.ink, Icons.Default.Schedule)
+        ClinicalOrderBucket.SUBMITTED -> Triple(Tone.violetContainer, Tone.violet, Icons.Default.FactCheck)
+        ClinicalOrderBucket.COMPLETED -> Triple(Tone.successContainer, Tone.success, Icons.Default.CheckCircle)
+        ClinicalOrderBucket.CANCELLED -> Triple(Tone.problemContainer, Tone.problem, Icons.Default.Cancel)
         ClinicalOrderBucket.OTHER -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, null)
     }
 
@@ -992,9 +994,9 @@ fun OrderStatusBadge(bucket: ClinicalOrderBucket, label: String) {
 @Composable
 fun OrderPriorityBadge(priority: String, isUrgent: Boolean) {
     val (bgColor, fgColor) = when (priority.uppercase()) {
-        "STAT" -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
-        "URGENT" -> Color(0xFFFFEDD5) to Color(0xFFC2410C)
-        "ROUTINE" -> Color(0xFFE0F2FE) to Color(0xFF0369A1)
+        "STAT" -> Tone.problemContainer to Tone.problem
+        "URGENT" -> Tone.sunken to Tone.ink
+        "ROUTINE" -> Tone.infoContainer to Tone.info
         else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -1715,14 +1717,14 @@ fun ClinicalOrderDetailsDialog(
                 actionError?.let { err ->
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFFEF3C7),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                        color = Tone.sunken,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Tone.muted),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(err, fontSize = 12.sp, color = Color(0xFF92400E))
+                            Text(err, fontSize = 12.sp, color = Tone.ink)
                             TextButton(onClick = onReload, contentPadding = PaddingValues(0.dp)) {
-                                Text("Reload latest orders", fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                                Text("Reload latest orders", fontWeight = FontWeight.Bold, color = Tone.ink)
                             }
                         }
                     }
@@ -1803,7 +1805,7 @@ fun ClinicalOrderDetailsDialog(
                         Text(
                             text = "This saved prescription requires clinician review and correction/reissue. Retrying the PDF cannot repair its signed data.",
                             fontSize = 12.sp,
-                            color = Color(0xFFB45309)
+                            color = Tone.muted
                         )
                     } else if (order.pdfUrl.isNullOrBlank() && !canGenerate) {
                         Text(
@@ -1827,7 +1829,7 @@ fun ClinicalOrderDetailsDialog(
                     if (!order.pdfUrl.isNullOrBlank() && !isPdfRecovery) {
                         Button(
                             onClick = onViewPdf,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.review),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1839,7 +1841,7 @@ fun ClinicalOrderDetailsDialog(
                         Button(
                             onClick = onGeneratePdf,
                             enabled = !isWorking,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.review),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1858,7 +1860,7 @@ fun ClinicalOrderDetailsDialog(
                     if (!order.resultId.isNullOrBlank() || !order.resultUrl.isNullOrBlank()) {
                         Button(
                             onClick = onViewResult,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.success),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1901,7 +1903,7 @@ fun ClinicalOrderDetailsDialog(
                             Button(
                                 onClick = { onUpdateStatus("processing") },
                                 enabled = !isWorking,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Tone.muted),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -1924,12 +1926,12 @@ fun ClinicalOrderDetailsDialog(
                     if (showCancelConfirm) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            color = Tone.sunken,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Tone.muted),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Cancel this ${order.type.lowercase()} for ${order.patient}?", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF92400E))
+                                Text("Cancel this ${order.type.lowercase()} for ${order.patient}?", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Tone.ink)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
                                         onClick = {
@@ -1937,7 +1939,7 @@ fun ClinicalOrderDetailsDialog(
                                             onUpdateStatus("cancelled")
                                         },
                                         enabled = !isWorking,
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Tone.problem),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text("Confirm cancellation")

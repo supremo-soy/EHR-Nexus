@@ -1,5 +1,7 @@
 package com.example.ehrnexus.ui.components
 
+import com.example.ehrnexus.ui.theme.Tone
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Fixed high-contrast hero colors; surrounding surfaces follow account appearance.
-private val Ocean=Color(0xFF173F87)
-private val Lagoon=Color(0xFF087F87)
+private val Ocean: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.info
+private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable get() = Tone.teal
 
 @Composable fun CareIcon(icon:ImageVector,modifier:Modifier=Modifier,tone:Int=0) {
     val colors=when(tone%3){1->MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
