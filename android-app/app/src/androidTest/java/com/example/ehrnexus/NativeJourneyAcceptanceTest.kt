@@ -170,15 +170,17 @@ class NativeJourneyAcceptanceTest {
         assertEquals(2,body["expectedRevision"].asInt);assertEquals(digest,body.text("expectedDraftDigest"));assertEquals(original,SessionManager(context).readDoctorOperation("document-approval/synthetic-review"))
     }
 
-    @Test fun doctorOrdersNextPageReplacesRowsAndDoesNotReadLegacyPatientList() {
+    @Test fun doctorOrdersNextPageLoadsMoreRowsAndDoesNotReadLegacyPatientList() {
         session("Doctor")
         server.respond={method,path,_->if(method=="GET" && path=="/api/v1/orders") {
             if(server.requests.last().target.contains("cursor=next"))200 to """{"items":[{"id":"second-order","patient":"Second page patient","type":"Imaging","details":"Second page instructions","status":"pending"}],"hasMore":false,"nextCursor":null}"""
             else 200 to """{"items":[{"id":"first-order","patient":"First page patient","type":"Imaging","details":"First page instructions","status":"pending"}],"hasMore":true,"nextCursor":"next"}"""
         }else 503 to "{}"}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
-        awaitText("First page patient");revealListText("Next");awaitEnabled("Next");rule.onNodeWithText("Next").performClick();awaitText("Second page patient")
-        rule.onAllNodesWithText("First page patient").assertCountEquals(0)
+        awaitText("First page patient");awaitEnabled("Next");rule.onNodeWithText("Next").performClick();awaitText("Second page patient")
+        // The phone list keeps loaded rows and adds the next page beneath them.
+        awaitText("Showing 1–2 of 2 loaded orders")
+        assertTrue(server.requests.any {it.path=="/api/v1/orders" && it.target.contains("cursor=next")})
         assertTrue(server.requests.none {it.path.startsWith("/api/v1/patients")})
         assertTrue(server.requests.filter {it.path=="/api/v1/orders"}.all {it.target.contains("pageSize=50") && it.target.contains("paging=cursor")})
     }
