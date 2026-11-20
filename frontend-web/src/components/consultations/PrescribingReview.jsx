@@ -61,6 +61,7 @@ function ReviewRecord({ patientId, medications, patientUpdate, onChange }) {
       {report.activeMedications.length
         ? <div className="flex flex-wrap gap-1.5">{report.activeMedications.map((m, index) => <span key={index} className={chip + ' border-slate-200 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-900/40 dark:text-slate-200'}>{m.name}{m.dosage ? <span className="ml-1 text-slate-400">{m.dosage}</span> : null}</span>)}</div>
         : <p className="text-sm text-slate-500 dark:text-slate-400">No active medication entries recorded</p>}
+      {report.finishedCourses > 0 && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{report.finishedCourses} finished {report.finishedCourses === 1 ? 'course is' : 'courses are'} hidden (duration has ended).</p>}
     </div>
 
     {Array.isArray(report.interpretedNames) && report.interpretedNames.length > 0 && <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">

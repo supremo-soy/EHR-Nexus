@@ -129,5 +129,19 @@ class DoseTests(unittest.TestCase):
         self.assertEqual(review([{'name': 'Paracetamol', 'dosage': 'as directed', 'frequency': 'PRN'}])['conflicts'], [])
 
 
+
+class CourseLengthTests(unittest.TestCase):
+    def test_finished_fixed_courses_leave_the_active_list(self):
+        from datetime import date
+        from services.prescribing import course_finished
+        today = date(2026, 11, 20)
+        self.assertTrue(course_finished({'duration': '7 days', 'startDate': '2026-11-10'}, today))
+        self.assertFalse(course_finished({'duration': '7 days', 'startDate': '2026-11-14'}, today))
+        self.assertFalse(course_finished({'duration': '1 week', 'startDate': '2026-11-14'}, today))
+        self.assertTrue(course_finished({'duration': '1 month', 'startDate': '2026-09-01'}, today))
+        # Unreadable or open-ended durations stay active so they are still screened.
+        self.assertFalse(course_finished({'duration': 'maintenance', 'startDate': '2020-01-01'}, today))
+        self.assertFalse(course_finished({'duration': '7 days'}, today))
+
 if __name__ == '__main__':
     unittest.main()
