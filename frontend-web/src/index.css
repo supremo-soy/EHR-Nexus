@@ -56,7 +56,7 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 /* Headings and regions focused by the app on page change (for screen readers) show no box. */
 [tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 
