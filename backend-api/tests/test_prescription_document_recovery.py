@@ -42,7 +42,7 @@ class PrescriptionDocumentRecoveryTests(unittest.TestCase):
         self.assertEqual(renderer.call_count,1)
         self.assertEqual(renderer.call_args.args[0],frozen['prescription'])
         self.assertEqual(renderer.call_args.args[2],frozen['doctor'])
-        self.assertEqual(renderer.call_args.args[3],frozen['patient'])
+        self.assertEqual(renderer.call_args.args[3],{**frozen['patient'],'name':frozen['patient'].get('name') or 'Synthetic A'})
         self.assertEqual(counts,{name:len(self.db.data[name]) for name in counts})
         self.assertEqual(self.db.data['appointments']['a']['status'],'completed')
 

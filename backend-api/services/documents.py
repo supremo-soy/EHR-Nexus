@@ -64,7 +64,10 @@ def generate_document_job(db, user, order_id):
     clearance = {}
     try:
         clinic = job.get('clinic') or {'name': 'Clinic details not recorded', 'address': '', 'contact': ''}
-        generate_prescription_pdf(job['prescription'], clinic, job['doctor'], job['patient'],
+        person = dict(job.get('patient') or {})
+        if not person.get('name'):
+            person['name'] = (order_ref.get().to_dict() or {}).get('patient')
+        generate_prescription_pdf(job['prescription'], clinic, job['doctor'], person,
                                   filename=filename, upload_dir=current_app.config['UPLOAD_FOLDER'])
         from services.upload_clearance import trusted_generated,bytes_at,folder,safe_path
         clearance=trusted_generated(bytes_at(safe_path(folder(),filename)),'document_jobs/'+order_id)

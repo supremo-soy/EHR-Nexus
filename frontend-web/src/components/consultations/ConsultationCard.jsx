@@ -1,13 +1,10 @@
-import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { useState } from 'react';
 import { FileText, Edit, CheckCircle2, XCircle, Building, FileSignature, Microscope, Eye, UploadCloud, Clock } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
 import PrescriptionModal from './PrescriptionModal';
-import PrescriptionNotePad from './PrescriptionNotePad';
 import UploadLabModal from '../labs/UploadLabModal';
-import { historicalPrescriptionProps } from '../../utils/prescriptionHistory';
 import { sanitizeHtml } from '../../utils/sanitize';
 
 export default function ConsultationCard({ consultation, orders = [], ordersAreScoped = false }) {
@@ -147,15 +144,17 @@ export default function ConsultationCard({ consultation, orders = [], ordersAreS
         </h4>
         
         {prescriptions.length > 0 ? prescriptions.map(order => (
-          <PrescriptionNotePad
-            key={order.id}
-            {...historicalPrescriptionProps(order, consultation)}
-            date={order.date || dateStr}
-            patientMrn={medicalRecordNumber(order.prescriptionSnapshot?.patient || consultation.clinicalSnapshot || {})}
-            medications={order.medications?.length ? order.medications : order.details || []}
-            pdfUrl={order.pdfUrl}
-            showDownloadButton
-          />
+          <div key={order.id} className="mb-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Prescription · {order.date || dateStr}</p>
+                <ul className="mt-2 space-y-1.5">{(order.medications?.length ? order.medications : String(order.details || '').split(/[;\n]/).filter(text => text.trim()).map(text => ({ name: text.trim() }))).map((med, index) => <li key={index} className="text-sm text-slate-700 dark:text-slate-200"><span className="font-semibold">{med.name || med.genericName}</span>{med.dosage ? ' ' + med.dosage : ''}{(med.frequency || med.duration || med.sig) && <span className="block text-xs text-slate-500 dark:text-slate-400">Sig: {med.sig || [med.frequency, med.duration && 'for ' + med.duration].filter(Boolean).join(' ')}</span>}</li>)}</ul>
+              </div>
+              {order.pdfUrl
+                ? <button type="button" onClick={() => FrontendAPI.viewDocument(order.pdfUrl)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"><FileText size={14} aria-hidden="true" />Open prescription PDF</button>
+                : <span className="text-xs text-slate-500 dark:text-slate-400">PDF is being prepared</span>}
+            </div>
+          </div>
         )) : (
           <div className="p-6 text-center text-slate-400 italic bg-white dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-sm">
             No medical documents or prescriptions issued for this consultation.

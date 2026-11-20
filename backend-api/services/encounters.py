@@ -136,6 +136,11 @@ def complete_encounter(db, user, payload, consultation_id=None):
         prescription_snapshot = {'doctor': {field: doctor_snapshot.get(field, '') for field in
                                  ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
                                  'patient': {field: patient_view(snapshot, pid).get(field) for field in ('name', 'age', 'ageProvenance', 'gender', 'mrn')}, 'clinic': clinic_snapshot}
+        person = prescription_snapshot['patient']
+        if not person.get('name'):
+            person['name'] = ' '.join(str(snapshot.get(key) or '').strip() for key in ('firstName', 'lastName')).strip() or None
+        if not person.get('gender') and snapshot.get('sex'):
+            person['gender'] = snapshot.get('sex')
         for _, order in rows:
             if order['type'] == 'Prescription':
                 order['prescriptionSnapshot'] = prescription_snapshot

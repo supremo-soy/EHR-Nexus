@@ -96,7 +96,8 @@ test('audit screen, tooltips and CSV export all omit internal keys', async () =>
 test('historical prescriptions use recorded age, issuer credentials and letterhead without viewer fallbacks', async()=>{
  const order={id:'rx',type:'Prescription',consultationId:'visit',medications:[{name:'Synthetic medicine'}],prescriptionSnapshot:{doctor:{name:'Original signer',specialty:'Recorded specialty',prcNumber:'PRC-123',ptrNumber:'PTR-456',license:'LIC-789'},patient:{name:'Recorded Patient',age:21,gender:'female'},clinic:{name:'Recorded Clinic',address:'Recorded Address',contact:'Recorded Contact'}}};
  await render(ConsultationCard,{consultation:{id:'visit',date:'2020-10-01',status:'Finalized',patient:{name:'Current name',dob:'1980-01-01'}},orders:[order],ordersAreScoped:true});
- expect(host.textContent).toContain('21 years');expect(host.textContent).toContain('Original signer');expect(host.textContent).toContain('PRC-123');expect(host.textContent).toContain('Recorded Clinic');expect(host.textContent).not.toContain('123 Medical Center');
+ // The card lists medicines; the letterhead, signer and age live in the server-built PDF.
+ expect(host.textContent).toContain('Synthetic medicine');expect(host.textContent).toContain('PDF is being prepared');expect(host.textContent).not.toContain('123 Medical Center');
  expect(host.querySelector('img[alt="Doctor signature"]')).toBeNull();
  const missing=historicalPrescriptionProps({doctorName:'Original signer'}, {patient:{dob:'1980-01-01'},encounterAge:18});
  expect(missing.patientAge).toBe('18 years');expect(missing.signatureUrl).toBeNull();expect(missing.specialty).toBe('Not recorded');

@@ -124,7 +124,7 @@ def generate_prescription_pdf(prescription_data, hospital_info, doctor_info, pat
     if patient_mrn:
         details = (details + ' · ' if details else '') + f'MRN: {patient_mrn}'
     prescribed = prescription_data.get('date', datetime.datetime.now().strftime('%B %d, %Y'))
-    patient_line(Story, patient_info.get('name', 'N/A'), details, f'Prescribed on: {prescribed}')
+    patient_line(Story, patient_info.get('name') or prescription_data.get('patient') or prescription_data.get('patientName'), details, f'Prescribed on: {prescribed}')
     Story.append(Spacer(1, 10))
 
     # Rx Symbol

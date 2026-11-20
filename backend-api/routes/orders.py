@@ -248,7 +248,7 @@ def prescription_preview(order_id):
     if isinstance(signature, str) and signature.startswith('data:image/'):
         doctor['signatureUrl'] = signature
     output = BytesIO()
-    generate_prescription_pdf(prescription, job.get('clinic') or {}, doctor, job.get('patient') or {},
+    generate_prescription_pdf(prescription, job.get('clinic') or {}, doctor, {**(job.get('patient') or {}), 'name': (job.get('patient') or {}).get('name') or order.get('patient')},
                               preview_output=output)
     log_action(uid, None, 'Doctor', 'READ_PRESCRIPTION_PREVIEW', 'orders/' + order_id)
     output.seek(0)
