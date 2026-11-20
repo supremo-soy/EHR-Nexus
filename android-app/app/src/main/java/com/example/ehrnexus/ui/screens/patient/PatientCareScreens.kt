@@ -3520,7 +3520,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                         group = group,
 
-                        onOpenDoc = { id -> document = "order" to id },
+                        onOpenDoc = { id -> document = if (id.startsWith("lab-request:")) "lab-request" to id.removePrefix("lab-request:") else "order" to id },
 
                         onUpload = { orderId -> uploadOrder = orderId; replacement = null; upload = true },
 
@@ -4320,6 +4320,17 @@ fun PatientLabOrderItem(
 
             ) {
 
+                if (orderId.isNotBlank() && order.text("status")?.trim()?.lowercase() !in listOf("cancelled", "canceled")) {
+                    OutlinedButton(
+                        onClick = { onOpenDoc("lab-request:$orderId") },
+                        modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open lab request", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 if (state.canUpload && orderId.isNotBlank()) {
 
                     Button(

@@ -89,6 +89,7 @@ fun ClinicalOrdersScreen(
     var selectedOrderForDetails by remember { mutableStateOf<PresentedClinicalOrder?>(null) }
     var documentToView by remember { mutableStateOf<Pair<String, String>?>(null) } // kind to id
     fun viewPrescriptionPdf(order: PresentedClinicalOrder) {
+        if (order.kind == ClinicalOrderKind.LABORATORY) { documentToView = "lab-request" to order.id; return }
         if (order.pdfUrl.isNullOrBlank()) return
         val useCurrentSignature = order.kind == ClinicalOrderKind.PRESCRIPTION &&
             order.documentStatus == "ready" && !currentDoctorId.isNullOrBlank() &&
@@ -903,6 +904,19 @@ fun ClinicalOrderCard(
                         Text("Details", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
 
+                    // Lab request PDF (built by the server from the visit's lab orders)
+                    if (order.kind == ClinicalOrderKind.LABORATORY && order.bucket != ClinicalOrderBucket.CANCELLED) {
+                        Button(
+                            onClick = onViewPdf,
+                            colors = ButtonDefaults.buttonColors(containerColor = Tone.review),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Lab request", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     // PDF Button
                     if (!order.pdfUrl.isNullOrBlank() && !isPdfRecovery) {
                         Button(

@@ -288,6 +288,10 @@ interface EhrApiService {
     suspend fun generateOrderDocument(@Path("id") id: String): Response<DocumentGenerationResponse>
 
     @Streaming
+    @GET("orders/{id}/lab-request.pdf")
+    suspend fun readLabRequest(@Path("id") id: String): Response<okhttp3.ResponseBody>
+
+    @Streaming
     @GET("orders/{id}/prescription-preview.pdf")
     suspend fun readPrescriptionPreview(@Path("id") id: String): Response<okhttp3.ResponseBody>
 
