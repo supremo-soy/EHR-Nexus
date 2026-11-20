@@ -62,31 +62,28 @@ class SessionSecurityTest {
         } catch (_: IllegalArgumentException) { }
     }
 
-    @Test fun oldDiscoveredLanServerIsDiscardedBeforeSignIn() {
-        prefs.edit().putString("custom_base_url", "http://192.168.1.100:5000/api/v1/")
-            .remove("configured_api_origin_v1").commit()
+    // Debug (phone-test) builds may reach the clinic laptop over USB or Wi-Fi on private
+    // addresses; plain HTTP to any public host is never accepted, and release builds are HTTPS-only.
+    @Test fun savedPublicHttpServerIsIgnoredBeforeSignIn() {
+        prefs.edit().putString("custom_base_url", "http://203.0.113.10:5000/api/v1/").commit()
         val session = SessionManager(context)
         assertEquals(BuildConfig.API_BASE_URL, session.getBaseUrl())
-        assertFalse(prefs.contains("custom_base_url"))
-        session.saveAuthSession("synthetic-token", "synthetic-refresh")
-        assertNotNull(session.pendingSessionKey())
-        assertEquals("synthetic-token", session.getAuthToken())
+        assertFalse(session.getCandidateUrls().any { it.contains("203.0.113.10") })
     }
 
-    @Test fun untrustedLanServerCannotBeSelected() {
+    @Test fun untrustedPublicHttpServerCannotBeSelected() {
         try {
-            SessionManager(context).setBaseUrl("http://192.168.1.100:5000/api/v1/")
-            fail("Unverified network hosts must be rejected")
+            SessionManager(context).setBaseUrl("http://203.0.113.10:5000/api/v1/")
+            fail("Plain HTTP to a public host must be rejected")
         } catch (_: IllegalArgumentException) { }
     }
 
-    @Test fun oldSessionWithUnknownOriginMustSignInAgain() {
-        val old = SessionManager(context)
-        old.saveAuthSession("synthetic-old-token", "synthetic-old-refresh")
-        prefs.edit().remove("custom_base_url").remove("configured_api_origin_v1").commit()
-        val migrated = SessionManager(context)
-        assertNull(migrated.getAuthToken())
-        assertNull(migrated.pendingSessionKey())
+    @Test fun switchingServerRequiresSignInAgain() {
+        val session = SessionManager(context)
+        session.saveAuthSession("synthetic-old-token", "synthetic-old-refresh")
+        session.setBaseUrl("http://127.0.0.1:5000/api/v1/")
+        assertNull(session.getAuthToken())
+        assertNull(session.pendingSessionKey())
     }
 
     @Test fun lateRefreshCannotRestoreAnOldOrSignedOutAccount() {

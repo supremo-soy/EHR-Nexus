@@ -73,8 +73,8 @@ class NativeJourneyAcceptanceTest {
     @Test fun unconfiguredMailBlocksActualNativeInvitationFormWithoutPosting() {
         session("Doctor")
         server.respond={_,path,_->when(path){"/api/v1/doctors/secretaries"->200 to """{"status":"success","data":[]}""";"/api/v1/doctors/secretary-invitations"->200 to """{"status":"success","data":[],"clinics":["General Clinic"],"emailConfigured":false}""";else->503 to "{}"}}
-        staff();awaitText("Email is not configured on the server")
-        revealListText("Review invitation");rule.onNodeWithText("Review invitation").assertIsNotEnabled()
+        staff();awaitText("Invitation email is not configured")
+        revealListText("Send invitation");rule.onNodeWithText("Send invitation").assertIsNotEnabled()
         assertTrue(server.requests.none {it.method=="POST"})
     }
 
@@ -88,8 +88,8 @@ class NativeJourneyAcceptanceTest {
             else->503 to "{}"
         }}
         staff();revealListText("First name");awaitEnabled("First name")
-        field("First name","Sample");field("Last name","Secretary");field("Invitation email","staff@example.test")
-        rule.onNodeWithText("Review invitation").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
+        field("First name","Sample");field("Last name","Secretary");field("Invitation email address","staff@example.test")
+        revealListText("Send invitation");awaitEnabled("Send invitation");rule.onNodeWithText("Send invitation").performClick()
         revealListText("Server invitation state: pending; email: unconfirmed")
         val posts=server.requests.filter {it.method=="POST"};assertEquals(1,posts.size)
         val body=JsonParser.parseString(posts.single().body).asJsonObject;assertFalse(body.has("password"));assertEquals("General Clinic",body.text("clinic"));assertTrue(body.text("idempotencyKey")!!.length>=16)
@@ -116,23 +116,21 @@ class NativeJourneyAcceptanceTest {
         awaitText("1 matching records loaded")
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Synthetic Directory Patient"))
         rule.onNodeWithText("Synthetic Directory Patient").assertIsDisplayed()
-        rule.onNodeWithText("Open patient chart").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Open record").performScrollTo().assertIsDisplayed()
         rule.syntheticScreenshot("doctor-care-directory")
-        rule.onNodeWithText("Open patient chart").performClick();assertEquals("synthetic-ui-patient",opened)
+        rule.onNodeWithText("Open record").performClick();assertEquals("synthetic-ui-patient",opened)
         assertEquals(0,server.requests.count {it.method!="GET"})
     }
 
-    @Test fun patientDocumentPreviewKeepsReviewAndVerificationDistinctAndExpandable() {
+    @Test fun patientDocumentCardShowsDoctorReviewStateWithoutWriting() {
         session("Patient")
-        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/laboratory")200 to """{"items":[{"id":"synthetic-document","test":"Synthetic lab report","status":"verified","documentReviewState":"reviewed","observationVerificationState":"unverified","processingState":"complete"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
+        server.respond={method,path,_->if(method=="GET" && path=="/api/v1/laboratory")200 to """{"items":[{"id":"synthetic-document","test":"Synthetic lab report","status":"verified","documentCategory":"laboratory","documentReviewState":"reviewed","observationVerificationState":"unverified","processingState":"complete"}],"hasMore":false,"nextCursor":null}""" else 404 to "{}"}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){com.example.ehrnexus.ui.theme.EhrNexusTheme {PatientCareScreen("Documents",{})}}}
         awaitText("Synthetic lab report")
-        rule.onNodeWithText("Clinic review: reviewed").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Observation verification: unverified").performScrollTo().assertIsDisplayed()
+        revealListText("Reviewed by doctor")
+        revealListText("Laboratory report")
+        revealListText("Open document")
         rule.syntheticScreenshot("patient-care-documents")
-        rule.onNodeWithText("Read record details").performScrollTo().performClick()
-        rule.onNodeWithText("Processing State").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Hide details").performScrollTo().performClick()
         assertEquals(0,server.requests.count {it.method!="GET"})
     }
 
@@ -142,10 +140,10 @@ class NativeJourneyAcceptanceTest {
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {PatientCareScreen("Requests",{})}}}
         // The initial asynchronous list read changes header height; wait for the
         // known empty result before tapping rather than hitting a moving layout.
-        awaitText("No matching records on the loaded pages.")
-        awaitEnabled("Request a clinic document")
-        rule.onNodeWithText("Request a clinic document").performScrollTo().performClick();awaitText("Reason for request")
-        awaitEnabled("Reason for request");field("Reason for request","Synthetic native request")
+        awaitText("No document requests yet")
+        awaitEnabled("Request clinic documents")
+        rule.onNodeWithText("Request clinic documents").performScrollTo().performClick();awaitText("Reason for request")
+        awaitEnabled("Reason for request (e.g., employment, school, travel, referral)");field("Reason for request (e.g., employment, school, travel, referral)","Synthetic native request")
         rule.onNodeWithText("Send document request").performScrollTo().performClick();awaitText("An exact request is retained and locked.")
         val original=SessionManager(context).readPatientOperation("record-request")!!
         awaitEnabled("Check saved request");rule.onNodeWithText("Check saved request").performScrollTo().performClick();awaitText("No saved request is confirmed")
@@ -161,11 +159,13 @@ class NativeJourneyAcceptanceTest {
             else->503 to "{}"
         }}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {DocumentApprovalsScreen({})}}}
-        revealListText("Review prepared document");rule.onNodeWithText("Review prepared document").performClick();awaitText("Reason for returning or declining")
-        field("Reason for returning or declining","Synthetic correction needed");rule.onNodeWithText("Return for corrections").performScrollTo().performClick();rule.onNodeWithText("Confirm").performClick()
-        awaitText("Retained action: return")
+        revealListText("Actions");rule.onNodeWithText("Actions").performClick()
+        awaitText("Return for changes");rule.onNodeWithText("Return for changes").performClick();awaitText("Changes required")
+        awaitEnabled("Changes required (required, max 3,000 chars)");field("Changes required (required, max 3,000 chars)","Synthetic correction needed")
+        awaitEnabled("Return to front desk");rule.onNodeWithText("Return to front desk").performScrollTo().performClick()
+        awaitText("Retained Action: return")
         val original=SessionManager(context).readDoctorOperation("document-approval/synthetic-review")!!
-        awaitEnabled("Check current server state");rule.onNodeWithText("Check current server state").performScrollTo().performClick();awaitText("Current assigned request loaded")
+        awaitEnabled("Check server");rule.onNodeWithText("Check server").performScrollTo().performClick();awaitText("Current assigned request loaded")
         val body=JsonParser.parseString(server.requests.single {it.method=="POST"}.body).asJsonObject
         assertEquals(2,body["expectedRevision"].asInt);assertEquals(digest,body.text("expectedDraftDigest"));assertEquals(original,SessionManager(context).readDoctorOperation("document-approval/synthetic-review"))
     }
@@ -177,7 +177,7 @@ class NativeJourneyAcceptanceTest {
             else 200 to """{"items":[{"id":"first-order","patient":"First page patient","type":"Imaging","details":"First page instructions","status":"pending"}],"hasMore":true,"nextCursor":"next"}"""
         }else 503 to "{}"}
         rule.setContent {CompositionLocalProvider(LocalContext provides context, LocalActivityResultRegistryOwner provides rule.activity){MaterialTheme {ClinicalOrdersScreen({}, {}, {})}}}
-        awaitText("First page patient");awaitEnabled("Next page");rule.onNodeWithText("Next page").performClick();awaitText("Second page patient")
+        awaitText("First page patient");revealListText("Next");awaitEnabled("Next");rule.onNodeWithText("Next").performClick();awaitText("Second page patient")
         rule.onAllNodesWithText("First page patient").assertCountEquals(0)
         assertTrue(server.requests.none {it.path.startsWith("/api/v1/patients")})
         assertTrue(server.requests.filter {it.path=="/api/v1/orders"}.all {it.target.contains("pageSize=50") && it.target.contains("paging=cursor")})
@@ -198,11 +198,11 @@ class NativeJourneyAcceptanceTest {
         }catch(failure:Throwable){
             println(rule.onRoot().printToString());rule.syntheticScreenshot("orders-action-failure");throw failure
         }
-        rule.onNodeWithText("Search / choose patient").performScrollTo().performClick()
+        revealListText("Find patient");rule.onNodeWithText("Find patient").performScrollTo().performClick()
         awaitText("Patient name prefix");awaitEnabled("Search active patients");field("Patient name prefix","Synthetic")
         rule.onNodeWithText("Search active patients").performClick()
         rule.waitUntil(10000){server.requests.any {it.path=="/api/v1/patients/" && it.target.contains("search=Synthetic")}}
-        awaitEnabled("Synthetic Selected Patient");rule.onNodeWithText("Synthetic Selected Patient").performClick();awaitText("Reload selected patient")
+        awaitEnabled("Synthetic Selected Patient");rule.onNodeWithText("Synthetic Selected Patient").performClick();awaitText("Reload patient")
         assertTrue(server.requests.filter {it.path=="/api/v1/patients/"}.all {it.target.contains("directoryMode=indexed") && it.target.contains("paginate=true") && it.target.contains("pageSize=50")})
         assertTrue(server.requests.none {it.method=="POST"})
     }

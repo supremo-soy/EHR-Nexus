@@ -56,7 +56,7 @@ class NativeChromeTest {
         var signedOut=false
         rule.setContent {EhrNexusTheme {NativeMoreScreen("Doctor","Synthetic Doctor",3,{}, {signedOut=true})}}
         rule.syntheticScreenshot("doctor-more-light")
-        rule.onNodeWithText("Clinic staff").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Clinic tools").performScrollTo().assertIsDisplayed()
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Sign out"))
         rule.onNodeWithText("Sign out").performClick()
         assertFalse(signedOut)

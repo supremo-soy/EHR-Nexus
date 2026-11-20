@@ -5389,7 +5389,7 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
                         "replacement-requested" -> Color(0xFFFEF2F2)
 
-                        else -> Color(0xFFFFFBEB)
+                        else -> Color(0xFFF1F5F9)
 
                     },
 
@@ -5399,7 +5399,7 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
                         "replacement-requested" -> Color(0xFFB91C1C)
 
-                        else -> Color(0xFFB45309)
+                        else -> Color(0xFF475569)
 
                     }
 
