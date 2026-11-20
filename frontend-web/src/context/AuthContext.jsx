@@ -66,6 +66,19 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    // Temporary failures (backend starting, tunnel hiccup, brief database error) are retried
+    // with short waits before the user sees an error. Permission and session denials are not retried.
+    const transient = error => !error?.status || error.status === 408 || error.status === 429 || error.status >= 500;
+    const withRetry = async (call, generation) => {
+      const waits = [800, 1600, 3200, 5000];
+      for (let attempt = 0; ; attempt += 1) {
+        try { return await call(); }
+        catch (error) {
+          if (attempt >= waits.length || !transient(error) || generation !== authGeneration.current) throw error;
+          await new Promise(resolve => setTimeout(resolve, waits[attempt]));
+        }
+      }
+    };
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       const generation = ++authGeneration.current;
       setLoading(true);
@@ -78,11 +91,11 @@ export const AuthProvider = ({ children }) => {
         setSignInError('');
         try {
           const key = beginBrowserSession(user.uid);
-          const initialLease = await FrontendAPI.registerBrowserSession(key);
+          const initialLease = await withRetry(() => FrontendAPI.registerBrowserSession(key), generation);
           if (generation !== authGeneration.current) return;
           lease.current = initialLease;
           activateBrowserSession(user.uid, key);
-          const profile = await FrontendAPI.getProfile();
+          const profile = await withRetry(() => FrontendAPI.getProfile(), generation);
           if (generation !== authGeneration.current) return;
           if (!portalForRole(profile.role || 'Patient')) throw Object.assign(new Error('This account role is no longer supported.'), {status: 403});
           setSessionBlocked(false);activityAt.current=Date.now();
