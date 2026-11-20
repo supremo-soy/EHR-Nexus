@@ -2373,7 +2373,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
     val pastMedsCount = remember(page.items) {
 
-        page.items.count { PatientRecords.medicationStatus(it) in listOf("completed", "discontinued") }
+        page.items.count { PatientRecords.medicationStatus(it) in listOf("completed", "discontinued", "finished") }
 
     }
 
@@ -4560,6 +4560,8 @@ private fun PatientMedicationCard(row: JsonObject) {
 
                         "discontinued" -> "Discontinued"
 
+                        "finished" -> "Course finished"
+
                         else -> "Inactive"
 
                     },
@@ -4571,6 +4573,8 @@ private fun PatientMedicationCard(row: JsonObject) {
                         "completed" -> Color(0xFFEFF6FF)
 
                         "discontinued" -> Color(0xFFFEF2F2)
+
+                        "finished" -> Color(0xFFF1F5F9)
 
                         else -> Color(0xFFF1F5F9)
 

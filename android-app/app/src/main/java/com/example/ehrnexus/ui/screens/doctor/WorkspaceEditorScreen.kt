@@ -1796,6 +1796,41 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                     )
                 }
 
+                // Finished courses and names read as generics (brands, corrected spellings)
+                val finishedCourses = remember(report) { runCatching { report.get("finishedCourses")?.asInt ?: 0 }.getOrDefault(0) }
+                if (finishedCourses > 0) {
+                    Text(
+                        text = "$finishedCourses finished ${if (finishedCourses == 1) "course is" else "courses are"} hidden (duration has ended).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                val interpreted = remember(report) {
+                    report.getAsJsonArray("interpretedNames")?.mapNotNull { item ->
+                        val obj = item.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                        val entered = obj.text("entered") ?: return@mapNotNull null
+                        val readAs = obj.getAsJsonArray("readAs")?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString } ?: emptyList()
+                        val kind = if (obj.text("kind") == "brand") "Brand name" else "Spelling corrected"
+                        Triple(entered, readAs.joinToString(" + "), kind)
+                    } ?: emptyList()
+                }
+                if (interpreted.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, CardBorder),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Read as generic names", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Brand names and likely misspellings were screened as the ingredients below. Confirm each is the intended product.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            interpreted.forEach { (entered, readAs, kind) ->
+                                Text("$entered → $readAs ($kind)", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+
                 // Unsupported ingredients container (if any)
                 val unsupp = remember(report) {
                     val arr = report.getAsJsonArray("unsupportedIngredients")
@@ -1808,14 +1843,14 @@ private fun ReviewProposedPrescriptionsCard(model: WorkspaceEditorState) {
                 if (unsupp.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFFFFBEB),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                        color = Color(0xFFEEF2FF),
+                        border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "Unsupported ingredients: ${unsupp.joinToString(", ")}. Consult a current drug reference.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF92400E),
+                            color = Color(0xFF3730A3),
                             modifier = Modifier.padding(12.dp)
                         )
                     }

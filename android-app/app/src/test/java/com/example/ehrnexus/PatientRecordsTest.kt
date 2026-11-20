@@ -26,6 +26,18 @@ class PatientRecordsTest {
         assertEquals(listOf("active"),rows("medications").filter {PatientRecords.medicationMatches(it,"Active")}.map {it.recordId()})
         assertEquals("unknown",PatientRecords.medicationStatus(rows("medications").last()))
     }
+    @Test fun finishedFixedCoursesAreLabelledAndListedAsPast() {
+        val today=java.time.LocalDate.of(2026,11,20)
+        fun med(duration:String,start:String?)=JsonObject().apply {addProperty("status","Active");addProperty("duration",duration);start?.let {addProperty("startDate",it)}}
+        assertTrue(PatientRecords.courseFinished(med("7 days","2026-11-10"),today))
+        assertFalse(PatientRecords.courseFinished(med("7 days","2026-11-14"),today))
+        assertFalse(PatientRecords.courseFinished(med("1 week","2026-11-14"),today))
+        assertTrue(PatientRecords.courseFinished(med("1 month","2026-09-01"),today))
+        assertFalse(PatientRecords.courseFinished(med("maintenance","2020-01-01"),today))
+        assertFalse(PatientRecords.courseFinished(med("7 days",null),today))
+        assertEquals("finished",PatientRecords.medicationStatus(med("7 days","2026-11-10"),today))
+        assertEquals("active",PatientRecords.medicationStatus(med("7 days","2026-11-14"),today))
+    }
     @Test fun retainedRequestIsExactSharedContractAndActorScoped() {
         val request=fixture().getAsJsonObject("request")
         assertEquals(request,PatientRecords.request(request.text("type")!!,request.text("reason")!!,request.text("idempotencyKey")!!))
