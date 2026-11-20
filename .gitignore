@@ -51,3 +51,8 @@ backend-api/config/payment-evidence/
 
 # Downloaded third-party source datasets (large; re-download with Ai-System/datasets/fetch_sources.py)
 Ai-System/datasets/sources/
+
+# Archived, no longer used. Only the old docs are kept in git.
+_unused/*
+!_unused/MD FILES/
+!_unused/EHR NEXUS MEMORY.md

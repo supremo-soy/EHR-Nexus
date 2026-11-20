@@ -54,7 +54,7 @@ def assess_checks(checks, before, after):
 def external_gates():
     return [
         {'id': 'container-high-findings', 'state': 'blocked', 'owner': 'engineering',
-         'evidence': 'MD FILES/SECURITY_PHASE_8_IMAGE_FINDINGS.json'},
+         'evidence': '_unused/MD FILES/SECURITY_PHASE_8_IMAGE_FINDINGS.json'},
         {'id': 'disclosed-credential-revocation', 'state': 'pending-operator-verification', 'owner': 'Firebase operator'},
         {'id': 'cloud-iam-rules-mfa-recovery', 'state': 'pending-independent-verification', 'owner': 'security reviewer'},
         {'id': 'actual-scanner-and-mail-delivery', 'state': 'pending-operator-verification', 'owner': 'clinic operator'},

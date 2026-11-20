@@ -73,7 +73,7 @@ def inventory():
     return {'schemaVersion':1,'scope':'Source inventory; control candidates include conditional/repeated controls and are not proof of rendered visibility or deployed acceptance','roles':['Doctor','Secretary','Patient','Administrator'],'webRoutes':routes,'staticNavigation':navigation,'uiControlCandidates':controls,'apiMethods':methods,'endpoints':endpoints,'collections':sorted(collections),'configurationVariableNames':sorted(flags),'jobs':jobs,'androidEndpoints':[{'method':m,'path':p} for m,p in mobile],'indexes':indexes,'sourceHashEncoding':'UTF-8 text with BOM removed and line endings normalized to LF','sourceHashes':{str(p.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(source(p).encode('utf-8')).hexdigest() for p in paths}}
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check',action='store_true');args=parser.parse_args()
-    result=inventory();path=ROOT/'MD FILES/QUALITY_FEATURE_INVENTORY.json'
+    result=inventory();path=ROOT/'_unused/MD FILES/QUALITY_FEATURE_INVENTORY.json'
     rendered=json.dumps(result,indent=2)+'\n'
     if args.check:
         if not path.exists() or path.read_text(encoding='utf-8')!=rendered:

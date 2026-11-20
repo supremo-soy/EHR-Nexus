@@ -48,7 +48,7 @@ def https_origin(value,api=False):
 
 
 def validate_policy(policy,root=ROOT):
-    required=set(re.findall(r'^\| ([CDP]\d{2}|A\d{2})\b',(root/'MD FILES/ANDROID_WEB_PARITY_AUDIT_2026_10_28.md').read_text(encoding='utf-8'),re.M))
+    required=set(re.findall(r'^\| ([CDP]\d{2}|A\d{2})\b',(root/'_unused/MD FILES/ANDROID_WEB_PARITY_AUDIT_2026_10_28.md').read_text(encoding='utf-8'),re.M))
     rows=policy.get('features',[]);ids=[row.get('id') for row in rows]
     errors=[]
     if set(ids)!=required or len(ids)!=len(set(ids)):errors.append('Feature inventory is missing, duplicated or outside the audited scope')

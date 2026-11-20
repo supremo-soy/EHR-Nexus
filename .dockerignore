@@ -14,7 +14,7 @@
 **/.npmrc
 **/.pypirc
 **/.codex
-MD FILES
+_unused
 **/payment-evidence
 **/.operations-state
 **/*.consumed

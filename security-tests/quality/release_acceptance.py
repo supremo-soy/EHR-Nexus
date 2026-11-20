@@ -50,7 +50,7 @@ def sha(path):
 def candidate():
     """Hash allowlisted source/config versions, never .env, uploads, service keys or patient data."""
     result = inventory()['sourceHashes']
-    for path in sorted((ROOT/'MD FILES').glob('*.md')):
+    for path in sorted((ROOT/'_unused/MD FILES').glob('*.md')):
         result[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_text(encoding='utf-8-sig').replace('\r\n', '\n').encode()).hexdigest()
     for folder in ('android-app',):
         for name in ('gradlew', 'gradlew.bat', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties',
@@ -71,7 +71,7 @@ def evidence_file(relative):
     if not isinstance(relative, str) or '\\' in relative or ':' in relative:
         raise ValueError('Evidence requires a repository-relative report path')
     path = ROOT/relative
-    if (not relative.startswith(('.cache/quality/', 'MD FILES/')) or '..' in Path(relative).parts or
+    if (not relative.startswith(('.cache/quality/', '_unused/MD FILES/')) or '..' in Path(relative).parts or
             path.suffix not in ('.json', '.md', '.log', '.txt') or
             any(p.is_symlink() or p.is_junction() for p in (path, *path.parents)) or
             not path.is_file() or path.stat().st_size > 32*1024*1024):
