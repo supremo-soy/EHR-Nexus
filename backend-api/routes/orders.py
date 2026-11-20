@@ -86,6 +86,9 @@ def get_orders():
         _, visible = scoped_patient_rows(db, user)
         from services.clinician_names import fill_missing_clinician_names
         allowed = [{key: value for key, value in row.items() if key != 'commandFingerprint'} for row in orders if visible(row)]
+        for row in allowed:
+            if hasattr(row.get('created_at'), 'isoformat'):
+                row['createdAt'] = row['created_at'].isoformat()
         return jsonify(fill_missing_clinician_names(db, allowed)), 200
     except ClinicalError:
         raise

@@ -22,14 +22,15 @@ export function clinicalOrder(row){
   const patient=presentAppointment({patient:clinicalNoteText(row.patient||row.patientName),patientId:row.patientId}).patientLabel;
   const label=bucket==='submitted'?'Submitted for review':({pending:'Pending',processing:'In progress',completed:'Completed',cancelled:'Cancelled',canceled:'Cancelled',draft:'Draft',unsigned:'Unsigned'})[status]||clinicalNoteText(row.status)||'Status not recorded';
   return {raw:row,id:row.id,patient,details,medications,kind,type:({prescription:'Prescription',laboratory:'Laboratory request',imaging:'Imaging',referral:'Referral'})[kind]||type||'Type not recorded',status,label,bucket,closed,
-    day:orderDay(row.date)||orderDay(row.created_at),priority:({stat:'STAT',urgent:'Urgent',routine:'Routine'})[priority]||clinicalNoteText(row.priority)||'Not recorded',
+    day:orderDay(row.date)||orderDay(row.created_at),time:typeof row.createdAt==='string'?row.createdAt:'',priority:({stat:'STAT',urgent:'Urgent',routine:'Routine'})[priority]||clinicalNoteText(row.priority)||'Not recorded',
     urgent:['stat','urgent'].includes(priority)&&!closed,
     canUpload:kind==='laboratory'&&!attached&&['pending','processing'].includes(status),
     canManage:kind!=='prescription'&&!closed&&!attached&&['pending','processing'].includes(status),
     search:[patient,details,type,label,...medications.flatMap(item=>[item.name,item.genericName,item.sig])].map(clinicalNoteText).join(' ').toLowerCase()};
 }
 export function sortClinicalOrders(rows,sort){
-  const dated=(a,b)=>a.day&&b.day?(sort==='oldest'?a.day.localeCompare(b.day):b.day.localeCompare(a.day)):a.day?-1:b.day?1:0;
+  const key=row=>row.day?row.day+'|'+(row.time||''):'';
+  const dated=(a,b)=>{const x=key(a),y=key(b);return x&&y?(sort==='oldest'?x.localeCompare(y):y.localeCompare(x)):x?-1:y?1:0;};
   const rank=row=>row.priority==='STAT'?0:row.priority==='Urgent'?1:row.priority==='Routine'?2:3;
   return [...rows].sort((a,b)=>(sort==='patient'?a.patient.localeCompare(b.patient):sort==='priority'?rank(a)-rank(b):dated(a,b))||String(a.id).localeCompare(String(b.id)));
 }
