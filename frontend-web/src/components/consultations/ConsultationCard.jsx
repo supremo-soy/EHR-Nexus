@@ -3,7 +3,6 @@ import { FileText, Edit, CheckCircle2, XCircle, Building, FileSignature, Microsc
 import { FrontendAPI } from '../../services/api';
 import { useToast } from '../ui/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
-import PrescriptionModal from './PrescriptionModal';
 import UploadLabModal from '../labs/UploadLabModal';
 import { sanitizeHtml } from '../../utils/sanitize';
 
@@ -16,7 +15,6 @@ export default function ConsultationCard({ consultation, orders = [], ordersAreS
   const [isEditing, setIsEditing] = useState(false);
   const [soapData, setSoapData] = useState(consultation.soap || { subjective: '', objective: '', assessment: '', plan: '' });
   const [isSaving, setIsSaving] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState(null);
   const [orderUpdates, setOrderUpdates] = useState({});
   const localOrders = orders.map(order => orderUpdates[order.id]?.source === order ? {...order,...orderUpdates[order.id].patch} : order);
   const [selectedLabForUpload, setSelectedLabForUpload] = useState(null);
@@ -223,13 +221,6 @@ export default function ConsultationCard({ consultation, orders = [], ordersAreS
           </div>
         )}
       </div>
-
-      <PrescriptionModal 
-        isOpen={!!selectedOrder} 
-        onClose={() => setSelectedOrder(null)} 
-        order={selectedOrder}
-        patient={patient}
-      />
 
       <UploadLabModal
         isOpen={Boolean(selectedLabForUpload)}

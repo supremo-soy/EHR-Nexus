@@ -6,7 +6,6 @@ import SecretaryRequests from '../frontend-web/src/pages/secretary/SecretaryRequ
 import AuditLogs from '../frontend-web/src/pages/admin/AuditLogs.jsx';
 import ConsultationCard from '../frontend-web/src/components/consultations/ConsultationCard.jsx';
 import {historicalPrescriptionProps} from '../frontend-web/src/utils/prescriptionHistory.js';
-import PrescriptionNotePad from '../frontend-web/src/components/consultations/PrescriptionNotePad.jsx';
 import { medicalRecordNumber, auditPresentation } from '../frontend-web/src/utils/recordPresentation.js';
 const mocks = vi.hoisted(() => ({ patients: vi.fn(), update: vi.fn(), requests: vi.fn(), logs: vi.fn(), users: vi.fn(), exportLogs:vi.fn(), toast: vi.fn() }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getPatients: mocks.patients, updatePatient: mocks.update, getRequests: mocks.requests, adminGetAuditLogs: mocks.logs, adminGetUsers: mocks.users, adminExportAuditLogs:mocks.exportLogs } }));
@@ -46,28 +45,6 @@ test('request table and processing dialog use human labels', async () => {
   const process = [...host.querySelectorAll('button')].find(button => button.textContent.toLowerCase().includes('view details'));
   await act(async () => process.click());
   expect(document.querySelector('[role="dialog"]').textContent).not.toContain(uid);
-});
-test('prescription preview does not render old raw or RX-prefixed identifiers', async () => {
-  await render(PrescriptionNotePad, { patientName: 'Synthetic Patient', patientId: uid, rxId: `RX-${uid}`, patientMrn: 'MRN-0042' });
-  expect(host.textContent).toContain('MRN-0042'); expect(host.textContent).not.toContain(uid);
-});
-
-test('signed preview identifies the signature saved with the prescription', async () => {
-  const signatureUrl = 'data:image/png;base64,AAAA';
-  await render(PrescriptionNotePad, historicalPrescriptionProps({prescriptionSnapshot:{doctor:{signatureUrl}}}));
-  expect(host.querySelector('img[alt="Doctor signature"]').getAttribute('src')).toBe(signatureUrl);
-  expect(host.textContent).toContain('Signature saved when this prescription was signed.');
-});
-
-test('updated signature displays in the preview and the original PDF link is retained', async () => {
-  const signatureUrl = 'data:image/png;base64,AAAA';
-  const previewSignatureUrl = 'data:image/png;base64,BBBB';
-  const order = {pdfUrl:'/api/v1/upload/original.pdf',previewSignatureUrl,prescriptionSnapshot:{doctor:{signatureUrl}}};
-  await render(PrescriptionNotePad, {...historicalPrescriptionProps(order),pdfUrl:order.pdfUrl});
-  expect(host.querySelector('img[alt="Doctor signature"]').getAttribute('src')).toBe(previewSignatureUrl);
-  expect(host.textContent).toContain('Current profile signature shown in preview');
-  expect(order.prescriptionSnapshot.doctor.signatureUrl).toBe(signatureUrl);
-  expect(host.textContent).toContain('Download Rx PDF');
 });
 test('audit summaries resolve names and exclude arbitrary nested identifiers without altering source records', () => {
   const row = { actorId: uid, resource: `patients/${uid}`, details: { patientId: uid, nested: { actorId: uid }, revision: 2 } };

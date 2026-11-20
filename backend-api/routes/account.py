@@ -19,6 +19,9 @@ def _local_trace(kind):
     import sys
     import traceback
     from pathlib import Path
+    from flask import current_app, has_app_context
+    if 'unittest' in sys.modules or (has_app_context() and current_app.testing):
+        return  # test runs never write into the clinic's local log
     try:
         folder = Path(__file__).resolve().parent.parent / 'logs'
         folder.mkdir(exist_ok=True)

@@ -11,7 +11,6 @@ vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ cu
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate, useLocation: () => ({ search: '?appointmentId=synthetic-booking' }), useOutletContext: () => mocks.context }));
 vi.mock('../frontend-web/src/components/ui/Modal', () => ({ default: () => null }));
-vi.mock('../frontend-web/src/components/consultations/PrescriptionNotePad', () => ({ default: () => null }));
 
 let root, host;
 function Harness() {
