@@ -26,7 +26,28 @@ class NameTests(unittest.TestCase):
         self.assertEqual(ingredients({'name': 'Potassium chloride 600mg'}), ['potassium chloride'])
 
     def test_unknown_brand_is_reported_not_guessed(self):
-        self.assertIn('biogesic', review(['Biogesic'])['unsupportedIngredients'])
+        self.assertIn('zyxoraquin', review(['Zyxoraquin'])['unsupportedIngredients'])
+        self.assertIn('yes', review(['yes'])['unsupportedIngredients'])
+
+    def test_philippine_brands_are_read_as_ingredients_and_disclosed(self):
+        self.assertEqual(ingredients({'name': 'Biogesic 500mg'}), ['acetaminophen'])
+        self.assertEqual(ingredients({'name': 'Bioflu'}), ['acetaminophen', 'chlorpheniramine', 'phenylephrine'])
+        self.assertEqual(ingredients({'name': 'Augmentin 625 mg'}), ['amoxicillin', 'clavulanic acid'])
+        report = review(['Bioflu'])
+        self.assertEqual(report['unsupportedIngredients'], [])
+        self.assertEqual(report['interpretedNames'], [{'entered': 'Bioflu', 'readAs': ['acetaminophen', 'chlorpheniramine', 'phenylephrine'], 'kind': 'brand'}])
+        self.assertIn('Duplicate Active Therapy', titles(review(['Biogesic 500mg'], ['Paracetamol 500mg'])))
+
+    def test_clear_misspellings_are_corrected_and_still_screened(self):
+        self.assertEqual(ingredients({'name': 'amoxcicilin 500mg'}), ['amoxicillin'])
+        self.assertEqual(ingredients({'name': 'parecetamol'}), ['acetaminophen'])
+        self.assertEqual(ingredients({'name': 'paracetamol1'}), ['acetaminophen'])
+        self.assertEqual(review(['parecetamol'])['interpretedNames'][0]['kind'], 'spelling')
+        self.assertIn('Direct Allergy Conflict', titles(review(['amoxcicilin 500mg'], allergies=['penicillin'])))
+        # Exact names are never "corrected" into a look-alike drug.
+        self.assertEqual(ingredients({'name': 'hydroxyzine'}), ['hydroxyzine'])
+        self.assertEqual(ingredients({'name': 'hydralazine'}), ['hydralazine'])
+        self.assertEqual(review(['hydralazine'])['interpretedNames'], [])
 
 
 class InteractionTests(unittest.TestCase):

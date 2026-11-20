@@ -11,6 +11,7 @@ Layers (clinical_core/knowledge/drug_knowledge.json):
 Conflicts (CRITICAL, MAJOR, allergy and duplicate-ingredient findings) each need
 an explicit clinician override. MODERATE findings are returned as cautions.
 """
+import difflib
 import hashlib
 import json
 import math
@@ -22,6 +23,11 @@ from .constants import DRUG_CLASSES
 
 RULE_VERSION = 'drug-safety-1.0.0'
 KNOWLEDGE = Path(__file__).with_name('knowledge') / 'drug_knowledge.json'
+BRANDS = Path(__file__).with_name('knowledge') / 'ph_brands.json'
+# Spelling correction is only tried for names the screener does not recognise, and only
+# when one candidate is clearly closest. Every interpretation is reported to the prescriber.
+SPELLING_CUTOFF = 0.86
+SPELLING_MARGIN = 0.04
 BLOCKING = ('CRITICAL', 'MAJOR')
 ALLERGY_CLASS_WORDS = {'penicillins': 'penicillin', 'sulfa drugs': 'sulfa', 'sulfonamides': 'sulfa', 'sulpha': 'sulfa', 'nsaid': 'nsaids',
                        'cephalosporin': 'cephalosporins', 'statin': 'statins', 'ace inhibitor': 'ace_inhibitors', 'ace inhibitors': 'ace_inhibitors',
@@ -42,7 +48,9 @@ def knowledge():
         for a, b in data['ddinter'][level]:
             data['pairs'][(names[a], names[b])] = level
     data['saltPattern'] = re.compile(data['salts'])
-    data['hash'] = hashlib.sha256(KNOWLEDGE.read_bytes()).hexdigest()
+    data['brands'] = {key.lower(): value for key, value in json.loads(BRANDS.read_bytes())['brands'].items()}
+    data['hash'] = hashlib.sha256(KNOWLEDGE.read_bytes() + BRANDS.read_bytes()).hexdigest()
+    data['spellingNames'] = sorted(set(data['known']) | set(data['aliases']) | set(data['brands']))
     return data
 
 
@@ -63,36 +71,80 @@ def _members(side):
     return out
 
 
-def _resolve_piece(text):
+def _lookup(phrase, notes, entered):
+    """Exact alias, known ingredient or brand name -> list of ingredient names, else None."""
+    data = knowledge()
+    alias = data['aliases'].get(phrase)
+    if alias:
+        return alias if isinstance(alias, list) else [alias]
+    if phrase in data['known']:
+        return [phrase]
+    brand = data['brands'].get(phrase)
+    if brand:
+        names = sorted({name for value in brand for name in _resolve_piece(value)})
+        if notes is not None:
+            notes.append({'entered': entered, 'readAs': names, 'kind': 'brand'})
+        return names
+    return None
+
+
+@lru_cache(maxsize=2048)
+def _closest_name(word):
+    if len(word) < 5:
+        return None
+    names = knowledge()['spellingNames']
+    scored = sorted(((difflib.SequenceMatcher(None, word, name).ratio(), name) for name in names
+                     if abs(len(name) - len(word)) <= 3), reverse=True)
+    if not scored or scored[0][0] < SPELLING_CUTOFF:
+        return None
+    if len(scored) > 1 and scored[0][0] - scored[1][0] < SPELLING_MARGIN and _target(scored[0][1]) != _target(scored[1][1]):
+        return None
+    return scored[0][1]
+
+
+def _target(name):
+    data = knowledge()
+    value = data['aliases'].get(name) or data['brands'].get(name) or name
+    return tuple(value) if isinstance(value, list) else (value,)
+
+
+def _spelling(piece, notes, entered):
+    """Unrecognised phrase: drop stray trailing digits, then try one clearly closest name."""
+    stripped = re.sub(r'(?<=[a-z]{4})\d+\b', '', piece).strip()
+    candidates = [stripped] if stripped != piece else []
+    candidates += [_closest_name(stripped)] + [_closest_name(word) for word in stripped.split() if ' ' in stripped]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        names = _lookup(candidate, None, entered)
+        if names:
+            if notes is not None:
+                notes.append({'entered': entered, 'readAs': names, 'kind': 'spelling'})
+            return names
+    return None
+
+
+def _resolve_piece(text, notes=None):
     """One ingredient phrase -> list of known ingredient names (or the cleaned phrase)."""
     data = knowledge()
     piece = STRENGTH.sub(' ', text.lower())
     piece = FORMS.sub(' ', piece)
     whole = ' '.join(re.sub(r'[^a-z0-9\- ]', ' ', re.sub(r'\([^)]*\)', ' ', piece)).split())
     # Salts can be the drug itself ("potassium chloride", "sodium bicarbonate"): match the full name first.
-    if whole in data['known'] or whole in data['aliases']:
-        alias = data['aliases'].get(whole, whole)
-        return alias if isinstance(alias, list) else [alias]
+    if whole in data['known'] or whole in data['aliases'] or whole in data['brands']:
+        return _lookup(whole, notes, text.strip())
     piece = data['saltPattern'].sub(' ', piece)
     piece = re.sub(r'\([^)]*\)', ' ', piece)
     piece = ' '.join(re.sub(r'[^a-z0-9\- ]', ' ', piece).split())
     if not piece:
         return []
-    alias = data['aliases'].get(piece)
-    if alias:
-        return alias if isinstance(alias, list) else [alias]
-    if piece in data['known']:
-        return [piece]
     words = piece.split()
     for size in range(len(words), 0, -1):   # longest known name first ("mefenamic acid" before "mefenamic")
         for start in range(0, len(words) - size + 1):
-            phrase = ' '.join(words[start:start + size])
-            alias = data['aliases'].get(phrase)
-            if alias:
-                return alias if isinstance(alias, list) else [alias]
-            if phrase in data['known']:
-                return [phrase]
-    return [piece]
+            found = _lookup(' '.join(words[start:start + size]), notes, text.strip())
+            if found:
+                return found
+    return _spelling(piece, notes, text.strip()) or [piece]
 
 
 def normalize_medication_name(med):
@@ -102,7 +154,7 @@ def normalize_medication_name(med):
     return resolved[0] if resolved else ''
 
 
-def ingredients(med):
+def ingredients(med, notes=None):
     if isinstance(med, dict) and med.get('ingredients'):
         values = med['ingredients']
         if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
@@ -112,8 +164,19 @@ def ingredients(med):
         values = re.split(r'\s*(?:\+|\s/\s|\band\b)\s*', name)
     found = set()
     for value in values:
-        found.update(_resolve_piece(value))
+        found.update(_resolve_piece(value, notes))
     return sorted(found)
+
+
+def interpreted_names(medications):
+    """Brand names and corrected spellings the screen read as generic ingredients."""
+    notes = []
+    for med in medications:
+        ingredients(med, notes)
+    unique = {}
+    for note in notes:
+        unique.setdefault((note['entered'].lower(), tuple(note['readAs'])), note)
+    return list(unique.values())
 
 
 def rule_id(kind, values):
@@ -323,7 +386,8 @@ def medication_review(new_medications, current_medications, allergies, patient=N
     return {'conflicts': sorted(blocking, key=lambda f: (BLOCKING.index(f['severity']) if f['severity'] in BLOCKING else 2, f['title'])),
             'cautions': sorted(cautions, key=lambda f: f['title']),
             'ruleVersion': RULE_VERSION, 'knowledgeHash': data['hash'], 'patientContext': context,
-            'unsupportedIngredients': unsupported, 'unsupportedAllergyEntries': unsupported_allergies, 'allergyHistoryProvided': bool(allergies),
+            'unsupportedIngredients': unsupported, 'interpretedNames': interpreted_names(new_medications + current_medications),
+            'unsupportedAllergyEntries': unsupported_allergies, 'allergyHistoryProvided': bool(allergies),
             'coverage': ('Screening covers allergies, ONC high-priority and curated interactions, DDInter 2.0 major/moderate interactions '
                          f"({len(data['pairs'])} pairs; groups A, B, D, H, L, P, R, V), pregnancy, kidney function, potassium, age and "
                          'maximum daily doses for common drugs. It is not a complete drug reference: absence of an alert is not proof of safety. '

@@ -63,6 +63,16 @@ function ReviewRecord({ patientId, medications, patientUpdate, onChange }) {
         : <p className="text-sm text-slate-500 dark:text-slate-400">No active medication entries recorded</p>}
     </div>
 
+    {Array.isArray(report.interpretedNames) && report.interpretedNames.length > 0 && <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+      <p className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100"><Info size={16} className="text-blue-600 dark:text-blue-300" aria-hidden="true"/>Read as generic names</p>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Brand names and likely misspellings were screened as the ingredients below. Confirm each is the intended product.</p>
+      <ul className="mt-3 space-y-1.5 text-sm">{report.interpretedNames.map(note => <li key={note.entered + note.readAs.join()} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-medium text-slate-800 dark:text-slate-100">{note.entered}</span><span aria-hidden="true" className="text-slate-400">&rarr;</span><span className="sr-only">read as</span>
+        <span className="text-slate-700 dark:text-slate-200">{note.readAs.join(' + ')}</span>
+        <span className={'status-pill rounded-full px-2 py-0.5 text-[10px] font-semibold ' + (note.kind === 'brand' ? 'status-pill-neutral' : 'status-pill-review')}>{note.kind === 'brand' ? 'Brand name' : 'Spelling corrected'}</span>
+      </li>)}</ul>
+    </div>}
+
     {report.unsupportedIngredients.length > 0 && <div role="alert" className={'rounded-xl border p-4 ' + tone.review}>
       <p className="flex items-center gap-2 text-sm font-semibold"><ShieldQuestion size={16} aria-hidden="true"/>Not recognised by the screener</p>
       <p className="mt-1 text-xs opacity-90">These could not be checked. Consult a current drug reference.</p>
