@@ -7,9 +7,6 @@ import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import PrescriptionNotePad from '../../components/consultations/PrescriptionNotePad';
-import { formatClinicalAge, formatDoctorName } from '../../utils/clinicalFormatters';
-import { medicalRecordNumber } from '../../utils/recordPresentation';
 
 const AiInsights = ({ patient, formData }) => {
   const [correlations, setCorrelations] = useState([]);
@@ -118,16 +115,6 @@ export default function WorkspaceOrders() {
   // Modal Open/Close States
   const [isMedModalOpen, setIsMedModalOpen] = useState(false);
   const [isLabModalOpen, setIsLabModalOpen] = useState(false);
-  const [isRxPreviewOpen, setIsRxPreviewOpen] = useState(false);
-  const [registeredClinics, setRegisteredClinics] = useState([]);
-  useEffect(() => {
-    if (!isDoctor || !isRxPreviewOpen) return;
-    let live = true;
-    FrontendAPI.getClinicDetails().then(rows => { if (live) setRegisteredClinics(rows); }).catch(() => { if (live) setRegisteredClinics([]); });
-    return () => { live = false; };
-  }, [isDoctor, isRxPreviewOpen]);
-  const patientClinic = patient.clinicName || patient.clinic || patient.clinicId;
-  const prescriptionClinic = patientClinic ? registeredClinics.find(item => item.name === patientClinic || item.id === patientClinic) : registeredClinics.length === 1 ? registeredClinics[0] : null;
   const contextKey = JSON.stringify(completionPatientUpdate(patient, formData));
   const [safetyError, setSafetyError] = useState(null);
   const [allergyConflicts, setAllergyConflicts] = useState([]);
@@ -282,7 +269,7 @@ export default function WorkspaceOrders() {
           )}
 
           <div className="p-6 flex-1">
-            <button type="button" onClick={() => setIsRxPreviewOpen(true)} className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+            <button type="button" onClick={() => ordersMeds.length ? FrontendAPI.viewDocument('/orders/prescription-draft.pdf', { body: { patientId: patient.id, medications: ordersMeds } }) : addToast('Add a medicine first to preview the prescription.', 'info')} className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
               <FileText size={18} aria-hidden="true" /> Preview Rx prescription
             </button>
             {ordersMeds.length === 0 ? (
@@ -362,32 +349,6 @@ export default function WorkspaceOrders() {
       {isDoctor && <button type="button" aria-expanded={showAI} onClick={() => setShowAI(value => !value)} className="mt-6 px-4 py-2 border rounded-lg">{showAI ? 'Hide optional AI support' : 'Show optional AI support'}</button>}
       {isDoctor && showAI && <AiInsights patient={patient} formData={formData} />}
 
-      {/* Medication Order Modal */}
-      <Modal isOpen={isRxPreviewOpen} onClose={() => setIsRxPreviewOpen(false)} title="Rx prescription preview" width="max-w-4xl">
-        <div className="bg-slate-100 p-3 sm:p-6 dark:bg-slate-900">
-          <PrescriptionNotePad
-            isDraft
-            clinicName={prescriptionClinic?.name || 'Clinic details not recorded'}
-            clinicAddress={prescriptionClinic?.address || ''}
-            clinicContact={prescriptionClinic?.contact || ''}
-            doctorName={formatDoctorName(userProfile?.name) || 'Doctor name not recorded'}
-            specialty={userProfile?.specialty || 'Not recorded'}
-            prcNo={userProfile?.prcNumber || 'Not recorded'}
-            ptrNo={userProfile?.ptrNumber || 'Not recorded'}
-            licNo={userProfile?.license || 'Not recorded'}
-            date={new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' })}
-            patientName={patient.name}
-            patientMrn={medicalRecordNumber(patient)}
-            patientAge={formatClinicalAge(patient)}
-            patientGender={patient.gender || 'Not recorded'}
-            medications={ordersMeds}
-            isEditable={isDoctor}
-            onAddMedication={() => { setIsRxPreviewOpen(false); handleOpenMedModal(); }}
-            onRemoveMedication={removeMed}
-            showDownloadButton={false}
-          />
-        </div>
-      </Modal>
       <Modal isOpen={isMedModalOpen} onClose={() => setIsMedModalOpen(false)} title="Add Prescription Order" width="max-w-md">
         <form onSubmit={handleSaveMedication} className="p-6 space-y-4">
           <div>

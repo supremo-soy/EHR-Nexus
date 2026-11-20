@@ -217,14 +217,14 @@ export const documentsAPI = {
       throw error;
     }
   },
-  viewDocument: async (url, { inlineError = false } = {}) => {
+  viewDocument: async (url, { inlineError = false, body = null } = {}) => {
     // Reserve the tab during the click, before asynchronous authentication/reads.
     const preview = window.open('about:blank', '_blank');
     if (preview) preview.opener = null;
     try {
       const headers = await getAuthHeaders();
       const fullUrl = url.startsWith('http') ? url : (url.startsWith('/api') ? BASE_URL.replace('/api/v1', '') + url : BASE_URL + url);
-      const response = await requestJson(fullUrl, { headers });
+      const response = await requestJson(fullUrl, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
       if (!response.ok) await checkedJson(response);
       const blob = await consumeResponse(response, () => response.blob());
       const blobUrl = URL.createObjectURL(blob);

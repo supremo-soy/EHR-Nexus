@@ -275,3 +275,38 @@ def lab_request_pdf(order_id):
     output = render(db, order)
     log_action(user['uid'], None, user['role'], 'READ_LAB_REQUEST', 'orders/' + order_id)
     return send_file(output, mimetype='application/pdf', download_name='laboratory-request.pdf', max_age=0)
+
+
+@orders_bp.post('/prescription-draft.pdf')
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def prescription_draft_preview():
+    """Unsigned preview in the same layout as the signed prescription PDF. Nothing is stored."""
+    from services.lab_request_pdf import clinic_for
+    from services.clinical_contract import patient_view
+    data = request.get_json(silent=True) or {}
+    patient_id = data.get('patientId')
+    medications = data.get('medications')
+    if not isinstance(patient_id, str) or not patient_id or not isinstance(medications, list) or not medications or len(medications) > 50:
+        raise ClinicalError('Add at least one medicine to preview the prescription', 400)
+    db = firestore.client()
+    require_patient_reference(db, request.user, patient_id)
+    snapshot = db.collection('patients').document(patient_id).get().to_dict() or {}
+    view = patient_view(snapshot, patient_id) if snapshot else {}
+    patient = {'name': view.get('name') or ' '.join(str(snapshot.get(key) or '').strip() for key in ('firstName', 'lastName')).strip() or None,
+               'age': view.get('age'), 'gender': view.get('gender') or snapshot.get('sex'), 'mrn': view.get('mrn')}
+    fields = ('name', 'genericName', 'dosage', 'frequency', 'duration', 'quantity', 'sig', 'instructions')
+    meds = [{key: item.get(key) for key in fields if item.get(key) not in (None, '')} for item in medications if isinstance(item, dict)]
+    profile = dict(request.account_profile or {})
+    doctor = {key: profile.get(key, '') for key in ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license')}  # unsigned: no signature
+    output = BytesIO()
+    try:
+        generate_prescription_pdf({'medications': meds, 'date': datetime.datetime.now(CLINIC_TZ).date().isoformat()},
+                                  clinic_for(db, profile), doctor, patient, preview_output=output)
+    except ClinicalError:
+        raise
+    except Exception:
+        raise ClinicalError('The prescription preview could not be prepared. Try again.', 503)
+    output.seek(0)
+    return send_file(output, mimetype='application/pdf', download_name='prescription-draft.pdf', max_age=0)

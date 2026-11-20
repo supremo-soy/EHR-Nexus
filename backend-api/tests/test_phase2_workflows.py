@@ -296,6 +296,19 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertIn('fasting', preparation('Lipid Profile (Total Cholesterol, HDL, LDL)'))
         self.assertEqual(preparation('Complete Blood Count'), '')
 
+    def test_unsigned_prescription_preview_uses_the_pdf_layout_and_stores_nothing(self):
+        body = {'patientId': 'record-a', 'medications': [{'name': 'Synthetic medicine', 'dosage': '500mg', 'frequency': 'Once daily', 'duration': '7 days'}]}
+        before = len(self.db.data.get('orders', {}))
+        response = self.call('doctor-a', 'post', '/orders/prescription-draft.pdf', json=body)
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        self.assertTrue(response.data.startswith(b'%PDF'))
+        self.assertEqual(len(self.db.data.get('orders', {})), before)
+        # Another doctor gets the same access as the patient record itself.
+        same = self.call('doctor-b', 'get', '/patients/record-a').status_code == 200
+        self.assertEqual(self.call('doctor-b', 'post', '/orders/prescription-draft.pdf', json=body).status_code, 200 if same else 403)
+        self.assertEqual(self.call('patient-a', 'post', '/orders/prescription-draft.pdf', json=body).status_code, 403)
+        self.assertEqual(self.call('doctor-a', 'post', '/orders/prescription-draft.pdf', json={'patientId': 'record-a', 'medications': []}).status_code, 400)
+
     def test_signing_prepares_the_prescription_pdf_automatically(self):
         def synthetic_pdf(*args,**kwargs):
             from pathlib import Path
