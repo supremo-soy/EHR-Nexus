@@ -60,6 +60,41 @@ class PatientInvitationTests(unittest.TestCase):
         self.assertEqual(self.fixture.call(identity['uid'], 'get', '/profile').status_code, 403)
         self.assertEqual(self.send().status_code, 201); self.assertEqual(len(self.links), 1)
 
+    def test_birth_date_must_match_the_record_before_setup_and_locks_after_five_misses(self):
+        self.db.data['patients']['record-b']['dob'] = '1990-05-01'
+        self.assertEqual(self.send().status_code, 201)
+        proof, identity = self.proof()
+        check = lambda data: self.fixture.client.post('/api/v1/patients/portal-invitations/check-setup', json=data)
+        missing = check(proof)
+        self.assertEqual(missing.status_code, 403, missing.json)
+        self.assertIn('date of birth', missing.json['message'])
+        self.assertEqual(check({**proof, 'birthDate': '1990-05-01'}).status_code, 200)
+        for _ in range(3):
+            self.assertEqual(check({**proof, 'birthDate': '1991-01-01'}).status_code, 403)
+        locked = check({**proof, 'birthDate': '1991-01-01'})  # fifth miss, counting the missing date
+        self.assertEqual(locked.status_code, 429, locked.json)
+        self.assertEqual(check({**proof, 'birthDate': '1990-05-01'}).status_code, 429)  # even the right date, until resent
+        self.assertEqual(self.activate({**proof, 'birthDate': '1990-05-01'}, identity).status_code, 429)
+        self.assertFalse(self.db.data['users'][identity['uid']]['isActive'])
+        status = self.fixture.call('secretary', 'get', '/patients/record-b/portal-invitation').json
+        self.assertTrue(status['invitation']['birthDateLocked'], status)
+
+    def test_activation_also_checks_the_birth_date_and_succeeds_when_it_matches(self):
+        self.db.data['patients']['record-b']['dob'] = '1990-05-01'
+        self.assertEqual(self.send().status_code, 201)
+        proof, identity = self.proof()
+        self.assertEqual(self.activate({**proof, 'birthDate': '1985-12-12'}, identity).status_code, 403)
+        self.assertFalse(self.db.data['users'][identity['uid']]['isActive'])
+        result = self.activate({**proof, 'birthDate': '1990-05-01'}, identity)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertTrue(self.db.data['users'][identity['uid']]['isActive'])
+
+    def test_records_without_an_exact_birth_date_skip_the_check(self):
+        self.db.data['patients']['record-b'].pop('dob', None)
+        self.assertEqual(self.send().status_code, 201)
+        proof, identity = self.proof()
+        self.assertEqual(self.activate(proof, identity).status_code, 200)
+
     def test_new_patient_setup_link_checks_pending_invitation(self):
         self.assertEqual(self.send().status_code, 201)
         args = invitations.invitation_mail.send_invitation.call_args.args

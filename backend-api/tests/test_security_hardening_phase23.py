@@ -204,7 +204,15 @@ class SecurityPhase23Tests(unittest.TestCase):
                     return self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate',
                         headers={'Authorization': 'Bearer synthetic'},
                         json={'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine',
-                              'prcNumber': 'SYN-123', 'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', **practice}})
+                              'prcNumber': 'SYN-123', 'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', **practice}})
+            for missing in ('ptrNumber', 'phone'):  # PTR (to sign prescriptions) and a mobile number are required
+                with patch('firebase_config.verify_token', return_value=decoded):
+                    body = {'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine', 'prcNumber': 'SYN-123',
+                            'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333',
+                            'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', 'phone': '0917 000 0000'}}
+                    body.pop(missing)
+                    refused = self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate', headers={'Authorization': 'Bearer synthetic'}, json=body)
+                self.assertEqual(refused.status_code, 400, (missing, refused.json))
             self.assertEqual(activate({'phone': '', 'email': ''}).status_code, 400)  # the same phone-or-email rule as the other clinic forms
             self.assertEqual(activate({'phone': '0917 000 0000', 'email': 'not-an-email'}).status_code, 400)
             submitted = activate({'phone': '0917 000 0000', 'email': ''})
@@ -214,6 +222,10 @@ class SecurityPhase23Tests(unittest.TestCase):
             self.assertEqual(approved.status_code, 200, approved.json)
             clinic = next(iter(self.db.data['clinics'].values()))
             self.assertEqual((clinic['phone'], clinic['email'], clinic['contact']), ('0917 000 0000', '', '0917 000 0000'))
+            doctor = self.db.data['users'][row['uid']]
+            self.assertEqual((doctor['ptrNumber'], doctor['phone']), ('SYN-PTR-123', '0917 222 3333'))
+            self.assertNotIn('signatureUrl', doctor)  # optional at activation; added later in Settings
+            self.assertEqual((pending['ptrNumber'], pending['phone'], pending['signatureProvided']), ('SYN-PTR-123', '0917 222 3333', False))
 
     def test_doctor_solo_registration_requires_review_and_supports_a_second_clinic(self):
         clinic = {'name': 'Synthetic Solo Clinic', 'address': 'Synthetic address', 'contact': 'synthetic@example.test'}
@@ -236,7 +248,7 @@ class SecurityPhase23Tests(unittest.TestCase):
                 submitted = self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate',
                     headers={'Authorization': 'Bearer synthetic'},
                     json={'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine',
-                          'prcNumber': 'SYN-123', 'newClinic': clinic})
+                          'prcNumber': 'SYN-123', 'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'newClinic': clinic})
             self.assertEqual(submitted.json['data']['state'], 'awaiting-approval', submitted.json)
             self.assertEqual(call('admin', 'get', '/admin/clinics').json['data'], [])
             self.assertEqual(call(uid, 'get', '/account').status_code, 403)

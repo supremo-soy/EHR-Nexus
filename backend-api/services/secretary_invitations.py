@@ -69,7 +69,8 @@ def view(row, key):
             'id': key, 'state': status, 'expiresAt': row['expiresAt'].isoformat(),
             'canResend': status in ('pending', 'expired', 'preparing', 'needs-review') and row.get('deliveryCount', 0) < 5,
             'canRevoke': status not in ('active', 'revoked', 'blocked'),
-            **({'specialty': row.get('specialty'), 'prcNumber': row.get('prcNumber'),
+            **({'specialty': row.get('specialty'), 'prcNumber': row.get('prcNumber'), 'ptrNumber': row.get('ptrNumber'),
+                'phone': row.get('phone'), 'signatureProvided': bool(row.get('signatureUrl')),
                 'practiceAddress': row.get('practiceAddress'), 'practiceContact': row.get('practiceContact')}
                if row.get('clinicId') else {})}
 
@@ -309,7 +310,8 @@ def manage(db, actor, key, payload, role='Secretary'):
             if clinic_changes: tx.update(clinic_ref, clinic_changes)
             tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
                       'accessRevision': user.get('accessRevision', 0)+1, 'specialty': row['specialty'],
-                      'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True, 'affiliations': [registration.affiliation(clinic)],
+                      'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True,
+                      **{field: row[field] for field in ('ptrNumber', 'phone', 'signatureUrl') if row.get(field)}, 'affiliations': [registration.affiliation(clinic)],
                       'managedClinicIds': [clinic['id']]})
             audit(tx, db, actor, key, 'APPROVE', 'active', role)
             return {**row, **changes}
@@ -351,14 +353,21 @@ def manage(db, actor, key, payload, role='Secretary'):
 
 def activate(db, decoded, payload, role='Secretary'):
     is_doctor = role == 'Doctor'
-    data = object_payload(payload, {'invitationId', 'token'} | ({'specialty', 'prcNumber', 'newClinic'} if is_doctor else {'phone'}))
-    phone = None if is_doctor else phone_input(data.get('phone'))
+    data = object_payload(payload, {'invitationId', 'token', 'phone'} | ({'specialty', 'prcNumber', 'ptrNumber', 'signatureUrl', 'newClinic'} if is_doctor else set()))
+    phone = phone_input(data.get('phone'))
     professional = {}
+    contact = {}
     new_clinic = None
     if is_doctor:
         from services.account_settings import bounded_text
         professional = {'specialty': bounded_text(data.get('specialty'), 'Specialty', 150, True),
-                        'prcNumber': bounded_text(data.get('prcNumber'), 'PRC number', 60, True)}
+                        'prcNumber': bounded_text(data.get('prcNumber'), 'PRC number', 60, True),
+                        'ptrNumber': bounded_text(data.get('ptrNumber'), 'PTR number', 60, True)}
+        # Reachable by the administrator; never printed on documents (they use the clinic's contact).
+        contact = {'phone': phone}
+        if data.get('signatureUrl'):
+            from services.doctor_settings import signature
+            contact['signatureUrl'] = signature(data['signatureUrl'])
         if 'newClinic' in data:
             new_clinic = registration.clinic_input(data['newClinic'])
     key = reference(data.get('invitationId')); token = data.get('token')
@@ -410,7 +419,7 @@ def activate(db, decoded, payload, role='Secretary'):
                                   'practiceAddress': new_clinic['address'], 'practiceContact': new_clinic['contact']}
             else:
                 registration.clinic_view(read(registration.clinic_ref(db, row['clinicId']), tx))
-            tx.update(ref, {**professional, **clinic_changes, 'state': 'awaiting-approval', 'activationProofHash': row['tokenHash'],
+            tx.update(ref, {**professional, **contact, **clinic_changes, 'state': 'awaiting-approval', 'activationProofHash': row['tokenHash'],
                             'tokenHash': None, 'revision': row['revision']+1, 'deliveryLease': None})
             audit(tx, db, {'uid': uid, 'role': role}, key, 'SUBMIT_PROFILE', 'awaiting-approval', role)
             return 'awaiting-approval'

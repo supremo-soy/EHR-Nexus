@@ -46,3 +46,29 @@ test('a secretary must give a mobile number before activation is sent',async()=>
  await submit();expect(mocks.activate).not.toHaveBeenCalled();expect(host.querySelector('[role="alert"]').textContent).toContain('mobile number');
  await input(host.querySelector('input[type="tel"]'),'123');await submit();expect(mocks.activate).not.toHaveBeenCalled();
 });
+
+const labelled=text=>[...host.querySelectorAll('label')].find(node=>node.textContent.startsWith(text))?.querySelector('input');
+test('doctor activation asks for the PTR number and a mobile number, and the signature is optional',async()=>{
+ const invitationId='e'.repeat(64),token='f'.repeat(43);window.history.replaceState(null,'','/doctor/activate#invitation='+invitationId+'&token='+token);
+ mocks.activate.mockResolvedValue({data:{state:'awaiting-approval'}});
+ await act(async()=>root.render(h(MemoryRouter,null,h(Activation,{accountKind:'doctor'}))));
+ expect(button('Draw signature')).toBeTruthy();
+ await input(host.querySelector('input[type="email"]'),'doctor@example.test');await input(host.querySelector('input[type="password"]'),'synthetic-password');
+ await input(labelled('Specialty'),'Internal Medicine');await input(labelled('PRC number'),'0012345');
+ await submit();expect(mocks.activate).not.toHaveBeenCalled();
+ await input(host.querySelector('input[type="tel"]'),'0917 555 0101');await submit();expect(mocks.activate).not.toHaveBeenCalled();
+ expect(host.querySelector('[role="alert"]').textContent).toContain('PTR number');
+ await input(labelled('PTR number'),'7654321');await submit();
+ expect(mocks.activate).toHaveBeenCalledWith(expect.objectContaining({specialty:'Internal Medicine',prcNumber:'0012345',ptrNumber:'7654321',phone:'0917 555 0101'}),'doctor');
+ expect(mocks.activate.mock.calls[0][0]).not.toHaveProperty('signatureUrl');
+});
+test('patient activation asks for the date of birth on the clinic record',async()=>{
+ const invitationId='1'.repeat(64),token='2'.repeat(43);window.history.replaceState(null,'','/patient/activate#invitation='+invitationId+'&token='+token);
+ mocks.activate.mockResolvedValue({});
+ await act(async()=>root.render(h(MemoryRouter,null,h(Activation,{accountKind:'patient'}))));
+ await input(host.querySelector('input[type="email"]'),'patient@example.test');await input(host.querySelector('input[type="password"]'),'synthetic-password');
+ await submit();expect(mocks.activate).not.toHaveBeenCalled();expect(host.querySelector('[role="alert"]').textContent).toContain('date of birth');
+ expect(host.querySelector('input[type="tel"]')).toBeNull();
+ await input(host.querySelector('input[type="date"]'),'1990-05-01');await submit();
+ expect(mocks.activate).toHaveBeenCalledWith(expect.objectContaining({birthDate:'1990-05-01'}),'patient');
+});

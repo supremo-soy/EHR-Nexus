@@ -25,6 +25,7 @@ def identity_review_key(patient):
 def patient_invitation_view(row, key):
     return {**view(row, key), 'clinicLink': row.get('clinicLink') is True,
             'identityVerified': bool(row.get('identityReview')),
+            'birthDateLocked': row.get('birthDateFailures', 0) >= 5,
             'canVerifyIdentity': row.get('clinicLink') is True and row.get('state') == 'pending'
                                  and row['expiresAt'] > now()}
 
@@ -177,7 +178,8 @@ def send(db, actor, key, expected, config=None):
         changes = {'state': 'pending', 'deliveryState': 'sending', 'revision': expected+1,
                    'deliverySponsorId': actor['uid'],
                    'deliveryCount': current['deliveryCount']+1, 'lastDeliveryAt': at, 'expiresAt': at+timedelta(hours=48),
-                   'tokenHash': fingerprint(token), 'tokenIssuedAt': int(at.timestamp()), 'deliveryLease': lease, 'deliveryLeaseUntil': at+timedelta(minutes=2)}
+                   'tokenHash': fingerprint(token), 'tokenIssuedAt': int(at.timestamp()), 'deliveryLease': lease, 'deliveryLeaseUntil': at+timedelta(minutes=2),
+                   'birthDateFailures': 0}  # a new link gets fresh birth-date attempts
         if not user.exists and not current.get('clinicLink'):
             tx.create(user_ref, {'uid': current['uid'], 'email': current['email'], 'name': current['name'], 'role': 'Patient',
                        'patientId': current['patientId'], 'pendingInvitationId': key, 'isActive': False, 'accessRevision': 0})
@@ -207,8 +209,42 @@ def send(db, actor, key, expected, config=None):
         return {**current, **changes}
     return patient_invitation_view(atomic(db, finish), key)
 
+MAX_BIRTH_DATE_ATTEMPTS = 5
+
+
+def verify_birth_date(db, key, token, supplied):
+    """Before a new portal account is set up, the person must give the birth date on the clinic record.
+
+    Skipped for clinic-link invitations (staff verify identity in person) and for records with no exact
+    birth date. Each wrong date is counted; after five the invitation is locked until the clinic resends it.
+    """
+    ref = db.collection('patient_invitations').document(key)
+    def step(tx):
+        row = read(ref, tx).to_dict() or {}
+        if (row.get('clinicLink') or row.get('state') != 'pending'
+                or not hmac.compare_digest(row.get('tokenHash') or '', fingerprint(token))):
+            return 'skip'  # the normal invitation checks decide these cases
+        _, patient = patient_record(db, row.get('patientId'), tx)
+        expected = str(patient.get('dob') or patient.get('birthdate') or '')[:10]
+        if not expected:
+            return 'skip'
+        failures = row.get('birthDateFailures', 0)
+        if failures >= MAX_BIRTH_DATE_ATTEMPTS:
+            return 'locked'
+        if isinstance(supplied, str) and supplied.strip() == expected:
+            return 'ok'
+        tx.update(ref, {'birthDateFailures': failures + 1})
+        audit(tx, db, {'uid': row.get('uid'), 'role': 'Patient'}, key, 'BIRTH_DATE_MISMATCH')
+        return 'locked' if failures + 1 >= MAX_BIRTH_DATE_ATTEMPTS else 'wrong'
+    result = atomic(db, step)
+    if result == 'locked':
+        raise ClinicalError('Too many incorrect birth dates. Ask the clinic to send you a new invitation.', 429)
+    if result == 'wrong':
+        raise ClinicalError('The date of birth does not match the clinic record. Check it and try again.', 403)
+
+
 def check_setup(db, payload):
-    data = object_payload(payload, {'invitationId', 'token'})
+    data = object_payload(payload, {'invitationId', 'token', 'birthDate'})
     key = reference(data.get('invitationId'))
     token = data.get('token')
     if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}', token):
@@ -218,6 +254,7 @@ def check_setup(db, payload):
     if (row.get('clinicLink') or row.get('state') != 'pending' or row.get('expiresAt', now()) <= now()
             or not hmac.compare_digest(row.get('tokenHash') or '', fingerprint(token))):
         raise ClinicalError('Invitation is expired, changed or unavailable.', 403)
+    verify_birth_date(db, key, token, data.get('birthDate'))
     return {'valid': True}
 
 
@@ -289,9 +326,10 @@ def manage(db, actor, patient_id, payload):
 
 
 def activate(db, decoded, payload):
-    data = object_payload(payload, {'invitationId', 'token'})
+    data = object_payload(payload, {'invitationId', 'token', 'birthDate'})
     key = reference(data.get('invitationId')); token = data.get('token')
     if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}', token): raise ClinicalError('Invalid invitation', 403)
+    verify_birth_date(db, key, token, data.get('birthDate'))
     at = now(); stamp = decoded.get('auth_time'); uid = decoded.get('uid') or decoded.get('user_id')
     document_id(uid, 'Account')
     if type(stamp) is not int or not -10 <= at.timestamp()-stamp <= 300 or decoded.get('firebase', {}).get('sign_in_provider') != 'password':

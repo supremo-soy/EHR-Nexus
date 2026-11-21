@@ -43,12 +43,12 @@ test('patient activation removes URL proof and selects only the patient endpoint
  await act(async()=>root.render(React.createElement(MemoryRouter,{},React.createElement(Activation,{accountKind:'patient'}))));
  expect(window.location.hash).toBe('');expect(host.textContent).toContain('Activate your patient account');
  await act(async()=>{
-  for(const [selector,value] of [['input[type="email"]','patient@example.test'],['input[type="password"]','SyntheticPassword123!']]){
+  for(const [selector,value] of [['input[type="email"]','patient@example.test'],['input[type="password"]','SyntheticPassword123!'],['input[type="date"]','1990-05-01']]){
    const node=host.querySelector(selector);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event('input',{bubbles:true}));
   }
  });
  await act(async()=>host.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
- expect(mocks.activate).toHaveBeenCalledWith({email:'patient@example.test',password:'SyntheticPassword123!',invitationId,token,passwordSetupCode:'',onPasswordConfigured:expect.any(Function)},'patient');
+ expect(mocks.activate).toHaveBeenCalledWith({email:'patient@example.test',password:'SyntheticPassword123!',invitationId,token,birthDate:'1990-05-01',passwordSetupCode:'',onPasswordConfigured:expect.any(Function)},'patient');
  expect(host.textContent).toContain('Your account is ready.');
 });
 

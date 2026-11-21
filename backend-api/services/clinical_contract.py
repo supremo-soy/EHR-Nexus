@@ -93,7 +93,7 @@ PATIENT_FIELDS = {'f_name', 'm_name', 'l_name', 'name', 'age', 'dob', 'gender',
     'contactNumber', 'email', 'address', 'insuranceProvider', 'policyNumber',
     'allergies', 'allergyStatus', 'activeProblems', 'chronicConditions', 'vitals',
     'bloodType', 'status', 'emergencyContact', 'notes', 'medicalHistory', 'suffixName',
-    'civilStatus', 'occupation', 'guardianName', 'isPregnant', 'cardiovascularInputs', 'allergyDetails', 'sexAtBirth'}
+    'civilStatus', 'occupation', 'guardianName', 'guardianPhone', 'isPregnant', 'cardiovascularInputs', 'allergyDetails', 'sexAtBirth'}
 
 BLOOD_TYPES = ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown')
 CIVIL_STATUSES = ('single', 'married', 'widowed', 'separated', 'unknown')
@@ -142,6 +142,10 @@ def patient_input(data, existing=None, create=False):
         raise ClinicalError('Blood type must be A+, A-, B+, B-, AB+, AB-, O+, O- or unknown')
     if data.get('civilStatus') not in (None, '', *CIVIL_STATUSES):
         raise ClinicalError('Civil status must be single, married, widowed, separated or not recorded')
+    if data.get('guardianPhone'):
+        digits = len(re.sub(r'\D', '', data['guardianPhone']))
+        if len(data['guardianPhone']) > 40 or not re.fullmatch(r'\+?[\d\s().-]+(?:\s*(?:ext\.?|x|#)\s*\d{1,6})?', data['guardianPhone'], re.I) or not 7 <= digits <= 21:
+            raise ClinicalError('Guardian phone must have 7-15 digits')
     if data.get('occupation') and len(data['occupation']) > 100:
         raise ClinicalError('Occupation must be 100 characters or fewer')
     if 'allergyDetails' in data:

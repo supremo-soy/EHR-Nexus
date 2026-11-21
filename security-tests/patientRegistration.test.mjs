@@ -152,3 +152,10 @@ test('a parent or guardian is required for patients under 18', async () => {
   expect(document.querySelector('[aria-label="Parent / guardian name"]').required).toBe(true);
   await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
 });
+test('guardian phone is optional, validated and sent when given', () => {
+  const child = { ...complete, firstName: 'A', lastName: 'B', dob: '2015-01-01', guardian: 'Maria Cruz' };
+  expect(registrationErrors({ ...child, guardianPhone: 'abc' }, '2026-11-22')).toHaveProperty('guardianPhone');
+  expect(registrationErrors({ ...child, guardianPhone: '0917 222 3333' }, '2026-11-22')).toEqual({});
+  expect(registrationPayload({ ...child, guardianPhone: '0917 222 3333' }, 'x')).toMatchObject({ guardianName: 'Maria Cruz', guardianPhone: '0917 222 3333' });
+  expect(registrationPayload(child, 'x')).not.toHaveProperty('guardianPhone');
+});

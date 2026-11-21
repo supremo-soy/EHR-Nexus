@@ -212,7 +212,7 @@ export default function ClinicOnboarding({users, onChanged}) {
         </div>
         <p className="break-words text-slate-700 dark:text-slate-200">{row.email} · {row.clinic}</p>
         <p className="text-xs text-slate-600 dark:text-slate-300">{deliveryLabel[row.deliveryState] || 'Email status unavailable'}</p>
-        {row.state === 'awaiting-approval' && <p>Specialty {row.specialty} · PRC number {row.prcNumber}</p>}
+        {row.state === 'awaiting-approval' && <p>Specialty {row.specialty} · PRC number {row.prcNumber}{row.ptrNumber ? ` · PTR number ${row.ptrNumber}` : ''}{row.phone ? ` · Mobile ${row.phone}` : ''} · Signature {row.signatureProvided ? 'provided' : 'to be added later'}</p>}
         {row.state === 'awaiting-approval' && row.practiceAddress && <p>Practice address {row.practiceAddress} · Contact {row.practiceContact}</p>}
         <div className="flex flex-wrap gap-2">
           {[[row.state === 'awaiting-approval', 'approve', 'Approve verified doctor'], [row.canResend, 'resend', 'Resend invitation'],

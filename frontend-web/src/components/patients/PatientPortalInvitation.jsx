@@ -33,7 +33,8 @@ export default function PatientPortalInvitation({patient}){
   {notice&&<p role="status" className="text-sm text-teal-700 dark:text-teal-300">{notice}</p>}
   {data?.linked?<p className="text-sm font-semibold">Patient portal is linked.</p>:<>
    {row&&<p className="text-sm">{labels[row.state]||'Needs review'} · {row.email} · Email: {row.deliveryState==='sent'?'sent':row.deliveryState==='sending'?'processing':row.deliveryState==='unconfirmed'?'delivery unconfirmed':'not sent'}</p>}
-   {data&&!data.emailConfigured&&<p className="text-sm text-amber-800 dark:text-amber-300">Invitation email delivery needs server configuration.</p>}
+   {row?.birthDateLocked&&<p role="status" className="text-sm text-rose-700 dark:text-rose-300">Locked after 5 incorrect birth dates. Confirm the patient’s birth date on the record, then resend the invitation.</p>}
+   {data&&!data.emailConfigured&&<p className="text-sm text-slate-600 dark:text-slate-300">Invitation email delivery needs server configuration.</p>}
    <div className="flex flex-wrap gap-2">
     {row?.canVerifyIdentity&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Confirm that you verified the patient’s identity and that this email belongs to them.'))run('verify-identity');}} className={button}>{row.identityVerified?'Verify identity again':'Confirm patient identity verified'}</button>}
     {data&&!row&&<button type="button" disabled={busy||!data.emailConfigured||!patient.email} onClick={()=>run('send')} className={button+' bg-blue-600 text-white'}>Send patient invitation</button>}

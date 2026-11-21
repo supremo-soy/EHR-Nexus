@@ -74,6 +74,12 @@ class PatientFieldValidationTests(unittest.TestCase):
         with self.assertRaises(ClinicalError):
             patient_input({'occupation': 'x' * 101})
 
+    def test_guardian_phone_is_validated(self):
+        self.assertEqual(patient_input({'guardianPhone': '0917 222 3333'})['guardianPhone'], '0917 222 3333')
+        for value in ('abc', '123'):
+            with self.assertRaises(ClinicalError):
+                patient_input({'guardianPhone': value})
+
     def test_only_a_doctor_changes_blood_type(self):
         old = {'bloodType': 'unknown'}
         with self.assertRaises(ClinicalError) as raised:

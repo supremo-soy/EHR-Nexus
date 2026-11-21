@@ -17,3 +17,10 @@ test('failed setup still destroys isolated authentication without signing out th
  await expect(activateSecretary({email:'invited@example.test',password:'synthetic-password'})).rejects.toThrow('synthetic signin failure');
  expect(mocks.request).not.toHaveBeenCalled();expect(mocks.signout).toHaveBeenCalledWith(mocks.isolated);expect(mocks.remove).toHaveBeenCalledWith(mocks.temporary);expect(mocks.main.currentUser.uid).toBe('already-signed-in');
 });
+test('doctor activation sends PTR and mobile; patient activation sends the birth date',async()=>{
+ await activateSecretary({email:'doc@example.test',password:'synthetic-password',invitationId:'i',token:'t',specialty:'IM',prcNumber:'1',ptrNumber:'2',phone:'0917 555 0101'},'doctor');
+ expect(JSON.parse(mocks.request.mock.calls[0][1].body)).toEqual({invitationId:'i',token:'t',specialty:'IM',prcNumber:'1',ptrNumber:'2',phone:'0917 555 0101'});
+ mocks.request.mockClear();
+ await activateSecretary({email:'p@example.test',password:'synthetic-password',invitationId:'i',token:'t',birthDate:'1990-05-01'},'patient');
+ expect(JSON.parse(mocks.request.mock.calls[0][1].body)).toEqual({invitationId:'i',token:'t',birthDate:'1990-05-01'});
+});

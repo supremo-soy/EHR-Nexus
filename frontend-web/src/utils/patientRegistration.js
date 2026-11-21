@@ -1,6 +1,6 @@
 import { appointmentDate, clinicToday } from './appointmentPresentation';
 
-export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', dobUnknown: false, estimatedAge: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', noPhone: false, email: '', city: '', address: '', guardian: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
+export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', dobUnknown: false, estimatedAge: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', noPhone: false, email: '', city: '', address: '', guardian: '', guardianPhone: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
 export const CIVIL_STATUSES = [['unknown', 'Not recorded'], ['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated']];
 export const SEX_CHOICES = [['', 'Select sex'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other'], ['unknown', 'Not disclosed']];
 export const cleanRegistrationText = value => String(value || '').trim().replace(/\s+/g, ' ');
@@ -40,7 +40,7 @@ export function registrationErrors(form, today = clinicToday()) {
   }
   if (!['male', 'female', 'other', 'unknown'].includes(data.gender)) errors.gender = 'Choose the patient’s sex, or Not disclosed.';
   if (data.civilStatus && !CIVIL_STATUSES.some(([value]) => value === data.civilStatus)) errors.civilStatus = 'Choose a listed civil status or Not recorded.';
-  for (const field of ['phone', 'emergencyPhone']) {
+  for (const field of ['phone', 'emergencyPhone', 'guardianPhone']) {
     if (data[field] && (!validRegistrationPhone(data[field]) || data[field].length > 40)) errors[field] = 'Enter 7–15 digits. Country codes and short extensions are supported.';
   }
   if (data.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length > 254)) errors.email = 'Enter a valid email address, or leave it blank.';
@@ -62,7 +62,7 @@ export function registrationPayload(form, id) {
   const data = cleaned(form);
   return { id, f_name: data.firstName, m_name: data.middleName, l_name: data.lastName, suffixName: data.suffix,
     dob: form.dobUnknown ? null : data.dob || null, ...(form.dobUnknown && wholeYears(data.estimatedAge) !== null ? { age: wholeYears(data.estimatedAge) } : {}), gender: data.gender || 'unknown', civilStatus: data.civilStatus || 'unknown', occupation: data.occupation || '', contactNumber: form.noPhone ? '' : data.phone, email: data.email,
-    address: [data.address, data.city].filter(Boolean).join(', '), guardianName: data.guardian, insuranceProvider: data.provider, policyNumber: data.policy, status: 'Active',
+    address: [data.address, data.city].filter(Boolean).join(', '), guardianName: data.guardian, ...(data.guardianPhone ? { guardianPhone: data.guardianPhone } : {}), insuranceProvider: data.provider, policyNumber: data.policy, status: 'Active',
     ...(form.privacyConsent === true ? { privacyConsent: true } : {}),
     ...(data.emergencyName || data.emergencyPhone || data.relationship ? { emergencyContact: { name: data.emergencyName, phone: data.emergencyPhone, relationship: data.relationship } } : {}) };
 }
