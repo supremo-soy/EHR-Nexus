@@ -1863,18 +1863,9 @@ fun ObservationCard(
                 expanded = expandedFlagDropdown,
                 onExpandedChange = { if (editable) expandedFlagDropdown = !expandedFlagDropdown }
             ) {
-                OutlinedTextField(
-                    value = if (status == "uninterpreted") "Not stated" else status,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Source flag", fontSize = 10.sp) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFlagDropdown) },
-                    enabled = editable,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
+                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Source flag", value = if (status == "uninterpreted") "Not stated" else status, expanded = expandedFlagDropdown, modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor()
-                )
+                        .menuAnchor(), enabled = editable)
                 ExposedDropdownMenu(
                     expanded = expandedFlagDropdown,
                     onDismissRequest = { expandedFlagDropdown = false }

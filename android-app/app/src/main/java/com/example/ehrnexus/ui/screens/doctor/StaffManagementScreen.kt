@@ -289,18 +289,9 @@ fun StaffManagementScreen(
                             onExpandedChange = { if (model.editable) clinicDropdownExpanded = it },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            OutlinedTextField(
-                                value = effectiveClinic,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Clinic") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = clinicDropdownExpanded) },
-                                shape = RoundedCornerShape(12.dp),
-                                enabled = model.editable,
-                                modifier = Modifier
+                            com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Clinic", value = effectiveClinic, expanded = clinicDropdownExpanded, modifier = Modifier
                                     .menuAnchor()
-                                    .fillMaxWidth()
-                            )
+                                    .fillMaxWidth(), enabled = model.editable)
                             val options = if (model.clinics.isNotEmpty()) model.clinics else listOf(effectiveClinic)
                             ExposedDropdownMenu(
                                 expanded = clinicDropdownExpanded,

@@ -2771,19 +2771,8 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
             item {
 
-                Surface(
-
-                    shape = RoundedCornerShape(18.dp),
-
-                    color = MaterialTheme.colorScheme.surface,
-
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-
-                    modifier = Modifier.fillMaxWidth()
-
-                ) {
-
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Plain controls on the page background, not a boxed card.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
                         com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { if (it.length <= 200) model.search = it }, placeholder = "Search ${section.lowercase()}", modifier = Modifier.fillMaxWidth(), enabled = !page.busy)
 
@@ -2806,21 +2795,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { orderFilterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedTextField(
-                                    value = selectedLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Filter orders", fontSize = 12.sp) },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = orderFilterExpanded) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier
+                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter orders", value = selectedLabel, expanded = orderFilterExpanded, modifier = Modifier
                                         .menuAnchor()
-                                        .fillMaxWidth()
-                                )
+                                        .fillMaxWidth())
                                 ExposedDropdownMenu(
                                     expanded = orderFilterExpanded,
                                     onDismissRequest = { orderFilterExpanded = false }
@@ -2863,21 +2840,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { filterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedTextField(
-                                    value = selectedLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Filter medications", fontSize = 12.sp) },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterExpanded) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier
+                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter medications", value = selectedLabel, expanded = filterExpanded, modifier = Modifier
                                         .menuAnchor()
-                                        .fillMaxWidth()
-                                )
+                                        .fillMaxWidth())
                                 ExposedDropdownMenu(
                                     expanded = filterExpanded,
                                     onDismissRequest = { filterExpanded = false }
@@ -2931,21 +2896,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                     onExpandedChange = { yearExpanded = it },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    OutlinedTextField(
-                                        value = currentYearLabel,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("Year", fontSize = 12.sp) },
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = yearExpanded) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                        ),
-                                        modifier = Modifier
+                                    com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Year", value = currentYearLabel, expanded = yearExpanded, modifier = Modifier
                                             .menuAnchor()
-                                            .fillMaxWidth()
-                                    )
+                                            .fillMaxWidth())
                                     ExposedDropdownMenu(
                                         expanded = yearExpanded,
                                         onDismissRequest = { yearExpanded = false }
@@ -2974,21 +2927,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                     onExpandedChange = { statusExpanded = it },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    OutlinedTextField(
-                                        value = currentStatusLabel,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("Status", fontSize = 12.sp) },
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                        ),
-                                        modifier = Modifier
+                                    com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Status", value = currentStatusLabel, expanded = statusExpanded, modifier = Modifier
                                             .menuAnchor()
-                                            .fillMaxWidth()
-                                    )
+                                            .fillMaxWidth())
                                     ExposedDropdownMenu(
                                         expanded = statusExpanded,
                                         onDismissRequest = { statusExpanded = false }
@@ -3031,21 +2972,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { docFilterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedTextField(
-                                    value = selectedDocLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Filter documents", fontSize = 12.sp) },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = docFilterExpanded) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier
+                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter documents", value = selectedDocLabel, expanded = docFilterExpanded, modifier = Modifier
                                         .menuAnchor()
-                                        .fillMaxWidth()
-                                )
+                                        .fillMaxWidth())
                                 ExposedDropdownMenu(
                                     expanded = docFilterExpanded,
                                     onDismissRequest = { docFilterExpanded = false }
@@ -3086,21 +3015,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { reqFilterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedTextField(
-                                    value = selectedReqLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Filter requests", fontSize = 12.sp) },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = reqFilterExpanded) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier
+                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter requests", value = selectedReqLabel, expanded = reqFilterExpanded, modifier = Modifier
                                         .menuAnchor()
-                                        .fillMaxWidth()
-                                )
+                                        .fillMaxWidth())
                                 ExposedDropdownMenu(
                                     expanded = reqFilterExpanded,
                                     onDismissRequest = { reqFilterExpanded = false }
@@ -3216,7 +3133,6 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                     }
 
-                }
 
             }
 
@@ -5607,21 +5523,9 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
                 onExpandedChange = { if (model.ready && !model.busy) typeExpanded = it },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedTextField(
-                    value = model.type,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Document type", fontSize = 12.sp) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier
+                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Document type", value = model.type, expanded = typeExpanded, modifier = Modifier
                         .menuAnchor()
-                        .fillMaxWidth()
-                )
+                        .fillMaxWidth())
                 ExposedDropdownMenu(
                     expanded = typeExpanded,
                     onDismissRequest = { typeExpanded = false }
@@ -5889,22 +5793,9 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                         onExpandedChange = { if (!model.busy && model.replacement == null && order.isNullOrBlank()) categoryExpanded = it },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedTextField(
-                            value = selectedCategoryLabel,
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = model.replacement == null && order.isNullOrBlank(),
-                            label = { Text("Document category", fontSize = 12.sp) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            modifier = Modifier
+                        com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Document category", value = selectedCategoryLabel, expanded = categoryExpanded, modifier = Modifier
                                 .menuAnchor()
-                                .fillMaxWidth()
-                        )
+                                .fillMaxWidth(), enabled = model.replacement == null && order.isNullOrBlank())
                         ExposedDropdownMenu(
                             expanded = categoryExpanded,
                             onDismissRequest = { categoryExpanded = false }
@@ -5968,21 +5859,9 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                             onExpandedChange = { if (!model.busy && !ordersLoading) orderExpanded = it },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            OutlinedTextField(
-                                value = if (ordersLoading) "Loading orders..." else currentOrderLabel,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Link to a lab order (optional)", fontSize = 12.sp) },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = orderExpanded) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                ),
-                                modifier = Modifier
+                            com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Link to a lab order (optional)", value = if (ordersLoading) "Loading orders..." else currentOrderLabel, expanded = orderExpanded, modifier = Modifier
                                     .menuAnchor()
-                                    .fillMaxWidth()
-                            )
+                                    .fillMaxWidth())
                             ExposedDropdownMenu(
                                 expanded = orderExpanded,
                                 onDismissRequest = { orderExpanded = false }

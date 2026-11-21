@@ -117,16 +117,21 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
 }
 
 @Composable fun CareAppointmentCard(doctor:String,date:String,time:String,status:String,payment:String,due:String?,onOpen:()->Unit) {
-    ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp)) {
-        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp)) {
+        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                CareIcon(Icons.Default.CalendarToday)
-                Column(Modifier.weight(1f)) {Text(doctor,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Consultation",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer,modifier=Modifier.size(40.dp)) {
+                    Box(contentAlignment=Alignment.Center){Icon(Icons.Default.CalendarToday,null,tint=MaterialTheme.colorScheme.onPrimaryContainer,modifier=Modifier.size(20.dp))}
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(doctor,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text("$date · $time · Manila time",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            Text("$date at $time",style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
-            Text("Asia/Manila",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            CareStatus("Booking: $status")
-            Text("Payment: $payment",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                CareStatus("Booking: $status")
+                Text("Payment: $payment",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
+            }
             due?.let {CareNote("Pay by: $it",Icons.Default.Schedule)}
             FilledTonalButton(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text("Review appointment / payment")}
         }

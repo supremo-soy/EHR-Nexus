@@ -271,28 +271,9 @@ fun ConsultationListScreen(
                     onExpandedChange = { sectionMenuExpanded = !sectionMenuExpanded },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedTextField(
-                        value = selectedSection.second,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Consultation section") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = selectedSection.third,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = sectionMenuExpanded)
-                        },
-                        modifier = Modifier
+                    com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Consultation section", value = selectedSection.second, expanded = sectionMenuExpanded, modifier = Modifier
                             .menuAnchor()
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true
-                    )
+                            .fillMaxWidth())
 
                     ExposedDropdownMenu(
                         expanded = sectionMenuExpanded,
@@ -836,18 +817,9 @@ private fun BookingStatusDropdown(
         onExpandedChange = { expanded = !expanded },
         modifier = modifier.fillMaxWidth()
     ) {
-        OutlinedTextField(
-            value = currentLabel,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text("Booking status") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
+        com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Booking status", value = currentLabel, expanded = expanded, modifier = Modifier
                 .menuAnchor()
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true
-        )
+                .fillMaxWidth())
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }

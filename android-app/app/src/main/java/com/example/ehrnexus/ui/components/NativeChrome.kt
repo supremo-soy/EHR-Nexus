@@ -3,8 +3,8 @@ package com.example.ehrnexus.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -72,7 +72,7 @@ fun nativeIcon(key:String):ImageVector=when(key) {
 
 @Composable fun NativeMenuRow(title:String,subtitle:String?=null,icon:ImageVector,onClick:()->Unit,destructive:Boolean=false) {
     val tint=if(destructive)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    ListItem(modifier=Modifier.fillMaxWidth().clickable(onClick=onClick).heightIn(min=72.dp),
+    ListItem(modifier=Modifier.fillMaxWidth().clickable(onClick=onClick).heightIn(min=56.dp),
         headlineContent={Text(title,color=if(destructive)tint else MaterialTheme.colorScheme.onSurface)},
         supportingContent=if(subtitle!=null){{Text(subtitle)}}else null,leadingContent={Icon(icon,null,tint=tint)},
         trailingContent={Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)},
@@ -82,25 +82,40 @@ fun nativeIcon(key:String):ImageVector=when(key) {
 @Composable fun NativeMoreScreen(role:String,name:String,unread:Int?,onNavigate:(String)->Unit,onLogout:()->Unit) {
     var confirmLogout by remember {mutableStateOf(false)}
     Scaffold(topBar={NativeAppBar("More")}) {padding->
-        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) {
-                Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surface,modifier=Modifier.size(52.dp)) {
-                        Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.primary)}
+        LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            item {Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.primaryContainer) {
+                Row(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surface,modifier=Modifier.size(40.dp)) {
+                        Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))}
                     }
-                    Column(Modifier.weight(1f)){Text(name,style=MaterialTheme.typography.titleLarge);Text(if(role=="Doctor")"Doctor workspace" else "Patient account",style=MaterialTheme.typography.bodyMedium)}
+                    Column(Modifier.weight(1f)){Text(name,style=MaterialTheme.typography.titleMedium,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,maxLines=1);Text(if(role=="Doctor")"Doctor workspace" else "Patient account",style=MaterialTheme.typography.bodySmall)}
                 }
             }}
+            // Grouped lists (one rounded surface, thin dividers), like the system Settings app.
             item {NativeSectionTitle(if(role=="Doctor")"Clinic tools" else "Your care")}
-            items(NativeNavigation.more(role),key={it.route}){destination->
-                NativeMenuRow(destination.label,icon=nativeIcon(destination.icon),onClick={onNavigate(destination.route)})
-            }
+            item {NativeMenuGroup {
+                NativeNavigation.more(role).forEachIndexed {index,destination->
+                    if(index>0)NativeMenuDivider()
+                    NativeMenuRow(destination.label,icon=nativeIcon(destination.icon),onClick={onNavigate(destination.route)})
+                }
+            }}
             item {NativeSectionTitle("Account")}
-            item {NativeMenuRow("Notifications",unread?.let {if(it>0)"$it unread in the latest page" else "No unread items in the latest page"},Icons.Default.Notifications,{onNavigate("notifications")})}
-            item {NativeMenuRow("Settings", "Profile, appearance and security",Icons.Default.Settings,{onNavigate("account")})}
-            item {NativeMenuRow("Sign out",icon=Icons.AutoMirrored.Filled.Logout,onClick={confirmLogout=true},destructive=true)}
+            item {NativeMenuGroup {
+                NativeMenuRow("Notifications",unread?.let {if(it>0)"$it unread in the latest page" else "No unread items in the latest page"},Icons.Default.Notifications,{onNavigate("notifications")})
+                NativeMenuDivider()
+                NativeMenuRow("Settings", "Profile, appearance and security",Icons.Default.Settings,{onNavigate("account")})
+                NativeMenuDivider()
+                NativeMenuRow("Sign out",icon=Icons.AutoMirrored.Filled.Logout,onClick={confirmLogout=true},destructive=true)
+            }}
         }
     }
     if(confirmLogout)AlertDialog(onDismissRequest={confirmLogout=false},title={Text("Sign out?")},text={Text("Private saved work on this device will be cleared. Make sure your changes are saved before signing out.")},
         confirmButton={TextButton(onClick={confirmLogout=false;onLogout()}){Text("Sign out")}},dismissButton={TextButton(onClick={confirmLogout=false}){Text("Cancel")}})
 }
+
+@Composable private fun NativeMenuGroup(content:@Composable ColumnScope.()->Unit) {
+    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,
+        border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.5f))) {Column(content=content)}
+}
+
+@Composable private fun NativeMenuDivider() = HorizontalDivider(Modifier.padding(start=56.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.5f))

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -135,18 +137,9 @@ private fun PatientDirectoryFilterDropdown(
         onExpandedChange = { expanded = !expanded },
         modifier = modifier
     ) {
-        OutlinedTextField(
-            value = currentLabel,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
+        com.example.ehrnexus.ui.components.CompactSelectAnchor(label = label, value = currentLabel, expanded = expanded, modifier = Modifier
                 .menuAnchor()
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true
-        )
+                .fillMaxWidth())
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
@@ -197,46 +190,26 @@ private fun PatientDirectoryFilterDropdown(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Patient directory",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Find registered patients and open their clinical records.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = "Patient directory",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             // Search and Filters Card
             item {
-                DoctorPanel {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Browse patient records", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = if (model.status == "All") "Current directory" else "${model.status} records",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Search Input with Clear Button
                     com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it; if (it.isEmpty()) model.apply() }, placeholder = "Search patient name", keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { model.apply() }), modifier = Modifier.fillMaxWidth())
 
-                    // Status Filter Dropdown
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PatientDirectoryFilterDropdown(
-                        label = "Patient status",
+                        label = "Status",
                         selectedValue = model.status,
                         options = listOf(
                             "All" to "Current directory",
@@ -244,12 +217,12 @@ private fun PatientDirectoryFilterDropdown(
                             "Critical" to "Critical",
                             "Inactive" to "Inactive"
                         ),
-                        onSelect = { model.status = it }
+                        onSelect = { model.status = it },
+                        modifier = Modifier.weight(1f)
                     )
 
-                    // Gender Filter Dropdown
                     PatientDirectoryFilterDropdown(
-                        label = "Patient gender",
+                        label = "Gender",
                         selectedValue = model.gender,
                         options = listOf(
                             "All" to "All genders",
@@ -257,8 +230,10 @@ private fun PatientDirectoryFilterDropdown(
                             "Female" to "Female",
                             "Other" to "Other"
                         ),
-                        onSelect = { model.gender = it }
+                        onSelect = { model.gender = it },
+                        modifier = Modifier.weight(1f)
                     )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -268,7 +243,7 @@ private fun PatientDirectoryFilterDropdown(
                         Button(
                             onClick = { model.apply() },
                             enabled = !page.busy && !model.busy,
-                            shape = RoundedCornerShape(10.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Apply search")
                         }
@@ -280,8 +255,8 @@ private fun PatientDirectoryFilterDropdown(
                     }
 
                     Text(
-                        text = "Name search includes later pages. Current directory excludes inactive records.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "Current directory hides inactive records.",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -399,165 +374,90 @@ private fun PatientDirectoryItemCard(
     val activeProblems = patient.activeProblems?.filter { it.isNotBlank() } ?: emptyList()
     val isSaving = savingStatus
 
+    var statusMenu by remember { mutableStateOf(false) }
+    val currentStatus = patient.status?.takeIf { it.isNotBlank() } ?: "Active"
+    val details = listOfNotNull(
+        patient.mrn?.takeIf { it.isNotBlank() }?.let { "MRN $it" },
+        patient.ageDisplay.takeIf { it.isNotBlank() && it != "N/A" },
+        patient.gender?.takeIf { it.isNotBlank() },
+        patient.contactNumber?.takeIf { it.isNotBlank() }
+    ).joinToString(" · ").ifBlank { "Details not recorded" }
+
     DoctorCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Identity Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = initials,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
+                    Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = patient.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    patient.mrn?.takeIf { it.isNotBlank() }?.let { mrn ->
-                        Text("MRN: $mrn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(patient.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    patient.lastVisit?.takeIf { it.isNotBlank() }?.let { visit ->
+                        Text("Last visit: $visit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    if (activeProblems.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            activeProblems.take(2).forEach { problem ->
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    color = MaterialTheme.colorScheme.surface
-                                ) {
-                                    Text(
-                                        text = problem,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            if (activeProblems.size > 2) {
-                                Text(
-                                    text = "+${activeProblems.size - 2} more",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
-                                )
-                            }
+                }
+                // Status: one pill that opens a menu (48dp touch target) instead of three tiny chips.
+                Box {
+                    val tone = when (currentStatus.lowercase()) {
+                        "critical" -> MaterialTheme.colorScheme.error
+                        "inactive" -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> com.example.ehrnexus.ui.theme.Tone.success
+                    }
+                    Surface(
+                        onClick = { statusMenu = true },
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(50),
+                        color = tone.copy(alpha = 0.12f),
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Patient status: $currentStatus" }
+                    ) {
+                        Row(Modifier.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (isSaving) CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+                            else Text(currentStatus.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tone)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = tone, modifier = Modifier.size(18.dp))
                         }
                     }
-                }
-            }
-
-            // Demographics & Contact Details
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Demographics",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "${patient.ageDisplay} · ${patient.gender ?: "Not recorded"}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    patient.dob?.takeIf { it.isNotBlank() }?.let {
-                        Text("DOB: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Contact",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = patient.contactNumber ?: "No phone",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    patient.email?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
-                }
-            }
-
-            patient.lastVisit?.takeIf { it.isNotBlank() }?.let { visit ->
-                Text("Last visit: $visit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
-
-            // Status Control and Record Action Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text("Status:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    listOf("Active", "Critical", "Inactive").forEach { statusChoice ->
-                        val currentStatus = patient.status ?: "Active"
-                        val isSelected = currentStatus.equals(statusChoice, ignoreCase = true)
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(enabled = !isSaving) {
-                                    if (!isSelected) onStatusChange(statusChoice)
-                                },
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        ) {
-                            Text(
-                                text = statusChoice,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                        listOf("Active", "Critical", "Inactive").forEach { choice ->
+                            DropdownMenuItem(
+                                text = { Text(choice, fontWeight = if (currentStatus.equals(choice, true)) FontWeight.Bold else FontWeight.Normal) },
+                                onClick = { statusMenu = false; if (!currentStatus.equals(choice, true)) onStatusChange(choice) }
                             )
                         }
                     }
-                    if (isSaving) {
-                        Spacer(Modifier.width(4.dp))
-                        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
-                    }
                 }
+            }
 
-                FilledTonalButton(
-                    onClick = onOpenChart,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Open record", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+            if (activeProblems.isNotEmpty()) {
+                Text(
+                    text = activeProblems.take(3).joinToString(" · ") + if (activeProblems.size > 3) "  +${activeProblems.size - 3}" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+
+            Button(
+                onClick = onOpenChart,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Open record", fontWeight = FontWeight.SemiBold)
             }
         }
     }
