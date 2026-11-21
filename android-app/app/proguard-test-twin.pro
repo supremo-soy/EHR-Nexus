@@ -10,4 +10,4 @@
 -keep class androidx.compose.** { *; }
 # AndroidX Test and Espresso use AndroidX and Guava classes the app itself does not need.
 -keep class androidx.** { *; }
--keep class com.google.common.** { *; }
+-keep class com.google.common.util.concurrent.** { *; }
