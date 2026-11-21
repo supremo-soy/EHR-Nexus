@@ -203,59 +203,39 @@ private fun PatientDirectoryFilterDropdown(
             // Search and Filters Card
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Search Input with Clear Button
-                    com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it; if (it.isEmpty()) model.apply() }, placeholder = "Search patient name", keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { model.apply() }), modifier = Modifier.fillMaxWidth())
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PatientDirectoryFilterDropdown(
-                        label = "Status",
-                        selectedValue = model.status,
-                        options = listOf(
-                            "All" to "Current directory",
-                            "Active" to "Active",
-                            "Critical" to "Critical",
-                            "Inactive" to "Inactive"
-                        ),
-                        onSelect = { model.status = it }
-                    )
-
-                    PatientDirectoryFilterDropdown(
-                        label = "Gender",
-                        selectedValue = model.gender,
-                        options = listOf(
-                            "All" to "All genders",
-                            "Male" to "Male",
-                            "Female" to "Female",
-                            "Other" to "Other"
-                        ),
-                        onSelect = { model.gender = it }
-                    )
-                    }
-
-                    Row(
+                    // Search bar with a filter (tune) icon; filters open in a bottom sheet.
+                    val activeFilters = (if (model.status != "All") 1 else 0) + (if (model.gender != "All") 1 else 0)
+                    var showFilters by remember { mutableStateOf(false) }
+                    com.example.ehrnexus.ui.components.CompactSearchField(
+                        value = model.search,
+                        onValueChange = { model.search = it; if (it.isEmpty()) model.apply() },
+                        placeholder = "Search patient name",
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { model.apply() }),
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { model.apply() },
-                            enabled = !page.busy && !model.busy,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Apply search")
-                        }
-                        if (isFiltered) {
-                            TextButton(onClick = { model.clearFilters() }) {
-                                Text("Clear filters", color = MaterialTheme.colorScheme.primary)
-                            }
+                        onFilter = { showFilters = true },
+                        filterCount = activeFilters
+                    )
+                    if (isFiltered) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                listOfNotNull(model.status.takeIf { it != "All" }, model.gender.takeIf { it != "All" }).joinToString(" · ").ifBlank { "Name search" },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { model.clearFilters() }) { Text("Clear filters") }
                         }
                     }
+                    if (showFilters) {
+                        PatientDirectoryFilterSheet(
+                            status = model.status,
+                            gender = model.gender,
+                            busy = page.busy || model.busy,
+                            onDismiss = { showFilters = false },
+                            onApply = { status, gender -> model.status = status; model.gender = gender; showFilters = false; model.apply() }
+                        )
+                    }
 
-                    Text(
-                        text = "Current directory hides inactive records.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
@@ -530,6 +510,35 @@ private fun PatientDirectoryItemCard(
         } else if (page.hasMore || page.error != null) {
             OutlinedButton(onClick = { model.more() }, enabled = !page.busy) {
                 Text(if (page.error != null) "Retry page" else "Load more")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PatientDirectoryFilterSheet(status: String, gender: String, busy: Boolean, onDismiss: () -> Unit, onApply: (String, String) -> Unit) {
+    var pickedStatus by remember { mutableStateOf(status) }
+    var pickedGender by remember { mutableStateOf(gender) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Filter patients", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Status", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All" to "Current directory", "Active" to "Active", "Critical" to "Critical", "Inactive" to "Inactive").forEach { (key, label) ->
+                    FilterChip(selected = pickedStatus == key, onClick = { pickedStatus = key }, label = { Text(label) })
+                }
+            }
+            Text("Gender", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All" to "All genders", "Male" to "Male", "Female" to "Female", "Other" to "Other").forEach { (key, label) ->
+                    FilterChip(selected = pickedGender == key, onClick = { pickedGender = key }, label = { Text(label) })
+                }
+            }
+            Text("Current directory hides inactive records.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickedStatus = "All"; pickedGender = "All" }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Reset") }
+                Button(onClick = { onApply(pickedStatus, pickedGender) }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Show results") }
             }
         }
     }

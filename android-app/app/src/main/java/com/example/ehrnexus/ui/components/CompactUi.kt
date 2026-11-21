@@ -1,6 +1,7 @@
 package com.example.ehrnexus.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +44,8 @@ fun CompactSearchField(
     modifier: Modifier = Modifier,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     enabled: Boolean = true,
+    onFilter: (() -> Unit)? = null,
+    filterCount: Int = 0,
 ) {
     val scheme = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
@@ -76,7 +80,15 @@ fun CompactSearchField(
                 IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                 }
-            } else Spacer(Modifier.width(10.dp))
+            } else if (onFilter == null) Spacer(Modifier.width(10.dp))
+            if (onFilter != null) {
+                // Filters live behind the tune icon inside the search bar; a dot shows active filters.
+                IconButton(onClick = onFilter, modifier = Modifier.size(44.dp)) {
+                    BadgedBox(badge = { if (filterCount > 0) Badge(containerColor = scheme.primary) { Text("$filterCount") } }) {
+                        Icon(Icons.Default.Tune, contentDescription = if (filterCount > 0) "Filters, $filterCount active" else "Filters", tint = scheme.primary, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -162,6 +174,47 @@ fun CompactFilterChip(label: String, value: String, expanded: Boolean, modifier:
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 36.dp).padding(start = 14.dp, end = 8.dp)) {
             Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f))
+        }
+    }
+}
+
+/**
+ * Vertical bar chart: rounded bars on dashed grid lines, value above each bar, label below.
+ * Values are whole counts; the whole chart is announced as one summary for screen readers.
+ */
+@Composable
+fun CompactBarChart(points: List<Pair<String, Int>>, modifier: Modifier = Modifier, barColor: Color = MaterialTheme.colorScheme.primary, height: androidx.compose.ui.unit.Dp = 150.dp) {
+    val scheme = MaterialTheme.colorScheme
+    val max = (points.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+    val top = when { max <= 4 -> 4; max <= 10 -> ((max + 1) / 2) * 2; else -> ((max + 4) / 5) * 5 }
+    val grid = scheme.outlineVariant
+    val summary = points.joinToString("; ") { "${it.first}: ${it.second}" }
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = "Chart. $summary" }) {
+        Row(Modifier.fillMaxWidth().height(height)) {
+            Column(Modifier.fillMaxHeight().padding(end = 6.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+                listOf(top, top * 3 / 4, top / 2, top / 4, 0).forEach { Text("$it", fontSize = 10.sp, color = scheme.onSurfaceVariant, lineHeight = 10.sp) }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
+                    for (i in 0..4) {
+                        val y = 6.dp.toPx() + (size.height - 12.dp.toPx()) * i / 4f
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx(), pathEffect = dash)
+                    }
+                }
+                Row(Modifier.matchParentSize().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
+                    points.forEach { (_, value) ->
+                        val fraction = (value.toFloat() / top).coerceIn(0f, 1f)
+                        Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (value > 0) Text("$value", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                            Box(Modifier.width(16.dp).fillMaxHeight(fraction.coerceAtLeast(0.02f)).background(if (value > 0) barColor else grid, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp)))
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            points.forEach { (label, _) -> Text(label, fontSize = 10.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
     }
 }

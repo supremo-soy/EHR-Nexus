@@ -13,7 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable fun DoctorCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) {
-    ElevatedCard(modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp),content=content)
+    // Flat white card with a thin light border (no shadow).
+    OutlinedCard(modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.6f)),content=content)
 }
 
 @Composable fun DoctorPanel(title:String?=null,icon:ImageVector=Icons.Default.Assignment,content:@Composable ColumnScope.()->Unit) {
