@@ -8,6 +8,7 @@ import FrontDeskPatientProfile from '../../components/patients/FrontDeskPatientP
 import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { patientName, patientDate, patientVisit } from '../../utils/patientDirectory';
 import { clinicToday } from '../../utils/appointmentPresentation';
+import { CIVIL_STATUSES } from '../../utils/patientRegistration';
 import { FrontendAPI } from '../../services/api';
 import StatusPill from '../../components/ui/StatusPill';
 
@@ -43,7 +44,7 @@ function DirectoryContent(){
  const reset=()=>setCursors([null]);const fetchPatients=()=>{reset();setRefresh(value=>value+1);};
  const openEditModal=patient=>{setViewPatient(null);setSelectedPatient(patient);setIsEditModalOpen(true);};
  const save=async(operation,success,close)=>{if(mutation.current)return;mutation.current=true;setIsSubmitting(true);try{await operation();if(owner.current!==uid)return;close();addToast(success,'success');fetchPatients();}catch(cause){if(owner.current===uid)addToast(cause.message||'The change could not be confirmed. Refresh before retrying.','error');}finally{mutation.current=false;if(owner.current===uid)setIsSubmitting(false);}};
- const handleEdit=event=>{event.preventDefault();const data=new FormData(event.target);return save(()=>FrontendAPI.updatePatient(selectedPatient.id,{expectedVersion:selectedPatient.version,name:data.get('name'),dob:data.get('dob')||selectedPatient.dob||null,contactNumber:data.get('phone'),email:data.get('email'),status:data.get('status')}),'Patient information updated.',()=>setIsEditModalOpen(false));};
+ const handleEdit=event=>{event.preventDefault();const data=new FormData(event.target);return save(()=>FrontendAPI.updatePatient(selectedPatient.id,{expectedVersion:selectedPatient.version,name:data.get('name'),dob:data.get('dob')||selectedPatient.dob||null,contactNumber:data.get('phone'),email:data.get('email'),status:data.get('status'),...changedDetails(selectedPatient,data)}),'Patient information updated.',()=>setIsEditModalOpen(false));};
  return (<div className="space-y-6">
   <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300"><Users size={15} aria-hidden="true"/>Patient registration</p><h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Patient directory</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Find patient profiles and keep registration details up to date.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={fetchPatients} disabled={waiting||isSubmitting} className={quiet}><RefreshCw size={15} className={waiting?'motion-safe:animate-spin':''} aria-hidden="true"/>Refresh</button><button type="button" onClick={()=>setIsModalOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-teal-700"><UserPlus size={17} aria-hidden="true"/>Register patient</button></div></header>
   <section className={box} aria-label="Patient directory">
@@ -75,6 +76,14 @@ function DirectoryContent(){
                 <input disabled={isSubmitting} type="tel" name="phone" defaultValue={selectedPatient.contactNumber || selectedPatient.phone} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
               </div>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">Civil status <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+                <select disabled={isSubmitting} name="civilStatus" aria-label="Civil status" defaultValue={selectedPatient.civilStatus || 'unknown'} className="mt-1 w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">{CIVIL_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+              </label>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">Occupation <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+                <input disabled={isSubmitting} type="text" name="occupation" aria-label="Occupation" maxLength={100} defaultValue={selectedPatient.occupation || ''} className="mt-1 w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
+              </label>
+            </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Email Address <span className="font-normal text-slate-500 dark:text-slate-400">(optional, needed for patient portal access)</span></label>
               <input disabled={isSubmitting} type="email" name="email" defaultValue={selectedPatient.email} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
@@ -100,6 +109,12 @@ function DirectoryContent(){
     </div>
   );
 }
+
+// Civil status and occupation are sent only when edited, so an unchanged form never overwrites them.
+const changedDetails = (patient, data) => {
+  const before = { civilStatus: patient.civilStatus || 'unknown', occupation: patient.occupation || '' };
+  return Object.fromEntries(Object.entries(before).map(([key, value]) => [key, String(data.get(key) ?? value).trim()]).filter(([key, value]) => value !== before[key]));
+};
 
 export default function SecretaryPatients(){
  const {currentUser}=useAuth();

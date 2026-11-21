@@ -11,13 +11,14 @@ const box = 'rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-70
 const note = 'mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400';
 const string = value => typeof value === 'string' ? value : '';
 function initial(value) {
-  return { ...Object.fromEntries(['specialty','license','extension','prcNumber','ptrNumber','signatureUrl'].map(key => [key, string(value[key])])),
+  return { ...Object.fromEntries(['specialty','credentials','license','extension','prcNumber','ptrNumber','signatureUrl'].map(key => [key, string(value[key])])),
     affiliations: value.affiliations.map(item => ({ ...(item.id ? {id:item.id} : {}), name:string(item.name), type:string(item.type) || 'Clinic', startTime:string(item.startTime), endTime:string(item.endTime) })) };
 }
 // Specialty and PRC number are required: activation asks for both, and they identify the prescriber
 // on prescriptions and certificates. PTR is renewed yearly, so it is recommended rather than required.
 const PROFESSIONAL_FIELDS = [
   ['specialty', 'Specialty', 150, 'required', 'Printed on prescriptions and certificates.'],
+  ['credentials', 'Credentials after your name', 60, 'optional', 'For example "MD, FPCP". Printed after your name; if blank, "MD" is printed.'],
   ['prcNumber', 'PRC number', 60, 'required', 'Needed to sign prescriptions and certificates.'],
   ['ptrNumber', 'PTR number', 60, 'recommended', 'Printed on prescriptions. Update it when you renew.'],
   ['license', 'License / registration', 60, 'optional', 'Other registration, if any.'],

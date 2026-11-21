@@ -15,6 +15,7 @@ from utils.audit import log_action
 from utils.validators import validate_schema, whitelist_fields
 
 patients_bp = Blueprint('patients', __name__)
+PRIVACY_NOTICE_VERSION = 'clinic-privacy-notice-v1'
 db = firestore.client()
 
 @patients_bp.route('/<patient_id>/portal-invitation', methods=['GET', 'POST', 'PUT'])
@@ -145,8 +146,17 @@ def get_patients():
 @clinical_errors
 def create_patient():
     data = request.get_json(silent=True)
+    # RA 10173: the registration form records that the patient was informed of the clinic's
+    # privacy notice and consented. Older app versions that do not send it still register;
+    # their records simply have no consent entry.
+    consent = data.pop('privacyConsent', None) if isinstance(data, dict) else None
+    if consent is not None and consent is not True:
+        raise ClinicalError('privacyConsent must be true when recorded')
     row = patient_input(data, create=True)
     row.update(created_at=firestore.SERVER_TIMESTAMP, updated_at=firestore.SERVER_TIMESTAMP, lastVisit=None)
+    if consent:
+        row['privacyConsent'] = {'recordedBy': request.user['uid'], 'recordedByRole': request.user.get('role'),
+                                 'recordedAt': firestore.SERVER_TIMESTAMP, 'notice': PRIVACY_NOTICE_VERSION}
     from services.clinical_contract import document_id
     supplied_id = document_id(data['id'], 'patient ID') if 'id' in data else None
     ref = db.collection('patients').document(supplied_id)
@@ -206,7 +216,7 @@ def create_patient():
         atomic(db, create)
     except AlreadyExists:
         raise ClinicalError('Patient ID already exists', 409)
-    response = {k: v for k, v in row.items() if k not in ('created_at', 'updated_at')}
+    response = {k: v for k, v in row.items() if k not in ('created_at', 'updated_at', 'privacyConsent')}
     invitation_status = 'no-email'
     if row.get('email'):
         from services import patient_invitations

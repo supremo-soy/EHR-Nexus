@@ -33,10 +33,14 @@ def safe(value):
     return escape(str(value)).replace('\n', '<br/>')
 
 
-def doctor_title(name):
+def doctor_title(name, credentials=''):
+    """Printed doctor name: the doctor's own credentials (e.g. 'MD, FPCP') when set, else ', MD'."""
     name = str(name or '').strip()
     if not name:
         return 'Doctor name not recorded'
+    credentials = str(credentials or '').strip().strip(',').strip()
+    if credentials:
+        return name if name.casefold().endswith(credentials.casefold()) else f'{name}, {credentials}'
     return name if name.upper().endswith(('MD', 'M.D.', 'DPSP')) or name.lower().startswith(('dr.', 'dr ')) else name + ', MD'
 
 
@@ -50,7 +54,7 @@ def letterhead(story, doctor, clinic):
     """Doctor, clinic and license block, centred, followed by a divider."""
     doctor = doctor or {}
     clinic = clinic or {}
-    story.append(Paragraph(safe(doctor_title(doctor.get('name'))), STYLES['doctor']))
+    story.append(Paragraph(safe(doctor_title(doctor.get('name'), doctor.get('credentials'))), STYLES['doctor']))
     story.append(Paragraph(safe(doctor.get('specialty') or 'General Practice'), STYLES['line']))
     if clinic.get('name'):
         story.append(Paragraph(safe(clinic['name']), STYLES['clinic']))
@@ -82,12 +86,14 @@ def patient_line(story, name, details, date_text, extra=()):
     story.append(table)
 
 
-def patient_details(sex=None, age=None):
+def patient_details(sex=None, age=None, civil_status=None):
     parts = []
     if sex and str(sex).strip() and str(sex).strip().lower() not in ('n/a', 'not recorded'):
         parts.append(str(sex).strip().capitalize())
     if age not in (None, '', 'Unrecorded'):
         parts.append(f'{age} years old' if str(age).strip().isdigit() else str(age))
+    if civil_status and str(civil_status).strip().lower() not in ('unknown', 'not recorded'):
+        parts.append(str(civil_status).strip().capitalize())
     return ', '.join(parts)
 
 
@@ -101,7 +107,7 @@ def signature_block(story, signature_image, doctor):
     doctor = doctor or {}
     rows = [[signature_image if signature_image is not None else Spacer(1, 0.55 * inch)],
             [Paragraph("Physician's Signature", STYLES['center'])],
-            [Paragraph('<b>' + safe(doctor_title(doctor.get('name'))) + '</b>', STYLES['center'])],
+            [Paragraph('<b>' + safe(doctor_title(doctor.get('name'), doctor.get('credentials'))) + '</b>', STYLES['center'])],
             [Paragraph('PRC No.: ' + safe(doctor.get('prcNumber') or doctor.get('license') or 'Not recorded'), STYLES['center'])]]
     block = Table(rows, colWidths=[2.6 * inch])
     block.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),

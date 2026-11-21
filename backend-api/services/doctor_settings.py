@@ -7,7 +7,7 @@ from io import BytesIO
 from services.clinical_contract import ClinicalError, object_payload
 from services.account_settings import bounded_text
 
-FIELDS = {'specialty', 'license', 'extension', 'prcNumber', 'ptrNumber', 'signatureUrl', 'affiliations'}
+FIELDS = {'specialty', 'credentials', 'license', 'extension', 'prcNumber', 'ptrNumber', 'signatureUrl', 'affiliations'}
 
 def version(row):
     return hashlib.sha256(json.dumps({key: row.get(key) for key in sorted(FIELDS)}, sort_keys=True, default=str).encode()).hexdigest()
@@ -52,6 +52,8 @@ def changes(data, row):
     for key, label in (('specialty', 'Specialty'), ('prcNumber', 'PRC number')):
         if key in result and not result[key]:
             raise ClinicalError(f'{label} is required. It appears on your prescriptions and certificates.')
+    if result.get('credentials') and not re.fullmatch(r"[A-Za-z][A-Za-z.,()&' -]*", result['credentials']):
+        raise ClinicalError('Credentials can use letters, periods, commas and spaces, for example "MD, FPCP".')
     if row.get('doctorRegistrationReviewed') and result.get('prcNumber', row.get('prcNumber')) != row.get('prcNumber'):
         raise ClinicalError('Ask the administrator to review changes to your PRC number.', 403)
     if 'signatureUrl' in data: result['signatureUrl'] = signature(data['signatureUrl'])

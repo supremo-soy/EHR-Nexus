@@ -185,7 +185,7 @@ def consultation_record(db, uid, key, *, current_signature=None):
         if (frozen.get('patientId') == pid and frozen.get('doctorId') == order.get('doctorId')
                 and frozen.get('prescription', {}).get('consultationId') == key):
             order['prescriptionSnapshot'] = {
-                'doctor': {name: frozen.get('doctor', {}).get(name, '') for name in ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
+                'doctor': {name: frozen.get('doctor', {}).get(name, '') for name in ('name', 'credentials', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
                 'patient': {name: frozen.get('patient', {}).get(name) for name in ('name', 'age', 'ageProvenance', 'gender', 'mrn')},
                 'clinic': {name: frozen.get('clinic', {}).get(name, '') for name in ('name', 'address', 'contact')},
             }

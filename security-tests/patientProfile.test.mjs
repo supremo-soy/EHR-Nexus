@@ -30,7 +30,8 @@ test('patient details remove irrelevant inputs and preserve a read-only health s
   expect(dialog.textContent).toContain('Registered Patient');
   expect(dialog.textContent).toContain('Emergency contact');
   expect(document.querySelector('[aria-label="Date of birth"]').value).toBe('1990-04-12');
-  for(const label of ['Civil Status','Occupation','First Name','Middle Name','Last Name','Suffix Name']) expect(dialog.textContent).not.toContain(label);
+  for(const label of ['First Name','Middle Name','Last Name','Suffix Name']) expect(dialog.textContent).not.toContain(label);
+  for(const label of ['Civil status','Occupation']) expect(dialog.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
   expect(dialog.querySelector('input[name="allergies"]')).toBeNull();
   expect(dialog.querySelector('details').textContent).toContain('Penicillin');
   expect(dialog.querySelector('details').textContent).toContain('Recorded condition');

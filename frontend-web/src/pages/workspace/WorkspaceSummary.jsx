@@ -18,7 +18,7 @@ const additional = [
   ['supplementalOxygen', 'Supplemental oxygen'], ['consciousness', 'Consciousness'],
   ['spo2Scale', 'SpO2 scale'], ['scale2Authorized', 'Scale 2 authorized'],
   ['hypercapnicRespiratoryFailure', 'Hypercapnic respiratory failure'], ['isPregnant', 'Pregnancy status'],
-  ['sexAtBirth', 'Recorded sex for calculator'], ['allergyStatus', 'Allergy history status'],
+  ['sexAtBirth', 'Recorded sex for calculator'], ['bloodType', 'Blood type'], ['allergyStatus', 'Allergy history status'],
 ];
 const riskFactors = [['isSmoker', 'Current smoker'], ['hasDiabetes', 'Documented diabetes'], ['onBpMeds', 'Treated hypertension'], ['hasASCVD', 'Established cardiovascular disease'], ['pceCohort', 'PCE reference cohort']];
 const entered = value => value !== undefined && value !== null && value !== '';

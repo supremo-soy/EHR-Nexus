@@ -4,13 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
 import { clinicToday } from '../../utils/appointmentPresentation';
 import { patientName } from '../../utils/patientDirectory';
+import { CIVIL_STATUSES } from '../../utils/patientRegistration';
 import { settingInput, settingButton } from './CommonSettingsPanes';
 
 const box = 'rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-700';
 const note = 'mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400';
 function initialDraft(details) {
   const contact = details.emergencyContact;
-  return { dob: details.dob || '', sexAtBirth: details.sexAtBirth || 'unknown', address: details.address || '',
+  return { dob: details.dob || '', sexAtBirth: details.sexAtBirth || 'unknown', civilStatus: details.civilStatus || 'unknown', occupation: details.occupation || '', address: details.address || '',
     emergencyContact: { name: typeof contact?.name === 'string' ? contact.name : '', phone: typeof contact?.phone === 'string' ? contact.phone : '', relationship: typeof contact?.relationship === 'string' ? contact.relationship : '' } };
 }
 function checkDetails(value) {
@@ -41,7 +42,7 @@ export default function PatientDetailsPane({ busy, run, onReload }) {
   }, []);
   useEffect(() => { const pending = sequence; active.current = true; load(); return () => { active.current = false; pending.current++; }; }, [load, currentUser?.uid]);
   if (loading) return <p role="status" className="flex items-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />Loading patient details...</p>;
-  if (error) return <div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"><p className="flex items-start gap-2"><AlertCircle size={17} className="shrink-0" aria-hidden="true" />{error}</p><button type="button" onClick={() => { onReload?.(); load(); }} className="mt-3 font-semibold underline">Reload patient details</button></div>;
+  if (error) return <div role="alert" className="rounded-xl bg-slate-100 p-4 text-sm text-slate-800 dark:bg-slate-800 dark:text-slate-200"><p className="flex items-start gap-2"><AlertCircle size={17} className="shrink-0" aria-hidden="true" />{error}</p><button type="button" onClick={() => { onReload?.(); load(); }} className="mt-3 font-semibold underline">Reload patient details</button></div>;
   if (!details || !draft) return null;
   const baseline = initialDraft(details);
   const changes = Object.fromEntries(Object.keys(draft).filter(key => JSON.stringify(draft[key]) !== JSON.stringify(baseline[key])).map(key => [key, key === 'dob' ? draft[key] || null : draft[key]]));
@@ -69,6 +70,8 @@ export default function PatientDetailsPane({ busy, run, onReload }) {
         <section className={box}><h4 className="mb-4 text-sm font-semibold">Personal information</h4><div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-xs font-semibold">Date of birth<input aria-label="Date of birth" type="date" autoComplete="bday" max={clinicToday()} value={draft.dob} onChange={event => setDraft({ ...draft, dob: event.target.value })} className={settingInput + ' min-w-0'} /><span className={note}>Optional if not yet recorded.</span></label>
           <label className="block text-xs font-semibold">Sex assigned at birth<select aria-label="Sex assigned at birth" value={draft.sexAtBirth} onChange={event => setDraft({ ...draft, sexAtBirth: event.target.value })} className={settingInput}><option value="unknown">Not recorded</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select><span className={note}>Used where relevant in clinical records.</span></label>
+          <label className="block text-xs font-semibold">Civil status <span className="font-normal text-slate-500">(optional)</span><select aria-label="Civil status" value={draft.civilStatus} onChange={event => setDraft({ ...draft, civilStatus: event.target.value })} className={settingInput}>{CIVIL_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+          <label className="block text-xs font-semibold">Occupation <span className="font-normal text-slate-500">(optional)</span><input aria-label="Occupation" type="text" autoComplete="organization-title" maxLength={100} value={draft.occupation} onChange={event => setDraft({ ...draft, occupation: event.target.value })} className={settingInput} /></label>
           <label className="block text-xs font-semibold sm:col-span-2">Address <span className="font-normal text-slate-500">(optional)</span><textarea aria-label="Address" autoComplete="street-address" maxLength={500} rows={2} value={draft.address} onChange={event => setDraft({ ...draft, address: event.target.value })} className={settingInput} /></label>
         </div></section>
         <section className={box}><h4 className="flex items-center gap-2 text-sm font-semibold"><Phone size={16} className="text-teal-600 dark:text-teal-300" aria-hidden="true" />Emergency contact <span className="ml-auto text-[10px] font-normal text-slate-500 dark:text-slate-400">Optional</span></h4><p className={note}>Someone the clinic can contact if help is needed. Add both their name and phone number.</p>

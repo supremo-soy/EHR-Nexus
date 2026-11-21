@@ -17,10 +17,11 @@ const dialog = () => document.querySelector('[role="dialog"]');
 const button = label => [...(dialog() || document).querySelectorAll('button')].find(node => node.textContent.trim() === label || node.getAttribute('aria-label') === label);
 const click = label => act(async () => button(label).click());
 const change = (label, value) => act(async () => { const node = document.querySelector(`[aria-label="${label}"]`); const prototype = node.tagName === 'SELECT' ? HTMLSelectElement.prototype : node.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value); node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); });
-const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); };
+const consent = () => act(async () => document.querySelector('[aria-label="Privacy consent"]').click());
+const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); if (!document.querySelector('[aria-label="Privacy consent"]').checked) await consent(); };
 
 test('required names accept Unicode and punctuation while rejecting blank names and markup', () => {
-  expect(registrationErrors({ ...emptyRegistration(), firstName: ' María-José ', lastName: 'O’Neill' })).toEqual({});
+  expect(registrationErrors({ ...emptyRegistration(), firstName: ' María-José ', lastName: 'O’Neill', privacyConsent: true })).toEqual({});
   expect(registrationErrors({ ...emptyRegistration(), firstName: '   ', lastName: '<p>Rivera</p>' })).toMatchObject({ firstName: expect.any(String), lastName: expect.any(String) });
 });
 test('birth dates reject impossible dates, future dates and unsupported ages without fabricating unknown ages', () => {
@@ -32,7 +33,7 @@ test('telephone validation accepts local, international and extension formats wi
   for (const value of ['abc', '+', '123', '1234567890123456', '09hello123']) expect(validRegistrationPhone(value)).toBe(false);
 });
 test('initial form has accessible labels, optional unknowns and collapsed additional sections', async () => {
-  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Gender"]').value).toBe('unknown'); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Only first and last name are required');
+  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Gender"]').value).toBe('unknown'); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Only first and last name, and the privacy consent, are required');
 });
 
 test('saving with an email sends the portal invitation automatically and closes', async () => {
@@ -90,4 +91,23 @@ test('closing and reopening clears patient details; account changes ignore late 
 });
 test('secretary registration uses the shared inputs and refreshes canonical directory data', async () => {
   await act(async () => root.render(React.createElement(SecretaryPatients))); await click('Register patient'); await names(); await change('Middle name', 'Sample'); await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ f_name: 'Alex', m_name: 'Sample', l_name: 'Rivera' })); expect(dialog()).toBeNull(); expect(mocks.directory).toHaveBeenCalledTimes(2); expect(mocks.toast).toHaveBeenCalledOnce();
+});
+
+test('privacy consent is required before registering and is sent with the record', async () => {
+  await render(); await change('First name', 'Alex'); await change('Last name', 'Rivera'); await click('Register patient');
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(document.querySelector('[aria-label="Privacy consent"]').getAttribute('aria-invalid')).toBe('true');
+  expect(dialog().textContent).toContain('informed of the privacy notice');
+  await consent(); await click('Register patient');
+  expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.create.mock.calls[0][0]).toMatchObject({ privacyConsent: true });
+});
+test('civil status and occupation are optional and sent when given', async () => {
+  await render(); await names(); await change('Civil status', 'married'); await change('Occupation', ' Teacher ');
+  await click('Register patient');
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({ civilStatus: 'married', occupation: 'Teacher' });
+  expect(registrationPayload({ ...emptyRegistration(), firstName: 'A', lastName: 'B' }, 'x')).toMatchObject({ civilStatus: 'unknown', occupation: '' });
+  expect(registrationPayload({ ...emptyRegistration(), firstName: 'A', lastName: 'B' }, 'x')).not.toHaveProperty('privacyConsent');
+  const base = { ...emptyRegistration(), firstName: 'A', lastName: 'B', privacyConsent: true };
+  expect(registrationErrors({ ...base, civilStatus: 'complicated' })).toHaveProperty('civilStatus');
+  expect(registrationErrors({ ...base, occupation: 'x'.repeat(101) })).toHaveProperty('occupation');
 });

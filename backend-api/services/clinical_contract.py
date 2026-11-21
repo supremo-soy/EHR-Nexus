@@ -95,6 +95,10 @@ PATIENT_FIELDS = {'f_name', 'm_name', 'l_name', 'name', 'age', 'dob', 'gender',
     'bloodType', 'status', 'emergencyContact', 'notes', 'medicalHistory', 'suffixName',
     'civilStatus', 'occupation', 'guardianName', 'isPregnant', 'cardiovascularInputs', 'allergyDetails', 'sexAtBirth'}
 
+BLOOD_TYPES = ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown')
+CIVIL_STATUSES = ('single', 'married', 'widowed', 'separated', 'unknown')
+
+
 def patient_input(data, existing=None, create=False):
     data = object_payload(data, PATIENT_FIELDS | set(ALIASES) | {'id', 'schemaVersion', 'name_lowercase'})
     for alias, canonical in ALIASES.items():
@@ -134,6 +138,12 @@ def patient_input(data, existing=None, create=False):
             raise ClinicalError('Patient status must be Active, Inactive, or Archived')
     if 'sexAtBirth' in data and data['sexAtBirth'] not in ('male', 'female', 'other', 'unknown', None):
         raise ClinicalError('Unsupported recorded sex')
+    if data.get('bloodType') not in (None, '', *BLOOD_TYPES):
+        raise ClinicalError('Blood type must be A+, A-, B+, B-, AB+, AB-, O+, O- or unknown')
+    if data.get('civilStatus') not in (None, '', *CIVIL_STATUSES):
+        raise ClinicalError('Civil status must be single, married, widowed, separated or not recorded')
+    if data.get('occupation') and len(data['occupation']) > 100:
+        raise ClinicalError('Occupation must be 100 characters or fewer')
     if 'allergyDetails' in data:
         if not isinstance(data['allergyDetails'], list) or len(data['allergyDetails']) > 200:
             raise ClinicalError('allergyDetails must be a list')

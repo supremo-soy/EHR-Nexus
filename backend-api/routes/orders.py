@@ -299,7 +299,7 @@ def prescription_draft_preview():
     fields = ('name', 'genericName', 'dosage', 'frequency', 'duration', 'quantity', 'sig', 'instructions')
     meds = [{key: item.get(key) for key in fields if item.get(key) not in (None, '')} for item in medications if isinstance(item, dict)]
     profile = dict(request.account_profile or {})
-    doctor = {key: profile.get(key, '') for key in ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license')}  # unsigned: no signature
+    doctor = {key: profile.get(key, '') for key in ('name', 'credentials', 'specialty', 'prcNumber', 'ptrNumber', 'license')}  # unsigned: no signature
     output = BytesIO()
     try:
         generate_prescription_pdf({'medications': meds, 'date': datetime.datetime.now(CLINIC_TZ).date().isoformat()},

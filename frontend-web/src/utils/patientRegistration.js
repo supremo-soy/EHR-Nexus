@@ -1,6 +1,7 @@
 import { appointmentDate, clinicToday } from './appointmentPresentation';
 
-export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', gender: 'unknown', phone: '', email: '', address: '', guardian: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '' });
+export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', gender: 'unknown', civilStatus: 'unknown', occupation: '', phone: '', email: '', address: '', guardian: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
+export const CIVIL_STATUSES = [['unknown', 'Not recorded'], ['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated']];
 export const cleanRegistrationText = value => String(value || '').trim().replace(/\s+/g, ' ');
 export function validRegistrationPhone(value) {
   if (!value) return true;
@@ -9,7 +10,7 @@ export function validRegistrationPhone(value) {
   return Boolean(match && digits >= 7 && digits <= 15);
 }
 export function registrationErrors(form, today = clinicToday()) {
-  const data = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, cleanRegistrationText(value)])), errors = {};
+  const data = Object.fromEntries(Object.entries(form).filter(([key]) => key !== 'privacyConsent').map(([key, value]) => [key, cleanRegistrationText(value)])), errors = {};
   for (const [key, label] of [['firstName', 'First name'], ['middleName', 'Middle name'], ['lastName', 'Last name'], ['suffix', 'Suffix']]) {
     if (['firstName', 'lastName'].includes(key) && !data[key]) errors[key] = `${label} is required.`;
     else if (data[key] && (!/[\p{L}\p{M}]/u.test(data[key]) || /[<>]/.test(data[key]) || [...data[key]].some(character => character.codePointAt(0) < 32))) errors[key] = `Enter a valid ${label.toLowerCase()}.`;
@@ -24,6 +25,7 @@ export function registrationErrors(form, today = clinicToday()) {
     }
   }
   if (!['male', 'female', 'other', 'unknown'].includes(data.gender)) errors.gender = 'Choose a listed gender or Not recorded.';
+  if (data.civilStatus && !CIVIL_STATUSES.some(([value]) => value === data.civilStatus)) errors.civilStatus = 'Choose a listed civil status or Not recorded.';
   for (const field of ['phone', 'emergencyPhone']) {
     if (data[field] && (!validRegistrationPhone(data[field]) || data[field].length > 40)) errors[field] = 'Enter 7–15 digits. Country codes and short extensions are supported.';
   }
@@ -32,16 +34,18 @@ export function registrationErrors(form, today = clinicToday()) {
     if (!data.emergencyName) errors.emergencyName = 'Add the emergency contact’s name.';
     if (!data.emergencyPhone) errors.emergencyPhone = 'Add the emergency contact’s phone number.';
   }
-  for (const [key, max] of [['address', 500], ['guardian', 150], ['emergencyName', 150], ['relationship', 60], ['provider', 100], ['policy', 100]]) {
-    if (data[key].length > max) errors[key] = `Use ${max} characters or fewer.`;
+  for (const [key, max] of [['address', 500], ['guardian', 150], ['emergencyName', 150], ['relationship', 60], ['provider', 100], ['policy', 100], ['occupation', 100]]) {
+    if ((data[key] || '').length > max) errors[key] = `Use ${max} characters or fewer.`;
   }
+  if (form.privacyConsent !== true) errors.privacyConsent = 'Confirm that the patient was informed of the privacy notice and consents.';
   return errors;
 }
 export function registrationPayload(form, id) {
-  const data = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, cleanRegistrationText(value)]));
+  const data = Object.fromEntries(Object.entries(form).filter(([key]) => key !== 'privacyConsent').map(([key, value]) => [key, cleanRegistrationText(value)]));
   return { id, f_name: data.firstName, m_name: data.middleName, l_name: data.lastName, suffixName: data.suffix,
-    dob: data.dob || null, gender: data.gender || 'unknown', contactNumber: data.phone, email: data.email,
+    dob: data.dob || null, gender: data.gender || 'unknown', civilStatus: data.civilStatus || 'unknown', occupation: data.occupation || '', contactNumber: data.phone, email: data.email,
     address: data.address, guardianName: data.guardian, insuranceProvider: data.provider, policyNumber: data.policy, status: 'Active',
+    ...(form.privacyConsent === true ? { privacyConsent: true } : {}),
     ...(data.emergencyName || data.emergencyPhone || data.relationship ? { emergencyContact: { name: data.emergencyName, phone: data.emergencyPhone, relationship: data.relationship } } : {}) };
 }
 export function registrationName(data) {

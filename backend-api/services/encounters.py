@@ -82,7 +82,7 @@ def complete_encounter(db, user, payload, consultation_id=None):
         diagnosis = text(payload.get('finalDiagnosis', old.get('finalDiagnosis', '')), 'Final diagnosis', True)
         update = patient_input(payload.get('patientUpdate', {}), patient)
         # Demographics are edited independently; signing accepts only current clinical findings.
-        if set(payload.get('patientUpdate', {})) - {'vitals', 'allergies', 'allergyStatus', 'allergyDetails', 'activeProblems', 'chronicConditions', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant'}:
+        if set(payload.get('patientUpdate', {})) - {'vitals', 'allergies', 'allergyStatus', 'allergyDetails', 'activeProblems', 'chronicConditions', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant', 'bloodType'}:
             raise ClinicalError('Encounter patientUpdate accepts clinical findings only')
         appointment_id = payload.get('appointmentId', old.get('appointmentId'))
         appointment_ref = None
@@ -126,7 +126,7 @@ def complete_encounter(db, user, payload, consultation_id=None):
         now = firestore.SERVER_TIMESTAMP
         # Keep current-visit measurements distinct from previously recorded vitals.
         # The patient profile retains fields that were not measured in this visit.
-        snapshot = {key: {**patient, **update}.get(key) for key in ('allergies', 'allergyDetails', 'allergyStatus', 'activeProblems', 'chronicConditions', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant')}
+        snapshot = {key: {**patient, **update}.get(key) for key in ('allergies', 'allergyDetails', 'allergyStatus', 'activeProblems', 'chronicConditions', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant', 'bloodType')}
         snapshot['vitals'] = dict(update.get('vitals') or {})
         from flask import current_app
         clinic_snapshot = dict(current_app.config.get('CLINIC_DOCUMENT_INFO') or {'name': 'Clinic details not recorded', 'address': '', 'contact': ''})
@@ -146,7 +146,7 @@ def complete_encounter(db, user, payload, consultation_id=None):
             if str(clinic_snapshot.get('name') or '').strip().casefold() != name.casefold():
                 clinic_snapshot = {'name': name, 'address': '', 'contact': ''}
         prescription_snapshot = {'doctor': {field: doctor_snapshot.get(field, '') for field in
-                                 ('name', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
+                                 ('name', 'credentials', 'specialty', 'prcNumber', 'ptrNumber', 'license', 'signatureUrl')},
                                  'patient': {field: patient_view(snapshot, pid).get(field) for field in ('name', 'age', 'ageProvenance', 'gender', 'mrn')}, 'clinic': clinic_snapshot}
         person = prescription_snapshot['patient']
         if not person.get('name'):

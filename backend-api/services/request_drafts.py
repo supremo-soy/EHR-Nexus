@@ -79,7 +79,7 @@ def load_source(db, row, kind, key, tx=None):
     if kind == 'consultation':
         soap = source.get('soap') or {}
         letter = {'complaints': plain_notes(soap.get('subjective') or ''), 'diagnosis': source.get('finalDiagnosis') or soap.get('assessment') or '',
-                  'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob')}
+                  'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob'), 'civilStatus': patient.get('civilStatus')}
     return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name, 'letter': letter}
 
 def sources(db, actor, key):
@@ -157,7 +157,7 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
         if not doctor:
             story.append(Paragraph("DRAFT — for the doctor's review. Not valid until signed.", STYLES['note'])); story.append(Spacer(1, 6))
         referral = row['type'] == 'Referral Letter'
-        details = patient_details(letter.get('sex'), _age(letter))
+        details = patient_details(letter.get('sex'), _age(letter), letter.get('civilStatus'))
         if not referral:
             story.append(Paragraph('MEDICAL CERTIFICATE', STYLES['title'])); story.append(Spacer(1, 8))
         patient_line(story, source['patientName'], details, today)

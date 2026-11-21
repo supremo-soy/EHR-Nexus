@@ -4,7 +4,7 @@ import json
 from services.clinical_contract import ClinicalError, object_payload, patient_input
 from services.account_settings import bounded_text
 
-EDITABLE = {'dob', 'sexAtBirth', 'address', 'emergencyContact'}
+EDITABLE = {'dob', 'sexAtBirth', 'address', 'emergencyContact', 'civilStatus', 'occupation'}
 
 def settings_version(row):
     # Only these fields can be overwritten by this form. Account phone changes
@@ -18,6 +18,8 @@ def settings_view(row):
         'dob': row.get('dob', row.get('birthdate')),
         'sexAtBirth': row.get('sexAtBirth') or 'unknown',
         'address': row.get('address') or '',
+        'civilStatus': row.get('civilStatus') or 'unknown',
+        'occupation': row.get('occupation') or '',
         'emergencyContact': row.get('emergencyContact'),
         'guardianName': row.get('guardianName') or '',
         'health': {key: row.get(key) for key in ('allergies', 'allergyStatus', 'allergyDetails', 'chronicConditions', 'chronicDiseases', 'bloodType', 'isPregnant')},
@@ -31,6 +33,8 @@ def settings_changes(data, row):
     changes = {key: value for key, value in data.items() if key in EDITABLE}
     if 'address' in changes:
         changes['address'] = bounded_text(changes['address'], 'Address', 500)
+    if 'occupation' in changes:
+        changes['occupation'] = bounded_text(changes['occupation'], 'Occupation', 100)
     if 'emergencyContact' in changes:
         contact = object_payload(changes['emergencyContact'], {'name', 'phone', 'relationship'})
         contact = {key: bounded_text(contact.get(key, ''), label, maximum) for key, label, maximum in (

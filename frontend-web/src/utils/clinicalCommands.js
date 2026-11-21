@@ -4,6 +4,8 @@ export function proposedMedications(medications) {
   }));
 }
 
+export const BLOOD_TYPES = ['unknown', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+
 export function completionPatientUpdate(patient, formData) {
   const update = {};
   const vitals = Object.fromEntries(['bp', 'hr', 'temp', 'weight', 'height', 'rr', 'spo2', 'supplementalOxygen', 'consciousness', 'spo2Scale', 'scale2Authorized', 'hypercapnicRespiratoryFailure']
@@ -12,7 +14,7 @@ export function completionPatientUpdate(patient, formData) {
   if (Object.keys(vitals).length) update.vitals = vitals;
   if (typeof formData.allergies === 'string') update.allergies = formData.allergies.split(',').map(s => s.trim()).filter(Boolean);
   if (typeof formData.problems === 'string') update.activeProblems = formData.problems.split(',').map(s => s.trim()).filter(Boolean);
-  for (const key of ['allergyDetails', 'allergyStatus', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant']) {
+  for (const key of ['allergyDetails', 'allergyStatus', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant', 'bloodType']) {
     if (formData[key] !== undefined) update[key] = formData[key];
   }
   return update;
