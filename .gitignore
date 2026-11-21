@@ -56,3 +56,8 @@ Ai-System/datasets/sources/
 _unused/*
 !_unused/MD FILES/
 !_unused/EHR NEXUS MEMORY.md
+
+# Android signing key: local only, never committed (GitHub uses encrypted secrets)
+android-signing-key/
+*.jks
+*.keystore
