@@ -91,10 +91,8 @@ def create_user():
     if role == 'Patient':
         raise ClinicalError('Administrators cannot create patient accounts. Patients register through the patient portal or a clinic invitation.')
     if role == 'Secretary':
-        if data.get('password'): raise ClinicalError('Secretary accounts use private password-setup invitations; do not submit a password.')
-        from services.secretary_invitations import create_invitation
-        invitation = create_invitation(db, request.user, {k: v for k, v in data.items() if k not in ('role', 'password', 'name')})
-        return jsonify(status='success', data=invitation), 201
+        # Each doctor invites their own medical secretary from Staff; administrators manage doctors and clinics.
+        raise ClinicalError('Doctors invite their medical secretaries from their Staff page.')
     email, password = data.get('email'), data.get('password')
     if not isinstance(email, str) or len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email.strip()):
         raise ClinicalError('Enter a valid email address')

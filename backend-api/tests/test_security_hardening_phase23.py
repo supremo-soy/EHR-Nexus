@@ -148,10 +148,13 @@ class SecurityPhase23Tests(unittest.TestCase):
         self.assertEqual(self.fixture.call('admin','patch',f"/admin/users/{decoded['uid']}",json={'isActive':True}).status_code,409)
         self.assertEqual(self.activation(proof,decoded).status_code,403)
 
-    def test_admin_uses_invitation_not_temporary_password_for_secretary(self):
+    def test_admin_cannot_create_or_invite_secretaries(self):
+        before=dict(self.db.data.get('users',{}))
         result=self.fixture.call('admin','post','/admin/users',json={**self.body,'role':'Secretary'})
-        self.assertEqual(result.status_code,201,result.json)
-        self.assertFalse(next(v for k,v in self.db.data['users'].items() if k.startswith('invite-'))['isActive'])
+        self.assertEqual(result.status_code,400,result.json)
+        self.assertIn('Staff',result.json['message'])
+        self.assertEqual(self.db.data.get('users',{}),before)
+        self.assertNotIn('secretary_invitations',{k for k,v in self.db.data.items() if v})
 
     def test_doctor_solo_registration_requires_review_and_supports_a_second_clinic(self):
         clinic = {'name': 'Synthetic Solo Clinic', 'address': 'Synthetic address', 'contact': 'synthetic@example.test'}
@@ -191,6 +194,16 @@ class SecurityPhase23Tests(unittest.TestCase):
                 added = call('admin', 'post', f'/admin/doctors/{uid}/clinics', json={'clinicId': second['id']})
                 self.assertEqual(added.status_code, 200, added.json)
             self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first['id'], second['id']])
+
+    def test_admin_registers_clinic_with_separate_phone_and_email(self):
+        call = self.fixture.call
+        with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
+            created = call('admin', 'post', '/admin/clinics', json={'name': 'Phone Email Clinic', 'address': 'Address', 'phone': '0917 000 0000', 'email': 'clinic@example.test'})
+            self.assertEqual(created.status_code, 201, created.json)
+            row = self.db.data['clinics'][created.json['data']['id']]
+            self.assertEqual((row['phone'], row['email'], row['contact']), ('0917 000 0000', 'clinic@example.test', '0917 000 0000 / clinic@example.test'))
+            self.assertEqual(call('admin', 'post', '/admin/clinics', json={'name': 'No Contact Clinic', 'address': 'Address', 'phone': '', 'email': ''}).status_code, 400)
+            self.assertEqual(call('admin', 'post', '/admin/clinics', json={'name': 'Bad Email Clinic', 'address': 'Address', 'email': 'not-an-email'}).status_code, 400)
 
     def test_first_invitation_is_reserved_for_new_clinic_admin(self):
         call = self.fixture.call

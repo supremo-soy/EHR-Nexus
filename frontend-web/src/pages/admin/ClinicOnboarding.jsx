@@ -1,10 +1,11 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Building2, ChevronLeft, ChevronRight, Mail, RefreshCw, Search, ShieldCheck} from 'lucide-react';
+import {Building2, ChevronLeft, ChevronRight, Link2, Mail, RefreshCw, Search, UserPlus} from 'lucide-react';
+import StatusPill from '../../components/ui/StatusPill';
 import {FrontendAPI} from '../../services/api';
 import {adminButton, adminInput} from '../../utils/adminPresentation';
 import {filterDoctorInvitations, pageDoctorInvitations} from '../../utils/doctorInvitations';
 
-const blankClinic = {name: '', address: '', contact: ''};
+const blankClinic = {name: '', address: '', phone: '', email: ''};
 const blankDoctor = {f_name: '', m_name: '', l_name: '', email: ''};
 const stateLabel = {
   preparing: 'Preparing invitation', pending: 'Waiting for doctor setup',
@@ -21,12 +22,11 @@ const card = 'rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border
 const submitClass = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const deliveryLabel = {'not-sent': 'Email not sent', sending: 'Email sending', sent: 'Email sent',
   unconfirmed: 'Email delivery unconfirmed', 'existing-account': 'Existing account'};
-const statusStyle = state => state === 'active'
-  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-  : ['awaiting-approval', 'expired', 'blocked', 'needs-review'].includes(state)
-    ? 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
-    : state === 'revoked' ? 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'
-      : 'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200';
+// Same status meanings as the rest of the system: green done, blue waiting, indigo review, rose problem.
+const statusTone = state => state === 'active' ? 'done' : state === 'awaiting-approval' ? 'review'
+  : ['expired', 'blocked', 'needs-review'].includes(state) ? 'problem' : state === 'revoked' ? 'neutral' : 'waiting';
+const choices = [['invite', 'Invite a doctor', 'To a registered clinic', Mail], ['clinic', 'Register a clinic', 'Add practice details', Building2],
+  ['solo', 'Solo practitioner', 'Doctor adds their own practice', UserPlus], ['assign', 'Add an affiliation', 'Existing doctor, another clinic', Link2]];
 
 function Fields({fields, value, onChange}) {
   return fields.map(([name, label, maxLength, type = 'text', required = true]) => <label key={name} className="block text-sm font-medium">
@@ -36,7 +36,7 @@ function Fields({fields, value, onChange}) {
   </label>);
 }
 
-const clinicFields = [['name', 'Clinic name', 150], ['address', 'Address', 250], ['contact', 'Contact details', 100]];
+const clinicFields = [['name', 'Clinic name', 150], ['address', 'Address', 250], ['phone', 'Phone (optional if email given)', 60, 'tel', false], ['email', 'Email (optional if phone given)', 120, 'email', false]];
 const doctorFields = [['f_name', 'First name', 150], ['m_name', 'Middle name (optional)', 150, 'text', false], ['l_name', 'Last name', 150], ['email', 'Doctor email', 254, 'email']];
 
 export default function ClinicOnboarding({users, onChanged}) {
@@ -148,36 +148,28 @@ export default function ClinicOnboarding({users, onChanged}) {
   </label>;
 
   return <section className="space-y-5" aria-label="Clinic and doctor registration">
-    <ol className="grid gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 sm:grid-cols-3 dark:border-blue-900 dark:bg-blue-950/40">
-      {[[Building2, 'Register or select a clinic'], [Mail, 'Send the doctor an invitation'], [ShieldCheck, 'Review and approve access']].map(([Icon, label], index) =>
-        <li key={label} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-medium text-slate-800 dark:bg-slate-900 dark:text-slate-100">
-          <Icon size={16} aria-hidden="true" className="shrink-0 text-blue-600 dark:text-blue-300"/>
-          <span>{index+1}. {label}</span>
-        </li>)}
-    </ol>
     {notice && <p role={notice.error ? 'alert' : 'status'} className={'rounded-xl border p-3 text-sm ' + (notice.error
-      ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
-      : 'border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200')}>{notice.text}</p>}
-    {readErrors.length > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">{readErrors.join(' and ')} could not be refreshed. Use Refresh status to try again.</p>}
+      ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200'
+      : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200')}>{notice.text}</p>}
+    {readErrors.length > 0 && <p role="alert" className="text-sm text-slate-700 dark:text-slate-300">{readErrors.join(' and ')} could not be refreshed. Use Refresh status to try again.</p>}
     <div className="grid items-start gap-4 xl:grid-cols-2">
     <form onSubmit={submit} className={card}>
-      <h3 className="text-base font-semibold">{actions[mode].title}</h3>
-      <p className="mb-4 mt-1 text-sm text-slate-600 dark:text-slate-300">{actions[mode].description}</p>
       <fieldset disabled={busy} className="space-y-4">
-        <label className="block text-sm font-medium">Registration action
-          <select name="registrationAction" className={adminInput+' mt-1 w-full'} value={mode} onChange={event => {setMode(event.target.value); setNotice(null);}}>
-            <option value="invite">Invite a doctor to a registered clinic</option>
-            <option value="clinic">Register a clinic</option>
-            <option value="solo">Invite a doctor to register a solo practice</option>
-            <option value="assign">Add a clinic to an existing doctor</option>
-          </select>
-        </label>
+        <div role="radiogroup" aria-label="Registration action" className="grid grid-cols-2 gap-2">
+          {choices.map(([key, label, hint, Icon]) => <button key={key} type="button" role="radio" aria-checked={mode === key} onClick={() => {setMode(key); setNotice(null);}}
+            className={'flex min-h-16 items-start gap-2.5 rounded-xl border p-3 text-left transition '+(mode === key ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500/20 dark:border-blue-500 dark:bg-blue-950/40' : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500')}>
+            <Icon size={17} aria-hidden="true" className={'mt-0.5 shrink-0 '+(mode === key ? 'text-blue-600 dark:text-blue-300' : 'text-slate-400')}/>
+            <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span></span>
+          </button>)}
+        </div>
+        <div className="border-t border-slate-100 pt-4 dark:border-slate-700"><h3 className="text-base font-semibold">{actions[mode].title}</h3>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{actions[mode].description}</p></div>
         {(mode === 'invite' || mode === 'assign') && selectClinic}
         {(mode === 'invite' || mode === 'assign') && clinics?.length === 0 && <div className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900">
           <p>Register a clinic before assigning a doctor to it.</p>
           <button type="button" className="mt-1 min-h-9 font-semibold text-blue-700 underline dark:text-blue-300" onClick={() => setMode('clinic')}>Go to clinic registration</button>
         </div>}
-        {mode === 'clinic' && <Fields fields={clinicFields} value={clinic} onChange={setClinic}/>}
+        {mode === 'clinic' && <div className="grid gap-3 sm:grid-cols-2 [&>label:nth-child(-n+2)]:sm:col-span-2"><Fields fields={clinicFields} value={clinic} onChange={setClinic}/></div>}
         {(mode === 'invite' || mode === 'solo') && <div className="grid gap-3 sm:grid-cols-3 [&>label:last-child]:sm:col-span-3"><Fields fields={doctorFields} value={doctor} onChange={setDoctor}/></div>}
         {mode === 'assign' && <label className="block text-sm font-medium">Existing doctor
           <select required className={adminInput+' mt-1 w-full'} value={doctorId} onChange={event => setDoctorId(event.target.value)}>
@@ -213,10 +205,10 @@ export default function ClinicOnboarding({users, onChanged}) {
       {reading && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">Checking invitation status…</p>}
       {!reading && !invitations.length && !readErrors.includes('Invitation status') && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">No doctor invitations yet.</p>}
       {!reading && invitations.length > 0 && filteredInvitations.length === 0 && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">No invitations match your search or status. Try another filter.</p>}
-      {visibleInvitations.map(row => <article key={row.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/50">
+      {visibleInvitations.map(row => <article key={row.id} className="space-y-2 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="font-semibold">{row.name}</p>
-          <span className={'rounded-full px-2.5 py-1 text-xs font-semibold '+statusStyle(row.state)}>{stateLabel[row.state] || 'Review needed'}</span>
+          <StatusPill tone={statusTone(row.state)}>{stateLabel[row.state] || 'Review needed'}</StatusPill>
         </div>
         <p className="break-words text-slate-700 dark:text-slate-200">{row.email} · {row.clinic}</p>
         <p className="text-xs text-slate-600 dark:text-slate-300">{deliveryLabel[row.deliveryState] || 'Email status unavailable'}</p>
@@ -225,7 +217,7 @@ export default function ClinicOnboarding({users, onChanged}) {
         <div className="flex flex-wrap gap-2">
           {[[row.state === 'awaiting-approval', 'approve', 'Approve verified doctor'], [row.canResend, 'resend', 'Resend invitation'],
             [row.canRevoke, 'revoke', 'Cancel invitation']].map(([enabled, action, label]) => enabled &&
-              <button key={action} type="button" disabled={busy} className={adminButton} onClick={() => perform(async () => {
+              <button key={action} type="button" disabled={busy} className={action === 'approve' ? submitClass+' min-h-10 text-xs' : action === 'revoke' ? adminButton+' text-rose-600 dark:text-rose-300' : adminButton} onClick={() => perform(async () => {
                 const saved = await FrontendAPI.manageDoctorInvitation(row.id, {action, expectedRevision: row.revision});
                 if (live.current && saved?.id === row.id) setInvitations(previous => previous.map(item => item.id === row.id ? saved : item));
                 if (action === 'revoke') request.current = null;

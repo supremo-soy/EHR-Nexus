@@ -19,10 +19,17 @@ def require_admin(db, actor, tx=None):
 
 
 def clinic_input(payload):
-    data = object_payload(payload, {'name', 'address', 'contact'})
+    data = object_payload(payload, {'name', 'address', 'contact', 'phone', 'email'})
     name = ' '.join(bounded_text(data.get('name'), 'Clinic name', 150, True).split())
-    return {'name': name, 'address': bounded_text(data.get('address'), 'Clinic address', 250, True),
-            'contact': bounded_text(data.get('contact'), 'Clinic contact', 100, True)}
+    row = {'name': name, 'address': bounded_text(data.get('address'), 'Clinic address', 250, True)}
+    if 'phone' in data or 'email' in data:
+        # Separate phone and email (current forms); 'contact' keeps the combined text for older readers.
+        phone = bounded_text(data.get('phone'), 'Clinic phone', 60, False) or ''
+        email = clinic_email(data.get('email'))
+        if not phone and not email:
+            raise ClinicalError('Enter the clinic phone or email')
+        return {**row, 'contact': ' / '.join(value for value in (phone, email) if value), 'phone': phone, 'email': email}
+    return {**row, 'contact': bounded_text(data.get('contact'), 'Clinic contact', 100, True)}
 
 
 def clinic_key(row):

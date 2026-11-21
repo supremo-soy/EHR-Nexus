@@ -5,7 +5,7 @@ import {ArrowUpRight,RefreshCw,Users,ShieldCheck,ClipboardCheck,Server,CheckCirc
 import {FrontendAPI} from '../../services/api';
 import {useAuth} from '../../context/AuthContext';
 import {adminPanel,adminButton,adminDate} from '../../utils/adminPresentation';
-const shortcuts=[['/admin/users','User management','Create accounts and manage portal access.',Users],['/admin/audit-logs','Audit logs','Inspect access and administrative activity.',ShieldCheck]];
+const shortcuts=[['/admin/users','Users and clinics','Manage access, invite doctors and register clinics.',Users],['/admin/audit-logs','Audit logs','Inspect access and administrative activity.',ShieldCheck]];
 export default function AdminDashboard(){
  const {currentUser}=useAuth();const uid=currentUser?.uid;
  const [users,setUsers]=useState(null),[operations,setOperations]=useState(null),[errors,setErrors]=useState({}),[loading,setLoading]=useState(true);

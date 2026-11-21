@@ -22,9 +22,9 @@ const enter=()=>act(async()=>root.render(h(MemoryRouter,{initialEntries:['/prote
 test.each([['Doctor','/dashboard'],['Administrator','/admin'],['Secretary','/secretary'],['Patient','/patient']])('%s keeps its supported portal', (role,path)=>expect(portalForRole(role)).toBe(path));
 test.each(['Healthcare Worker','Unknown','toString'])('retired or unsupported role %s cannot enter clinical routes',async role=>{mocks.role=role;await enter();expect(host.textContent).toBe('Sign in');});
 test.each([['Patient','Patient portal'],['Secretary','Secretary portal']])('%s is redirected to its own portal',async(role,label)=>{mocks.role=role;await enter();expect(host.textContent).toBe(label);});
-test('administrator account creation directs doctor onboarding to clinic registration', async () => {
-  await act(async () => root.render(h(UserManagement)));
-  await act(async () => [...host.querySelectorAll('button')].find(node => node.textContent.includes('Create account')).click());
-  expect([...document.querySelectorAll('select[name="role"] option')].map(option => option.value)).toEqual(['Secretary', 'Administrator']);
-  expect([...document.querySelectorAll('[role="dialog"] button')].some(node => node.textContent.includes('Register a clinic or invite a doctor'))).toBe(true);
+test('administrator user page offers no account or secretary creation and points doctors to clinic registration', async () => {
+  await act(async () => root.render(h(MemoryRouter, null, h(UserManagement))));
+  expect([...host.querySelectorAll('button')].some(node => node.textContent.includes('Create account'))).toBe(false);
+  expect(host.querySelector('select[name="role"]')).toBeNull();
+  expect([...host.querySelectorAll('[role="tab"]')].map(node => node.textContent.replace(/\d+$/, ''))).toEqual(['Accounts', 'Doctors and clinics', 'Account recovery']);
 });
