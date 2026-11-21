@@ -46,7 +46,7 @@ jobs:
           assert not any(key in config for key in ('private_key', 'client_email', 'refresh_token'))
           print('Public Android client matches the web/backend Firebase project.')
           PY
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' 'build-tools;34.0.0'
       - name: Build installable phone debug APK and run JVM tests
         working-directory: android-app
         run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest -PEHR_VERSION_CODE=8 -PEHR_VERSION_NAME=1.4.0-phone-test --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process

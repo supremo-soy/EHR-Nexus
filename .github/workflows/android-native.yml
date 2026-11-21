@@ -65,7 +65,7 @@ jobs:
           }
           Path('android-app/app/google-services.json').write_text(json.dumps(config))
           PY
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' 'build-tools;34.0.0'
       - name: Build debug APKs and run all JVM tests
         id: build
         working-directory: android-app

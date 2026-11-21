@@ -6,6 +6,7 @@ import java.security.MessageDigest
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.jetbrainsKotlinAndroid)
+    alias(libs.plugins.composeCompiler)
     id("com.google.gms.google-services")
 }
 
@@ -51,12 +52,12 @@ fun resolveDevHostIp(): String {
 
 android {
     namespace = "com.example.ehrnexus"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.ehrnexus"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = clinicVersionCode?.toIntOrNull()?.also {require(it in 1..2100000000)} ?: 1
         versionName = clinicVersionName ?: "1.0-dev"
         val webUrl=providers.gradleProperty("EHR_WEB_BASE_URL").orElse("").get()
@@ -111,6 +112,7 @@ android {
         create("phoneCheck") {
             initWith(getByName("phone"))
             isDebuggable = true
+            proguardFile("proguard-test-twin.pro")
         }
     }
     testBuildType = providers.gradleProperty("EHR_TEST_BUILD_TYPE").orElse("debug").get()
@@ -118,22 +120,20 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         buildConfig = true
         compose = true
     }
     sourceSets.getByName("release").assets.srcDir(releaseEvidenceAssets)
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.11"
-    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 val validateClinicRelease=tasks.register("validateClinicRelease") {
@@ -188,10 +188,11 @@ dependencies {
     implementation(libs.material)
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
-    implementation("androidx.activity:activity-compose:1.8.2")
+    implementation("androidx.activity:activity-compose:1.12.0")
+    implementation("androidx.core:core-splashscreen:1.2.0")
 
     // Jetpack Compose
-    val composeBom = platform("androidx.compose:compose-bom:2024.04.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
     implementation("androidx.compose.ui:ui")
@@ -201,7 +202,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     // Navigation Compose
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("androidx.navigation:navigation-compose:2.9.0")
 
     // Networking (Retrofit, Gson, OkHttp)
     implementation("com.squareup.retrofit2:retrofit:2.9.0")

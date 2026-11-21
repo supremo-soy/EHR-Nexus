@@ -29,7 +29,7 @@ jobs:
       - name: Build phone APK
         working-directory: android-app
         run: |
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' 'build-tools;34.0.0'
           bash ./gradlew :app:assembleDebug -PEHR_VERSION_CODE=9 -PEHR_VERSION_NAME=1.4.1-phone-test --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Package APK
         run: |
