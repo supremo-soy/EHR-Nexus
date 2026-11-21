@@ -14,4 +14,5 @@ config.test.include.push('androidClinicManagement.test.mjs');
 config.test.include.push('androidAppPdfPreview.test.mjs');
 config.test.include.push('prescriberReadiness.test.mjs');
 config.test.include.push('bloodTypeAtSigning.test.mjs');
+config.test.include.push('passwordRules.test.mjs');
 export default config;

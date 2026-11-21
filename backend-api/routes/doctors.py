@@ -207,6 +207,7 @@ def get_secretaries():
             user_data = doc.to_dict()
             if request.user['role']=='Administrator' or user_data.get('clinic') in clinic_names:
                 secretaries.append({**{key: user_data.get(key) for key in ('name','f_name','m_name','l_name','email','clinic','isActive')},
+                                    'phone': user_data.get('phone') or '', 'position': user_data.get('position') or 'secretary',
                                     'id': doc.id, 'invitationPending': bool(user_data.get('pendingInvitationId'))})
                 
         return jsonify({

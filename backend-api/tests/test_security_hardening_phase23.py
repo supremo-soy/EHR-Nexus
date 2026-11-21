@@ -47,8 +47,40 @@ class SecurityPhase23Tests(unittest.TestCase):
         return {'invitationId':key,'token':params['token'][0]}, {'uid':row['uid'],'email':row['email'],'auth_time':int(time.time()),'firebase':{'sign_in_provider':'password'}}
 
     def activation(self,body,decoded):
+        body={'phone':'0917 000 0005',**body}  # secretaries give a mobile number at activation
         with patch('firebase_config.verify_token',return_value=decoded):
             return self.fixture.client.post('/api/v1/doctors/secretary-invitations/activate',headers={'Authorization':'Bearer synthetic'},json=body)
+
+    def test_activation_requires_a_mobile_number_and_saves_it(self):
+        self.create();proof,decoded=self.proof()
+        for phone in ('', '123', 'not a number', None):
+            result=self.activation({**proof,'phone':phone},decoded)
+            self.assertEqual(result.status_code,400,(phone,result.json))
+            self.assertFalse(self.db.data['users'][decoded['uid']]['isActive'])
+        result=self.activation({**proof,'phone':' +63 917 123 4567 '},decoded);self.assertEqual(result.status_code,200,result.json)
+        self.assertEqual(self.db.data['users'][decoded['uid']]['phone'],'+63 917 123 4567')
+        listed=self.fixture.call('doctor-a','get','/doctors/secretaries').json['data']
+        self.assertEqual([(row['phone'],row['position']) for row in listed if row['email']=='staff@example.test'],[('+63 917 123 4567','secretary')])
+
+    def test_position_is_a_label_set_at_invitation_and_changed_later(self):
+        result=self.create(position='nurse');self.assertEqual(result.status_code,201,result.json)
+        self.assertEqual(result.json['data']['position'],'nurse')
+        proof,decoded=self.proof()
+        self.assertEqual(self.db.data['users'][decoded['uid']]['position'],'nurse')
+        self.assertEqual(self.db.data['users'][decoded['uid']]['role'],'Secretary')
+        self.assertEqual(self.create(idempotencyKey='synthetic-command-99999',email='other@example.test',position='surgeon').status_code,400)
+        revision=self.db.data['secretary_invitations'][proof['invitationId']]['revision']
+        changed=self.fixture.call('doctor-a','post',f"/doctors/secretary-invitations/{proof['invitationId']}/actions",
+                                  json={'action':'set-position','expectedRevision':revision,'position':'receptionist'})
+        self.assertEqual(changed.status_code,200,changed.json);self.assertEqual(changed.json['data']['position'],'receptionist')
+        self.assertEqual(self.db.data['users'][decoded['uid']]['position'],'receptionist')
+        self.assertEqual(self.db.data['users'][decoded['uid']]['role'],'Secretary')
+        stale=self.fixture.call('doctor-a','post',f"/doctors/secretary-invitations/{proof['invitationId']}/actions",
+                                json={'action':'set-position','expectedRevision':revision,'position':'nurse'})
+        self.assertEqual(stale.status_code,409)
+        other=self.fixture.call('doctor-b','post',f"/doctors/secretary-invitations/{proof['invitationId']}/actions",
+                                json={'action':'set-position','expectedRevision':revision+1,'position':'nurse'})
+        self.assertIn(other.status_code,(403,404))
 
     def test_doctor_invites_without_password_or_public_link_and_pending_cannot_enter(self):
         result=self.create();self.assertEqual(result.status_code,201,result.json)

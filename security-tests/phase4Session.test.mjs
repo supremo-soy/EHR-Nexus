@@ -30,10 +30,10 @@ test('password recovery validates email and avoids account enumeration', async (
 
 test('password change reauthenticates the current owner and rejects account switches',async()=>{
  const owner={email:'sample@example.test',getIdToken:vi.fn().mockResolvedValue('token')};mocks.auth.currentUser=owner;
- await changePassword('synthetic-old','synthetic-new');
+ await changePassword('synthetic-old','synthetic-new-9');
  expect(mocks.reauth).toHaveBeenCalledWith(owner,{email:owner.email,password:'synthetic-old'});
- expect(mocks.password).toHaveBeenCalledWith(owner,'synthetic-new');
+ expect(mocks.password).toHaveBeenCalledWith(owner,'synthetic-new-9');
  expect(owner.getIdToken).toHaveBeenCalledWith(true);
  mocks.password.mockClear(); mocks.reauth.mockImplementation(async()=>{mocks.auth.currentUser={email:'different@example.test'};});
- await expect(changePassword('synthetic-old','synthetic-new')).rejects.toThrow('Account changed');expect(mocks.password).not.toHaveBeenCalled();
+ await expect(changePassword('synthetic-old','synthetic-new-9')).rejects.toThrow('Account changed');expect(mocks.password).not.toHaveBeenCalled();
 });

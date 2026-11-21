@@ -12,6 +12,23 @@ from services import invitation_mail
 from services import clinic_registration as registration
 
 def now(): return datetime.now(timezone.utc)
+
+# A label for what the secretary account holder does at the clinic. It never changes permissions.
+POSITIONS = ('secretary', 'receptionist', 'nurse', 'medical-assistant', 'other')
+
+def position_input(value):
+    value = value or 'secretary'
+    if value not in POSITIONS: raise ClinicalError('Choose a listed position')
+    return value
+
+def phone_input(value):
+    """A reachable mobile or landline number: 7-15 digits; +, spaces, dashes and brackets allowed."""
+    text_value = value.strip() if isinstance(value, str) else ''
+    digits = len(re.sub(r'\D', '', text_value))
+    if len(text_value) > 40 or not re.fullmatch(r'\+?[\d\s().-]+', text_value) or not 7 <= digits <= 15:
+        raise ClinicalError('Enter your mobile number (7-15 digits).')
+    return text_value
+
 def fingerprint(value): return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 def collection(role):
@@ -48,6 +65,7 @@ def view(row, key):
     status = row.get('state', 'needs-review')
     if status == 'pending' and row['expiresAt'] <= now(): status = 'expired'
     return {**{k: row.get(k) for k in ('name', 'email', 'clinic', 'revision', 'deliveryState')},
+            **({'position': row.get('position') or 'secretary'} if not row.get('clinicId') and not row.get('soloPractice') else {}),
             'id': key, 'state': status, 'expiresAt': row['expiresAt'].isoformat(),
             'canResend': status in ('pending', 'expired', 'preparing', 'needs-review') and row.get('deliveryCount', 0) < 5,
             'canRevoke': status not in ('active', 'revoked', 'blocked'),
@@ -58,7 +76,7 @@ def view(row, key):
 def create_invitation(db, actor, payload, role='Secretary'):
     is_doctor = role == 'Doctor'
     data = object_payload(payload, {'f_name', 'm_name', 'l_name', 'email', 'idempotencyKey'} |
-                          ({'clinicId', 'soloPractice'} if is_doctor else {'clinic'}))
+                          ({'clinicId', 'soloPractice'} if is_doctor else {'clinic', 'position'}))
     profile = actor_profile(db, actor)
     if is_doctor:
         registration.require_admin(db, actor)
@@ -85,7 +103,7 @@ def create_invitation(db, actor, payload, role='Secretary'):
     config = invitation_mail.configuration()  # Refuse before any account mutation.
     identity = fingerprint([actor['uid'], role, key] if is_doctor else [actor['uid'], key]); uid = 'invite-'+identity[:48]
     location = ({'soloPractice': True} if solo else {'clinicId': data['clinicId']}) if is_doctor else {'clinic': clinic}
-    content = {**fields, 'email': email, **location}
+    content = {**fields, 'email': email, **location, **({} if is_doctor else {'position': position_input(data.get('position'))})}
     request_hash = fingerprint(content)
     ref = db.collection(collection(role)).document(identity)
     email_ref = db.collection('secretary_invitation_emails').document(fingerprint(email))
@@ -136,7 +154,8 @@ def create_invitation(db, actor, payload, role='Secretary'):
             tx.update(clinic_ref, {'firstDoctorInvitationId': identity})
         tx.set(email_ref, {'invitationId': identity})
         if pending_profile is not None and pending_profile.exists:
-            tx.update(user_ref, {**fields, 'name': row['name'], 'clinic': selected_clinic, 'pendingInvitationId': identity})
+            tx.update(user_ref, {**fields, 'name': row['name'], 'clinic': selected_clinic, 'pendingInvitationId': identity,
+                                 **({} if is_doctor else {'position': content['position']})})
         tx.set(budget_ref, {'count': budget.get('count', 0)+1, 'expiresAt': at+timedelta(days=2)})
         audit(tx, db, actor, identity, 'CREATE', 'preparing', role)
         return row, True
@@ -179,7 +198,8 @@ def prepare_account(db, actor, key, role='Secretary'):
             if profile.get('pendingInvitationId') != key or profile.get('isActive') is not False or profile.get('role') != role:
                 raise ClinicalError('Reserved profile needs administrator review', 409)
         else:
-            tx.create(user_ref, {k: row[k] for k in ('uid', 'email', 'name', 'f_name', 'm_name', 'l_name', 'clinic')} | {
+            tx.create(user_ref, {k: row[k] for k in ('uid', 'email', 'name', 'f_name', 'm_name', 'l_name', 'clinic')} | (
+                {'position': row.get('position') or 'secretary'} if role == 'Secretary' else {}) | {
                 'role': role, 'isActive': False, 'pendingInvitationId': key, 'accessRevision': 0, 'createdAt': row['createdAt']})
     atomic(db, persist)
 
@@ -248,7 +268,7 @@ def check_staff_setup(db, payload, role):
     return {'valid': True}
 
 def manage(db, actor, key, payload, role='Secretary'):
-    data = object_payload(payload, {'action', 'expectedRevision'})
+    data = object_payload(payload, {'action', 'expectedRevision', 'position'})
     if type(data.get('expectedRevision')) is not int or data['expectedRevision'] < 0:
         raise ClinicalError('Refresh invitations and supply expectedRevision')
     action = data.get('action'); ref = db.collection(collection(role)).document(reference(key))
@@ -294,6 +314,23 @@ def manage(db, actor, key, payload, role='Secretary'):
             audit(tx, db, actor, key, 'APPROVE', 'active', role)
             return {**row, **changes}
         return view(atomic(db, approve), key)
+    if action == 'set-position' and role == 'Secretary':
+        position = position_input(data.get('position'))
+        def relabel(tx):
+            snap = read(ref, tx)
+            if not snap.exists: raise ClinicalError('Invitation not found', 404)
+            row = snap.to_dict(); owned(db, actor, row, tx, role)
+            if row['revision'] != data['expectedRevision']: raise ClinicalError('Invitation changed. Refresh before editing.', 409)
+            if row['state'] in ('revoked', 'blocked'): raise ClinicalError('Invitation is closed', 409)
+            user_ref = db.collection('users').document(row['uid'])
+            user = read(user_ref, tx)
+            changes = {'position': position, 'revision': row['revision']+1}
+            tx.update(ref, changes)
+            if user.exists and (user.to_dict() or {}).get('role') == 'Secretary':
+                tx.update(user_ref, {'position': position})
+            audit(tx, db, actor, key, 'SET_POSITION', row['state'], role)
+            return {**row, **changes}
+        return view(atomic(db, relabel), key)
     if action != 'revoke': raise ClinicalError('Choose resend or revoke')
     def cancel(tx):
         snap = read(ref, tx)
@@ -314,7 +351,8 @@ def manage(db, actor, key, payload, role='Secretary'):
 
 def activate(db, decoded, payload, role='Secretary'):
     is_doctor = role == 'Doctor'
-    data = object_payload(payload, {'invitationId', 'token'} | ({'specialty', 'prcNumber', 'newClinic'} if is_doctor else set()))
+    data = object_payload(payload, {'invitationId', 'token'} | ({'specialty', 'prcNumber', 'newClinic'} if is_doctor else {'phone'}))
+    phone = None if is_doctor else phone_input(data.get('phone'))
     professional = {}
     new_clinic = None
     if is_doctor:
@@ -379,7 +417,7 @@ def activate(db, decoded, payload, role='Secretary'):
         if row['clinic'] not in clinics(inviter): raise ClinicalError('The inviting clinic changed. Contact the administrator.', 403)
         tx.update(ref, {'state': 'active', 'activationProofHash': row['tokenHash'], 'tokenHash': None, 'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})
         tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
-                            'accessRevision': user.get('accessRevision', 0)+1})
+                            'accessRevision': user.get('accessRevision', 0)+1, 'phone': phone})
         audit(tx, db, {'uid': uid, 'role': 'Secretary'}, key, 'ACTIVATE', 'active')
         return 'active'
     state = atomic(db, commit)

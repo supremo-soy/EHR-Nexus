@@ -36,6 +36,13 @@ test('late invitations from a previous doctor cannot appear in the current accou
 });
 test('activation removes proof from the URL, blocks duplicate submission and clears password after failure',async()=>{
  const invitationId='a'.repeat(64),token='b'.repeat(43);window.history.replaceState(null,'','/staff/activate#invitation='+invitationId+'&token='+token);let finish;mocks.activate.mockImplementation(()=>new Promise((_,reject)=>finish=reject));await render(Activation);expect(window.location.hash).toBe('');expect(localStorage.length).toBe(0);
- await input(host.querySelector('input[type="email"]'),'staff@example.test');await input(host.querySelector('input[type="password"]'),'synthetic-password');await submit();await submit();expect(mocks.activate).toHaveBeenCalledOnce();expect(mocks.activate).toHaveBeenCalledWith({email:'staff@example.test',password:'synthetic-password',invitationId,token,passwordSetupCode:'',onPasswordConfigured:expect.any(Function)},'secretary');await act(async()=>finish(new Error('synthetic provider detail')));expect(host.querySelector('input[type="password"]').value).toBe('');expect(host.textContent).not.toContain('synthetic provider detail');
+ await input(host.querySelector('input[type="email"]'),'staff@example.test');await input(host.querySelector('input[type="password"]'),'synthetic-password');await input(host.querySelector('input[type="tel"]'),'0917 555 0101');await submit();await submit();expect(mocks.activate).toHaveBeenCalledOnce();expect(mocks.activate).toHaveBeenCalledWith({email:'staff@example.test',password:'synthetic-password',invitationId,token,phone:'0917 555 0101',passwordSetupCode:'',onPasswordConfigured:expect.any(Function)},'secretary');await act(async()=>finish(new Error('synthetic provider detail')));expect(host.querySelector('input[type="password"]').value).toBe('');expect(host.textContent).not.toContain('synthetic provider detail');
 });
 test('activation requires a private email link',async()=>{await render(Activation);expect(host.querySelector('form')).toBeNull();expect(host.querySelector('[role="alert"]').textContent).toContain('private link');});
+
+test('a secretary must give a mobile number before activation is sent',async()=>{
+ const invitationId='c'.repeat(64),token='d'.repeat(43);window.history.replaceState(null,'','/staff/activate#invitation='+invitationId+'&token='+token);await render(Activation);
+ await input(host.querySelector('input[type="email"]'),'staff@example.test');await input(host.querySelector('input[type="password"]'),'synthetic-password');
+ await submit();expect(mocks.activate).not.toHaveBeenCalled();expect(host.querySelector('[role="alert"]').textContent).toContain('mobile number');
+ await input(host.querySelector('input[type="tel"]'),'123');await submit();expect(mocks.activate).not.toHaveBeenCalled();
+});

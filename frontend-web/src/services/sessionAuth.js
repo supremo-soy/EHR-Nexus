@@ -1,6 +1,7 @@
 import { browserLocalPersistence, browserSessionPersistence, setPersistence, signInWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { BASE_URL, requestJson, checkedJson } from './transport';
+import { passwordProblem } from '../utils/passwordRules';
 
 export async function signIn(email, password, remember = false) {
   await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
@@ -16,7 +17,9 @@ export async function recoverPassword(email) {
 export async function changePassword(currentPassword, newPassword) {
   const owner = auth.currentUser;
   if (!owner?.email) throw new Error('Sign in again before changing your password.');
-  if (!currentPassword || newPassword.length < 8) throw new Error('Enter your current password and a new password of at least 8 characters.');
+  if (!currentPassword) throw new Error('Enter your current password.');
+  const weak = passwordProblem(newPassword, owner.email);
+  if (weak) throw new Error(weak);
   try {
     await reauthenticateWithCredential(owner, EmailAuthProvider.credential(owner.email, currentPassword));
     if (auth.currentUser !== owner) throw new Error('Account changed. Sign in again.');
