@@ -12,4 +12,5 @@ config.test.include.push('androidPatientBooking.test.mjs');
 config.test.include.push('androidPatientRecords.test.mjs');
 config.test.include.push('androidClinicManagement.test.mjs');
 config.test.include.push('androidAppPdfPreview.test.mjs');
+config.test.include.push('prescriberReadiness.test.mjs');
 export default config;

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Building2, FileBadge, LoaderCircle, PenLine, Plus, RefreshCw, Save, Stethoscope, Trash2 } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle2, FileBadge, LoaderCircle, PenLine, Plus, RefreshCw, Save, Stethoscope, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
 import { resolveApiBaseUrl } from '../../services/apiBaseUrl';
 import SignaturePad from '../SignaturePad';
+import { signingReadiness } from '../../utils/prescriberReadiness';
 import { quietButton, settingButton, settingInput } from './CommonSettingsPanes';
 
 const box = 'rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-700';
@@ -13,6 +14,15 @@ function initial(value) {
   return { ...Object.fromEntries(['specialty','license','extension','prcNumber','ptrNumber','signatureUrl'].map(key => [key, string(value[key])])),
     affiliations: value.affiliations.map(item => ({ ...(item.id ? {id:item.id} : {}), name:string(item.name), type:string(item.type) || 'Clinic', startTime:string(item.startTime), endTime:string(item.endTime) })) };
 }
+// Specialty and PRC number are required: activation asks for both, and they identify the prescriber
+// on prescriptions and certificates. PTR is renewed yearly, so it is recommended rather than required.
+const PROFESSIONAL_FIELDS = [
+  ['specialty', 'Specialty', 150, 'required', 'Printed on prescriptions and certificates.'],
+  ['prcNumber', 'PRC number', 60, 'required', 'Needed to sign prescriptions and certificates.'],
+  ['ptrNumber', 'PTR number', 60, 'recommended', 'Printed on prescriptions. Update it when you renew.'],
+  ['license', 'License / registration', 60, 'optional', 'Other registration, if any.'],
+  ['extension', 'Clinic extension', 60, 'optional', ''],
+];
 function check(value) { if (!value || typeof value.version !== 'string' || !Array.isArray(value.affiliations)) throw new Error('Professional details could not be read. Please reload.'); return value; }
 function signatureSource(value) {
   if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) return value;
@@ -43,6 +53,10 @@ export default function DoctorDetailsPane({ busy, run, section = 'all', refreshK
   const affiliation = (index, key, value) => set('affiliations', draft.affiliations.map((item, i) => i === index ? {...item, [key]:value} : item));
   const save = event => {
     event.preventDefault(); setValidation('');
+    if (section !== 'clinic') {
+      const blank = PROFESSIONAL_FIELDS.filter(([key, , , rule]) => rule === 'required' && !draft[key].trim()).map(([, label]) => label);
+      if (blank.length) { setValidation(`Enter your ${blank.join(' and ')}. ${blank.length > 1 ? 'They appear' : 'It appears'} on your prescriptions and certificates.`); return; }
+    }
     for (const item of draft.affiliations) {
       if (!item.name.trim()) { setValidation('Enter a clinic or hospital name for each affiliation.'); return; }
       if ((item.startTime || item.endTime) && (!item.startTime || !item.endTime || item.startTime >= item.endTime)) { setValidation('Add a start time before the end time, or leave both hours empty.'); return; }
@@ -61,7 +75,7 @@ export default function DoctorDetailsPane({ busy, run, section = 'all', refreshK
     {validation && <p role="alert" className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"><AlertCircle size={15} className="shrink-0" aria-hidden="true" />{validation}</p>}
     <fieldset disabled={busy} className="space-y-5">
       {section !== 'clinic' && <>
-      <section className={box}><h4 className="mb-4 flex items-center gap-2 text-sm font-semibold"><FileBadge size={17} className="text-blue-500" aria-hidden="true" />Practice &amp; registration</h4><div className="grid gap-4 sm:grid-cols-2">{[['specialty','Specialty',150],['extension','Clinic extension',60],['license','License / registration',60],['prcNumber','PRC number',60],['ptrNumber','PTR number',60]].map(([key,label,maximum]) => <label key={key} className="text-xs font-semibold">{label}<span className="ml-1 font-normal text-slate-400">(optional)</span><input aria-label={label} readOnly={key === 'prcNumber' && details.prcReviewed} value={draft[key]} onChange={event => set(key,event.target.value)} className={settingInput} maxLength={maximum} placeholder="Not recorded" /></label>)}</div></section>
+      <section className={box}><h4 className="mb-4 flex items-center gap-2 text-sm font-semibold"><FileBadge size={17} className="text-blue-500" aria-hidden="true" />Practice &amp; registration</h4>{(() => { const missing = signingReadiness(details); return <p role="status" className={'mb-4 flex items-start gap-2 rounded-xl p-3 text-xs ' + (missing.length ? 'bg-rose-50 text-rose-800 dark:bg-rose-900/20 dark:text-rose-200' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200')}>{missing.length ? <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}<span>{missing.length ? `Not ready to sign: add your ${missing.join(' and ')} to sign prescriptions and certificates.` : 'Ready to sign prescriptions and certificates.'}</span></p>; })()}<div className="grid gap-4 sm:grid-cols-2">{PROFESSIONAL_FIELDS.map(([key,label,maximum,rule,hint]) => <label key={key} className="text-xs font-semibold">{label}{rule === 'required' ? <span className="ml-1 text-blue-600 dark:text-blue-300" aria-hidden="true">*</span> : <span className="ml-1 font-normal text-slate-400">({rule})</span>}<input aria-label={label} required={rule === 'required'} aria-required={rule === 'required'} readOnly={key === 'prcNumber' && details.prcReviewed} value={draft[key]} onChange={event => set(key,event.target.value)} className={settingInput} maxLength={maximum} placeholder="Not recorded" />{hint && <span className={note + ' font-normal'}>{hint}</span>}</label>)}</div></section>
       <section className={box}><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="flex items-center gap-2 text-sm font-semibold"><PenLine size={17} className="text-teal-600 dark:text-teal-300" aria-hidden="true" />Document signature</h4><p className={note}>Draw or upload your signature. Save professional details to apply it.</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300">{draft.signatureUrl !== baseline.signatureUrl ? 'Unsaved change' : draft.signatureUrl ? 'Signature on file' : 'Not added'}</span></div>
         {!editingSignature && <div className="mt-4 flex min-h-28 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white p-4" style={{backgroundColor: '#fff'}}>{source ? <img key={source} alt="Your document signature" src={source} className="max-h-24 max-w-full object-contain" /> : <p className="text-xs text-slate-500">{draft.signatureUrl ? 'Signature preview unavailable. Your saved signature is retained.' : 'No signature added yet.'}</p>}</div>}
         {editingSignature ? <div className="mt-4 [&_canvas]:bg-white"><SignaturePad saveLabel="Use signature" existingUrl={source || null} onCancel={() => setEditingSignature(false)} onSave={data => { if (typeof data !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/.test(data) || data.length > 2800000) { setValidation('Draw or choose a signature image of 2 MB or smaller.'); return; } set('signatureUrl',data); setEditingSignature(false); setValidation(''); }} /></div> : <button type="button" className={quietButton + ' mt-3'} onClick={() => setEditingSignature(true)}><PenLine size={14} aria-hidden="true" />{draft.signatureUrl ? 'Update signature' : 'Add signature'}</button>}

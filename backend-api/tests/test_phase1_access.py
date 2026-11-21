@@ -152,8 +152,9 @@ class Phase1AccessTests(unittest.TestCase):
             'users': {
                 'patient-a': {'role': 'Patient', 'patientId': 'record-a'},
                 'patient-b': {'role': 'Patient'},
-                'doctor-a': {'role': 'Doctor', 'signatureUrl': 'private'},
-                'doctor-b': {'role': 'Doctor'}, 'hcw': {'role': 'Healthcare Worker'},
+                # Synthetic PRC numbers: activation requires one, and prescriptions cannot be signed without it.
+                'doctor-a': {'role': 'Doctor', 'signatureUrl': 'private', 'prcNumber': 'SYN-PRC-0001'},
+                'doctor-b': {'role': 'Doctor', 'prcNumber': 'SYN-PRC-0002'}, 'hcw': {'role': 'Healthcare Worker'},
                 'secretary': {'role': 'Secretary'}, 'admin': {'role': 'Administrator'},
                 'disabled': {'role': 'Doctor', 'isActive': False},
                 'demoted': {'role': 'Patient'}, 'invalid-role': {'role': 'Superuser'},

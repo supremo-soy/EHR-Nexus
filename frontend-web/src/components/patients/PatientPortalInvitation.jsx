@@ -37,6 +37,7 @@ export default function PatientPortalInvitation({patient}){
    <div className="flex flex-wrap gap-2">
     {row?.canVerifyIdentity&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Confirm that you verified the patient’s identity and that this email belongs to them.'))run('verify-identity');}} className={button}>{row.identityVerified?'Verify identity again':'Confirm patient identity verified'}</button>}
     {data&&!row&&<button type="button" disabled={busy||!data.emailConfigured||!patient.email} onClick={()=>run('send')} className={button+' bg-blue-600 text-white'}>Send patient invitation</button>}
+    {data&&!row&&!patient.email&&<p role="note" className="w-full text-xs text-slate-600 dark:text-slate-300">Add an email to this patient’s record to send a portal invitation.</p>}
     {row?.canResend&&<button type="button" disabled={busy||!data.emailConfigured} onClick={()=>run('resend')} className={button}>Resend invitation</button>}
     {row?.canRevoke&&<button type="button" disabled={busy} onClick={()=>run('revoke')} className={button+' text-red-700 dark:text-red-300'}>Cancel invitation</button>}
    </div>

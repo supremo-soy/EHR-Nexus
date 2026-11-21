@@ -7,6 +7,15 @@ from services.clinical_contract import (ClinicalError, atomic, read, object_payl
     canonical_patient_id, patient_input, patient_view, soap_input, text, CLINIC_TZ)
 from services.scheduling import normalize, prepare_booking, write_locks
 
+
+def prescriber_registration(profile):
+    """The prescriber's PRC number (or license / registration), or '' when none is recorded."""
+    for key in ('prcNumber', 'license'):
+        value = profile.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ''
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
 
@@ -101,6 +110,9 @@ def complete_encounter(db, user, payload, consultation_id=None):
             reviewed = require_review(report, payload.get('medicationReview'))
         doctor_doc = read(db.collection('users').document(user['uid']), tx)
         doctor_snapshot = doctor_doc.to_dict() or {}
+        # A prescription must identify a licensed prescriber (same rule as certificates).
+        if any(order.get('type') == 'Prescription' for _, order in rows) and not prescriber_registration(doctor_snapshot):
+            raise ClinicalError('Add your PRC number in Settings > Professional details before signing a prescription.', 409)
         follow = payload.get('followUp')
         follow_ref = None
         if follow:

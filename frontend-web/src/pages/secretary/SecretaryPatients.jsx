@@ -76,7 +76,7 @@ function DirectoryContent(){
               </div>
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Email Address</label>
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">Email Address <span className="font-normal text-slate-500 dark:text-slate-400">(optional, needed for patient portal access)</span></label>
               <input disabled={isSubmitting} type="email" name="email" defaultValue={selectedPatient.email} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
             </div>
             <div>
