@@ -59,8 +59,7 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
                     }
                     Text(eyebrow,color=Color.White,style=MaterialTheme.typography.labelMedium,letterSpacing=1.sp,modifier=Modifier.weight(1f))
                 }
-                Text(title.replace("
-"," "),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=Color.White)
+                Text(title.replace('\n',' '),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=Color.White)
                 Text(description,style=MaterialTheme.typography.bodySmall,color=Color.White.copy(alpha=.92f),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Button(onClick=onAction,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),modifier=Modifier.heightIn(min=44.dp)) {
                     Text(action,fontWeight=FontWeight.SemiBold)
