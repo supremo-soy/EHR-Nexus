@@ -156,6 +156,33 @@ class SecurityPhase23Tests(unittest.TestCase):
         self.assertEqual(self.db.data.get('users',{}),before)
         self.assertNotIn('secretary_invitations',{k for k,v in self.db.data.items() if v})
 
+    def test_solo_practice_activation_takes_separate_phone_and_email(self):
+        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
+        call = self.fixture.call
+        with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
+            result = call('admin', 'post', '/admin/doctor-invitations', json=body)
+            self.assertEqual(result.status_code, 201, result.json)
+            key = result.json['data']['id']
+            row = self.db.data['doctor_invitations'][key]
+            params = parse_qs(urlsplit(self.links[-1][1]).fragment)
+            decoded = {'uid': row['uid'], 'email': row['email'], 'auth_time': int(time.time()), 'firebase': {'sign_in_provider': 'password'}}
+
+            def activate(practice):
+                with patch('firebase_config.verify_token', return_value=decoded):
+                    return self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate',
+                        headers={'Authorization': 'Bearer synthetic'},
+                        json={'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine',
+                              'prcNumber': 'SYN-123', 'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', **practice}})
+            self.assertEqual(activate({'phone': '', 'email': ''}).status_code, 400)  # the same phone-or-email rule as the other clinic forms
+            self.assertEqual(activate({'phone': '0917 000 0000', 'email': 'not-an-email'}).status_code, 400)
+            submitted = activate({'phone': '0917 000 0000', 'email': ''})
+            self.assertEqual(submitted.json['data']['state'], 'awaiting-approval', submitted.json)
+            pending = call('admin', 'get', '/admin/doctor-invitations').json['data'][0]
+            approved = call('admin', 'post', f'/admin/doctor-invitations/{key}/actions', json={'action': 'approve', 'expectedRevision': pending['revision']})
+            self.assertEqual(approved.status_code, 200, approved.json)
+            clinic = next(iter(self.db.data['clinics'].values()))
+            self.assertEqual((clinic['phone'], clinic['email'], clinic['contact']), ('0917 000 0000', '', '0917 000 0000'))
+
     def test_doctor_solo_registration_requires_review_and_supports_a_second_clinic(self):
         clinic = {'name': 'Synthetic Solo Clinic', 'address': 'Synthetic address', 'contact': 'synthetic@example.test'}
         body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
