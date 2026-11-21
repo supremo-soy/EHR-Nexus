@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the signed EHR Nexus Web APK on the test emulator, launch it, and confirm it starts
+# Install the signed EHR Nexus website-app APK on the test emulator, launch it, and confirm it starts
 # without a crash, is not debuggable, and shows the live website (screenshot saved for review).
 # Writes the outcome to web-apk/launch.txt.
 set -u
@@ -25,5 +25,5 @@ if adb shell run-as "$pkg" true >/dev/null 2>&1; then echo "debuggable" > "$out"
 adb shell input keyevent KEYCODE_BACK
 sleep 3
 if adb logcat -d -b crash | grep -q "$pkg"; then echo "crashed-on-back" > "$out"; exit 1; fi
-echo "EHR Nexus Web launched; not debuggable; back button exits cleanly."
+echo "EHR Nexus (website app) launched; not debuggable; back button exits cleanly."
 echo "launched" > "$out"

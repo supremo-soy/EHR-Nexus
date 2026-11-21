@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EHR Nexus Web</string>
+    <string name="app_name">EHR Nexus</string>
     <string name="offline_title">Can\'t reach EHR Nexus</string>
     <string name="offline_body">Check your internet connection, then try again.</string>
     <string name="retry">Try again</string>
