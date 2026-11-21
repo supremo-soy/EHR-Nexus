@@ -105,13 +105,16 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            // Permanent EHR Nexus key when the signing environment is provided (GitHub release
+            // workflow); otherwise the local debug key so developer builds still install.
+            signingConfig = signingConfigs.getByName(if (clinicSigningConfigured) "clinicRelease" else "debug")
             matchingFallbacks += listOf("debug")
         }
         // Debuggable twin of "phone" so the full emulator suite runs against the R8-shrunk code.
         create("phoneCheck") {
             initWith(getByName("phone"))
             isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")  // test tooling installs with the debug key
             proguardFile("proguard-test-twin.pro")
         }
     }
