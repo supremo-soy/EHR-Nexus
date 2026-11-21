@@ -176,7 +176,8 @@ def scan_loop(db,stop):
                     if stop.is_set(): return
                     found_work = True
                     process_one(db,snap.id)
-                delay = 5 if found_work else min(30, delay * 2)
+                # Firestore read budget: back off to 60 s while no upload is waiting.
+                delay = 5 if found_work else min(60, delay * 2)
             except Exception:
                 import logging
                 logging.getLogger('operations').warning('upload_scan_cycle_unavailable')

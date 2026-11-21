@@ -1,11 +1,57 @@
 import os
-from flask import Blueprint, jsonify, request
+import threading
+import time
+from datetime import datetime
+from flask import Blueprint, current_app, jsonify, request
 from firebase_admin import firestore
 from utils.auth import requires_auth, requires_role, STAFF_ROLES
 from services.dashboard_metrics import metrics, visible_patient
 from services.operations import bounded_rows
 
 dashboard_bp = Blueprint('dashboard', __name__)
+
+# Firestore read budget: the live dashboard reads every in-scope appointment, consultation,
+# order, patient and lab row (often ~1,000 documents). The result is reused per account until
+# a dashboard record changes (operations/dashboard_generation, bumped in the same audited
+# transaction as every patient/appointment/consultation/laboratory/order/medication write),
+# the Manila day changes, or it is older than DASHBOARD_CACHE_SECONDS. A reuse costs one read.
+_CACHE, _CACHE_LOCK, _CACHE_LIMIT = {}, threading.Lock(), 500
+
+
+def _cache_seconds():
+    configured = os.getenv('DASHBOARD_CACHE_SECONDS')
+    if configured is None:
+        # Tests change records directly between calls; they opt in explicitly.
+        return 0 if current_app.testing else 300
+    try:
+        return max(0, min(int(configured), 3600))
+    except ValueError:
+        return 0
+
+
+def _generation(db):
+    snap = db.collection('operations').document('dashboard_generation').get()
+    return (snap.to_dict() or {}).get('generation', 0) if snap.exists else 0
+
+
+def _cached(key, generation, day, seconds):
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+    if hit and hit[0] == generation and hit[1] == day and time.monotonic() - hit[2] < seconds:
+        return hit[3]
+    return None
+
+
+def _store(key, generation, day, payload):
+    with _CACHE_LOCK:
+        if key not in _CACHE and len(_CACHE) >= _CACHE_LIMIT:
+            _CACHE.pop(min(_CACHE, key=lambda item: _CACHE[item][2]))
+        _CACHE[key] = (generation, day, time.monotonic(), payload)
+
+
+def clear_dashboard_cache():
+    with _CACHE_LOCK:
+        _CACHE.clear()
 
 @dashboard_bp.route('/', methods=['GET'])
 @requires_auth
@@ -25,6 +71,21 @@ def get_dashboard_stats():
                 for field in ('upNext', 'recentPatients', 'alerts'):
                     report[field] = [row for row in report.get(field, []) if visible({'patientId': row.get('patientId') or row.get('id')})]
             return jsonify(report), 200
+        seconds = _cache_seconds()
+        generation = cache_key = None
+        if seconds:
+            from services.clinical_contract import CLINIC_TZ
+            day = datetime.now(CLINIC_TZ).date().isoformat()
+            cache_key = (request.user['uid'], request.user['role'], clinic_id,
+                         None if clinics is None else tuple(sorted(map(str, clinics))))
+            try:
+                generation = _generation(db)
+            except Exception:
+                generation = None  # no change signal: compute live, do not reuse
+            if generation is not None:
+                payload = _cached(cache_key, generation, day, seconds)
+                if payload is not None:
+                    return jsonify(payload), 200
         def rows(collection, doctor_scope=False):
             query = db.collection(collection)
             if clinic_id:
@@ -110,6 +171,9 @@ def get_dashboard_stats():
             patients = [row for row in patients if patient_in_clinics(row, clinics)]
             appointments, consultations, labs, orders = (
                 [row for row in collection if visible(row)] for collection in (appointments, consultations, labs, orders))
-        return jsonify(metrics(patients, appointments, consultations, labs, orders, request.user, clinic_id)), 200
+        payload = metrics(patients, appointments, consultations, labs, orders, request.user, clinic_id)
+        if generation is not None:
+            _store(cache_key, generation, day, payload)
+        return jsonify(payload), 200
     except Exception:
         return jsonify(status='error', message='Dashboard records are unavailable. Please retry.'), 503

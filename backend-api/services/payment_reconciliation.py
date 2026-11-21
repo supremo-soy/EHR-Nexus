@@ -140,12 +140,15 @@ def reconcile_saved_checkout(db, actor, payload):
 
 
 def process_pending_checkouts(db, limit=5, budget_seconds=10):
-    if not checkout_ready(): return
+    """Returns how many due checkouts were found (the worker slows down when none are)."""
+    if not checkout_ready(): return 0
+    found = 0
     from google.cloud.firestore_v1.base_query import FieldFilter
     query = db.collection('appointment_payment_attempts').where(filter=FieldFilter('state', 'in', ['creating', 'ready', 'unconfirmed', 'expiring']))
     docs = query.where(filter=FieldFilter('nextCheckAt', '<=', now().isoformat())).order_by('nextCheckAt').limit(limit).stream()
     deadline = time.monotonic() + budget_seconds
     for snap in docs:
+        found += 1
         if time.monotonic() >= deadline: break
         row = snap.to_dict()
         try:
@@ -154,6 +157,7 @@ def process_pending_checkouts(db, limit=5, budget_seconds=10):
             issue(db, 'mismatch:' + row['appointmentId'], 'provider_mismatch', row['appointmentId'])
         finally:
             db.collection('appointment_payment_attempts').document(snap.id).update({'nextCheckAt': (now() + timedelta(minutes=1)).isoformat()})
+    return found
 
 
 def daily_reconciliation(db, limit=5, budget_seconds=10):

@@ -133,3 +133,4 @@ def process_pending_notifications(db, limit=5, budget_seconds=10):
             atomic(db, backoff)
             import logging
             logging.getLogger('operations').warning('appointment_notice_delivery_retry')
+    return len(jobs)  # due jobs found; the worker slows down when none are

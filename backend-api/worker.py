@@ -90,16 +90,29 @@ def execute(job, timeout=90, heartbeat=None):
         writer.close(); reader.close()
 
 
-def payment_loop(db, worker_id, stop=None):
+def found_work(result):
+    """True when a maintenance step reports that it found due items (a positive count)."""
+    return result is True or (isinstance(result, (int, float)) and not isinstance(result, bool) and result > 0)
+
+
+def idle_backoff(delay, busy, base, ceiling):
+    """Firestore read budget: every query costs at least one read even when nothing is due.
+    Stay at the base interval while there is work; double the wait while idle, up to ceiling."""
+    return base if busy else min(ceiling, delay * 2)
+
+
+def payment_loop(db, worker_id, stop=None, base=60, ceiling=300):
     """Independent bounded maintenance; OCR never occupies this execution lane."""
     stop = stop or threading.Event()
     last_failures = {}
     completed_reconciliation_day = None
+    delay = base
     from services.clinical_contract import CLINIC_TZ
     from services.appointment_payments import expire_due_reservations
     from services.payment_operations import process_pending_refunds
     from services.payment_reconciliation import process_pending_checkouts, daily_reconciliation
     while not stop.is_set():
+        busy = False
         if os.getenv('MAINTENANCE_MODE') != 'true':
             healthy = True
             # A failure in expiry must not starve refund reconciliation.
@@ -114,10 +127,12 @@ def payment_loop(db, worker_id, stop=None):
                         if completed_reconciliation_day == today:
                             continue
                         result = operation(db)
+                        # Busy only while today's reconciliation is still in progress.
+                        busy = result.get('state') not in ('complete', 'configuration_required', 'already_running_or_complete') or busy
                         if result.get('state') == 'complete':
                             completed_reconciliation_day = today
                     else:
-                        operation(db)
+                        busy = found_work(operation(db)) or busy
                     if last_failures.pop(stage, None): logging.info('payment_stage_recovered stage=%s', stage)
                 except Exception as error:
                     healthy = False
@@ -130,27 +145,32 @@ def payment_loop(db, worker_id, stop=None):
             if healthy:
                 try: db.collection('payment_worker_heartbeats').document(worker_id).set({'at': datetime.now(timezone.utc)})
                 except Exception: logging.warning('payment_heartbeat_failed')
-        stop.wait(60)
+            if not healthy: busy = True  # retry failures at the base interval
+        delay = idle_backoff(delay, busy, base, ceiling)
+        stop.wait(delay)
 
 
-def notification_loop(db, stop, interval=60):
+def notification_loop(db, stop, interval=60, ceiling=120):
     """Deliver in-app notifications promptly; separate from the 60-second payment maintenance cycle."""
     from services.appointment_notification_outbox import process_pending_notifications
     from services.workflow_notifications import process_pending_notifications as process_workflow_notifications
     failing = set()
+    delay = interval
     while not stop.is_set():
+        busy = False
         if os.getenv('MAINTENANCE_MODE') != 'true':
             for stage, operation in (('payment_notification_delivery', process_pending_notifications),
                                      ('workflow_notification_delivery', process_workflow_notifications)):
                 try:
-                    operation(db, limit=20)
+                    busy = found_work(operation(db, limit=20)) or busy
                     if stage in failing:
                         failing.discard(stage); logging.info('notification_stage_recovered stage=%s', stage)
                 except Exception as error:
                     if stage not in failing:
                         failing.add(stage)
                         logging.error('notification_cycle_failed stage=%s error_type=%s next_retry_seconds=%s', stage, type(error).__name__, interval)
-        stop.wait(interval)
+        delay = idle_backoff(delay, busy or bool(failing), interval, ceiling)
+        stop.wait(delay)
 
 
 def start_notification_worker(db):
@@ -177,7 +197,7 @@ def start_recovery_worker(db):
                 try:
                     found_work = process_pending_delivery(db)
                     failed = False
-                    delay = 5 if found_work else min(60, delay * 2)
+                    delay = 5 if found_work else min(120, delay * 2)
                 except Exception as error:
                     if not failed:
                         logging.warning('password_recovery_worker_failed error_type=%s', type(error).__name__)
@@ -263,6 +283,37 @@ def main():
             idle_delay = 2
         time.sleep(idle_delay)
         if not candidates:
-            idle_delay = min(30, idle_delay * 2)
+            idle_delay = min(60, idle_delay * 2)
 
-if __name__ == '__main__': main()
+
+def single_instance_guard(port=None):
+    """Hold a local port so a second worker on this computer refuses to start.
+
+    Each worker polls Firestore continuously, so an accidental second copy (for example
+    START_NEXUS.bat run twice) doubles the read usage. Returns the held socket, False when
+    another worker already holds it, or None when WORKER_ALLOW_MULTIPLE=true.
+    """
+    if os.getenv('WORKER_ALLOW_MULTIPLE', 'false').lower() == 'true':
+        return None
+    import socket
+    port = int(port if port is not None else os.getenv('WORKER_LOCK_PORT', '47213'))
+    holder = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+        holder.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        holder.bind(('127.0.0.1', port))
+        holder.listen(1)
+    except OSError:
+        holder.close()
+        return False
+    return holder
+
+
+if __name__ == '__main__':
+    _instance = single_instance_guard()
+    if _instance is False:
+        import sys
+        print('EHR Nexus worker is already running on this computer. Close the other "EHR Nexus Worker" window first '
+              '(set WORKER_ALLOW_MULTIPLE=true only if more workers are intended).', file=sys.stderr)
+        raise SystemExit(1)
+    main()

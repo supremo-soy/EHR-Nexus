@@ -179,7 +179,9 @@ def deliver_page(db, job_id, page_size=25):
 def process_pending_notifications(db, limit=5, budget_seconds=10):
     deadline = time.monotonic() + budget_seconds
     query = db.collection(COLLECTION).where('nextAttemptAt', '<=', datetime.now(timezone.utc)).order_by('nextAttemptAt')
+    found = 0  # due jobs found; the worker slows down when none are
     for snap in query.limit(limit).stream():
+        found += 1
         if time.monotonic() >= deadline:
             break
         try:
@@ -199,3 +201,4 @@ def process_pending_notifications(db, limit=5, budget_seconds=10):
                 pass
             import logging
             logging.getLogger('operations').warning('workflow_notice_delivery_retry')
+    return found

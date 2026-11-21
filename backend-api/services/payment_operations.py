@@ -438,9 +438,12 @@ def retry_refund(db, actor, refund_id):
 
 
 def process_pending_refunds(db, limit=20, budget_seconds=10):
+    """Returns how many due refunds were found (the worker slows down when none are)."""
+    found = 0
     for state in ('queued', 'pending', 'processing', 'creating', 'unconfirmed'):
         deadline = time.monotonic() + budget_seconds
         docs = list(db.collection('appointment_refunds').where('state', '==', state).where('nextPollAt', '<=', now().isoformat()).order_by('nextPollAt').limit(limit).stream())
+        found += len(docs)
         for snap in docs:
             if time.monotonic() >= deadline: break
             row = snap.to_dict()
@@ -462,6 +465,7 @@ def process_pending_refunds(db, limit=20, budget_seconds=10):
             except Exception:
                 db.collection('appointment_refunds').document(snap.id).update({'nextPollAt': (now() + timedelta(minutes=1)).isoformat()})
                 continue
+    return found
 
 
 def reschedule_preview(db, actor, appointment_id, payload):
