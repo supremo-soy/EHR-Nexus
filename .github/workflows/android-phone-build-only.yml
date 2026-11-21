@@ -39,16 +39,16 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$EHR_ANDROID_KEYSTORE"
           unset KEYSTORE_BASE64
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' 'build-tools;34.0.0'
-          bash ./gradlew :app:assemblePhone -PEHR_VERSION_CODE=10 -PEHR_VERSION_NAME=1.4.2 --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+          bash ./gradlew :app:assemblePhone -PEHR_VERSION_CODE=11 -PEHR_VERSION_NAME=1.4.3 --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Package APK
         run: |
           mkdir -p phone-apk
-          cp android-app/app/build/outputs/apk/phone/app-phone.apk phone-apk/EHR-Nexus-1.4.2.apk
+          cp android-app/app/build/outputs/apk/phone/app-phone.apk phone-apk/EHR-Nexus-1.4.3.apk
           # Refuse to publish unless the APK carries the permanent EHR Nexus certificate.
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs phone-apk/EHR-Nexus-1.4.2.apk | tee certs.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs phone-apk/EHR-Nexus-1.4.3.apk | tee certs.txt
           grep -q "SHA-256 digest: 749e3416158ff2417efd8bbfd8c21ee55107fd216ac5156f91b10750131da3d9" certs.txt
           rm -f "$RUNNER_TEMP/ehr-nexus-release.jks" certs.txt
-          sha256sum phone-apk/EHR-Nexus-1.4.2.apk > phone-apk/EHR-Nexus-1.4.2.apk.sha256
+          sha256sum phone-apk/EHR-Nexus-1.4.3.apk > phone-apk/EHR-Nexus-1.4.3.apk.sha256
           printf '%s\n' "$GITHUB_SHA" > phone-apk/source-commit.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
