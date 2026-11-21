@@ -92,13 +92,28 @@ android {
             }.getOrDefault(false)) { "EHR_API_BASE_URL requires an HTTPS API origin and /api/v1/ path without credentials or query parameters" }
             buildConfigField("String", "DEV_HOST_IP", "\"\"")
             buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Phone APK shared through GitHub: same server settings as debug, but shrunk by R8 and not debuggable.
+        create("phone") {
+            initWith(getByName("debug"))
+            buildConfigField("String", "DEV_HOST_IP", "\"\"")
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
+        }
+        // Debuggable twin of "phone" so the full emulator suite runs against the R8-shrunk code.
+        create("phoneCheck") {
+            initWith(getByName("phone"))
+            isDebuggable = true
         }
     }
+    testBuildType = providers.gradleProperty("EHR_TEST_BUILD_TYPE").orElse("debug").get()
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -216,4 +231,5 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    add("phoneCheckImplementation", "androidx.compose.ui:ui-test-manifest")
 }

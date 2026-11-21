@@ -69,7 +69,7 @@ jobs:
       - name: Build debug APKs and run all JVM tests
         id: build
         working-directory: android-app
-        run: bash ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+        run: bash ./gradlew :app:assembleDebug :app:assemblePhone :app:assemblePhoneCheck :app:assemblePhoneCheckAndroidTest :app:testDebugUnitTest -PEHR_TEST_BUILD_TYPE=phoneCheck --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
       - name: Enable cloud runner hardware acceleration
         run: |
           test -e /dev/kvm
@@ -89,7 +89,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -camera-back none
           disable-animations: true
-          script: cd android-app && bash -c 'bash ./gradlew :app:connectedDebugAndroidTest --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process; result=$?; mkdir -p ../native-ui; adb -s emulator-${EMULATOR_PORT:-5554} pull /sdcard/Download/ehr-native-ui/. ../native-ui/ || true; exit "$result"'
+          script: cd android-app && bash -c 'bash ./gradlew :app:connectedPhoneCheckAndroidTest -PEHR_TEST_BUILD_TYPE=phoneCheck --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process; result=$?; mkdir -p ../native-ui; adb -s emulator-${EMULATOR_PORT:-5554} pull /sdcard/Download/ehr-native-ui/. ../native-ui/ || true; bash ../.github/scripts/phone-apk-smoke.sh || result=1; exit "$result"'
       - name: Verify test results and record actual counts
         if: always()
         env:
@@ -108,13 +108,14 @@ jobs:
               return counts
           jvm = results('android-app/app/build/test-results/testDebugUnitTest', 146)
           emulator = results('android-app/app/build/outputs/androidTest-results/connected', 56)
+          smoke = Path('phone-smoke.txt').read_text().strip() if Path('phone-smoke.txt').exists() else 'missing'
           apks = list(Path('android-app/app/build/outputs/apk').rglob('*.apk'))
           report = {
-              'scope': 'Cloud debug build and synthetic JVM/API36 emulator tests; not signed-release, physical-device or clinical acceptance',
+              'scope': 'Cloud R8-shrunk (phoneCheck) emulator tests, phone APK launch smoke and JVM tests; not signed-release, physical-device or clinical acceptance',
               'commit': os.environ['GITHUB_SHA'], 'runId': os.environ['GITHUB_RUN_ID'],
-              'jvm': jvm, 'instrumentation': emulator,
+              'jvm': jvm, 'instrumentation': emulator, 'phoneApkLaunch': smoke,
               'artifactSha256': {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in apks},
-              'passed': os.environ['BUILD_RESULT'] == 'success' and os.environ['EMULATOR_RESULT'] == 'success' and jvm['passed'] and emulator['passed'],
+              'passed': os.environ['BUILD_RESULT'] == 'success' and os.environ['EMULATOR_RESULT'] == 'success' and jvm['passed'] and emulator['passed'] and smoke == 'launched',
           }
           Path('android-native-results.json').write_text(json.dumps(report, indent=2) + '\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
@@ -133,6 +134,8 @@ jobs:
             native-ui/
             android-native-results.json
             android-app/app/build/outputs/apk/debug/*.apk
+            android-app/app/build/outputs/apk/phone/*.apk
+            android-app/app/build/outputs/mapping/phone/mapping.txt
             android-app/app/build/outputs/apk/androidTest/debug/*.apk
             android-app/app/build/reports/tests/testDebugUnitTest/
             android-app/app/build/test-results/testDebugUnitTest/
