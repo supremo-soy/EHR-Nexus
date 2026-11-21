@@ -363,48 +363,47 @@ export default function WorkspaceConsultation() {
       <div inert={saving || !ready || undefined}>
 
       {/* Patient Laboratory Findings & OCR Biomarkers */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
-        <div className="flex justify-between items-center mb-2">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
+      {/* Phone: title row with the expand arrow, then a full-width insert button. Wider screens: one row. */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-4 sm:p-6 mb-6 transition-colors duration-300">
+        <div className="mb-2 flex flex-wrap items-start gap-x-3 gap-y-3 sm:items-center">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="shrink-0 p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
               <FlaskConical size={20} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h2 className="text-base font-bold leading-snug text-slate-800 dark:text-slate-100 sm:text-lg">
                   Patient Laboratory Findings & OCR Biomarkers
                 </h2>
                 {patientLabs.length > 0 && !labError && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                  <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
                     {patientLabs.length} {patientLabs.length === 1 ? 'Report' : 'Reports'}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Biomarkers parsed from clinical lab tests and OCR scanned documents.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {patientLabs.length > 0 && !labError && (
-              <button
-                type="button"
-                onClick={handleInsertAllLabsToObjective}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
-                title="Insert all lab findings into Objective note"
-              >
-                <Plus size={14} />
-                Insert All to Objective
-              </button>
-            )}
+          <button
+            type="button"
+            aria-label={isLabsExpanded ? 'Collapse lab reports' : 'Expand lab reports'} aria-expanded={isLabsExpanded} onClick={() => setIsLabsExpanded(!isLabsExpanded)}
+            className="order-2 shrink-0 inline-flex min-h-10 min-w-10 items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors sm:order-3"
+          >
+            {isLabsExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+          {patientLabs.length > 0 && !labError && (
             <button
               type="button"
-              aria-label={isLabsExpanded ? 'Collapse lab reports' : 'Expand lab reports'} aria-expanded={isLabsExpanded} onClick={() => setIsLabsExpanded(!isLabsExpanded)}
-              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors"
+              onClick={handleInsertAllLabsToObjective}
+              className="order-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs sm:order-2 sm:w-auto"
+              title="Insert all lab findings into Objective note"
             >
-              {isLabsExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              <Plus size={14} />
+              Insert All to Objective
             </button>
-          </div>
+          )}
         </div>
 
         {isLabsExpanded && (

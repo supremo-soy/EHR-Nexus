@@ -671,23 +671,23 @@ fun ConsultationScreen(
                 // Expandable Patient Laboratory Findings & OCR Biomarkers
                 item {
                     WorkspaceDisclosure("Patient Laboratory Findings & OCR Biomarkers") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(onClick = { model.laboratory() }, enabled = !model.busy) {
+                        // Stacked full-width actions: side by side they squeeze each other on a phone.
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { model.laboratory() }, enabled = !model.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (model.labsLoaded) "Refresh labs" else "Load laboratory findings")
+                                Text(if (model.labsLoaded) "Refresh labs" else "Load laboratory findings", maxLines = 1)
                             }
                             if (model.labReports.isNotEmpty()) {
                                 Button(
                                     onClick = { model.insertLabs(model.labReports) },
                                     enabled = model.editable,
-                                    colors = ButtonDefaults.buttonColors(containerColor = WebBlue)
+                                    colors = ButtonDefaults.buttonColors(containerColor = WebBlue),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 ) {
-                                    Text("Insert all into Objective", fontSize = 12.sp)
+                                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Insert all into Objective (${model.labReports.size})", maxLines = 1)
                                 }
                             }
                         }
