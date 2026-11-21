@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">EHR Nexus Web</string>
+    <string name="offline_title">Can\'t reach EHR Nexus</string>
+    <string name="offline_body">Check your internet connection, then try again.</string>
+    <string name="retry">Try again</string>
+    <string name="role_title">Use EHR Nexus on a computer</string>
+    <string name="role_body">The mobile app is for doctors and patients. Secretary and administrator accounts work on the website on a computer.</string>
+    <string name="open_browser">Open the website</string>
+    <string name="sign_out">Sign out of this app</string>
+    <string name="no_viewer">No app on this phone can open this file.</string>
+    <string name="file_failed">The file could not be opened. Try again.</string>
+    <string name="file_too_large">This file is too large to open in the app. Use the website on a computer.</string>
+    <string name="no_file_picker">No app on this phone can choose files.</string>
+    <string name="save_or_share">Save or share</string>
+</resources>

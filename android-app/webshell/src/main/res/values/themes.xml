@@ -1,0 +1,13 @@
+<resources>
+    <!-- Light theme; values-night overrides it with a dark one. The website reads the phone's
+         light or dark setting through this theme (prefers-color-scheme). -->
+    <style name="Theme.EHRNexusWeb" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/shell_background</item>
+    </style>
+
+    <style name="Theme.EHRNexusWeb.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ehr_nexus_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.EHRNexusWeb</item>
+    </style>
+</resources>

@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "EHR Nexus"
 include(":app")
- 
+ include(":webshell")
