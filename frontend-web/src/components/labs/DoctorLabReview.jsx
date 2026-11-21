@@ -2,6 +2,7 @@ import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleCheck, CircleAlert, Pencil, Check, X, Loader2, RefreshCw, ChevronDown, FileText, ExternalLink } from 'lucide-react';
 import Modal from '../ui/Modal';
+import PdfPreview from '../ui/PdfPreview';
 import { FrontendAPI } from '../../services/api';
 import { doctorReportWork } from '../../utils/labQueuePresentation';
 import { recordDay } from '../../utils/patientDiagnoses';
@@ -131,7 +132,7 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
           <div className="min-h-0 flex-1 p-2">
             {preview === null ? <div className="flex h-[420px] items-center justify-center text-xs text-slate-500 lg:h-full"><Loader2 size={18} className="mr-2 animate-spin" />Loading the original...</div>
               : !preview ? <div className="flex h-[200px] items-center justify-center text-center text-xs text-slate-500 lg:h-full">The original cannot be shown here. Use “Open in new tab”.</div>
-              : previewType === 'application/pdf' ? <iframe title="Original PDF lab report" src={preview} className="h-[420px] w-full rounded-lg lg:h-full" />
+              : previewType === 'application/pdf' ? <PdfPreview title="Original PDF lab report" src={preview} className="h-[420px] w-full rounded-lg lg:h-full" />
               : <div className="h-[420px] overflow-auto rounded-lg bg-white lg:h-full dark:bg-slate-950"><img src={preview} alt="Original lab report" className={zoom === 0 ? 'mx-auto h-full w-full object-contain p-2' : 'mx-auto object-contain'} style={zoom === 0 ? undefined : { width: `${zoom * 100}%`, maxWidth: 'none' }} /></div>}
           </div>
         </section>

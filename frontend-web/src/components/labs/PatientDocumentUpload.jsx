@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Upload, FileText, Loader2} from 'lucide-react';
 import Modal from '../ui/Modal';
+import PdfPreview from '../ui/PdfPreview';
 import {FrontendAPI} from '../../services/api';
 import {clinicToday, appointmentDate} from '../../utils/appointmentPresentation';
 import {documentCategories, validatePatientDocument} from '../../utils/patientDocuments';
@@ -78,7 +79,7 @@ export default function PatientDocumentUpload({onClose,onSuccess,order=null,repl
       <p className="text-sm leading-6 text-slate-500">{patient?'Upload the original for this patient. Laboratory reports are read automatically; the doctor verifies clinical results.':'This document will be linked to your patient record for doctor review. You do not need to enter lab results.'}</p>
       {replacement&&<div className="rounded-xl border border-amber-200 p-3 text-sm dark:border-amber-800"><p className="font-semibold">Replacement requested</p><p className="mt-1 whitespace-pre-wrap text-slate-500">{replacement.replacementReason||'Please provide a clearer or correct document.'}</p><p className="mt-2 text-xs text-slate-500">Your previous upload will remain in the document history.</p></div>}
       <div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy&&event.dataTransfer.files[0])choose(event.dataTransfer.files[0]);}} className="rounded-xl border border-dashed border-slate-300 p-4 text-center dark:border-slate-600">
-        {preview?(preview.type==='application/pdf'?<iframe title="Selected PDF preview" src={preview.src} className="mb-3 h-48 w-full rounded-lg"/>:<img src={preview.src} alt="Selected document preview" className="mx-auto mb-3 max-h-48 max-w-full rounded-lg object-contain"/>):<FileText size={30} className="mx-auto mb-3 text-blue-500"/>}
+        {preview?(preview.type==='application/pdf'?<div className="mb-3"><PdfPreview title="Selected PDF preview" src={preview.src} className="h-48 w-full rounded-lg"/></div>:<img src={preview.src} alt="Selected document preview" className="mx-auto mb-3 max-h-48 max-w-full rounded-lg object-contain"/>):<FileText size={30} className="mx-auto mb-3 text-blue-500"/>}
         <p className="break-words text-sm font-semibold">{file?.name||'Choose or drop your report'}</p><p className="mt-1 text-xs text-slate-500">PDF or image, up to 15 MB. Security scanning must finish before preview, reading or submission.</p>
         <input ref={picker} aria-label="Choose patient document" type="file" accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" className="sr-only" disabled={busy} onChange={event=>{const chosen=event.target.files?.[0];event.target.value='';if(chosen)choose(chosen);}}/>
         <button type="button" disabled={busy} onClick={()=>picker.current?.click()} className="mt-3 min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold dark:border-slate-600">{file?'Change file':'Choose file'}</button>

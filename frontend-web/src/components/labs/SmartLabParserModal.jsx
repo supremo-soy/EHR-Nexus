@@ -2,6 +2,7 @@ import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { useEffect, useRef, useState } from 'react';
 import { FileText, ScanText, Upload, Loader2, Check, CircleCheck, CircleAlert, Pencil, X, RotateCcw } from 'lucide-react';
 import Modal from '../ui/Modal';
+import PdfPreview from '../ui/PdfPreview';
 import { FrontendAPI } from '../../services/api';
 import { documentType } from '../../utils/ocrTextLayout';
 import { checkPhotoQuality } from '../../utils/photoQuality';
@@ -144,7 +145,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
           <div className="min-h-0 flex-1 p-2" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!busy && !lab && e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); }}>
             {preview ? (documentType(file) === 'image'
               ? <div className="h-[420px] overflow-auto rounded-lg bg-white lg:h-full dark:bg-slate-950"><img src={preview} alt="Original lab report" className={zoom === 0 ? 'mx-auto h-full w-full object-contain p-2' : 'mx-auto object-contain'} style={zoom === 0 ? undefined : { width: `${zoom * 100}%`, maxWidth: 'none' }} /></div>
-              : <iframe title="Original PDF lab report" src={preview} className="h-[420px] w-full rounded-lg lg:h-full" />)
+              : <PdfPreview title="Original PDF lab report" src={preview} className="h-[420px] w-full rounded-lg lg:h-full" />)
               : <button type="button" disabled={busy || !selected} onClick={() => picker.current?.click()} className="flex h-[320px] w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-slate-300 text-center hover:border-blue-400 hover:bg-blue-50/40 disabled:cursor-not-allowed disabled:opacity-60 lg:h-full dark:border-slate-600 dark:hover:bg-slate-800">
                   <Upload size={30} className="text-blue-500" />
                   <span className="text-sm font-semibold">{selected ? 'Choose or drop the lab report' : 'Choose the patient first'}</span>
