@@ -2,9 +2,7 @@ package com.example.ehrnexus.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -65,7 +63,6 @@ private val DarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF405167)
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EhrNexusTheme(
     preferences: AccountPreferences = AccountPreferences(),
@@ -87,10 +84,10 @@ fun EhrNexusTheme(
     val density=LocalDensity.current
     val factor=when(preferences.textSize){"large"->1.15f;"larger"->1.3f;else->1f}
     CompositionLocalProvider(LocalDensity provides Density(density.density,density.fontScale*factor), LocalStatusPalette provides if (darkTheme) DarkStatusPalette else LightStatusPalette) {
-    // Material 3 Expressive: springier motion and the expressive component styles.
-    MaterialExpressiveTheme(
+    // Material 3 (1.4). The Expressive theme is still internal in this version; it opens in 1.5,
+    // which needs AGP 9 and compile SDK 37.
+    MaterialTheme(
         colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
         shapes = Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp)),
         content = content
     )
