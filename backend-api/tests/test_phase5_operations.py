@@ -179,6 +179,7 @@ class Phase5OperationsTests(unittest.TestCase):
         with patch('firebase_config.initialize_firebase'), patch('firebase_admin.firestore.client', return_value=db), \
              patch('worker.start_payment_worker'), patch('worker.start_recovery_worker'), patch('worker.start_notification_worker'), \
              patch('services.upload_clearance.start_scan_worker'), \
+             patch('services.worker_wake.start_listener', return_value=None), \
              patch('services.task_queue.DurableTaskQueue', return_value=queue), \
              patch('services.appointment_payments.expire_due_reservations'), \
              patch('services.payment_operations.process_pending_refunds'), \

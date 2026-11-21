@@ -94,6 +94,8 @@ def store(db,root,name,raw,metadata):
          'scanLease':None,'scanLeaseUntil':None,'nextScanAt':at,'scanGeneration':0}
     # Preserve the source on ambiguous metadata acknowledgements.
     atomic(db,lambda tx:tx.create(db.collection('uploaded_files').document(name),row))
+    from services.worker_wake import notify
+    notify()  # start the security scan now instead of at the worker's next idle poll
     return row
 
 def process_one(db,name,root=None,scanner=None):
@@ -164,8 +166,11 @@ def retry(db,name,actor,root=None):
         # Never replace the recorded source hash during retry.
         tx.update(ref,{'scanState':'quarantined','scanAttempts':0,'scanLease':None,'scanLeaseUntil':None,'nextScanAt':datetime.now(timezone.utc),'scanGeneration':row.get('scanGeneration',0)+1})
     atomic(db,reset)
+    from services.worker_wake import notify
+    notify()
 
-def scan_loop(db,stop):
+def scan_loop(db,stop,wake=None):
+    from services.worker_wake import wait
     delay = 5
     while not stop.is_set():
         if os.getenv('MAINTENANCE_MODE')!='true':
@@ -182,8 +187,10 @@ def scan_loop(db,stop):
                 import logging
                 logging.getLogger('operations').warning('upload_scan_cycle_unavailable')
                 delay = 30
-        stop.wait(delay)
+        # A new upload wakes this loop at once (services.worker_wake); otherwise poll after `delay`.
+        if wait(wake, stop, delay):
+            delay = 5
 
-def start_scan_worker(db):
-    stop=threading.Event(); threading.Thread(target=scan_loop,args=(db,stop),daemon=True,name='upload-security-scanner').start()
+def start_scan_worker(db, wake=None):
+    stop=threading.Event(); threading.Thread(target=scan_loop,args=(db,stop,wake),daemon=True,name='upload-security-scanner').start()
     return stop

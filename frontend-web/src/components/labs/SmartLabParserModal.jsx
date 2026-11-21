@@ -14,7 +14,9 @@ import PhotoQualityWarning from './PhotoQualityWarning';
  * listed with what each engine saw, for the doctor to choose, type or skip.
  */
 const input = 'w-full min-h-9 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-hidden focus:ring-2 focus:ring-blue-500/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
-const POLL_MS = 2500, POLL_LIMIT_MS = 4 * 60 * 1000;
+// Reading uses two OCR engines on the clinic server; long or unclear reports can take several minutes.
+// Check every 2.5 s for the first 2 minutes, then every 5 s (fewer reads), for up to 10 minutes.
+const POLL_MS = 2500, SLOW_POLL_MS = 5000, SLOW_AFTER_MS = 2 * 60 * 1000, POLL_LIMIT_MS = 10 * 60 * 1000;
 const READING_STATES = ['queued', 'reading', 'not-started'];
 const shown = value => (value === null || value === undefined || value === '' ? '' : String(value));
 const asValue = text => (/^-?\d+(\.\d+)?$/.test(text.trim()) ? Number(text.trim()) : text.trim());
@@ -61,12 +63,12 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
       const created = await FrontendAPI.uploadLabResult({ patientId, test: 'General Lab Test', type: documentType(chosen) === 'pdf' ? 'pdf' : 'image',
         documentCategory: 'laboratory', fileUrl: attachment.url, filename: attachment.filename });
       if (!created?.lab?.id) throw new Error('The report could not be created. Check the Laboratory queue before retrying.');
-      setStep('reading'); setStatus('Reading with two OCR engines and comparing their results...');
+      setStep('reading'); setStatus('Reading with two OCR engines and comparing their results... This can take a few minutes for multi-page or unclear reports.');
       const started = Date.now();
       let current = created.lab;
       while (READING_STATES.includes(current.processingState || 'queued') && current.state !== 'verified') {
         if (Date.now() - started > POLL_LIMIT_MS) throw new Error('Reading is taking longer than usual. The report stays in the Laboratory queue and will update when reading finishes.');
-        await new Promise(resolve => setTimeout(resolve, POLL_MS));
+        await new Promise(resolve => setTimeout(resolve, Date.now() - started > SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS));
         if (!alive.current || run.current !== id) return;
         current = (await FrontendAPI.getLabResult(created.lab.id))?.lab || current;
       }

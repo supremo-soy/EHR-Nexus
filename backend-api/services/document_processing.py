@@ -31,6 +31,10 @@ def create_read_job(tx, db, report, report_id, generation=1, now=None):
         'generation': generation, 'observationRevision': report.get('observationRevision', 0),
         'status': 'PENDING', 'attempts': 0, 'availableAt': now, 'leaseUntil': None, 'leaseId': None,
         'created_at': now, 'updated_at': now, 'expiresAt': now + timedelta(days=7), 'result': None, 'error': None})
+    # Wake a local worker now. If the transaction is still committing, the woken worker polls
+    # again within seconds and finds the job.
+    from services.worker_wake import notify
+    notify()
     return key
 
 def report_for_task(db, tx, task):

@@ -226,8 +226,11 @@ def main():
     start_payment_worker(db, worker_id)
     start_notification_worker(db)
     start_recovery_worker(db)
+    from services import worker_wake
+    listener = worker_wake.start_listener()
+    queue_wake = listener.event() if listener else None
     from services.upload_clearance import start_scan_worker
-    start_scan_worker(db)
+    start_scan_worker(db, wake=listener.event() if listener else None)
     last_cleanup = 0
     last_failure = None
     announced_ready = False
@@ -281,8 +284,15 @@ def main():
             continue
         if candidates:
             idle_delay = 2
-        time.sleep(idle_delay)
-        if not candidates:
+        # New uploads and jobs wake the worker at once (services.worker_wake); otherwise poll after idle_delay.
+        if queue_wake is None:
+            time.sleep(idle_delay)
+            woke = False
+        else:
+            woke = worker_wake.wait(queue_wake, None, idle_delay)
+        if woke:
+            idle_delay = 2
+        elif not candidates:
             idle_delay = min(60, idle_delay * 2)
 
 

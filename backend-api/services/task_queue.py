@@ -51,6 +51,8 @@ class DurableTaskQueue:
                 'created_at': now, 'updated_at': now, 'expiresAt': now + timedelta(days=7), 'result': None, 'error': None,
                 'inputFingerprint': fingerprint})
         atomic(self.db, create)
+        from services.worker_wake import notify
+        notify()  # start now instead of at the worker's next idle poll
         return ref.id
 
     def candidates(self, now=None, limit=4):
