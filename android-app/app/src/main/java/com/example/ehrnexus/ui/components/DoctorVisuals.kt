@@ -13,14 +13,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable fun DoctorCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) {
-    ElevatedCard(modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp),content=content)
+    ElevatedCard(modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp),content=content)
 }
 
 @Composable fun DoctorPanel(title:String?=null,icon:ImageVector=Icons.Default.Assignment,content:@Composable ColumnScope.()->Unit) {
-    DoctorCard {Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    DoctorCard {Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(title!=null)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             CareIcon(icon,tone=2)
-            Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+            Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
         }
         content()
     }}
@@ -40,18 +40,20 @@ import androidx.compose.ui.unit.dp
         }
         CareStatus(status)
         Text("Age $age | $provenance",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=44.dp)){Text("Open patient chart")}
+        Button(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Open patient chart")}
     }
 }
 
 @Composable fun DoctorQueueCard(name:String,detail:String,notice:String?,action:String,enabled:Boolean,onOpen:()->Unit) {
     DoctorPanel {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            CareIcon(Icons.Default.MedicalServices,tone=0)
-            Text(name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+            Icon(Icons.Default.MedicalServices,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Text(detail,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(notice!=null)CareNote(notice)
-        FilledTonalButton(onClick=onOpen,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(action)}
+        Button(onClick=onOpen,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(action)}
     }
 }

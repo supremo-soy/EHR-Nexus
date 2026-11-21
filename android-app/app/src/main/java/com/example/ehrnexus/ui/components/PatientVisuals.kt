@@ -61,7 +61,7 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
                 }
                 Text(title.replace('\n',' '),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=Color.White)
                 Text(description,style=MaterialTheme.typography.bodySmall,color=Color.White.copy(alpha=.92f),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Button(onClick=onAction,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),modifier=Modifier.heightIn(min=44.dp)) {
+                Button(onClick=onAction,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),modifier=Modifier.heightIn(min=48.dp)) {
                     Text(action,fontWeight=FontWeight.SemiBold)
                 }
             }
@@ -91,8 +91,8 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
 }
 
 @Composable fun CareNote(text:String,icon:ImageVector=Icons.Default.Info) {
-    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f),modifier=Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f),modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Icon(icon,null,tint=MaterialTheme.colorScheme.onSecondaryContainer,modifier=Modifier.size(18.dp))
             Text(text,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSecondaryContainer)
         }

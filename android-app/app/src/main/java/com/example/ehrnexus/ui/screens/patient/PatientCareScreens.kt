@@ -2785,7 +2785,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
-                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { if (it.length <= 200) model.search = it }, placeholder = "Search orders", modifier = Modifier.fillMaxWidth(), enabled = !page.busy)
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { if (it.length <= 200) model.search = it }, placeholder = "Search ${section.lowercase()}", modifier = Modifier.fillMaxWidth(), enabled = !page.busy)
 
 
 
