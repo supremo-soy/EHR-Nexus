@@ -110,7 +110,7 @@ private fun toIsoDate(display: String): String {
                         Icon(Icons.Default.Close, contentDescription = "Close")
                     }
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp), content = body)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
             }
         }
     }
@@ -159,14 +159,14 @@ private fun toIsoDate(display: String): String {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("YOUR CARE SCHEDULE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.2.sp)
-                    Text("My appointments", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("Keep track of your next visit, requests, and appointment history.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("My appointments", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Keep track of your next visit, requests, and appointment history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -470,7 +470,7 @@ private fun AppointmentStatTile(
                 }
             }
             Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(count.toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(count.toString(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(detail, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
@@ -500,7 +500,7 @@ fun PatientAppointmentItemCard(
     ElevatedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
     ) {
@@ -523,7 +523,7 @@ fun PatientAppointmentItemCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(monthShort, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Tone.info else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(dayNumber, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Tone.info else MaterialTheme.colorScheme.onSurface)
+                        Text(dayNumber, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (upcoming) Tone.info else MaterialTheme.colorScheme.onSurface)
                         Text(yearNumber, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -637,12 +637,12 @@ fun PatientRescheduleDialog(
     val today = clinicToday()
     Dialog(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.padding(14.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("Reschedule Appointment", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1081,7 +1081,7 @@ fun PatientCancelDialog(
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Demo consultation fee", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(formatMoney(amountMinor), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(formatMoney(amountMinor), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
                             }
                             Text("Payment is due after clinic approval; there is nothing to pay now.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Planned test payment methods: GCash, Maya, cards", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1144,7 +1144,7 @@ fun PatientCancelDialog(
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Demo consultation fee", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(formatMoney(amountMinor), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(formatMoney(amountMinor), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
                             }
                             Text("No payment collected with this request", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1335,7 +1335,7 @@ private fun StepTab(number: Int, title: String, active: Boolean, completed: Bool
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (isPaid) "Accepted consultation fee" else "Amount to pay now", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatMoney(amountDueMinor), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (isPaid) Tone.success else MaterialTheme.colorScheme.onSurface)
+                    Text(formatMoney(amountDueMinor), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (isPaid) Tone.success else MaterialTheme.colorScheme.onSurface)
 
                     if (isPaid) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

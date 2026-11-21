@@ -398,7 +398,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
 
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
 
         ) {
 
@@ -410,7 +410,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                     Text("YOUR PATIENT PORTAL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.2.sp)
 
-                    Text("Your health overview", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Your health overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
                     Text(todayFormatted, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -526,7 +526,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                 Surface(
 
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
 
                     color = MaterialTheme.colorScheme.surface,
 
@@ -536,7 +536,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                 ) {
 
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
                         Row(
 
@@ -662,7 +662,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                 Surface(
 
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
 
                     color = MaterialTheme.colorScheme.surface,
 
@@ -672,7 +672,7 @@ fun PatientDashboardScreen(onNavigate: (String) -> Unit, @Suppress("UNUSED_PARAM
 
                 ) {
 
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
                         Row(
 
@@ -928,86 +928,7 @@ private fun DashboardSummaryTile(
 
     modifier: Modifier = Modifier
 
-) {
-
-    Surface(
-
-        onClick = onClick,
-
-        modifier = modifier,
-
-        shape = RoundedCornerShape(18.dp),
-
-        color = MaterialTheme.colorScheme.surface,
-
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-
-    ) {
-
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
-            Row(
-
-                modifier = Modifier.fillMaxWidth(),
-
-                horizontalArrangement = Arrangement.SpaceBetween,
-
-                verticalAlignment = Alignment.Top
-
-            ) {
-
-                Text(
-                    text = label,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.weight(1f).padding(end = 4.dp)
-                )
-
-                Surface(shape = RoundedCornerShape(10.dp), color = bgColor, modifier = Modifier.size(32.dp)) {
-
-                    Box(contentAlignment = Alignment.Center) {
-
-                        Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(16.dp))
-
-                    }
-
-                }
-
-            }
-
-            Text(count, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-
-            Row(
-
-                modifier = Modifier.fillMaxWidth(),
-
-                horizontalArrangement = Arrangement.SpaceBetween,
-
-                verticalAlignment = Alignment.CenterVertically
-
-            ) {
-
-                Text(
-                    text = note,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-
-            }
-
-        }
-
-    }
-
-}
+) { com.example.ehrnexus.ui.components.CompactStat(label, count, modifier, icon, tone, onClick = onClick) }
 
 
 
@@ -1107,55 +1028,7 @@ private fun CareMetricTile(
 
     modifier: Modifier = Modifier
 
-) {
-
-    Surface(
-
-        modifier = modifier,
-
-        shape = RoundedCornerShape(16.dp),
-
-        color = MaterialTheme.colorScheme.surface,
-
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-
-    ) {
-
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-
-            Row(
-
-                modifier = Modifier.fillMaxWidth(),
-
-                horizontalArrangement = Arrangement.SpaceBetween,
-
-                verticalAlignment = Alignment.CenterVertically
-
-            ) {
-
-                Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-
-                Surface(shape = RoundedCornerShape(8.dp), color = bgColor, modifier = Modifier.size(28.dp)) {
-
-                    Box(contentAlignment = Alignment.Center) {
-
-                        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-
-                    }
-
-                }
-
-            }
-
-            Text(value, fontSize = if (value.length > 7) 13.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-
-            Text(note, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-
-        }
-
-    }
-
-}
+) { com.example.ehrnexus.ui.components.CompactStat(label, value, modifier, icon, color) }
 
 
 
@@ -1669,7 +1542,7 @@ private fun PatientConsultationDetailDialog(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-                Text(type, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(type, fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
                 Text("Encounter date: $date · $time", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -1931,7 +1804,7 @@ private fun PatientRequestDetailsDialog(
 
         title = {
 
-            Text(type, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(type, fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
         },
 
@@ -1959,7 +1832,7 @@ private fun PatientRequestDetailsDialog(
 
                     Surface(
 
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
 
                         color = pres.containerColor
 
@@ -2418,7 +2291,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
 
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
 
         ) {
 
@@ -2446,7 +2319,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                             "Doctor's orders",
 
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleLarge,
 
                             fontWeight = FontWeight.Bold
 
@@ -2474,7 +2347,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                         },
 
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
 
                         color = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -3692,7 +3565,7 @@ fun PatientOrderGroupCard(
 
         modifier = Modifier.fillMaxWidth(),
 
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
 
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
 
@@ -3700,7 +3573,7 @@ fun PatientOrderGroupCard(
 
     ) {
 
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
             // Group Header: Date, Doctor, Subtitle
 
@@ -4503,7 +4376,7 @@ private fun PatientMedicationCard(row: JsonObject) {
 
         modifier = Modifier.fillMaxWidth(),
 
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
 
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
 
@@ -4511,7 +4384,7 @@ private fun PatientMedicationCard(row: JsonObject) {
 
     ) {
 
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
 
@@ -4581,7 +4454,7 @@ private fun PatientMedicationCard(row: JsonObject) {
 
             if (dosage.isNotBlank() || frequency.isNotBlank() || duration.isNotBlank()) {
 
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 
                     if (dosage.isNotBlank()) {
 
@@ -4715,7 +4588,7 @@ private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") 
 
         modifier = Modifier.fillMaxWidth(),
 
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
 
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
 
@@ -4723,7 +4596,7 @@ private fun PatientDiagnosisCard(row: JsonObject, @Suppress("UNUSED_PARAMETER") 
 
     ) {
 
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
 
@@ -5334,7 +5207,7 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
         modifier = Modifier.fillMaxWidth(),
 
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
 
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
 
@@ -5342,7 +5215,7 @@ private fun PatientDocumentCard(row: JsonObject, onOpenDoc: (String) -> Unit, on
 
     ) {
 
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
 
@@ -5496,7 +5369,7 @@ private fun PatientRequestCard(
 
         modifier = Modifier.fillMaxWidth(),
 
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
 
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
 
@@ -5504,7 +5377,7 @@ private fun PatientRequestCard(
 
     ) {
 
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
 
@@ -5512,7 +5385,7 @@ private fun PatientRequestCard(
 
                 Surface(
 
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
 
                     color = pres.containerColor
 
@@ -5630,7 +5503,7 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
 
         modifier = Modifier.fillMaxWidth(),
 
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
 
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
 
@@ -5638,7 +5511,7 @@ private fun PatientGenericCard(row: JsonObject, section: String, onOpen: (String
 
     ) {
 
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
             Text(row.text("name") ?: row.text("type") ?: section, fontWeight = FontWeight.Bold, fontSize = 15.sp)
 
@@ -5865,13 +5738,13 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
                 .padding(16.dp)
                 .wrapContentHeight()
                 .heightIn(max = 700.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(
                 modifier = Modifier
-                    .padding(20.dp)
+                    .padding(14.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {

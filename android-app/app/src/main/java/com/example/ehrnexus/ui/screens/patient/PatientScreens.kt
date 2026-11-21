@@ -78,9 +78,9 @@ private fun LegacyPatientDashboardScreen(onNavigate: (String) -> Unit, onLogout:
     val diagnosisCount = recordedDiagnosisCount(state.consultations)
     PatientScaffold("patient_dashboard", "Patient Overview", "Your health summary", name, drawerState, scope, onNavigate, onLogout, snackbar, ::load) {
         if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
-        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
-        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { Column { Text("Good morning, $name", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextDark); Text("Here is your current care summary.", fontSize = 13.sp, color = TextMuted) } }
+        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(14.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { Column { Text("Good morning, $name", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDark); Text("Here is your current care summary.", fontSize = 13.sp, color = TextMuted) } }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Appointments", upcomingBookings.size.toString(), Icons.Default.CalendarToday, Modifier.weight(1f)); PatientStatCard("Diagnoses", diagnosisCount.toString(), Icons.Default.Favorite, Modifier.weight(1f)) } }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Active Orders", activeOrders.size.toString(), Icons.Default.Assignment, Modifier.weight(1f)); PatientStatCard("Visits", state.consultations.size.toString(), Icons.Default.History, Modifier.weight(1f)) } }
             item { OutlinedButton(onClick={onNavigate("patient_appointments")}){Text("Appointments, requests and sandbox payments")} }
@@ -123,7 +123,7 @@ private fun LegacyPatientAppointmentsScreen(onBack: () -> Unit) {
     }
     Scaffold(topBar = { PatientSimpleTopBar("My Appointments", "Your loaded visits", onBack, model::refresh) }, containerColor = BackgroundSlate) { padding ->
         if (state.busy && !state.started && state.error == null) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
-        else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { WebHandoffCard(WebFeature.PATIENT_PAYMENTS,"Requests & payments","Use the web portal for appointment requests, payment status and checkout. Native booking and payment completion are planned separately.") }
             state.error?.let { message -> item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,8 +161,8 @@ private fun LegacyPatientMedicationsScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { try { session.getUserId()?.let { medications = RetrofitClient.getInstance(context).getApiService().loadMedications(it).requiredBody() } } catch (_: Exception) { loadError="Records are unavailable. Go back and reopen to retry." } finally { loading = false } }
     Scaffold(topBar = { PatientSimpleTopBar("Medications", "Review prescriptions and refill timelines", onBack) }, containerColor = BackgroundSlate) { padding ->
         if (loading) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
-        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
-        else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(14.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
+        else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (medications.isEmpty()) item { PatientInfoCard("No prescribed medications", "Your active and previous prescriptions will appear here.") }
             items(medications) { med -> PatientInfoCard(med.name ?: "Medication", "${med.dosage ?: "Dosage not specified"} • ${med.frequency ?: "Frequency not specified"}\nStatus: ${med.status ?: "Unknown"}\nPrescribed by: ${med.prescribedBy ?: "Care team"}") }
         }
@@ -180,8 +180,8 @@ private fun LegacyPatientHistoryScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { try { session.getUserId()?.let { visits = RetrofitClient.getInstance(context).getApiService().loadConsultations(it).requiredBody() } } catch (_: Exception) { loadError="Records are unavailable. Go back and reopen to retry." } finally { loading = false } }
     Scaffold(topBar = { PatientSimpleTopBar("Visit History", "Your consultations and care instructions", onBack) }, containerColor = BackgroundSlate) { padding ->
         if (loading) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
-        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
-        else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        else if(loadError!=null) Column(Modifier.fillMaxSize().padding(14.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
+        else LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (visits.isEmpty()) item { PatientInfoCard("No visits found", "Recorded consultations will appear here after your appointment.") }
             items(visits) { visit -> PatientInfoCard(visit.displayDate, "${visit.finalDiagnosis ?: "General consultation"}\n${visit.soap?.cleanPlan().orEmpty().ifBlank { "No instructions recorded." }}" + visit.amendmentSummary.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()) }
         }
@@ -230,7 +230,7 @@ private fun PatientScaffold(
                     },
                     title = {
                         Column {
-                            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDark)
                             Text(subtitle, fontSize = 11.sp, color = TextMuted)
                         }
                     },
@@ -251,4 +251,4 @@ private fun PatientScaffold(
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun PatientSimpleTopBar(title: String, subtitle: String, onBack: () -> Unit, onRefresh: (() -> Unit)? = null) { TopAppBar(title = { Column { Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextDark); Text(subtitle, fontSize = 11.sp, color = TextMuted) } }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = TextDark) } }, actions = { onRefresh?.let { IconButton(onClick = it) { Icon(Icons.Default.Refresh, "Refresh", tint = PrimaryBlue) } } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)) }
+@Composable private fun PatientSimpleTopBar(title: String, subtitle: String, onBack: () -> Unit, onRefresh: (() -> Unit)? = null) { TopAppBar(title = { Column { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDark); Text(subtitle, fontSize = 11.sp, color = TextMuted) } }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = TextDark) } }, actions = { onRefresh?.let { IconButton(onClick = it) { Icon(Icons.Default.Refresh, "Refresh", tint = PrimaryBlue) } } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)) }
