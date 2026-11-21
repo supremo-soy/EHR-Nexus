@@ -232,7 +232,7 @@ private fun PatientDirectoryFilterDropdown(
                     }
 
                     // Search Input with Clear Button
-                    com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it }, placeholder = "Type the beginning of a patient's name", modifier = Modifier.fillMaxWidth())
+                    com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it; if (it.isEmpty()) model.apply() }, placeholder = "Search patient name", keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { model.apply() }), modifier = Modifier.fillMaxWidth())
 
                     // Status Filter Dropdown
                     PatientDirectoryFilterDropdown(

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -41,6 +42,9 @@ fun CompactSearchField(
     enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The keyboard search key closes the keyboard unless the screen runs its own search.
+    val actions = if (keyboardActions === KeyboardActions.Default) KeyboardActions(onSearch = { keyboard?.hide() }) else keyboardActions
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = scheme.surfaceVariant.copy(alpha = 0.65f),
@@ -62,7 +66,7 @@ fun CompactSearchField(
                     textStyle = TextStyle(color = scheme.onSurface, fontSize = 14.sp),
                     cursorBrush = SolidColor(scheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = keyboardActions,
+                    keyboardActions = actions,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
                 )
             }
