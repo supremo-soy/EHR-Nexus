@@ -271,11 +271,10 @@ fun ConsultationListScreen(
                     onExpandedChange = { sectionMenuExpanded = !sectionMenuExpanded },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Consultation section", value = selectedSection.second, expanded = sectionMenuExpanded, modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth())
+                    com.example.ehrnexus.ui.components.CompactFilterChip(label = "Consultation section", value = selectedSection.second, expanded = sectionMenuExpanded, modifier = Modifier
+                            .menuAnchor())
 
-                    ExposedDropdownMenu(
+                    ExposedDropdownMenu(matchAnchorWidth = false, 
                         expanded = sectionMenuExpanded,
                         onDismissRequest = { sectionMenuExpanded = false }
                     ) {
@@ -817,10 +816,9 @@ private fun BookingStatusDropdown(
         onExpandedChange = { expanded = !expanded },
         modifier = modifier.fillMaxWidth()
     ) {
-        com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Booking status", value = currentLabel, expanded = expanded, modifier = Modifier
-                .menuAnchor()
-                .fillMaxWidth())
-        ExposedDropdownMenu(
+        com.example.ehrnexus.ui.components.CompactFilterChip(label = "Booking status", value = currentLabel, expanded = expanded, modifier = Modifier
+                .menuAnchor())
+        ExposedDropdownMenu(matchAnchorWidth = false, 
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {

@@ -2795,10 +2795,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { orderFilterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter orders", value = selectedLabel, expanded = orderFilterExpanded, modifier = Modifier
-                                        .menuAnchor()
-                                        .fillMaxWidth())
-                                ExposedDropdownMenu(
+                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter orders", value = selectedLabel, expanded = orderFilterExpanded, modifier = Modifier
+                                        .menuAnchor())
+                                ExposedDropdownMenu(matchAnchorWidth = false, 
                                     expanded = orderFilterExpanded,
                                     onDismissRequest = { orderFilterExpanded = false }
                                 ) {
@@ -2840,10 +2839,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { filterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter medications", value = selectedLabel, expanded = filterExpanded, modifier = Modifier
-                                        .menuAnchor()
-                                        .fillMaxWidth())
-                                ExposedDropdownMenu(
+                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter medications", value = selectedLabel, expanded = filterExpanded, modifier = Modifier
+                                        .menuAnchor())
+                                ExposedDropdownMenu(matchAnchorWidth = false, 
                                     expanded = filterExpanded,
                                     onDismissRequest = { filterExpanded = false }
                                 ) {
@@ -2896,10 +2894,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                     onExpandedChange = { yearExpanded = it },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Year", value = currentYearLabel, expanded = yearExpanded, modifier = Modifier
-                                            .menuAnchor()
-                                            .fillMaxWidth())
-                                    ExposedDropdownMenu(
+                                    com.example.ehrnexus.ui.components.CompactFilterChip(label = "Year", value = currentYearLabel, expanded = yearExpanded, modifier = Modifier
+                                            .menuAnchor())
+                                    ExposedDropdownMenu(matchAnchorWidth = false, 
                                         expanded = yearExpanded,
                                         onDismissRequest = { yearExpanded = false }
                                     ) {
@@ -2927,10 +2924,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                     onExpandedChange = { statusExpanded = it },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Status", value = currentStatusLabel, expanded = statusExpanded, modifier = Modifier
-                                            .menuAnchor()
-                                            .fillMaxWidth())
-                                    ExposedDropdownMenu(
+                                    com.example.ehrnexus.ui.components.CompactFilterChip(label = "Status", value = currentStatusLabel, expanded = statusExpanded, modifier = Modifier
+                                            .menuAnchor())
+                                    ExposedDropdownMenu(matchAnchorWidth = false, 
                                         expanded = statusExpanded,
                                         onDismissRequest = { statusExpanded = false }
                                     ) {
@@ -2972,10 +2968,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { docFilterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter documents", value = selectedDocLabel, expanded = docFilterExpanded, modifier = Modifier
-                                        .menuAnchor()
-                                        .fillMaxWidth())
-                                ExposedDropdownMenu(
+                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter documents", value = selectedDocLabel, expanded = docFilterExpanded, modifier = Modifier
+                                        .menuAnchor())
+                                ExposedDropdownMenu(matchAnchorWidth = false, 
                                     expanded = docFilterExpanded,
                                     onDismissRequest = { docFilterExpanded = false }
                                 ) {
@@ -3015,10 +3010,9 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
                                 onExpandedChange = { reqFilterExpanded = it },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                com.example.ehrnexus.ui.components.CompactSelectAnchor(label = "Filter requests", value = selectedReqLabel, expanded = reqFilterExpanded, modifier = Modifier
-                                        .menuAnchor()
-                                        .fillMaxWidth())
-                                ExposedDropdownMenu(
+                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter requests", value = selectedReqLabel, expanded = reqFilterExpanded, modifier = Modifier
+                                        .menuAnchor())
+                                ExposedDropdownMenu(matchAnchorWidth = false, 
                                     expanded = reqFilterExpanded,
                                     onDismissRequest = { reqFilterExpanded = false }
                                 ) {

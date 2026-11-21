@@ -145,3 +145,23 @@ fun CompactSelectAnchor(label: String, value: String, expanded: Boolean, modifie
         }
     }
 }
+
+/**
+ * Filter chip for list filters (Android style, like Gmail or Photos): a small pill showing the
+ * chosen value with a drop arrow. Visual height 36dp, touch target 48dp. Pass menuAnchor().
+ */
+@Composable
+fun CompactFilterChip(label: String, value: String, expanded: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (expanded) scheme.secondaryContainer else scheme.surface,
+        border = BorderStroke(1.dp, if (expanded) scheme.primary else scheme.outlineVariant),
+        modifier = modifier.minimumInteractiveComponentSize().semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 36.dp).padding(start = 14.dp, end = 8.dp)) {
+            Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f))
+        }
+    }
+}

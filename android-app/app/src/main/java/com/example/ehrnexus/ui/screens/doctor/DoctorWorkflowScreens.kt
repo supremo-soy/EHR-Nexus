@@ -137,10 +137,9 @@ private fun PatientDirectoryFilterDropdown(
         onExpandedChange = { expanded = !expanded },
         modifier = modifier
     ) {
-        com.example.ehrnexus.ui.components.CompactSelectAnchor(label = label, value = currentLabel, expanded = expanded, modifier = Modifier
-                .menuAnchor()
-                .fillMaxWidth())
-        ExposedDropdownMenu(
+        com.example.ehrnexus.ui.components.CompactFilterChip(label = label, value = currentLabel, expanded = expanded, modifier = Modifier
+                .menuAnchor())
+        ExposedDropdownMenu(matchAnchorWidth = false, 
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
@@ -207,7 +206,7 @@ private fun PatientDirectoryFilterDropdown(
                     // Search Input with Clear Button
                     com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it; if (it.isEmpty()) model.apply() }, placeholder = "Search patient name", keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { model.apply() }), modifier = Modifier.fillMaxWidth())
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PatientDirectoryFilterDropdown(
                         label = "Status",
                         selectedValue = model.status,
@@ -217,8 +216,7 @@ private fun PatientDirectoryFilterDropdown(
                             "Critical" to "Critical",
                             "Inactive" to "Inactive"
                         ),
-                        onSelect = { model.status = it },
-                        modifier = Modifier.weight(1f)
+                        onSelect = { model.status = it }
                     )
 
                     PatientDirectoryFilterDropdown(
@@ -230,8 +228,7 @@ private fun PatientDirectoryFilterDropdown(
                             "Female" to "Female",
                             "Other" to "Other"
                         ),
-                        onSelect = { model.gender = it },
-                        modifier = Modifier.weight(1f)
+                        onSelect = { model.gender = it }
                     )
                     }
 
