@@ -2751,7 +2751,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                                 Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Tone.violet, modifier = Modifier.size(18.dp))
 
-                                Text("Need an official clinic certificate or test copy? Request Clinic Documents", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Tone.violet, modifier = Modifier.weight(1f))
+                                Text("Request a clinic certificate or test copy", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Tone.violet, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
 
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Tone.violet, modifier = Modifier.size(16.dp))
 
@@ -2771,366 +2771,63 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
             item {
 
-                // Plain controls on the page background, not a boxed card.
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { if (it.length <= 200) model.search = it }, placeholder = "Search ${section.lowercase()}", modifier = Modifier.fillMaxWidth(), enabled = !page.busy)
-
-
-
-                        // Filters for orders (matching web PatientOrders)
-                        if (section == "Orders") {
-                            var orderFilterExpanded by remember { mutableStateOf(false) }
-                            val filterOptions = listOf(
-                                "all" to "All records",
-                                "prescriptions" to "With prescriptions",
-                                "labs" to "With lab requests",
-                                "awaiting" to "Awaiting lab upload",
-                                "other" to "With other orders"
-                            )
-                            val selectedLabel = filterOptions.firstOrNull { it.first == model.filter || (model.filter == "All" && it.first == "all") }?.second ?: "All records"
-
-                            ExposedDropdownMenuBox(
-                                expanded = orderFilterExpanded,
-                                onExpandedChange = { orderFilterExpanded = it },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter orders", value = selectedLabel, expanded = orderFilterExpanded, modifier = Modifier
-                                        .menuAnchor())
-                                ExposedDropdownMenu(matchAnchorWidth = false, 
-                                    expanded = orderFilterExpanded,
-                                    onDismissRequest = { orderFilterExpanded = false }
-                                ) {
-                                    filterOptions.forEach { (key, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (model.filter == key || (model.filter == "All" && key == "all")) FontWeight.Bold else FontWeight.Normal
-                                                )
-                                            },
-                                            onClick = {
-                                                model.filter = key
-                                                orderFilterExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-
-
-                        // Filters for medications
-                        if (section == "Medications") {
-                            var filterExpanded by remember { mutableStateOf(false) }
-                            val filterOptions = listOf(
-                                "All" to "All medications",
-                                "Active" to "Active",
-                                "Past" to "Past",
-                                "Completed" to "Completed",
-                                "Discontinued" to "Discontinued"
-                            )
-                            val selectedLabel = filterOptions.firstOrNull { it.first == model.filter }?.second ?: model.filter
-
-                            ExposedDropdownMenuBox(
-                                expanded = filterExpanded,
-                                onExpandedChange = { filterExpanded = it },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter medications", value = selectedLabel, expanded = filterExpanded, modifier = Modifier
-                                        .menuAnchor())
-                                ExposedDropdownMenu(matchAnchorWidth = false, 
-                                    expanded = filterExpanded,
-                                    onDismissRequest = { filterExpanded = false }
-                                ) {
-                                    filterOptions.forEach { (key, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (key == model.filter) FontWeight.Bold else FontWeight.Normal
-                                                )
-                                            },
-                                            onClick = {
-                                                model.filter = key
-                                                filterExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-
-
-                        // Filters for visits
-                        if (section == "Visits") {
-                            var yearExpanded by remember { mutableStateOf(false) }
-                            var statusExpanded by remember { mutableStateOf(false) }
-
-                            val statusOptions = listOf(
-                                "All" to "All statuses",
-                                "Finalized" to "Finalized",
-                                "In progress" to "Draft / in progress",
-                                "Completed" to "Completed",
-                                "Cancelled" to "Cancelled",
-                                "Status not recorded" to "Status not recorded"
-                            )
-                            val currentStatusLabel = statusOptions.firstOrNull { it.first == model.filter }?.second ?: model.filter
-
-                            val yearOptions = listOf("All" to "All years") + allYears.map { it to it }
-                            val currentYearLabel = if (model.yearFilter == "All") "All years" else model.yearFilter
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // Year dropdown
-                                ExposedDropdownMenuBox(
-                                    expanded = yearExpanded,
-                                    onExpandedChange = { yearExpanded = it },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    com.example.ehrnexus.ui.components.CompactFilterChip(label = "Year", value = currentYearLabel, expanded = yearExpanded, modifier = Modifier
-                                            .menuAnchor())
-                                    ExposedDropdownMenu(matchAnchorWidth = false, 
-                                        expanded = yearExpanded,
-                                        onDismissRequest = { yearExpanded = false }
-                                    ) {
-                                        yearOptions.forEach { (key, label) ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = label,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = if (key == model.yearFilter) FontWeight.Bold else FontWeight.Normal
-                                                    )
-                                                },
-                                                onClick = {
-                                                    model.yearFilter = key
-                                                    yearExpanded = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Status dropdown
-                                ExposedDropdownMenuBox(
-                                    expanded = statusExpanded,
-                                    onExpandedChange = { statusExpanded = it },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    com.example.ehrnexus.ui.components.CompactFilterChip(label = "Status", value = currentStatusLabel, expanded = statusExpanded, modifier = Modifier
-                                            .menuAnchor())
-                                    ExposedDropdownMenu(matchAnchorWidth = false, 
-                                        expanded = statusExpanded,
-                                        onDismissRequest = { statusExpanded = false }
-                                    ) {
-                                        statusOptions.forEach { (key, label) ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = label,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = if (key == model.filter) FontWeight.Bold else FontWeight.Normal
-                                                    )
-                                                },
-                                                onClick = {
-                                                    model.filter = key
-                                                    statusExpanded = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-
-
-                        // Filters for documents
-                        if (section == "Documents") {
-                            var docFilterExpanded by remember { mutableStateOf(false) }
-                            val docOptions = listOf(
-                                "All" to "All documents",
-                                "Awaiting review" to "Awaiting review",
-                                "Reviewed" to "Reviewed",
-                                "Replacement requested" to "Replacement requested"
-                            )
-                            val selectedDocLabel = docOptions.firstOrNull { it.first == model.filter || (model.filter.equals("all", ignoreCase = true) && it.first == "All") }?.second ?: model.filter
-
-                            ExposedDropdownMenuBox(
-                                expanded = docFilterExpanded,
-                                onExpandedChange = { docFilterExpanded = it },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter documents", value = selectedDocLabel, expanded = docFilterExpanded, modifier = Modifier
-                                        .menuAnchor())
-                                ExposedDropdownMenu(matchAnchorWidth = false, 
-                                    expanded = docFilterExpanded,
-                                    onDismissRequest = { docFilterExpanded = false }
-                                ) {
-                                    docOptions.forEach { (key, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (key == model.filter || (model.filter.equals("all", ignoreCase = true) && key == "All")) FontWeight.Bold else FontWeight.Normal
-                                                )
-                                            },
-                                            onClick = {
-                                                model.filter = key
-                                                docFilterExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Filters for requests
-                        if (section == "Requests") {
-                            var reqFilterExpanded by remember { mutableStateOf(false) }
-                            val reqOptions = listOf(
-                                "All" to "All requests",
-                                "Ready for download" to "Ready for download",
-                                "In progress" to "In progress",
-                                "Approved" to "Approved",
-                                "Submitted" to "Submitted"
-                            )
-                            val selectedReqLabel = reqOptions.firstOrNull { it.first == model.filter || (model.filter.equals("all", ignoreCase = true) && it.first == "All") }?.second ?: model.filter
-
-                            ExposedDropdownMenuBox(
-                                expanded = reqFilterExpanded,
-                                onExpandedChange = { reqFilterExpanded = it },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                com.example.ehrnexus.ui.components.CompactFilterChip(label = "Filter requests", value = selectedReqLabel, expanded = reqFilterExpanded, modifier = Modifier
-                                        .menuAnchor())
-                                ExposedDropdownMenu(matchAnchorWidth = false, 
-                                    expanded = reqFilterExpanded,
-                                    onDismissRequest = { reqFilterExpanded = false }
-                                ) {
-                                    reqOptions.forEach { (key, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (key == model.filter || (model.filter.equals("all", ignoreCase = true) && key == "All")) FontWeight.Bold else FontWeight.Normal
-                                                )
-                                            },
-                                            onClick = {
-                                                model.filter = key
-                                                reqFilterExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-
-
-                        // Year filter chips if multiple years exist
-
-                        if (section != "Visits" && allYears.size > 1) {
-
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                                Text("Year:", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
-                                    item {
-
-                                        FilterChip(
-
-                                            selected = model.yearFilter == "All",
-
-                                            onClick = { model.yearFilter = "All" },
-
-                                            label = { Text("All", fontSize = 11.sp) }
-
-                                        )
-
-                                    }
-
-                                    items(allYears) { y ->
-
-                                        FilterChip(
-
-                                            selected = model.yearFilter == y,
-
-                                            onClick = { model.yearFilter = y },
-
-                                            label = { Text(y, fontSize = 11.sp) }
-
-                                        )
-
-                                    }
-
-                                }
-
-                            }
-
-                        }
-
-
-
-                        // Status info & refresh
-
-                        Row(
-
-                            modifier = Modifier.fillMaxWidth(),
-
-                            horizontalArrangement = Arrangement.SpaceBetween,
-
-                            verticalAlignment = Alignment.CenterVertically
-
-                        ) {
-
-                            Text(
-
-                                if (section == "Orders") {
-
-                                    "Showing ${matchingOrderGroups.size} of ${orderGroups.size} order visits${if (page.hasMore) "; more available" else ""}"
-
-                                } else {
-
-                                    "Showing ${visible.size} of ${page.loadedCount} loaded records${if (page.hasMore) "; more available" else ""}"
-
-                                },
-
-                                style = MaterialTheme.typography.labelSmall,
-
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-
-                            )
-
-                            TextButton(onClick = { model.refresh() }, enabled = !page.busy) {
-
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-
-                                Spacer(Modifier.width(4.dp))
-
-                                Text("Refresh", fontSize = 12.sp)
-
-                            }
-
-                        }
-
+                // Search bar with a filter (tune) icon; this section's filters open in a bottom sheet.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val filterOptions: List<Pair<String, String>>? = when (section) {
+                        "Orders" -> listOf("all" to "All records", "prescriptions" to "With prescriptions", "labs" to "With lab requests", "awaiting" to "Awaiting lab upload", "other" to "With other orders")
+                        "Medications" -> listOf("All" to "All medications", "Active" to "Active", "Past" to "Past", "Completed" to "Completed", "Discontinued" to "Discontinued")
+                        "Visits" -> listOf("All" to "All statuses", "Finalized" to "Finalized", "In progress" to "Draft / in progress", "Completed" to "Completed", "Cancelled" to "Cancelled", "Status not recorded" to "Status not recorded")
+                        "Documents" -> listOf("All" to "All documents", "Awaiting review" to "Awaiting review", "Reviewed" to "Reviewed", "Replacement requested" to "Replacement requested")
+                        "Requests" -> listOf("All" to "All requests", "Ready for download" to "Ready for download", "In progress" to "In progress", "Approved" to "Approved", "Submitted" to "Submitted")
+                        else -> null
                     }
-
-
+                    val defaultFilter = filterOptions?.first()?.first ?: model.filter
+                    val filterIsAll = model.filter.equals("all", ignoreCase = true) || model.filter == defaultFilter
+                    val showYears = allYears.size > 1 || (section == "Visits" && allYears.isNotEmpty())
+                    val activeFilters = (if (filterOptions != null && !filterIsAll) 1 else 0) + (if (model.yearFilter != "All") 1 else 0)
+                    var showFilters by remember { mutableStateOf(false) }
+                    com.example.ehrnexus.ui.components.CompactSearchField(
+                        value = model.search,
+                        onValueChange = { if (it.length <= 200) model.search = it },
+                        placeholder = "Search ${section.lowercase()}",
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !page.busy,
+                        onFilter = if (filterOptions != null || showYears) ({ showFilters = true }) else null,
+                        filterCount = activeFilters
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val chosen = listOfNotNull(
+                            filterOptions?.takeIf { !filterIsAll }?.firstOrNull { it.first == model.filter }?.second,
+                            model.yearFilter.takeIf { it != "All" }
+                        ).joinToString(" · ")
+                        Text(
+                            if (chosen.isNotBlank()) chosen
+                            else if (section == "Orders") "${matchingOrderGroups.size} of ${orderGroups.size} order visits${if (page.hasMore) " · more available" else ""}"
+                            else "${visible.size} of ${page.loadedCount} records${if (page.hasMore) " · more available" else ""}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (chosen.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (activeFilters > 0) TextButton(onClick = { model.filter = defaultFilter; model.yearFilter = "All" }) { Text("Clear", fontSize = 12.sp) }
+                        IconButton(onClick = { model.refresh() }, enabled = !page.busy) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    if (showFilters) {
+                        CareFilterSheet(
+                            title = "Filter ${section.lowercase()}",
+                            options = filterOptions,
+                            selected = if (filterIsAll) defaultFilter else model.filter,
+                            years = if (showYears) allYears else emptyList(),
+                            year = model.yearFilter,
+                            onDismiss = { showFilters = false },
+                            onApply = { f, y -> model.filter = f; model.yearFilter = y; showFilters = false }
+                        )
+                    }
+                }
             }
-
-
 
             // Section Specific Clinical Safeguard Disclaimers
             if (section == "Orders") {
@@ -5971,3 +5668,32 @@ private fun PatientOriginalUploadDialog(order: String?, replacement: String?, cl
     }
 }
 
+
+/** Bottom sheet holding a patient list's filters as chips, opened from the search bar's tune icon. */
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CareFilterSheet(title: String, options: List<Pair<String, String>>?, selected: String, years: List<String>, year: String, onDismiss: () -> Unit, onApply: (String, String) -> Unit) {
+    var picked by remember { mutableStateOf(selected) }
+    var pickedYear by remember { mutableStateOf(year) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (options != null) {
+                Text("Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { (key, label) -> FilterChip(selected = picked == key, onClick = { picked = key }, label = { Text(label) }) }
+                }
+            }
+            if (years.isNotEmpty()) {
+                Text("Year", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf("All") + years).forEach { y -> FilterChip(selected = pickedYear == y, onClick = { pickedYear = y }, label = { Text(if (y == "All") "All years" else y) }) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { picked = options?.first()?.first ?: picked; pickedYear = "All" }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Reset") }
+                Button(onClick = { onApply(picked, pickedYear) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Show results") }
+            }
+        }
+    }
+}
