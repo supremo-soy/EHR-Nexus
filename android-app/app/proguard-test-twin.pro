@@ -6,3 +6,5 @@
 -keep class kotlinx.coroutines.** { *; }
 -keep class okhttp3.** { *; }
 -keep class okio.** { *; }
+# The Compose UI test library reaches into Compose internals the app does not use.
+-keep class androidx.compose.** { *; }
