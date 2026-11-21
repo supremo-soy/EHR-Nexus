@@ -349,7 +349,7 @@ class SecurityPhase23Tests(unittest.TestCase):
         from services.operations import directory_fields
         self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'
         call = self.fixture.call
-        created = call('secretary', 'post', '/patients/', json={'f_name': 'Synthetic', 'l_name': 'Clinic Patient'})
+        created = call('secretary', 'post', '/patients/', json={'f_name': 'Synthetic', 'l_name': 'Clinic Patient', 'contactNumber': '0917 000 0003'})
         self.assertEqual(created.status_code, 201, created.json)
         patient_id = created.json['patient']['id']
         self.assertEqual(self.db.data['patients'][patient_id]['clinic'], 'Synthetic Clinic A')
@@ -372,7 +372,7 @@ class SecurityPhase23Tests(unittest.TestCase):
     def test_patient_registration_uses_secretary_clinic_id_and_rejects_foreign_clinic(self):
         self.db.data['clinics'] = {'clinic-a': {'name': 'Synthetic Clinic A'}, 'clinic-b': {'name': 'Synthetic Clinic B'}}
         self.db.data['users']['secretary'].update(clinic='Synthetic Clinic A', clinicId='clinic-a')
-        body = {'f_name': 'Synthetic', 'l_name': 'Assigned'}
+        body = {'f_name': 'Synthetic', 'l_name': 'Assigned', 'contactNumber': '0917 000 0004'}
         result = self.fixture.call('secretary', 'post', '/patients/', json=body)
         self.assertEqual(result.status_code, 201, result.json)
         saved = self.db.data['patients'][result.json['patient']['id']]

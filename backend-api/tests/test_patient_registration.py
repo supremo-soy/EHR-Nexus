@@ -13,7 +13,7 @@ class PatientRegistrationTests(unittest.TestCase):
     def create(self, changes=None, actor='secretary'):
         return self.fixture.call(actor, 'post', '/patients/', json={'id': 'registration-synthetic-stable-id',
             'f_name': 'Alex', 'm_name': 'Sample', 'l_name': 'Rivera', 'suffixName': 'Jr.', 'dob': None,
-            'gender': 'unknown', 'contactNumber': '', 'email': '', **(changes or {})})
+            'gender': 'unknown', 'contactNumber': '0917 000 0001', 'email': '', **(changes or {})})
 
     def test_registration_keeps_name_parts_suffix_and_unknown_demographics(self):
         response = self.create()

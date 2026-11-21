@@ -15,12 +15,13 @@ function initial(value) {
     affiliations: value.affiliations.map(item => ({ ...(item.id ? {id:item.id} : {}), name:string(item.name), type:string(item.type) || 'Clinic', startTime:string(item.startTime), endTime:string(item.endTime) })) };
 }
 // Specialty and PRC number are required: activation asks for both, and they identify the prescriber
-// on prescriptions and certificates. PTR is renewed yearly, so it is recommended rather than required.
+// on prescriptions and certificates. PTR is needed to sign prescriptions; it is renewed yearly, so a blank
+// PTR does not block saving other details.
 const PROFESSIONAL_FIELDS = [
   ['specialty', 'Specialty', 150, 'required', 'Printed on prescriptions and certificates.'],
   ['credentials', 'Credentials after your name', 60, 'optional', 'For example "MD, FPCP". Printed after your name; if blank, "MD" is printed.'],
   ['prcNumber', 'PRC number', 60, 'required', 'Needed to sign prescriptions and certificates.'],
-  ['ptrNumber', 'PTR number', 60, 'recommended', 'Printed on prescriptions. Update it when you renew.'],
+  ['ptrNumber', 'PTR number', 60, 'needed to sign prescriptions', 'Printed on prescriptions. Update it every year when you renew.'],
   ['license', 'License / registration', 60, 'optional', 'Other registration, if any.'],
   ['extension', 'Clinic extension', 60, 'optional', ''],
 ];

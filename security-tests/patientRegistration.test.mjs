@@ -18,10 +18,11 @@ const button = label => [...(dialog() || document).querySelectorAll('button')].f
 const click = label => act(async () => button(label).click());
 const change = (label, value) => act(async () => { const node = document.querySelector(`[aria-label="${label}"]`); const prototype = node.tagName === 'SELECT' ? HTMLSelectElement.prototype : node.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value); node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); });
 const consent = () => act(async () => document.querySelector('[aria-label="Privacy consent"]').click());
-const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); if (!document.querySelector('[aria-label="Privacy consent"]').checked) await consent(); };
+const complete = { ...emptyRegistration(), dob: '1990-05-01', gender: 'female', phone: '0917 555 0101', city: 'Quezon City', privacyConsent: true };
+const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); await change('Date of birth', '1990-05-01'); await change('Sex', 'female'); await change('Phone number', '0917 555 0101'); await change('City / municipality', 'Quezon City'); if (!document.querySelector('[aria-label="Privacy consent"]').checked) await consent(); };
 
 test('required names accept Unicode and punctuation while rejecting blank names and markup', () => {
-  expect(registrationErrors({ ...emptyRegistration(), firstName: ' María-José ', lastName: 'O’Neill', privacyConsent: true })).toEqual({});
+  expect(registrationErrors({ ...complete, firstName: ' María-José ', lastName: 'O’Neill' })).toEqual({});
   expect(registrationErrors({ ...emptyRegistration(), firstName: '   ', lastName: '<p>Rivera</p>' })).toMatchObject({ firstName: expect.any(String), lastName: expect.any(String) });
 });
 test('birth dates reject impossible dates, future dates and unsupported ages without fabricating unknown ages', () => {
@@ -33,7 +34,7 @@ test('telephone validation accepts local, international and extension formats wi
   for (const value of ['abc', '+', '123', '1234567890123456', '09hello123']) expect(validRegistrationPhone(value)).toBe(false);
 });
 test('initial form has accessible labels, optional unknowns and collapsed additional sections', async () => {
-  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Gender"]').value).toBe('unknown'); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Only first and last name, and the privacy consent, are required');
+  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Sex"]').value).toBe(''); expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true); expect(document.querySelector('[aria-label="Phone number"]').required).toBe(true); expect(document.querySelector('[aria-label="City / municipality"]').required).toBe(true); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Fields marked * are required');
 });
 
 test('saving with an email sends the portal invitation automatically and closes', async () => {
@@ -54,12 +55,12 @@ test('an email whose invitation was not sent shows portal access after the recor
 });
 test('name-only registration sends canonical fields and confirmed server data, without inventing DOB or allergies', async () => {
   await render(); await names(); await click('Register patient'); const payload = mocks.create.mock.calls[0][0];
-  expect(payload).toMatchObject({ id: 'registration-synthetic-stable-id', f_name: 'Alex', l_name: 'Rivera', dob: null, gender: 'unknown', contactNumber: '', email: '', status: 'Active' });
+  expect(payload).toMatchObject({ id: 'registration-synthetic-stable-id', f_name: 'Alex', l_name: 'Rivera', dob: '1990-05-01', gender: 'female', contactNumber: '0917 555 0101', address: 'Quezon City', email: '', status: 'Active' });
   expect(payload).not.toHaveProperty('age'); expect(payload).not.toHaveProperty('allergies'); expect(payload).not.toHaveProperty('uid'); expect(mocks.saved).toHaveBeenCalledWith(result(payload).patient); expect(mocks.close).toHaveBeenCalledOnce(); expect(mocks.toast).toHaveBeenCalledWith('Patient registered successfully.', 'success');
 });
 test('middle name, suffix and additional details round-trip through supported patient fields', async () => {
-  await render(); await names(); for (const [label, value] of [['Middle name', ' de la Cruz '], ['Suffix', 'Jr.'], ['Date of birth', '2000-02-29'], ['Gender', 'male'], ['Phone number', '0917 123 4567'], ['Patient email address', 'alex@example.test'], ['Home address', 'Synthetic street'], ['Parent / guardian name', 'Sample Guardian'], ['Emergency contact name', 'Jamie Cruz'], ['Emergency contact phone', '+63 917 000 0000'], ['Relationship', 'Sibling'], ['Insurance provider', 'Sample HMO'], ['Policy / member number', 'SYNTHETIC-001']]) await change(label, value);
-  await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ m_name: 'de la Cruz', suffixName: 'Jr.', dob: '2000-02-29', contactNumber: '0917 123 4567', guardianName: 'Sample Guardian', emergencyContact: { name: 'Jamie Cruz', phone: '+63 917 000 0000', relationship: 'Sibling' }, insuranceProvider: 'Sample HMO', policyNumber: 'SYNTHETIC-001' })); expect(mocks.saved.mock.calls[0][0].name).toBe('Alex de la Cruz Rivera Jr.');
+  await render(); await names(); for (const [label, value] of [['Middle name', ' de la Cruz '], ['Suffix', 'Jr.'], ['Date of birth', '2000-02-29'], ['Sex', 'male'], ['Phone number', '0917 123 4567'], ['Patient email address', 'alex@example.test'], ['Street and barangay', 'Synthetic street'], ['Parent / guardian name', 'Sample Guardian'], ['Emergency contact name', 'Jamie Cruz'], ['Emergency contact phone', '+63 917 000 0000'], ['Relationship', 'Sibling'], ['Insurance provider', 'Sample HMO'], ['Policy / member number', 'SYNTHETIC-001']]) await change(label, value);
+  await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ m_name: 'de la Cruz', suffixName: 'Jr.', dob: '2000-02-29', contactNumber: '0917 123 4567', address: 'Synthetic street, Quezon City', guardianName: 'Sample Guardian', emergencyContact: { name: 'Jamie Cruz', phone: '+63 917 000 0000', relationship: 'Sibling' }, insuranceProvider: 'Sample HMO', policyNumber: 'SYNTHETIC-001' })); expect(mocks.saved.mock.calls[0][0].name).toBe('Alex de la Cruz Rivera Jr.');
 });
 test('validation errors are inline, linked to inputs, and stop requests', async () => {
   await render(); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(document.querySelector('[aria-label="First name"]').getAttribute('aria-invalid')).toBe('true'); expect(document.querySelector('[role="alert"]').textContent).toContain('highlighted'); await names(); await change('Phone number', 'abc'); await change('Patient email address', 'bad email'); await change('Date of birth', '2099-01-01'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('cannot be in the future'); expect(dialog().textContent).toContain('Enter 7–15 digits');
@@ -94,7 +95,7 @@ test('secretary registration uses the shared inputs and refreshes canonical dire
 });
 
 test('privacy consent is required before registering and is sent with the record', async () => {
-  await render(); await change('First name', 'Alex'); await change('Last name', 'Rivera'); await click('Register patient');
+  await render(); for (const [label, value] of [['First name', 'Alex'], ['Last name', 'Rivera'], ['Date of birth', '1990-05-01'], ['Sex', 'female'], ['Phone number', '0917 555 0101'], ['City / municipality', 'Quezon City']]) await change(label, value); await click('Register patient');
   expect(mocks.create).not.toHaveBeenCalled();
   expect(document.querySelector('[aria-label="Privacy consent"]').getAttribute('aria-invalid')).toBe('true');
   expect(dialog().textContent).toContain('informed of the privacy notice');
@@ -107,7 +108,47 @@ test('civil status and occupation are optional and sent when given', async () =>
   expect(mocks.create.mock.calls[0][0]).toMatchObject({ civilStatus: 'married', occupation: 'Teacher' });
   expect(registrationPayload({ ...emptyRegistration(), firstName: 'A', lastName: 'B' }, 'x')).toMatchObject({ civilStatus: 'unknown', occupation: '' });
   expect(registrationPayload({ ...emptyRegistration(), firstName: 'A', lastName: 'B' }, 'x')).not.toHaveProperty('privacyConsent');
-  const base = { ...emptyRegistration(), firstName: 'A', lastName: 'B', privacyConsent: true };
+  const base = { ...complete, firstName: 'A', lastName: 'B' };
   expect(registrationErrors({ ...base, civilStatus: 'complicated' })).toHaveProperty('civilStatus');
   expect(registrationErrors({ ...base, occupation: 'x'.repeat(101) })).toHaveProperty('occupation');
+});
+
+const toggle = label => act(async () => document.querySelector(`[aria-label="${label}"]`).click());
+test('sex must be chosen on purpose; Not disclosed is a valid choice', () => {
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', gender: '' })).toHaveProperty('gender');
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', gender: 'unknown' })).not.toHaveProperty('gender');
+});
+test('birth date is required unless marked unknown, then an estimated age is recorded', async () => {
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '' })).toHaveProperty('dob');
+  const estimated = { ...complete, firstName: 'A', lastName: 'B', dob: '', dobUnknown: true };
+  expect(registrationErrors({ ...estimated, estimatedAge: '' })).toHaveProperty('estimatedAge');
+  expect(registrationErrors({ ...estimated, estimatedAge: '131' })).toHaveProperty('estimatedAge');
+  expect(registrationErrors({ ...estimated, estimatedAge: '45' })).toEqual({});
+  expect(registrationPayload({ ...estimated, estimatedAge: '45' }, 'x')).toMatchObject({ dob: null, age: 45 });
+  await render(); await names(); await toggle('Birth date unknown'); await change('Estimated age (years)', '60'); await click('Register patient');
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({ dob: null, age: 60 });
+});
+test('a phone is required unless No phone is ticked, which makes the emergency contact required', async () => {
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '' })).toHaveProperty('phone');
+  const none = { ...complete, firstName: 'A', lastName: 'B', phone: '', noPhone: true };
+  expect(registrationErrors(none)).toMatchObject({ emergencyName: expect.any(String), emergencyPhone: expect.any(String) });
+  expect(registrationErrors({ ...none, emergencyName: 'Jamie Cruz', emergencyPhone: '09170000000' })).toEqual({});
+  await render(); await names(); await toggle('No phone'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
+  expect([...document.querySelectorAll('details')].find(node => node.textContent.includes('Emergency contact')).open).toBe(true);
+  await change('Emergency contact name', 'Jamie Cruz'); await change('Emergency contact phone', '09170000000'); await click('Register patient');
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({ contactNumber: '', emergencyContact: { name: 'Jamie Cruz', phone: '09170000000' } });
+});
+test('city or municipality is required; the street is optional and joined into one address', () => {
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', city: '' })).toHaveProperty('city');
+  expect(registrationPayload({ ...complete, firstName: 'A', lastName: 'B', address: '12 Rizal St., Brgy. 1' }, 'x').address).toBe('12 Rizal St., Brgy. 1, Quezon City');
+});
+test('a parent or guardian is required for patients under 18', async () => {
+  const child = { ...complete, firstName: 'A', lastName: 'B', dob: '2015-01-01' };
+  expect(registrationErrors(child, '2026-11-22')).toHaveProperty('guardian');
+  expect(registrationErrors({ ...child, guardian: 'Maria Cruz' }, '2026-11-22')).toEqual({});
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '', dobUnknown: true, estimatedAge: '10' })).toHaveProperty('guardian');
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '2000-01-01' }, '2026-11-22')).not.toHaveProperty('guardian');
+  await render(); await names(); await change('Date of birth', '2020-03-03');
+  expect(document.querySelector('[aria-label="Parent / guardian name"]').required).toBe(true);
+  await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
 });

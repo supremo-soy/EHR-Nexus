@@ -33,6 +33,23 @@ class PrescriberRegistrationTests(unittest.TestCase):
         for name, rows in before.items():  # nothing was signed or issued
             self.assertEqual(self.flow.db.data.get(name, {}), rows)
 
+    def test_a_prescription_cannot_be_signed_without_a_ptr_number(self):
+        self.doctor.pop('ptrNumber', None)
+        result = self.sign()
+        self.assertEqual(result.status_code, 409, result.json)
+        self.assertIn('PTR number', result.json['message'])
+        self.assertNotIn('PRC number', result.json['message'])
+
+    def test_both_missing_numbers_are_named_together(self):
+        self.doctor.pop('ptrNumber', None)
+        self.doctor.pop('prcNumber', None)
+        self.assertIn('PRC number and PTR number', self.sign().json['message'])
+
+    def test_a_visit_without_a_prescription_does_not_need_a_ptr_number(self):
+        self.doctor.pop('ptrNumber', None)
+        command = {key: value for key, value in self.flow.command.items() if key not in ('medications', 'medicationReview')}
+        self.assertEqual(self.sign(command).status_code, 200)
+
     def test_a_license_number_also_identifies_the_prescriber(self):
         self.doctor.pop('prcNumber', None)
         self.doctor['license'] = 'SYN-LICENSE-1'

@@ -24,7 +24,7 @@ class Phase2WorkflowTests(unittest.TestCase):
 
 
     def test_patient_fields_roundtrip_and_unknowns(self):
-        payload = {'f_name': 'Synthetic', 'l_name': 'Test', 'dob': '2000-10-09', 'gender': 'other',
+        payload = {'f_name': 'Synthetic', 'l_name': 'Test', 'dob': '2000-10-09', 'gender': 'other', 'contactNumber': '0917 000 0002',
                    'email': 'synthetic@example.test', 'address': 'Synthetic street', 'insuranceProvider': 'Test',
                    'policyNumber': 'TEST-1', 'allergies': ['Synthetic allergy'], 'activeProblems': ['Test problem']}
         response = self.call('secretary', 'post', '/patients/', json=payload)

@@ -111,8 +111,11 @@ def complete_encounter(db, user, payload, consultation_id=None):
         doctor_doc = read(db.collection('users').document(user['uid']), tx)
         doctor_snapshot = doctor_doc.to_dict() or {}
         # A prescription must identify a licensed prescriber (same rule as certificates).
-        if any(order.get('type') == 'Prescription' for _, order in rows) and not prescriber_registration(doctor_snapshot):
-            raise ClinicalError('Add your PRC number in Settings > Professional details before signing a prescription.', 409)
+        if any(order.get('type') == 'Prescription' for _, order in rows):
+            missing = [label for label, ok in (('PRC number', prescriber_registration(doctor_snapshot)),
+                                               ('PTR number', str(doctor_snapshot.get('ptrNumber') or '').strip())) if not ok]
+            if missing:
+                raise ClinicalError(f"Add your {' and '.join(missing)} in Settings > Professional details before signing a prescription.", 409)
         follow = payload.get('followUp')
         follow_ref = None
         if follow:
