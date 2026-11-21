@@ -73,3 +73,13 @@ test('patient activation asks for the date of birth on the clinic record',async(
  await input(host.querySelector('input[type="date"]'),'1990-05-01');await submit();
  expect(mocks.activate).toHaveBeenCalledWith(expect.objectContaining({birthDate:'1990-05-01'}),'patient');
 });
+test('a mistyped birth date can be corrected without reopening the email',async()=>{
+ const invitationId='3'.repeat(64),token='4'.repeat(43);window.history.replaceState(null,'','/patient/activate#invitation='+invitationId+'&token='+token);
+ mocks.activate.mockRejectedValueOnce({status:400,message:'The date of birth does not match the clinic record. Check it and try again.'}).mockResolvedValueOnce({});
+ await act(async()=>root.render(h(MemoryRouter,null,h(Activation,{accountKind:'patient'}))));
+ await input(host.querySelector('input[type="email"]'),'patient@example.test');await input(host.querySelector('input[type="password"]'),'synthetic-password');
+ await input(host.querySelector('input[type="date"]'),'1990-01-01');await submit();
+ expect(host.querySelector('[role="alert"]').textContent).toContain('does not match');
+ await input(host.querySelector('input[type="password"]'),'synthetic-password');await input(host.querySelector('input[type="date"]'),'1990-05-01');await submit();
+ expect(mocks.activate).toHaveBeenCalledTimes(2);expect(mocks.activate.mock.calls[1][0]).toMatchObject({invitationId,token,birthDate:'1990-05-01'});
+});

@@ -66,11 +66,11 @@ class PatientInvitationTests(unittest.TestCase):
         proof, identity = self.proof()
         check = lambda data: self.fixture.client.post('/api/v1/patients/portal-invitations/check-setup', json=data)
         missing = check(proof)
-        self.assertEqual(missing.status_code, 403, missing.json)
+        self.assertEqual(missing.status_code, 400, missing.json)  # correctable: the page keeps the invitation
         self.assertIn('date of birth', missing.json['message'])
         self.assertEqual(check({**proof, 'birthDate': '1990-05-01'}).status_code, 200)
         for _ in range(3):
-            self.assertEqual(check({**proof, 'birthDate': '1991-01-01'}).status_code, 403)
+            self.assertEqual(check({**proof, 'birthDate': '1991-01-01'}).status_code, 400)
         locked = check({**proof, 'birthDate': '1991-01-01'})  # fifth miss, counting the missing date
         self.assertEqual(locked.status_code, 429, locked.json)
         self.assertEqual(check({**proof, 'birthDate': '1990-05-01'}).status_code, 429)  # even the right date, until resent
@@ -83,7 +83,7 @@ class PatientInvitationTests(unittest.TestCase):
         self.db.data['patients']['record-b']['dob'] = '1990-05-01'
         self.assertEqual(self.send().status_code, 201)
         proof, identity = self.proof()
-        self.assertEqual(self.activate({**proof, 'birthDate': '1985-12-12'}, identity).status_code, 403)
+        self.assertEqual(self.activate({**proof, 'birthDate': '1985-12-12'}, identity).status_code, 400)
         self.assertFalse(self.db.data['users'][identity['uid']]['isActive'])
         result = self.activate({**proof, 'birthDate': '1990-05-01'}, identity)
         self.assertEqual(result.status_code, 200, result.json)

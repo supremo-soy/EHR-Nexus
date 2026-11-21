@@ -240,7 +240,8 @@ def verify_birth_date(db, key, token, supplied):
     if result == 'locked':
         raise ClinicalError('Too many incorrect birth dates. Ask the clinic to send you a new invitation.', 429)
     if result == 'wrong':
-        raise ClinicalError('The date of birth does not match the clinic record. Check it and try again.', 403)
+        # 400, not 403: the invitation is still valid, so the page keeps it and the person can correct the date.
+        raise ClinicalError('The date of birth does not match the clinic record. Check it and try again.', 400)
 
 
 def check_setup(db, payload):
