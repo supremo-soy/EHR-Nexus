@@ -54,4 +54,19 @@ class ShellPolicyTest {
         assertEquals("report.csv", ShellPolicy.fileName("report", "text/csv;charset=utf-8", 1))
         assertTrue(ShellPolicy.fileName("a".repeat(300), "application/pdf", 1).length <= 84)
     }
+
+    @Test fun onlyDoctorAndPatientInvitationLinksOpenFromOutside() {
+        val doctor = "https://ehr-nexus.vercel.app/doctor/activate#invitation=abc&token=xyz"
+        val patient = "https://ehr-nexus.vercel.app/patient/activate#invitation=abc&token=xyz"
+        assertEquals(doctor, ShellPolicy.incomingLink(doctor, site)) // the private proof in the fragment is kept
+        assertEquals(patient, ShellPolicy.incomingLink(patient, site))
+        listOf(
+            "https://ehr-nexus.vercel.app/staff/activate#invitation=abc", // secretary portal is website-only
+            "https://ehr-nexus.vercel.app/dashboard",
+            "https://ehr-nexus.vercel.app.evil.example/doctor/activate",
+            "http://ehr-nexus.vercel.app/doctor/activate",
+            "https://user:pw@ehr-nexus.vercel.app/doctor/activate",
+            "javascript:alert(1)", "", null,
+        ).forEach { assertEquals(it.toString(), null, ShellPolicy.incomingLink(it, site)) }
+    }
 }

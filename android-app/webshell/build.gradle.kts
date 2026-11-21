@@ -35,6 +35,8 @@ android {
         versionCode = shellVersionCode?.toIntOrNull()?.also { require(it in 1..2100000000) } ?: 1
         versionName = shellVersionName ?: "1.5.0-dev"
         buildConfigField("String", "WEB_URL", "\"${shellWebUrl.trimEnd('/')}/\"")
+        // Invitation links for this website open in the app (Android App Links, verified by the site's assetlinks.json).
+        manifestPlaceholders["shellHost"] = URI(shellWebUrl).host
     }
 
     buildFeatures { buildConfig = true }

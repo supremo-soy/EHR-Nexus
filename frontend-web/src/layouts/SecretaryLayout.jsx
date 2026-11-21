@@ -1,6 +1,7 @@
 import {reportClientFailure} from '../services/clientDiagnostics';
 import AccountAvatar from '../components/ui/AccountAvatar';
 import PortalSettingsModal from '../components/settings/PortalSettingsModal';
+import SetupNotice from '../components/ui/SetupNotice';
 import MobileNavigation from '../components/ui/MobileNavigation';
 import BrandLogo from '../components/ui/BrandLogo';
 import { useState } from 'react';
@@ -112,6 +113,7 @@ export default function SecretaryLayout() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
+          <SetupNotice onOpenSettings={openSettings} />
           <Outlet />
         </main>
       </div>

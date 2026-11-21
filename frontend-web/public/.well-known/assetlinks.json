@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.example.ehrnexus.web",
+      "sha256_cert_fingerprints": ["74:9E:34:16:15:8F:F2:41:7E:FD:8B:BF:D8:C2:1E:E5:51:07:FD:21:6A:C5:15:6F:91:B1:07:50:13:1D:A3:D9"]
+    }
+  }
+]

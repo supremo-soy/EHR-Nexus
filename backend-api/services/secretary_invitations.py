@@ -235,7 +235,7 @@ def deliver(db, actor, key, expected, config=None, role='Secretary'):
         link = auth.generate_password_reset_link(row['email'], auth.ActionCodeSettings(url=continuation))
         direct = invitation_mail.direct_setup_url(link, continuation)
         if role == 'Doctor':
-            invitation_mail.send_invitation(row['email'], link, direct, account_kind='doctor')
+            invitation_mail.send_invitation(row['email'], link, direct, account_kind='doctor', solo=bool(row.get('soloPractice')))
         else:
             invitation_mail.send_invitation(row['email'], link, direct)
         outcome = 'sent'
@@ -365,9 +365,12 @@ def activate(db, decoded, payload, role='Secretary'):
                         'ptrNumber': bounded_text(data.get('ptrNumber'), 'PTR number', 60, True)}
         # Reachable by the administrator; never printed on documents (they use the clinic's contact).
         contact = {'phone': phone}
-        if data.get('signatureUrl'):
-            from services.doctor_settings import signature
-            contact['signatureUrl'] = signature(data['signatureUrl'])
+        # The signature is needed to sign prescriptions and certificates, so setup collects it.
+        from services.doctor_settings import signature
+        drawn = signature(data['signatureUrl']) if isinstance(data.get('signatureUrl'), str) and data['signatureUrl'] else ''
+        if not drawn:
+            raise ClinicalError('Draw your signature. It is needed to sign prescriptions and certificates.')
+        contact['signatureUrl'] = drawn
         if 'newClinic' in data:
             new_clinic = registration.clinic_input(data['newClinic'])
     key = reference(data.get('invitationId')); token = data.get('token')

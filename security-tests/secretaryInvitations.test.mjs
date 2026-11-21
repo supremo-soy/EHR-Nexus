@@ -48,7 +48,7 @@ test('a secretary must give a mobile number before activation is sent',async()=>
 });
 
 const labelled=text=>[...host.querySelectorAll('label')].find(node=>node.textContent.startsWith(text))?.querySelector('input');
-test('doctor activation asks for the PTR number and a mobile number, and the signature is optional',async()=>{
+test('doctor activation lists what to have ready and requires PTR, mobile number and a drawn signature',async()=>{
  const invitationId='e'.repeat(64),token='f'.repeat(43);window.history.replaceState(null,'','/doctor/activate#invitation='+invitationId+'&token='+token);
  mocks.activate.mockResolvedValue({data:{state:'awaiting-approval'}});
  await act(async()=>root.render(h(MemoryRouter,null,h(Activation,{accountKind:'doctor'}))));
@@ -58,9 +58,10 @@ test('doctor activation asks for the PTR number and a mobile number, and the sig
  await submit();expect(mocks.activate).not.toHaveBeenCalled();
  await input(host.querySelector('input[type="tel"]'),'0917 555 0101');await submit();expect(mocks.activate).not.toHaveBeenCalled();
  expect(host.querySelector('[role="alert"]').textContent).toContain('PTR number');
- await input(labelled('PTR number'),'7654321');await submit();
- expect(mocks.activate).toHaveBeenCalledWith(expect.objectContaining({specialty:'Internal Medicine',prcNumber:'0012345',ptrNumber:'7654321',phone:'0917 555 0101'}),'doctor');
- expect(mocks.activate.mock.calls[0][0]).not.toHaveProperty('signatureUrl');
+ await input(labelled('PTR number'),'7654321');await submit();expect(mocks.activate).not.toHaveBeenCalled();
+ expect(host.querySelector('[role="alert"]').textContent).toContain('Draw your signature');
+ const ready=host.querySelector('[aria-label="Before you start"]').textContent;
+ for(const item of ['Your PRC number','Your PTR number','Your mobile number','A way to sign on screen'])expect(ready).toContain(item);
 });
 test('patient activation asks for the date of birth on the clinic record',async()=>{
  const invitationId='1'.repeat(64),token='2'.repeat(43);window.history.replaceState(null,'','/patient/activate#invitation='+invitationId+'&token='+token);

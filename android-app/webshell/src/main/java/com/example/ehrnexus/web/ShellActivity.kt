@@ -89,7 +89,12 @@ class ShellActivity : ComponentActivity() {
 
         buildViews()
         configureWebView()
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(webUrl)
+        // A tapped invitation link (App Link) opens that page; otherwise restore or open the home page.
+        val link = if (savedInstanceState == null) ShellPolicy.incomingLink(intent?.dataString, webUrl) else null
+        when {
+            link != null -> web.loadUrl(link)
+            savedInstanceState == null || web.restoreState(savedInstanceState) == null -> web.loadUrl(webUrl)
+        }
 
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -368,6 +373,16 @@ class ShellActivity : ComponentActivity() {
     }
 
     // ---------------------------------------------------------------- lifecycle
+
+    /** The app is already open (single task) and another invitation link was tapped. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ShellPolicy.incomingLink(intent.dataString, webUrl)?.let { link ->
+            portalNotice.visibility = View.GONE
+            web.loadUrl(link)
+        }
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

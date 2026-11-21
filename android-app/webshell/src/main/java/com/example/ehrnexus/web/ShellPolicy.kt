@@ -37,6 +37,19 @@ object ShellPolicy {
         }
     }
 
+    /** Invitation pages the app opens from a tapped link (the same paths as the manifest's App Links). */
+    val INVITATION_PATHS = listOf("/doctor/activate", "/patient/activate")
+
+    /**
+     * The page to load for a link handed to the app, or null to open the home page instead.
+     * Only this website's invitation pages are accepted; the private proof in the #fragment is kept.
+     */
+    fun incomingLink(url: String?, webUrl: String): String? {
+        if (!isWebsite(url, webUrl)) return null
+        val path = parse(url)?.path.orEmpty().lowercase().trimEnd('/')
+        return if (path in INVITATION_PATHS) url!!.trim() else null
+    }
+
     /** Secretary and administrator portals are not offered in the phone app. */
     fun isUnsupportedPortal(url: String?, webUrl: String): Boolean {
         if (!isWebsite(url, webUrl)) return false

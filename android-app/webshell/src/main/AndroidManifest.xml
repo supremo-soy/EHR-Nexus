@@ -18,12 +18,22 @@
         <activity
             android:name=".ShellActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.EHRNexusWeb.Starting"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Doctor and patient invitation links open here when the app is installed; otherwise the browser.
+                 Secretary links stay in the browser because the secretary portal is website-only. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${shellHost}" android:path="/doctor/activate" />
+                <data android:scheme="https" android:host="${shellHost}" android:path="/patient/activate" />
             </intent-filter>
         </activity>
 

@@ -11,6 +11,18 @@ import test_phase1_access as fixtures
 from services import secretary_invitations as invitations
 from services.clinical_contract import ClinicalError
 
+
+def _signature():
+    import base64, io
+    from PIL import Image, ImageDraw
+    image = Image.new('RGBA', (300, 100), (255, 255, 255, 0))
+    ImageDraw.Draw(image).line((40, 60, 260, 40), fill=(20, 20, 20, 255), width=4)
+    out = io.BytesIO(); image.save(out, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+
+
+SIGNATURE = _signature()
+
 class SecurityPhase23Tests(unittest.TestCase):
     def setUp(self):
         self.fixture=fixtures.Phase1AccessTests(); self.fixture.setUp(); self.addCleanup(self.fixture.doCleanups)
@@ -204,11 +216,11 @@ class SecurityPhase23Tests(unittest.TestCase):
                     return self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate',
                         headers={'Authorization': 'Bearer synthetic'},
                         json={'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine',
-                              'prcNumber': 'SYN-123', 'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', **practice}})
-            for missing in ('ptrNumber', 'phone'):  # PTR (to sign prescriptions) and a mobile number are required
+                              'prcNumber': 'SYN-123', 'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'signatureUrl': SIGNATURE, 'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', **practice}})
+            for missing in ('ptrNumber', 'phone', 'signatureUrl'):  # PTR, a mobile number and the signature are required
                 with patch('firebase_config.verify_token', return_value=decoded):
                     body = {'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine', 'prcNumber': 'SYN-123',
-                            'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333',
+                            'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'signatureUrl': SIGNATURE,
                             'newClinic': {'name': 'Synthetic Solo Practice', 'address': 'Synthetic address', 'phone': '0917 000 0000'}}
                     body.pop(missing)
                     refused = self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate', headers={'Authorization': 'Bearer synthetic'}, json=body)
@@ -224,8 +236,8 @@ class SecurityPhase23Tests(unittest.TestCase):
             self.assertEqual((clinic['phone'], clinic['email'], clinic['contact']), ('0917 000 0000', '', '0917 000 0000'))
             doctor = self.db.data['users'][row['uid']]
             self.assertEqual((doctor['ptrNumber'], doctor['phone']), ('SYN-PTR-123', '0917 222 3333'))
-            self.assertNotIn('signatureUrl', doctor)  # optional at activation; added later in Settings
-            self.assertEqual((pending['ptrNumber'], pending['phone'], pending['signatureProvided']), ('SYN-PTR-123', '0917 222 3333', False))
+            self.assertTrue(doctor['signatureUrl'].startswith('data:image/png;base64,'))  # ready to sign once approved
+            self.assertEqual((pending['ptrNumber'], pending['phone'], pending['signatureProvided']), ('SYN-PTR-123', '0917 222 3333', True))
 
     def test_doctor_solo_registration_requires_review_and_supports_a_second_clinic(self):
         clinic = {'name': 'Synthetic Solo Clinic', 'address': 'Synthetic address', 'contact': 'synthetic@example.test'}
@@ -248,7 +260,7 @@ class SecurityPhase23Tests(unittest.TestCase):
                 submitted = self.fixture.client.post('/api/v1/doctors/doctor-invitations/activate',
                     headers={'Authorization': 'Bearer synthetic'},
                     json={'invitationId': key, 'token': params['token'][0], 'specialty': 'Internal Medicine',
-                          'prcNumber': 'SYN-123', 'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'newClinic': clinic})
+                          'prcNumber': 'SYN-123', 'ptrNumber': 'SYN-PTR-123', 'phone': '0917 222 3333', 'signatureUrl': SIGNATURE, 'newClinic': clinic})
             self.assertEqual(submitted.json['data']['state'], 'awaiting-approval', submitted.json)
             self.assertEqual(call('admin', 'get', '/admin/clinics').json['data'], [])
             self.assertEqual(call(uid, 'get', '/account').status_code, 403)

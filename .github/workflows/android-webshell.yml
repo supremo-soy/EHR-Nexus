@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      SHELL_VERSION_CODE: '2'
-      SHELL_VERSION_NAME: '1.5.1'
+      SHELL_VERSION_CODE: '3'
+      SHELL_VERSION_NAME: '1.5.2'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

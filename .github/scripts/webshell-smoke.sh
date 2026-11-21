@@ -21,6 +21,14 @@ if adb logcat -d -b crash | grep -q "$pkg"; then
 fi
 if [ -z "$(adb shell pidof $pkg | tr -d '\r')" ]; then echo "not-running" > "$out"; exit 1; fi
 if adb shell run-as "$pkg" true >/dev/null 2>&1; then echo "debuggable" > "$out"; exit 1; fi
+# An invitation link handed to the app opens the invitation page (proof kept in the #fragment).
+link="https://ehr-nexus.vercel.app/patient/activate#invitation=$(printf 'a%.0s' $(seq 64))&token=$(printf 'b%.0s' $(seq 43))"
+adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "'$link'" "$pkg" >/dev/null || { echo "link-failed" > "$out"; exit 1; }
+sleep 15
+adb exec-out screencap -p > web-apk/invitation-screen.png || true
+if adb logcat -d -b crash | grep -q "$pkg"; then echo "crashed-on-link" > "$out"; exit 1; fi
+# Shows whether Android verified the website's assetlinks.json (needs the site deployed with it).
+adb shell pm get-app-links "$pkg" > web-apk/app-links.txt 2>&1 || true
 # Back from the first page must leave the app without a crash.
 adb shell input keyevent KEYCODE_BACK
 sleep 3

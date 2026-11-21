@@ -33,23 +33,44 @@ def direct_setup_url(link, activation_url):
         raise ValueError('Password setup code is unavailable')
     return activation_url + '&' + urlencode({'oobCode': codes[0]})
 
-def send_invitation(recipient, link, activation_url, account_kind='secretary'):
+PASSWORD_RULES = 'at least 8 characters, with a letter and a number, and not the same as your email'
+
+
+def setup_checklist(account_kind, solo=False):
+    """What the person should have ready before opening the link: everything the setup page asks for."""
+    if account_kind == 'doctor':
+        items = ['Your specialty', 'Your PRC number', 'Your PTR number', 'Your mobile number',
+                 'A way to sign on screen (finger or mouse); your signature is needed to sign prescriptions']
+        if solo:
+            items += ['Your practice name and address', 'Your practice phone number or email address']
+        return items
+    if account_kind == 'secretary':
+        return ['Your mobile number']
+    return ['Your date of birth, as recorded by the clinic']
+
+
+def send_invitation(recipient, link, activation_url, account_kind='secretary', solo=False):
     if account_kind not in ('secretary', 'patient', 'doctor'): raise ValueError('Unsupported invitation kind')
     config = configuration()
     message = EmailMessage()
     message['From'], message['To'] = config['sender'], recipient
     message['Subject'] = f'Set up your EHR Nexus {account_kind} account'
-    if account_kind in ('doctor', 'secretary', 'patient'):
-        instructions = ('Choose your password and submit your professional details for administrator approval.'
-                        if account_kind == 'doctor' else 'Choose your password to activate your account.')
-        title = f'Set up your {account_kind} account'
-        message.set_content('Your clinic invited you to EHR Nexus. Do not forward this private email.\n\n'
-            + instructions + '\n'
-            + activation_url + '\n\nYour invitation and password setup link expire. '
-            'If you did not expect this invitation, ignore this email.')
-        message.add_alternative(f'''<!doctype html><html lang="en"><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a"><div style="max-width:560px;margin:auto;background:white;border-radius:16px;overflow:hidden"><div style="padding:24px;background:#134e4a;color:white;font-weight:bold;font-size:20px">EHR Nexus</div><div style="padding:28px"><h1>{title}</h1><p>Your clinic has invited you to EHR Nexus. {instructions}</p><p><a href="{escape(activation_url, quote=True)}" style="display:inline-block;padding:15px 24px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:bold">Set up my account</a></p><p style="color:#64748b;font-size:13px">This invitation is private and expires. If you did not expect it, ignore this email.</p></div></div></body></html>''', subtype='html')
-        deliver_message(message, config)
-        return
+    instructions = ('Choose your password and submit your professional details for administrator approval.'
+                    if account_kind == 'doctor' else 'Choose your password to activate your account.')
+    title = f'Set up your {account_kind} account'
+    items = setup_checklist(account_kind, solo)
+    where = ("Open the link on a computer or in your phone's web browser." if account_kind == 'secretary'
+             else 'Open the link on your phone (it opens in the EHR Nexus app if installed) or on a computer.')
+    message.set_content('\n'.join([
+        'Your clinic invited you to EHR Nexus. Do not forward this private email.', '',
+        instructions, '',
+        'Before you start, have ready:', *[f'- {item}' for item in items], '',
+        f'Your new password needs {PASSWORD_RULES}.', '',
+        where, activation_url, '',
+        'Your invitation and password setup link expire. If you did not expect this invitation, ignore this email.']))
+    checklist = ''.join(f'<li style="margin:4px 0">{escape(item)}</li>' for item in items)
+    message.add_alternative(f'''<!doctype html><html lang="en"><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a"><div style="max-width:560px;margin:auto;background:white;border-radius:16px;overflow:hidden"><div style="padding:24px;background:#134e4a;color:white;font-weight:bold;font-size:20px">EHR Nexus</div><div style="padding:28px"><h1>{title}</h1><p>Your clinic has invited you to EHR Nexus. {instructions}</p><p style="margin-bottom:4px"><strong>Before you start, have ready:</strong></p><ul style="margin-top:4px;padding-left:20px">{checklist}</ul><p>Your new password needs {PASSWORD_RULES}.</p><p><a href="{escape(activation_url, quote=True)}" style="display:inline-block;padding:15px 24px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:bold">Set up my account</a></p><p style="color:#64748b;font-size:13px">{escape(where)} This invitation is private and expires. If you did not expect it, ignore this email.</p></div></div></body></html>''', subtype='html')
+    deliver_message(message, config)
 
 
 def send_patient_clinic_link(recipient, activation_url, clinic, config):
