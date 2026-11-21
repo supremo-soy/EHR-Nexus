@@ -195,5 +195,21 @@ class DocumentApprovalsParityTest {
         assertEquals("Pending Review", firstHistory.event)
         assertEquals("Patient", firstHistory.actorName)
     }
+
+    @Test
+    fun nullOptionalFieldsFromTheServerDoNotCrashTheQueue() {
+        // Real rows can store null (or another type) for optional fields; the screen must still open.
+        val row = com.google.gson.JsonParser.parseString(
+            """{"id":"req-null","patient":"Synthetic Patient","type":"Referral Letter","status":"Awaiting Doctor Approval",
+               "date":null,"dueDate":null,"revision":null,"approval":null,"tracking":{"overdue":null,"turnaroundHours":null},
+               "draftSource":"not-an-object","history":null,"assignedDoctorName":null}"""
+        ).asJsonObject
+        val presented = DocumentApprovalPresentation.presentRequest(row)
+        assertEquals("req-null", presented.id)
+        assertEquals("Date not recorded", presented.date)
+        assertTrue(presented.history.isEmpty())
+        assertFalse(presented.isOverdue)
+        DocumentApprovalPresentation.queueMetrics(listOf(presented))
+    }
 }
 

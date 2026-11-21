@@ -148,7 +148,7 @@ class SchedulingParityTest {
         )
         val presentedFuture = SchedulingPresentation.presentAppointment(futureConfirmed)
         assertTrue(SchedulingPresentation.canEdit(presentedFuture, docId))
-        assertFalse(SchedulingPresentation.canStart(presentedFuture, docId, today))
+        assertTrue(SchedulingPresentation.canStart(presentedFuture, docId, today)) // advance bookings can be consulted, like the web
 
         // Unassigned request
         val unassigned = Appointment(

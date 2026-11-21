@@ -917,22 +917,7 @@ fun SmartLabParserDialog(
                                     }
                                 }
 
-                                OutlinedTextField(
-                                    value = searchFilter,
-                                    onValueChange = { searchFilter = it },
-                                    placeholder = { Text("Find a test...", fontSize = 11.sp) },
-                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    trailingIcon = {
-                                        if (searchFilter.isNotBlank()) {
-                                            IconButton(onClick = { searchFilter = "" }, modifier = Modifier.size(16.dp)) {
-                                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(14.dp))
-                                            }
-                                        }
-                                    },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                com.example.ehrnexus.ui.components.CompactSearchField(value = searchFilter, onValueChange = { searchFilter = it }, placeholder = "Find a test", modifier = Modifier.fillMaxWidth())
                             }
                         }
                     }

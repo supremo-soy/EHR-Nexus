@@ -589,32 +589,9 @@ private fun HistoryContent(
             .padding(horizontal = 16.dp)
     ) {
         // Search Input
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Search by patient name or diagnosis...", fontSize = 13.sp) },
-            leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
-            },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                    }
-                }
-            },
-            modifier = Modifier
+        com.example.ehrnexus.ui.components.CompactSearchField(value = searchQuery, onValueChange = onSearchChange, placeholder = "Search by patient name or diagnosis", modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = SurfaceWhite,
-                unfocusedContainerColor = SurfaceWhite,
-                focusedBorderColor = PrimaryBlue,
-                unfocusedBorderColor = BorderSlate
-            ),
-            singleLine = true
-        )
+                .padding(bottom = 12.dp))
 
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -76,7 +76,7 @@ function SchedulingSession() {
   const chooseDay = value => { setDate(value); setView('daily'); };
   const clearFilters = () => { setSearch(''); setStatus('all'); setPage(0); };
   const canEdit = row => row.open && (row.unassigned || row.doctorId === currentUser?.uid);
-  const canStart = row => row.patientId && row.id && row.statusKey === 'confirmed' && !row.unassigned && row.doctorId === currentUser?.uid && row.dateKey === today;
+  const canStart = row => row.patientId && row.id && row.statusKey === 'confirmed' && !row.unassigned && row.doctorId === currentUser?.uid;
   const saved = (row, notify = true) => {
     if (!live.current) return;
     generation.current++; fetching.current = 0; setLoading(false);

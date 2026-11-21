@@ -304,13 +304,15 @@ object SchedulingPresentation {
         return row.open && (row.unassigned || row.doctorId == doctorId)
     }
 
+    // Same rule as the server and the web: the assigned doctor may consult a confirmed booking
+    // on any date, including advance bookings.
+    @Suppress("UNUSED_PARAMETER")
     fun canStart(row: PresentedAppointment, doctorId: String?, today: String): Boolean {
         return !row.patientId.isNullOrBlank() &&
                 row.id.isNotBlank() &&
                 row.statusKey == "confirmed" &&
                 !row.unassigned &&
-                row.doctorId == doctorId &&
-                row.dateKey == today
+                row.doctorId == doctorId
     }
 
     fun filterAndSortAppointments(

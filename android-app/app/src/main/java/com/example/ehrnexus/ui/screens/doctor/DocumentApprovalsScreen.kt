@@ -90,16 +90,6 @@ fun DocumentApprovalsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header / Intro
-            item {
-                CarePageIntro(
-                    eyebrow = "Clinical review",
-                    title = "Document approvals",
-                    description = "Review assigned documents, verify source records, and sign the final version.",
-                    icon = Icons.Default.FactCheck
-                )
-            }
-
             // Metrics Cards (2 at the top, 2 below - matching dashboard style)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -175,15 +165,7 @@ fun DocumentApprovalsScreen(
                         }
 
                         // Search Bar
-                        OutlinedTextField(
-                            value = model.search,
-                            onValueChange = { model.search = it },
-                            placeholder = { Text("Search patient, document or reason...", fontSize = 13.sp) },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it }, placeholder = "Search patient, document or reason", modifier = Modifier.fillMaxWidth())
 
                         // Status Filter & Overdue Toggle
                         Row(
@@ -352,64 +334,7 @@ private fun ApprovalMetricCard(
     badgeBackgroundColor: Color,
     badgeIconColor: Color,
     modifier: Modifier = Modifier
-) {
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 6.dp)
-                )
-                Surface(
-                    modifier = Modifier.size(36.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    color = badgeBackgroundColor
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = badgeIconColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-            Text(
-                text = count,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                lineHeight = 16.sp
-            )
-        }
-    }
-}
+) { com.example.ehrnexus.ui.components.CompactStat(title, count, modifier, icon, badgeIconColor) }
 
 @Composable
 private fun DoctorApprovalRequestCard(
@@ -847,7 +772,7 @@ private fun DoctorRequestActionDialog(
                                             Text("Scan state: ${scan.text("scanState")}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
 
-                                        val receipt = upload?.getAsJsonObject("receipt")
+                                        val receipt = upload?.obj("receipt")
                                         val filename = receipt?.text("filename")
                                         if (filename != null && scan?.text("scanState") == "clean") {
                                             Button(
@@ -985,7 +910,7 @@ private fun DoctorRequestActionDialog(
                                     }
                                 }
 
-                                val approvalObj = row?.getAsJsonObject("approval")
+                                val approvalObj = row?.obj("approval")
                                 if (approvalObj != null) {
                                     val doctorName = approvalObj.text("doctorName") ?: "Doctor"
                                     Surface(

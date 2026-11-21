@@ -395,7 +395,7 @@ import kotlinx.coroutines.*
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Text(
                                                 text = initials,
-                                                fontSize = 24.sp,
+                                                fontSize = 20.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Tone.teal
                                             )

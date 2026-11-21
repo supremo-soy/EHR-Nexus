@@ -30,15 +30,7 @@ import androidx.compose.ui.unit.dp
     "YOUR CLINIC, CONNECTED","Ready for the\ncare ahead.",
     "Bring your schedule, patient stories and clinical decisions together.","Open today's schedule",Icons.Default.MedicalServices,onSchedule)
 
-@Composable fun DoctorMetric(label:String,value:String?,icon:ImageVector,tone:Int,onClick:()->Unit,modifier:Modifier=Modifier) {
-    ElevatedCard(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(22.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            CareIcon(icon,tone=tone)
-            Text(value?:"--",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-            Text(label,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+@Composable fun DoctorMetric(label:String,value:String?,icon:ImageVector,tone:Int,onClick:()->Unit,modifier:Modifier=Modifier) { com.example.ehrnexus.ui.components.CompactStat(label, value ?: "--", modifier, icon, onClick = onClick) }
 
 @Composable fun DoctorPatientCard(name:String,status:String,age:String,provenance:String,mrn:String,onOpen:()->Unit) {
     DoctorPanel {
@@ -48,7 +40,7 @@ import androidx.compose.ui.unit.dp
         }
         CareStatus(status)
         Text("Age $age | $provenance",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        FilledTonalButton(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Open patient chart")}
+        Button(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=44.dp)){Text("Open patient chart")}
     }
 }
 

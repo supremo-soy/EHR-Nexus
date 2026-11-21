@@ -168,30 +168,6 @@ fun ClinicalOrdersScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Header Banner
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CareIcon(Icons.AutoMirrored.Filled.Assignment, tone = 2)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "CLINICAL ORDERS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Decisions into action",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
             // Metric Summary Cards (Open, Submitted, Urgent, Completed)
             Row(
                 modifier = Modifier
@@ -357,30 +333,7 @@ fun ClinicalOrdersScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it; page = 0 },
-                    placeholder = { Text("Search patient, request, medication...", fontSize = 13.sp) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = ""; page = 0 }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
+                com.example.ehrnexus.ui.components.CompactSearchField(value = searchQuery, onValueChange = { searchQuery = it; page = 0 }, placeholder = "Search patient, request, medication", modifier = Modifier.weight(1f))
 
                 // Filter Button with Active Badge
                 Surface(
@@ -682,47 +635,7 @@ fun OrderMetricCard(
     color: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        ),
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = count,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Loaded",
-                fontSize = 9.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-        }
-    }
-}
+) { com.example.ehrnexus.ui.components.CompactStat(label, count, modifier, icon, color, selected = isSelected, onClick = onClick) }
 
 @Composable
 fun FilterTag(text: String, onRemove: () -> Unit) {

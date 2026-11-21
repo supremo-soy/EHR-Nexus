@@ -221,30 +221,7 @@ private fun LegacyDiagnosticsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search by patient or test...", fontSize = 13.sp) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = SurfaceWhite,
-                            unfocusedContainerColor = SurfaceWhite,
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = BorderSlate
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
+                    com.example.ehrnexus.ui.components.CompactSearchField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = "Search by patient or test", modifier = Modifier.weight(1f))
 
                     // Filter Button
                     Box {

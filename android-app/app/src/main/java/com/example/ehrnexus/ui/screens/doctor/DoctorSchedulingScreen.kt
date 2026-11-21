@@ -158,16 +158,6 @@ fun SchedulingScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header / Intro
-            item {
-                CarePageIntro(
-                    eyebrow = "Your clinic schedule",
-                    title = "Appointments",
-                    description = "Plan your day, review requests, and manage upcoming patient visits.",
-                    icon = Icons.Default.CalendarToday
-                )
-            }
-
             // Retained Command Recovery Banner
             if (model.pending != null) {
                 item {
@@ -332,18 +322,10 @@ fun SchedulingScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedTextField(
-                                value = model.search,
-                                onValueChange = {
+                            com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = {
                                     model.search = it
                                     model.agendaPage = 0
-                                },
-                                placeholder = { Text("Search patient, reason...", fontSize = 13.sp) },
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
+                                }, placeholder = "Search patient, reason", modifier = Modifier.weight(1f))
 
                             // Status Dropdown
                             var statusMenuOpen by remember { mutableStateOf(false) }
@@ -832,17 +814,10 @@ fun SchedulingScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedTextField(
-                            value = model.requestSearch,
-                            onValueChange = {
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.requestSearch, onValueChange = {
                                 model.requestSearch = it
                                 model.inboxPage = 0
-                            },
-                            placeholder = { Text("Find a pending request...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            }, placeholder = "Find a pending request", modifier = Modifier.fillMaxWidth())
 
                         if (pagedPending.isEmpty()) {
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -942,29 +917,7 @@ private fun AppointmentMetricCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     color: Color,
     modifier: Modifier = Modifier
-) {
-    DoctorCard(modifier = modifier) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
-            }
-            Text(
-                text = count.toString(),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
+) { com.example.ehrnexus.ui.components.CompactStat(title, count.toString(), modifier, icon, color) }
 
 @Composable
 private fun AppointmentAgendaCard(
@@ -1880,31 +1833,11 @@ private fun DoctorNewAppointmentDialog(
                                 } else {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("Find patient by name *", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        OutlinedTextField(
-                                            value = directory.search,
-                                            onValueChange = {
+                                        com.example.ehrnexus.ui.components.CompactSearchField(value = directory.search, onValueChange = {
                                                 directory.search = it
                                                 directory.status = "Active"
                                                 directory.apply()
-                                            },
-                                            placeholder = { Text("Type a patient's name...", fontSize = 13.sp) },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            },
-                                            trailingIcon = {
-                                                if (directory.search.isNotBlank()) {
-                                                    IconButton(onClick = {
-                                                        directory.search = ""
-                                                        directory.apply()
-                                                    }) {
-                                                        Icon(Icons.Default.Clear, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
-                                                    }
-                                                }
-                                            },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = RoundedCornerShape(12.dp)
-                                        )
+                                            }, placeholder = "Type a patient's name", modifier = Modifier.fillMaxWidth())
 
                                         if (patients.busy) {
                                             Row(

@@ -148,25 +148,7 @@ internal fun WorkspaceCoding(model: WorkspaceEditorState) {
             }
 
             // Search input field
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                enabled = model.editable,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search by code or condition name (e.g. I10, diabetes, asthma)") },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp)
-            )
+            com.example.ehrnexus.ui.components.CompactSearchField(value = query, onValueChange = { query = it }, placeholder = "Search by code or condition name (e.g. I10, diabetes, asthma)", modifier = Modifier.fillMaxWidth(), enabled = model.editable)
 
             // Category filter chips
             Row(

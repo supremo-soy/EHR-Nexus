@@ -33,14 +33,14 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
 }
 
 @Composable fun CareWelcome(name:String,eyebrow:String="YOUR CARE SPACE",subtitle:String="A little care, every day.") {
-    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(eyebrow,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,letterSpacing=1.5.sp)
-            Text("Hello, $name",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-            Text(subtitle,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(eyebrow,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary,letterSpacing=1.2.sp)
+            Text("Hello, $name",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.size(48.dp)) {
-            Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.onSecondaryContainer)}
+        Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.size(40.dp)) {
+            Box(contentAlignment=Alignment.Center){Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.onSecondaryContainer,modifier=Modifier.size(20.dp))}
         }
     }
 }
@@ -50,18 +50,19 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
     "Plan a visit, check clinic approval and keep your care moving.","Appointments and payments",Icons.Default.Favorite,onVisit)
 
 @Composable fun CareFeatureCard(eyebrow:String,title:String,description:String,action:String,icon:ImageVector,onAction:()->Unit) {
-    Card(onClick=onAction,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Ocean)) {
+    Card(onClick=onAction,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Ocean)) {
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Ocean,Lagoon)))) {
-            Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Surface(shape=CircleShape,color=Color.White.copy(alpha=.16f),modifier=Modifier.size(42.dp)) {
+                    Surface(shape=CircleShape,color=Color.White.copy(alpha=.16f),modifier=Modifier.size(32.dp)) {
                         Box(contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White)}
                     }
                     Text(eyebrow,color=Color.White,style=MaterialTheme.typography.labelMedium,letterSpacing=1.sp,modifier=Modifier.weight(1f))
                 }
-                Text(title,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=Color.White)
-                Text(description,style=MaterialTheme.typography.bodyMedium,color=Color.White)
-                Button(onClick=onAction,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=18.dp,vertical=12.dp)) {
+                Text(title.replace("
+"," "),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=Color.White)
+                Text(description,style=MaterialTheme.typography.bodySmall,color=Color.White.copy(alpha=.92f),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Button(onClick=onAction,colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Ocean),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),modifier=Modifier.heightIn(min=44.dp)) {
                     Text(action,fontWeight=FontWeight.SemiBold)
                 }
             }
@@ -71,20 +72,20 @@ private val Lagoon: Color @androidx.compose.runtime.Composable @androidx.compose
 
 @Composable fun CareRecordTile(title:String,detail:String,icon:ImageVector,tone:Int,onClick:()->Unit,modifier:Modifier=Modifier) {
     ElevatedCard(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(22.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.elevatedCardElevation(defaultElevation=1.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             CareIcon(icon,tone=tone)
-            Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+            Text(title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
             Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable fun CarePageIntro(eyebrow:String,title:String,description:String,icon:ImageVector) {
-    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Text(eyebrow.uppercase(),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,letterSpacing=1.4.sp)
-            Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-            Text(description,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text(eyebrow.uppercase(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary,letterSpacing=1.2.sp)
+            Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         CareIcon(icon,tone=1)
     }

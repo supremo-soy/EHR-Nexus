@@ -455,24 +455,9 @@ fun DoctorChartScreen(
                             )
 
                             if (page != null && page.items.isNotEmpty()) {
-                                OutlinedTextField(
-                                    value = searchEncounter,
-                                    onValueChange = { searchEncounter = it },
-                                    placeholder = { Text("Search doctor, date, diagnosis, or notes...") },
-                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                    trailingIcon = {
-                                        if (searchEncounter.isNotEmpty()) {
-                                            IconButton(onClick = { searchEncounter = "" }) {
-                                                Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                                            }
-                                        }
-                                    },
-                                    singleLine = true,
-                                    modifier = Modifier
+                                com.example.ehrnexus.ui.components.CompactSearchField(value = searchEncounter, onValueChange = { searchEncounter = it }, placeholder = "Search doctor, date, diagnosis, or notes", modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
+                                        .padding(top = 4.dp))
                             }
                         }
                     }

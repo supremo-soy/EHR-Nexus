@@ -358,23 +358,7 @@ fun ConsultationListScreen(
                         }
 
                         // Queue Search Field
-                        OutlinedTextField(
-                            value = queueSearch,
-                            onValueChange = { queueSearch = it },
-                            label = { Text("Find a patient") },
-                            placeholder = { Text("Search patient, visit type or reason...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (queueSearch.isNotEmpty()) {
-                                    IconButton(onClick = { queueSearch = "" }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = queueSearch, onValueChange = { queueSearch = it }, placeholder = "Search patient, visit type or reason", modifier = Modifier.fillMaxWidth())
 
                         // Booking Status Dropdown
                         BookingStatusDropdown(
@@ -647,23 +631,7 @@ fun ConsultationListScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedTextField(
-                            value = queueSearch,
-                            onValueChange = { queueSearch = it },
-                            label = { Text("Find saved draft by patient") },
-                            placeholder = { Text("Search patient name...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (queueSearch.isNotEmpty()) {
-                                    IconButton(onClick = { queueSearch = "" }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = queueSearch, onValueChange = { queueSearch = it }, placeholder = "Search patient name", modifier = Modifier.fillMaxWidth())
                     }
                 }
 
@@ -843,48 +811,7 @@ private fun ConsultationStatCard(
     onClick: () -> Unit,
     isStatic: Boolean = false,
     modifier: Modifier = Modifier
-) {
-    ElevatedCard(
-        onClick = onClick,
-        enabled = !isStatic,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium
-                )
-                CareIcon(icon, tone = 0)
-            }
-            Text(
-                text = count,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = subtext,
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-    }
-}
+) { com.example.ehrnexus.ui.components.CompactStat(label, count, modifier, icon, onClick = if (isStatic) null else onClick) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1125,7 +1052,7 @@ fun DoctorConsultationHistoryCard(
 
     val summaryId = summary.recordId().orEmpty()
     val patientName = remember(summary) { extractPatientName(summary) }
-    val dateLabel = remember(summary) { formatHistoryCardDate(summary.get("date")?.asString ?: summary.text("date")) }
+    val dateLabel = remember(summary) { formatHistoryCardDate(summary.text("date")) }
     val status = (summary.text("status") ?: "").trim()
     val isFinalized = status.equals("finalized", ignoreCase = true)
     val isDraft = status.equals("draft", ignoreCase = true)
@@ -1803,7 +1730,7 @@ fun DoctorConsultationHistoryCard(
                         }
 
                         // 6. Unresolved Legacy Orders Banner
-                        if (record!!.get("unresolvedLegacyOrders")?.asBoolean == true) {
+                        if (record!!.flag("unresolvedLegacyOrders")) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
@@ -2068,7 +1995,7 @@ fun HistoricalPrescriptionPad(
                     fontFamily = FontFamily.Serif,
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 36.sp,
+                    fontSize = 20.sp,
                     color = Tone.ink
                 ),
                 modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)

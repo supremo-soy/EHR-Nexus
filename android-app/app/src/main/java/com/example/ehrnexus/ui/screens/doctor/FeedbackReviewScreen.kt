@@ -438,35 +438,7 @@ fun FeedbackReviewScreen(
 
                         // Search Field
 
-                        OutlinedTextField(
-
-                            value = model.search,
-
-                            onValueChange = { model.search = it },
-
-                            placeholder = { Text("Search patient or finding...", fontSize = 13.sp) },
-
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-
-                            trailingIcon = {
-
-                                if (model.search.isNotEmpty()) {
-
-                                    IconButton(onClick = { model.search = "" }) {
-
-                                        Icon(Icons.Default.Clear, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
-
-                                    }
-
-                                }
-
-                            },
-
-                            singleLine = true,
-
-                            modifier = Modifier.fillMaxWidth()
-
-                        )
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it }, placeholder = "Search patient or finding", modifier = Modifier.fillMaxWidth())
 
 
 
@@ -900,101 +872,7 @@ private fun FeedbackMetricCard(
 
     modifier: Modifier = Modifier
 
-) {
-
-    DoctorCard(
-
-        modifier = modifier
-
-            .clip(RoundedCornerShape(16.dp))
-
-            .clickable { onClick() }
-
-    ) {
-
-        Row(
-
-            modifier = Modifier
-
-                .fillMaxWidth()
-
-                .padding(14.dp),
-
-            verticalAlignment = Alignment.CenterVertically,
-
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-
-        ) {
-
-            Box(
-
-                modifier = Modifier
-
-                    .size(38.dp)
-
-                    .clip(RoundedCornerShape(10.dp))
-
-                    .background(iconBgColor),
-
-                contentAlignment = Alignment.Center
-
-            ) {
-
-                Icon(
-
-                    imageVector = icon,
-
-                    contentDescription = null,
-
-                    tint = iconColor,
-
-                    modifier = Modifier.size(20.dp)
-
-                )
-
-            }
-
-            Column(
-
-                modifier = Modifier.weight(1f),
-
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-
-            ) {
-
-                Text(
-
-                    text = label,
-
-                    fontSize = 11.sp,
-
-                    fontWeight = FontWeight.Medium,
-
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-
-                    maxLines = 1
-
-                )
-
-                Text(
-
-                    text = count.toString(),
-
-                    fontSize = 20.sp,
-
-                    fontWeight = FontWeight.Bold,
-
-                    color = MaterialTheme.colorScheme.onSurface
-
-                )
-
-            }
-
-        }
-
-    }
-
-}
+) { com.example.ehrnexus.ui.components.CompactStat(label, count.toString(), modifier, icon, iconColor, onClick = onClick) }
 
 
 

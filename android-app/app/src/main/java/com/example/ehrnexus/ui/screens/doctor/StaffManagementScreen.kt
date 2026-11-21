@@ -681,7 +681,7 @@ private fun ClinicSecretaryRowItem(row: JsonObject) {
     val name = row.text("name") ?: "Secretary"
     val email = row.text("email") ?: ""
     val isPending = ClinicManagement.flag(row, "invitationPending")
-    val isActive = if (row.has("isActive")) row.get("isActive").asBoolean else true
+    val isActive = row.get("isActive")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: true
     val clinic = row.text("clinic") ?: ""
 
     val statusPrefix = when {

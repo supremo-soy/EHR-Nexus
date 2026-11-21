@@ -80,7 +80,7 @@ private fun LegacyPatientDashboardScreen(onNavigate: (String) -> Unit, onLogout:
         if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
         else if(loadError!=null) Column(Modifier.fillMaxSize().padding(24.dp)) { Text(requireNotNull(loadError),color=MaterialTheme.colorScheme.error) }
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { Column { Text("Good morning, $name", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextDark); Text("Here is your current care summary.", fontSize = 13.sp, color = TextMuted) } }
+            item { Column { Text("Good morning, $name", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextDark); Text("Here is your current care summary.", fontSize = 13.sp, color = TextMuted) } }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Appointments", upcomingBookings.size.toString(), Icons.Default.CalendarToday, Modifier.weight(1f)); PatientStatCard("Diagnoses", diagnosisCount.toString(), Icons.Default.Favorite, Modifier.weight(1f)) } }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PatientStatCard("Active Orders", activeOrders.size.toString(), Icons.Default.Assignment, Modifier.weight(1f)); PatientStatCard("Visits", state.consultations.size.toString(), Icons.Default.History, Modifier.weight(1f)) } }
             item { OutlinedButton(onClick={onNavigate("patient_appointments")}){Text("Appointments, requests and sandbox payments")} }
@@ -188,7 +188,7 @@ private fun LegacyPatientHistoryScreen(onBack: () -> Unit) {
     }
 }
 
-@Composable private fun PatientStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier) { Surface(modifier = modifier, shape = RoundedCornerShape(14.dp), color = SurfaceWhite, border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate)) { Column(Modifier.padding(14.dp)) { Icon(icon, null, tint = PrimaryBlue, modifier = Modifier.size(20.dp)); Spacer(Modifier.height(10.dp)); Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextDark); Text(label, fontSize = 12.sp, color = TextMuted) } } }
+@Composable private fun PatientStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier) { com.example.ehrnexus.ui.components.CompactStat(label, value, modifier, icon) }
 @Composable private fun PatientSectionTitle(text: String, icon: ImageVector) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(icon, null, tint = PrimaryBlue, modifier = Modifier.size(20.dp)); Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDark) } }
 @Composable private fun PatientInfoCard(title: String, details: String) { Surface(shape = RoundedCornerShape(14.dp), color = SurfaceWhite, border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDark); Spacer(Modifier.height(6.dp)); Text(details, fontSize = 13.sp, color = TextMuted, lineHeight = 19.sp) } } }
 

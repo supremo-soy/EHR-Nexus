@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Typography
 
 private val LightColorScheme = lightColorScheme(
     primary = RawPrimaryBlue,
@@ -63,6 +65,19 @@ private val DarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF405167)
 )
 
+// Phone-sized type scale: Material defaults are tuned for larger layouts, which made screens
+// look like the web page. Body sizes stay readable; headings are smaller and tighter.
+private val CompactTypography = Typography().let { base -> base.copy(
+    headlineLarge = base.headlineLarge.copy(fontSize = 26.sp, lineHeight = 32.sp),
+    headlineMedium = base.headlineMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
+    headlineSmall = base.headlineSmall.copy(fontSize = 20.sp, lineHeight = 26.sp),
+    titleLarge = base.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
+    titleMedium = base.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+    titleSmall = base.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+    bodyLarge = base.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
+) }
+
 @Composable
 fun EhrNexusTheme(
     preferences: AccountPreferences = AccountPreferences(),
@@ -88,6 +103,7 @@ fun EhrNexusTheme(
     // which needs AGP 9 and compile SDK 37.
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = CompactTypography,
         shapes = Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp)),
         content = content
     )

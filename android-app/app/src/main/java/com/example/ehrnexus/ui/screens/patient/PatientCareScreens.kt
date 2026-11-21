@@ -978,7 +978,7 @@ private fun DashboardSummaryTile(
 
             }
 
-            Text(count, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(count, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
             Row(
 
@@ -2912,43 +2912,7 @@ fun PatientRecordsScreen(initialSection: String = "Documents", onBack: () -> Uni
 
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
-                        OutlinedTextField(
-
-                            value = model.search,
-
-                            onValueChange = { if (it.length <= 200) model.search = it },
-
-                            placeholder = {
-
-                                Text(if (section == "Orders") "Search doctor, medicine, test, or instructions..." else "Search loaded records...")
-
-                            },
-
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-
-                            trailingIcon = {
-
-                                if (model.search.isNotBlank()) {
-
-                                    IconButton(onClick = { model.search = "" }) {
-
-                                        Icon(Icons.Default.Clear, contentDescription = "Clear search")
-
-                                    }
-
-                                }
-
-                            },
-
-                            singleLine = true,
-
-                            enabled = !page.busy,
-
-                            shape = RoundedCornerShape(12.dp),
-
-                            modifier = Modifier.fillMaxWidth()
-
-                        )
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { if (it.length <= 200) model.search = it }, placeholder = "Search orders", modifier = Modifier.fillMaxWidth(), enabled = !page.busy)
 
 
 

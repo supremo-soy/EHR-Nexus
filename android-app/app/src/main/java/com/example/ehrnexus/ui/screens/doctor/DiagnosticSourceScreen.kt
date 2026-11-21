@@ -338,34 +338,7 @@ fun DiagnosticsScreen(
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                OutlinedTextField(
-                                    value = reportPatientSearch,
-                                    onValueChange = { reportPatientSearch = it },
-                                    placeholder = { Text("Type the beginning of a patient's name...", fontSize = 11.sp) },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Search,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (patientChoicesLoading) {
-                                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                        } else if (reportPatientSearch.isNotBlank()) {
-                                            IconButton(
-                                                onClick = { reportPatientSearch = "" },
-                                                modifier = Modifier.size(16.dp)
-                                            ) {
-                                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(14.dp))
-                                            }
-                                        }
-                                    },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                com.example.ehrnexus.ui.components.CompactSearchField(value = reportPatientSearch, onValueChange = { reportPatientSearch = it }, placeholder = "Type the beginning of a patient's name", modifier = Modifier.fillMaxWidth())
 
                                 // Live search suggestions
                                 if (reportPatientSearch.isNotBlank()) {
@@ -558,25 +531,10 @@ fun DiagnosticsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Search text field
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = {
+                    com.example.ehrnexus.ui.components.CompactSearchField(value = searchQuery, onValueChange = {
                             searchQuery = it
                             pageNumber = 0
-                        },
-                        placeholder = { Text("Search patient, report, test, or observation...", fontSize = 12.sp) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        trailingIcon = {
-                            if (searchQuery.isNotBlank()) {
-                                IconButton(onClick = { searchQuery = ""; pageNumber = 0 }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    )
+                        }, placeholder = "Search patient, report, test, or observation", modifier = Modifier.weight(1f))
 
                     // Filter Button with active badge
                     Surface(

@@ -165,30 +165,7 @@ private fun LegacyPatientListScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by name, phone, allergy...", fontSize = 13.sp) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = SecondarySlate, modifier = Modifier.size(20.dp))
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear", tint = SecondarySlate)
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = SurfaceWhite,
-                        unfocusedContainerColor = SurfaceWhite,
-                        focusedBorderColor = PrimaryBlue,
-                        unfocusedBorderColor = BorderSlate
-                    )
-                )
+                com.example.ehrnexus.ui.components.CompactSearchField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = "Search by name, phone, allergy", modifier = Modifier.weight(1f))
 
                 // Filter Toggle Button
                 Surface(

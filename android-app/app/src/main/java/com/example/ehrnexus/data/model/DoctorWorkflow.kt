@@ -6,6 +6,11 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.time.LocalDate
 
+// Null-safe readers: server rows may store null or a different JSON type for optional fields.
+fun JsonObject.obj(key: String): JsonObject? = get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+fun JsonObject.arr(key: String): com.google.gson.JsonArray? = get(key)?.takeIf { it.isJsonArray }?.asJsonArray
+fun JsonObject.num(key: String): Number? = get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asNumber
+fun JsonObject.flag(key: String): Boolean = get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean == true
 fun JsonObject.text(key: String): String? = get(key)?.takeIf {it.isJsonPrimitive && it.asJsonPrimitive.isString}?.asString
 fun JsonObject.recordId(): String? = text("id")?.takeIf {it.isNotBlank() && it==it.trim() && '/' !in it && it !in listOf(".","..") && it.toByteArray(Charsets.UTF_8).size<=1500 && !(it.startsWith("__") && it.endsWith("__"))}
 fun bookingCommandId(owner: String,key: String) = "doctor-booking-"+MessageDigest.getInstance("SHA-256").digest("$owner:$key".toByteArray()).joinToString(""){"%02x".format(it)}

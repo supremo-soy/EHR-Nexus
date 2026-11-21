@@ -232,23 +232,7 @@ private fun PatientDirectoryFilterDropdown(
                     }
 
                     // Search Input with Clear Button
-                    OutlinedTextField(
-                        value = model.search,
-                        onValueChange = { model.search = it },
-                        label = { Text("Patient name prefix") },
-                        placeholder = { Text("Type the beginning of a patient's name...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        trailingIcon = {
-                            if (model.search.isNotEmpty()) {
-                                IconButton(onClick = { model.search = ""; model.apply() }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                    com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it }, placeholder = "Type the beginning of a patient's name", modifier = Modifier.fillMaxWidth())
 
                     // Status Filter Dropdown
                     PatientDirectoryFilterDropdown(

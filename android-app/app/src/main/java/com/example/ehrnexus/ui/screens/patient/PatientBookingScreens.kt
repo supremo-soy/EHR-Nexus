@@ -270,15 +270,7 @@ private fun toIsoDate(display: String): String {
                         }
 
                         // Search and status filter
-                        OutlinedTextField(
-                            value = model.search,
-                            onValueChange = { model.search = it },
-                            placeholder = { Text("Search clinician, visit type, or reason...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        com.example.ehrnexus.ui.components.CompactSearchField(value = model.search, onValueChange = { model.search = it }, placeholder = "Search clinician, visit type, or reason", modifier = Modifier.fillMaxWidth())
 
                         // Status filter chips
                         val statusOptions = if (model.view == "upcoming") {
@@ -1343,7 +1335,7 @@ private fun StepTab(number: Int, title: String, active: Boolean, completed: Bool
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (isPaid) "Accepted consultation fee" else "Amount to pay now", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatMoney(amountDueMinor), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = if (isPaid) Tone.success else MaterialTheme.colorScheme.onSurface)
+                    Text(formatMoney(amountDueMinor), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (isPaid) Tone.success else MaterialTheme.colorScheme.onSurface)
 
                     if (isPaid) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -119,23 +119,23 @@ object DocumentApprovalPresentation {
         val statusDisp = statusLabel(status)
         val doctorId = row.text("assignedDoctorId")
         val doctorName = row.text("assignedDoctorName")
-        val draftSource = row.getAsJsonObject("draftSource")
+        val draftSource = row.obj("draftSource")
         val draftDigest = row.text("draftDigest")
         val draftFileUrl = row.text("draftFileUrl")
         val finalFileUrl = row.text("finalFileUrl")
         val finalDigest = row.text("finalDigest")
         val fileUrl = row.text("fileUrl")
-        val rev = row.get("revision")?.asInt ?: 0
+        val rev = row.num("revision")?.toInt() ?: 0
         val declineReason = row.text("declineReason")
-        val approval = row.getAsJsonObject("approval")
+        val approval = row.obj("approval")
 
-        val trackingObj = row.getAsJsonObject("tracking")
-        val isOverdue = trackingObj?.get("overdue")?.asBoolean == true
-        val lateCompletion = trackingObj?.get("lateCompletion")?.asBoolean == true
-        val turnaroundHours = trackingObj?.get("turnaroundHours")?.asDouble
+        val trackingObj = row.obj("tracking")
+        val isOverdue = trackingObj?.flag("overdue") == true
+        val lateCompletion = trackingObj?.flag("lateCompletion") == true
+        val turnaroundHours = trackingObj?.num("turnaroundHours")?.toDouble()
 
         val historyList = mutableListOf<RequestHistoryEntry>()
-        val historyArr = row.getAsJsonArray("history")
+        val historyArr = row.arr("history")
         if (historyArr != null) {
             for (elem in historyArr) {
                 if (elem.isJsonObject) {
