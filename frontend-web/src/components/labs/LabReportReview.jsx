@@ -132,9 +132,11 @@ function AutomaticVerificationSummary({automatic,verified}){
   return <section aria-label="Automatic verification" className={`rounded-xl border p-4 text-sm leading-6 ${verified?'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100':'border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-900 dark:bg-slate-950 dark:text-slate-100'}`}>
     {verified
       ?<p className="flex items-start gap-2 font-semibold"><CheckCircle2 size={16} className="mt-1 shrink-0"/>Verified automatically: {automatic.acceptedCount} result{automatic.acceptedCount===1?'':'s'} entered without manual approval.</p>
-      :<p className="flex items-start gap-2 font-semibold"><AlertCircle size={16} className="mt-1 shrink-0"/>Not verified automatically. {automatic.reason}</p>}
+      :automatic.status==='ready'
+      ?<p className="flex items-start gap-2 font-semibold"><CheckCircle2 size={16} className="mt-1 shrink-0"/>Ready to verify: {automatic.acceptedCount} result{automatic.acceptedCount===1?'':'s'} where both readings agreed and the patient name matched. A doctor checks and verifies them before they enter the chart.</p>
+      :<p className="flex items-start gap-2 font-semibold"><AlertCircle size={16} className="mt-1 shrink-0"/>Needs a closer look. {automatic.reason}</p>}
     {verified&&<p className="mt-1 text-xs">Each value was confirmed by at least two independent readings of the original, with no reading disagreeing, and its unit and reference range were checked before it was saved.</p>}
-    {held.length>0&&<details className="mt-3"><summary className="cursor-pointer font-semibold">{held.length} row{held.length===1?' was':'s were'} not entered automatically. Check against the original.</summary>
+    {held.length>0&&<details className="mt-3"><summary className="cursor-pointer font-semibold">{held.length} row{held.length===1?' was':'s were'} not confirmed by both readings. Check against the original.</summary>
       <ul className="mt-2 space-y-2">{held.map((item,index)=><li key={index} className="text-xs"><span className="font-semibold">{item.name||'Unlabelled row'}</span>{item.page?<> · page {item.page}</>:null}: {item.reason}{item.sourceText&&<span className="mt-1 block whitespace-pre-wrap font-mono opacity-80">{item.sourceText}</span>}</li>)}</ul>
     </details>}
   </section>;

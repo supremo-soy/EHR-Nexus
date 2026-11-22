@@ -152,29 +152,42 @@ class PublishTests(unittest.TestCase):
         self.assertTrue(self.queue.finish(job, output, now=self.now + timedelta(seconds=1)))
         return key, self.db.data['laboratory'][key]
 
-    def test_matching_patient_name_verifies_agreed_rows_without_manual_review(self):
+    def test_matching_patient_name_prefills_rows_but_waits_for_the_doctor(self):
         key, row = self.finish(self.output(['REYES, Ana M.']))
-        self.assertEqual(row['state'], 'verified')
-        self.assertEqual(row['observationVerificationState'], 'verified')
-        self.assertEqual(row['verificationMethod'], 'automatic')
-        self.assertEqual(row['reviewedBy'], 'system:document-reader')
-        self.assertEqual(row['ocrProvenance']['verification'], 'automatic-two-reading-agreement')
-        self.assertEqual(row['automaticVerification']['status'], 'verified')
+        # Human in the loop: nothing enters the chart until a doctor verifies.
+        self.assertEqual(row['state'], 'extracted')
+        self.assertEqual(row['observationVerificationState'], 'unverified')
+        self.assertNotIn('verificationMethod', row)
+        self.assertIsNone(row['reviewedBy'])
+        self.assertEqual(row['automaticVerification']['status'], 'ready')
+        self.assertEqual(row['automaticVerification']['acceptedCount'], 1)
         self.assertEqual(row['automaticVerification']['heldBack'][0]['name'], 'Platelets (PLT)')
-        self.assertEqual(self.db.data['orders']['own']['status'], 'completed')
+        self.assertEqual([b['name'] for b in row['biomarkers']], ['White Blood Cell (WBC)'])  # pre-filled for one click
+        self.assertNotEqual(self.db.data['orders']['own']['status'], 'completed')
         self.assertNotIn('patientNameLabels', str(row))
-        doctor_view = self.fixture.call('doctor-a', 'get', f'/laboratory/{key}').json['lab']
-        self.assertEqual(len(doctor_view['biomarkers']), 1)
         patient_view = self.fixture.call('patient-a', 'get', f'/laboratory/{key}').json['lab']
         self.assertEqual(patient_view['biomarkers'], [])
-        self.assertTrue(patient_view['awaitingDoctorRelease'])
-        self.assertNotIn('automaticVerification', patient_view)
+        verified = self.fixture.call('doctor-a', 'post', f'/laboratory/{key}/review',
+                                     json={'expectedRevision': row['revision'], 'sourceCompared': True})
+        self.assertEqual(verified.status_code, 200, verified.json)
+        stored = self.db.data['laboratory'][key]
+        self.assertEqual(stored['state'], 'verified')
+        self.assertNotEqual(stored.get('verificationMethod'), 'automatic')
+        self.assertEqual(stored['biomarkers'][0]['value'], 8.2)
+
+    def legacy_automatic(self):
+        """A report verified automatically before doctors had to confirm every reading."""
+        key, row = self.finish(self.output(['Reyes, Ana']))
+        row.update(state='verified', status='verified', observationVerificationState='verified', documentReviewState='reviewed',
+                   verificationMethod='automatic', reviewedBy='system:document-reader',
+                   automaticVerification={**row['automaticVerification'], 'status': 'verified'})
+        return key, row
 
     def notices(self):
         return [n for n in self.db.data.get('notifications', {}).values() if n.get('kind') == 'uploaded-document' and n.get('event') == 'verified']
 
     def test_patient_sees_results_and_is_notified_only_after_doctor_shares(self):
-        key, row = self.finish(self.output(['Reyes, Ana']))
+        key, row = self.legacy_automatic()
         self.assertEqual(self.notices(), [])
         denied = self.fixture.call('patient-a', 'post', f'/laboratory/{key}/share-with-patient', json={'expectedRevision': row['revision']})
         self.assertEqual(denied.status_code, 403)
@@ -191,7 +204,7 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(again.status_code, 409)
 
     def test_doctor_corrects_a_value_with_reason_and_history(self):
-        key, row = self.finish(self.output(['Reyes, Ana']))
+        key, row = self.legacy_automatic()
         missing = self.fixture.call('doctor-a', 'post', f'/laboratory/{key}/corrections', json={'expectedRevision': row['revision'], 'index': 0, 'value': 8.7})
         self.assertEqual(missing.status_code, 400)
         response = self.fixture.call('doctor-a', 'post', f'/laboratory/{key}/corrections',
@@ -208,7 +221,7 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(unchanged.status_code, 400)
 
     def test_doctor_adds_a_held_back_row(self):
-        key, row = self.finish(self.output(['Reyes, Ana']))
+        key, row = self.legacy_automatic()
         response = self.fixture.call('doctor-a', 'post', f'/laboratory/{key}/corrections',
                                      json={'expectedRevision': row['revision'], 'name': 'Platelets (PLT)', 'value': 250,
                                            'unit': 'K/uL', 'referenceRange': '150-450', 'reason': 'Read from the original'})

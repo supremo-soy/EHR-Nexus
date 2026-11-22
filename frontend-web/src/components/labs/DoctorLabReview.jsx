@@ -152,7 +152,8 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
               </div>
               <p className="mt-1 text-xs text-slate-500">{automatic ? 'Both readers agreed and the patient name matched, so these results were verified automatically.'
                 : verified ? 'Verified by a doctor. Verified results are read-only.'
-                : snapshot.automaticVerification?.reason ? `Not verified automatically: ${snapshot.automaticVerification.reason}` : 'Compare the results with the original, then verify them.'}</p>
+                : snapshot.automaticVerification?.status === 'ready' ? 'Ready to verify: both readings agreed and the patient name matched. Check the values against the original, then verify them.'
+                : snapshot.automaticVerification?.reason ? `Needs a closer look: ${snapshot.automaticVerification.reason}` : 'Compare the results with the original, then verify them.'}</p>
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
               {editable && held.length > 0 && <div>

@@ -61,10 +61,11 @@ def processing_change(db, tx, ref, report, task, state, message=None):
 AUTOMATIC_REVIEWER = 'system:document-reader'
 
 def automatic_verification(db, tx, report, result):
-    """Decide whether agreed rows can enter the chart without manual approval.
+    """Check whether a read is ready for one-click verification by the doctor.
 
-    Returns (changes, order_ref) when automatic verification applies, else
-    (summary, None) describing why it did not. Performs reads only.
+    Ready means both readers agreed and the patient name on the report matches the assigned record.
+    Nothing is verified here: the doctor always verifies. Returns (summary, None); the second value
+    is kept for callers. Performs reads only.
     """
     acceptance = result.get('automaticAcceptance') or {}
     summary = {'method': acceptance.get('method'), 'version': acceptance.get('version'),
@@ -78,7 +79,7 @@ def automatic_verification(db, tx, report, result):
     from clinical_core.document_identity import labels_match_patient
     from services.clinical_contract import canonical_patient_id
     try:
-        patient_id, patient = canonical_patient_id(db, report['patientId'], tx)
+        _, patient = canonical_patient_id(db, report['patientId'], tx)
     except ClinicalError:
         return skipped('The assigned patient record could not be confirmed.')
     labels = acceptance.get('patientNameLabels') or []
@@ -90,16 +91,9 @@ def automatic_verification(db, tx, report, result):
     rows = observations(acceptance.get('rows') or [])
     if not rows:
         return skipped('No results were confirmed by both readings.')
-    order_ref = db.collection('orders').document(report['orderId']) if report.get('orderId') else None
-    order = read(order_ref, tx) if order_ref else None
-    from firebase_admin import firestore
-    changes = {'biomarkers': rows, 'state': 'verified', 'status': 'verified',
-               'observationVerificationState': 'verified', 'documentReviewState': 'reviewed',
-               'verificationMethod': 'automatic', 'reviewedBy': AUTOMATIC_REVIEWER,
-               'reviewedAt': firestore.SERVER_TIMESTAMP, 'patientId': patient_id,
-               'automaticVerification': {**summary, 'status': 'verified', 'acceptedCount': len(rows)}}
-    complete_order = order_ref if order and order.exists and order.to_dict().get('status') != 'cancelled' else None
-    return changes, complete_order
+    # Human in the loop: matching results are pre-filled and marked ready, but they enter the chart
+    # only when a doctor checks them against the original and verifies them.
+    return {'automaticVerification': {**summary, 'status': 'ready', 'acceptedCount': len(rows)}}, None
 
 def publish_read(tx, ref, report, task, result, db=None):
     if not ref or not current_read(task, report):
@@ -107,15 +101,12 @@ def publish_read(tx, ref, report, task, result, db=None):
     from services.lab_results import observations
     rows = observations(result['biomarkers'])
     state = result['processingState']
-    automatic, order_ref = automatic_verification(db, tx, report, result)
+    automatic, _ = automatic_verification(db, tx, report, result)
     acceptance = result.get('automaticAcceptance') or {}
-    if automatic.get('state') != 'verified' and acceptance.get('method') == 'two-reading-agreement' and acceptance.get('rows'):
-        # Not verified automatically (for example no patient name on the report): offer the rows both
-        # engines agreed on for the doctor's review instead of a single engine's reading.
+    if acceptance.get('method') == 'two-reading-agreement' and acceptance.get('rows'):
+        # Offer the rows both engines agreed on for the doctor's review instead of a single engine's reading.
         rows = observations(acceptance['rows'])
     provenance = dict(result['ocrProvenance'])
-    if automatic.get('state') == 'verified':
-        provenance['verification'] = 'automatic-two-reading-agreement'
     changes = {'biomarkers': rows, 'ocrProvenance': provenance,
                'sourceIdentityReview':result.get('sourceIdentityReview') or {'requiresSourceComparison':True},
                'processingState': state, 'processingMessage': None,
@@ -124,9 +115,6 @@ def publish_read(tx, ref, report, task, result, db=None):
                'revision': (report.get('revision') or 0) + 1, **automatic}
     # The patient is notified when a doctor shares the results (services.lab_automatic).
     tx.update(ref, changes)
-    if order_ref is not None:
-        from firebase_admin import firestore
-        tx.update(order_ref, {'status': 'completed', 'reviewedBy': AUTOMATIC_REVIEWER, 'reviewedAt': firestore.SERVER_TIMESTAMP})
     return True
 
 def retry_read(db, user, report_id, data):

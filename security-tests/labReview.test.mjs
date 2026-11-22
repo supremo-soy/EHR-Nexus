@@ -124,7 +124,7 @@ test('automatically verified report shows its basis and the rows held back, with
    automaticVerification:{status:'verified',acceptedCount:1,heldBack:[held]}});
  const panel=document.querySelector('[aria-label="Automatic verification"]');
  expect(panel.textContent).toContain('Verified automatically: 1 result entered without manual approval.');
- expect(panel.textContent).toContain('1 row was not entered automatically');
+ expect(panel.textContent).toContain('1 row was not confirmed by both readings');
  expect(panel.textContent).toContain('The two readings disagree on the value.');
  expect(document.body.textContent).toContain('Verified automatically');
  expect(button('Verify report')).toBeUndefined();
@@ -133,7 +133,16 @@ test('report not verified automatically explains why and keeps doctor verificati
  await render({...old,state:'extracted',fileUrl:'/api/v1/upload/synthetic.pdf',processingState:'extracted',
    automaticVerification:{status:'not-applied',reason:'The patient name on the report does not match the assigned patient.',heldBack:[]}});
  const panel=document.querySelector('[aria-label="Automatic verification"]');
- expect(panel.textContent).toContain('Not verified automatically. The patient name on the report does not match the assigned patient.');
+ expect(panel.textContent).toContain('Needs a closer look. The patient name on the report does not match the assigned patient.');
+ expect(button('Verify report')).toBeDefined();
+});
+test('matching readings are only marked ready: the doctor still verifies before they enter the chart',async()=>{
+ await render({...old,state:'extracted',fileUrl:'/api/v1/upload/synthetic.pdf',processingState:'extracted',
+   automaticVerification:{status:'ready',acceptedCount:2,heldBack:[]}});
+ const panel=document.querySelector('[aria-label="Automatic verification"]');
+ expect(panel.textContent).toContain('Ready to verify: 2 results where both readings agreed and the patient name matched.');
+ expect(panel.textContent).toContain('A doctor checks and verifies them before they enter the chart.');
+ expect(panel.textContent).not.toContain('Verified automatically');
  expect(button('Verify report')).toBeDefined();
 });
 

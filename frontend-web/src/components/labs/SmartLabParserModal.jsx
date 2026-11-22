@@ -177,7 +177,8 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
               </div>
               <p className="mt-1 text-xs text-slate-500">{automatic
                 ? 'Verified automatically: the patient name matched and both readers agreed. Add any held results below.'
-                : lab.automaticVerification?.reason ? `Not verified automatically: ${lab.automaticVerification.reason}` : 'Check the results against the original, then save to verify them.'}</p>
+                : lab.automaticVerification?.status === 'ready' ? 'Ready to verify: both readings agreed and the patient name matched. Check the results against the original, then save to verify them.'
+                : lab.automaticVerification?.reason ? `Needs a closer look: ${lab.automaticVerification.reason}` : 'Check the results against the original, then save to verify them.'}</p>
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
               {held.length > 0 && <div>
