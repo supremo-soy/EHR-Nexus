@@ -25,9 +25,9 @@ const ILLUSTRATIONS = {
   },
   orders: {
     icon: ClipboardList,
-    gradient: 'from-amber-500 to-orange-600',
-    bg: 'bg-amber-50 dark:bg-amber-950/20',
-    ring: 'ring-amber-100 dark:ring-amber-900/30',
+    gradient: 'from-slate-500 to-orange-600',
+    bg: 'bg-slate-50 dark:bg-slate-950/20',
+    ring: 'ring-slate-100 dark:ring-slate-900/30',
   },
   notifications: {
     icon: Bell,

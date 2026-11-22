@@ -240,18 +240,18 @@ export default function WorkspaceOrders() {
                     className={`p-4 rounded-xl border transition-all ${
                       isCrit
                         ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
-                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200'
+                        : 'bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800/50 text-slate-900 dark:text-slate-200'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <h4 className="font-bold flex items-center gap-2 text-sm">
-                        <ShieldAlert size={16} className={isCrit ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'} />
+                        <ShieldAlert size={16} className={isCrit ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-400'} />
                         {title}
                       </h4>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                         isCrit
                           ? 'bg-rose-200 dark:bg-rose-900 text-rose-800 dark:text-rose-200'
-                          : 'bg-amber-200 dark:bg-amber-900 text-amber-800 dark:text-amber-200'
+                          : 'bg-slate-200 dark:bg-slate-900 text-slate-800 dark:text-slate-200'
                       }`}>
                         {severity}
                       </span>
@@ -345,7 +345,7 @@ export default function WorkspaceOrders() {
         </div>
       </div>
 
-      {ordersMeds.length > 0 && safetyError && <p role="alert" className="p-3 border border-amber-300 rounded-lg">Prescribing check unavailable: {safetyError.message}. A successful prescribing review is required before signing.</p>}
+      {ordersMeds.length > 0 && safetyError && <p role="alert" className="p-3 border border-slate-300 rounded-lg">Prescribing check unavailable: {safetyError.message}. A successful prescribing review is required before signing.</p>}
       {isDoctor && <button type="button" aria-expanded={showAI} onClick={() => setShowAI(value => !value)} className="mt-6 px-4 py-2 border rounded-lg">{showAI ? 'Hide optional AI support' : 'Show optional AI support'}</button>}
       {isDoctor && showAI && <AiInsights patient={patient} formData={formData} />}
 
@@ -479,7 +479,7 @@ export default function WorkspaceOrders() {
 
 const SCREEN_STYLE = {
   'no-listed-conflict': ['No listed conflict for this patient', 'text-emerald-700 dark:text-emerald-300'],
-  caution: ['Caution', 'text-amber-700 dark:text-amber-300'],
+  caution: ['Caution', 'text-slate-700 dark:text-slate-300'],
   conflict: ['Conflict for this patient', 'text-red-700 dark:text-red-300'],
 };
 

@@ -34,7 +34,7 @@ function HistoryDetails({consultationId, onRetry}) {
   if (!record) return <RequestState loading/>;
   return <>
     <ConsultationCard consultation={record.consultation} orders={record.orders} ordersAreScoped/>
-    {record.unresolvedLegacyOrders && <p role="status" className="mt-3 rounded-xl border border-amber-200 p-3 text-sm text-amber-800 dark:border-amber-800 dark:text-amber-200">Older orders for this date could not be linked to a single visit. Review them in Clinical Orders before assigning them to this consultation.</p>}
+    {record.unresolvedLegacyOrders && <p role="status" className="mt-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-800 dark:border-slate-800 dark:text-slate-200">Older orders for this date could not be linked to a single visit. Review them in Clinical Orders before assigning them to this consultation.</p>}
   </>;
 }
 

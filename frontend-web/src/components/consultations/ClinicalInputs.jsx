@@ -51,7 +51,7 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
         <h2 id={headingId} className="text-base font-semibold text-slate-900 dark:text-white">Additional clinical information</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Expand a section when relevant. Calculator inputs are optional; missing information leaves the score unavailable.</p>
       </div>
-      {readOnlyReason && <p role="status" className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{readOnlyReason}</p>}
+      {readOnlyReason && <p role="status" className="border-b border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">{readOnlyReason}</p>}
       <OptionalSection disabled={Boolean(readOnlyReason)} title="Additional assessment" description="Respiratory measurements and NEWS2 / qSOFA inputs" icon={Activity}>
         <div className={gridClass}>
           <Field label="Respiratory rate (breaths/min)"><input type="number" min="1" max="100" step="1" inputMode="numeric" value={formData.rr ?? ''} onChange={e => set('rr', e.target.value)} className={controlClass} /></Field>
@@ -65,7 +65,7 @@ export default function ClinicalInputs({ patient = {}, formData = {}, setFormDat
           </select></Field>
           {triState('Pregnancy status (NEWS2 applicability)', formData.isPregnant !== undefined ? formData.isPregnant : patient.isPregnant, value => set('isPregnant', value))}
         </div>
-        {formData.spo2Scale === 2 && <div className="mt-4 grid gap-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:grid-cols-2 dark:border-amber-800 dark:bg-amber-950/30">
+        {formData.spo2Scale === 2 && <div className="mt-4 grid gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-950/30">
           {triState('Confirmed hypercapnic respiratory failure', formData.hypercapnicRespiratoryFailure, value => set('hypercapnicRespiratoryFailure', value))}
           {triState('Clinician authorized Scale 2 in the note', formData.scale2Authorized, value => set('scale2Authorized', value))}
         </div>}

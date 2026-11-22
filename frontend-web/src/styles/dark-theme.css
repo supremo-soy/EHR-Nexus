@@ -54,8 +54,6 @@ html.dark {
 .dark :is(.text-green-700, .text-green-800, .text-emerald-700, .text-emerald-800) { color: #8ee3b7; }
 .dark :is(.bg-red-50, .bg-red-100) { background-color: #3a242b; }
 .dark :is(.text-red-700, .text-red-800) { color: #fca5a5; }
-.dark :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100) { background-color: #372f23; }
-.dark :is(.text-amber-800, .text-amber-900, .text-yellow-800) { color: #f5d28a; }
 .dark .bg-blue-50 { background-color: #20314a; }
 .dark .text-blue-700 { color: #a3c9ff; }
 .dark :is(.text-primary, .text-blue-500, .text-blue-600) { color: #91baff; }

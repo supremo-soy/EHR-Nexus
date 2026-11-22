@@ -11,7 +11,7 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
     blue: "bg-linear-to-br from-blue-50 to-indigo-50 border-blue-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
     purple: "bg-linear-to-br from-purple-50 to-fuchsia-50 border-purple-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
     emerald: "bg-linear-to-br from-emerald-50 to-teal-50 border-emerald-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50",
-    amber: "bg-linear-to-br from-amber-50 to-orange-50 border-amber-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50"
+    amber: "bg-linear-to-br from-slate-50 to-orange-50 border-slate-100 dark:from-slate-800/60 dark:to-slate-800/40 dark:border-slate-700/50"
   };
 
   const iconColors = {
@@ -19,7 +19,7 @@ export default function StatCard({ title, value, icon: Icon, trend, trendValue, 
     blue: "bg-blue-500/10 text-blue-600",
     purple: "bg-purple-500/10 text-purple-600",
     emerald: "bg-emerald-500/10 text-emerald-600",
-    amber: "bg-amber-500/10 text-amber-600"
+    amber: "bg-slate-500/10 text-slate-600"
   };
 
   return (

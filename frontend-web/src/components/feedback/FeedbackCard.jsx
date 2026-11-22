@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { feedbackDate, feedbackStatus, patientLabel } from '../../utils/feedbackPresentation';
 
 const statuses = {
-  pending: { label: 'Awaiting review', style: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800', Icon: Clock3 },
+  pending: { label: 'Awaiting review', style: 'bg-slate-50 text-slate-800 ring-slate-200 dark:bg-slate-950/40 dark:text-slate-300 dark:ring-slate-800', Icon: Clock3 },
   reviewed: { label: 'Reviewed', style: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800', Icon: CheckCircle2 },
   legacy: { label: 'Needs reconciliation', style: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:ring-slate-600', Icon: FileText },
   other: { label: 'Review status unavailable', style: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:ring-slate-600', Icon: FileText }

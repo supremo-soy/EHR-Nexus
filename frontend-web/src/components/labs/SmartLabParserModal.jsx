@@ -173,7 +173,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
             <div className="shrink-0 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300"><CircleCheck size={16} />{rows.filter(agreed).length} confirmed by both readers</span>
-                {held.length > 0 && <span className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300"><CircleAlert size={16} />{held.length} to check</span>}
+                {held.length > 0 && <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300"><CircleAlert size={16} />{held.length} to check</span>}
               </div>
               <p className="mt-1 text-xs text-slate-500">{automatic
                 ? 'Verified automatically: the patient name matched and both readers agreed. Add any held results below.'
@@ -181,8 +181,8 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
               {held.length > 0 && <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">To check against the original</h4>
-                <ul className="space-y-2">{held.map((item, index) => <li key={index} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">To check against the original</h4>
+                <ul className="space-y-2">{held.map((item, index) => <li key={index} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-900 dark:bg-slate-950/20">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0"><p className="text-sm font-semibold">{item.name}</p><p className="text-[11px] text-slate-500">{item.reason}</p></div>
                     <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium"><input type="checkbox" checked={item.include} disabled={busy} onChange={e => changeHeld(index, { include: e.target.checked })} />Add result</label>
@@ -221,7 +221,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
                           </div>
                         </div>
                       : <div className="flex items-center gap-3">
-                          {agreed(row) && !row.edited ? <CircleCheck size={16} className="shrink-0 text-teal-600" aria-label="Confirmed by both readers" /> : <Pencil size={14} className="shrink-0 text-amber-600" aria-label={row.edited ? 'Edited' : 'Check against the original'} />}
+                          {agreed(row) && !row.edited ? <CircleCheck size={16} className="shrink-0 text-teal-600" aria-label="Confirmed by both readers" /> : <Pencil size={14} className="shrink-0 text-slate-600" aria-label={row.edited ? 'Edited' : 'Check against the original'} />}
                           <span className="min-w-0 flex-1 truncate text-sm font-medium" title={row.name}>{row.name}</span>
                           <span className="text-sm font-semibold tabular-nums">{shown(row.value)} <span className="text-xs font-normal text-slate-500">{row.unit || ''}</span></span>
                           {(row.status === 'high' || row.status === 'low') && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${flagStyle[row.status]}`}>{row.status}</span>}
@@ -236,7 +236,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
               {automatic
                 ? <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={share} disabled={busy || Boolean(lab.doctorSeenAt)} onChange={e => setShare(e.target.checked)} />{lab.doctorSeenAt ? 'Already shared with the patient' : 'Also share these results with the patient'}</label>
                 : <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} /><span>I compared the patient and these results with the original report.<span className="block text-[11px] text-slate-500">Saving verifies the results and makes them available to the patient.</span></span></label>}
-              {incomplete && <p className="text-xs text-amber-700 dark:text-amber-300">Enter a result for each held row you are adding, or untick it.</p>}
+              {incomplete && <p className="text-xs text-slate-700 dark:text-slate-300">Enter a result for each held row you are adding, or untick it.</p>}
               <div className="flex justify-end gap-2">
                 <button type="button" disabled={busy} onClick={onClose} className="min-h-10 rounded-lg px-3 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">Close</button>
                 <button type="button" disabled={busy || incomplete || (!automatic && !confirmed) || (automatic && !included.length && !rows.some(r => r.edited) && !share)} onClick={save}

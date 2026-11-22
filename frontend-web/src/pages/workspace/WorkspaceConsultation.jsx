@@ -188,7 +188,7 @@ export default function WorkspaceConsultation() {
       <div inert={saving || !ready || undefined}>
 
       {/* Vitals & Context Section */}
-      {showInputErrors && inputIssues.length > 0 && <div role="alert" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><h2 className="font-semibold">Review measured inputs</h2><ul className="mt-2 list-disc space-y-1 pl-5">{inputIssues.map(issue=><li key={issue.field}>{issue.message}</li>)}</ul><p className="mt-2">Optional measurements can remain blank when not recorded. Your notes are preserved.</p></div>}
+      {showInputErrors && inputIssues.length > 0 && <div role="alert" className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-200"><h2 className="font-semibold">Review measured inputs</h2><ul className="mt-2 list-disc space-y-1 pl-5">{inputIssues.map(issue=><li key={issue.field}>{issue.message}</li>)}</ul><p className="mt-2">Optional measurements can remain blank when not recorded. Your notes are preserved.</p></div>}
       {labError && <RequestState error={labError} onRetry={() => setLabRetry(value => value + 1)} />}
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">

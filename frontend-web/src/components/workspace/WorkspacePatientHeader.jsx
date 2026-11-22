@@ -12,7 +12,7 @@ export default function WorkspacePatientHeader({patient, formData = {}, onReturn
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400"><span>{age}</span><span>DOB: {formatDateOfBirth(patient.dob) || 'Not recorded'}</span><span className="inline-flex items-center gap-1"><Calendar size={12}/>{formData.appointmentId ? 'Scheduled encounter' : 'Unscheduled encounter'}</span></div>
       </div>
     </div>
-    <div className="flex max-w-full items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><ShieldAlert size={14} className="mt-0.5 shrink-0"/><p className="break-words"><span className="font-semibold">Allergies: </span>{allergyText}</p></div>
+    <div className="flex max-w-full items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-950/40 dark:text-slate-200"><ShieldAlert size={14} className="mt-0.5 shrink-0"/><p className="break-words"><span className="font-semibold">Allergies: </span>{allergyText}</p></div>
     <button type="button" onClick={onReturn} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold lg:hidden dark:border-slate-600">Dashboard</button>
   </div>;
 }

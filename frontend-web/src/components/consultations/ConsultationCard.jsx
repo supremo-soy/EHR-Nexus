@@ -186,7 +186,7 @@ export default function ConsultationCard({ consultation, orders = [], ordersAreS
                             <CheckCircle2 size={10} /> Result Available
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 flex items-center gap-0.5">
                             <Clock size={10} /> Awaiting Result
                           </span>
                         )}

@@ -157,7 +157,7 @@ export default function PatientRecords() {
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   viewingRequest.status === 'Released' || viewingRequest.status === 'Approved'
                     ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400'
-                    : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-400'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-950/40 dark:text-slate-400'
                 }`}>
                   {statusLabel(viewingRequest.status)}
                 </span>

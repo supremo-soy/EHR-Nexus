@@ -189,7 +189,7 @@ export default function SignaturePad({ onSave, existingUrl, onCancel, saveLabel 
 
   return (
     <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden w-full max-w-lg mx-auto">
-      {error && <p role="alert" className="m-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{error}</p>}
+      {error && <p role="alert" className="m-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-800 dark:bg-slate-900/20 dark:text-slate-200">{error}</p>}
       {/* Tab Header */}
       <div className="flex border-b border-slate-200 dark:border-slate-700">
         {[{ id: 'draw', label: 'Draw Signature', icon: PenLine }, { id: 'upload', label: 'Upload Image', icon: Upload }].map(({ id, label, icon: Icon }) => (
@@ -230,8 +230,8 @@ export default function SignaturePad({ onSave, existingUrl, onCancel, saveLabel 
       {/* Upload Tab */}
       {activeTab === 'upload' && (
         <div className="p-4">
-          <div className="mb-3 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
-            <Info size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800/60 rounded-xl flex items-start gap-2 text-xs text-slate-800 dark:text-slate-300">
+            <Info size={16} className="text-slate-600 dark:text-slate-400 shrink-0 mt-0.5" />
             <span><strong>Requirement:</strong> Please ensure your photo is taken on a <strong>clean white paper background</strong> with bright lighting. Dark shadows or colored paper will cause display errors.</span>
           </div>
 

@@ -80,7 +80,7 @@ export default function WorkspaceAssessment() {
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-all duration-300">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">ASSESSMENT</h2>
-            <span className="text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30 px-2 py-1 rounded-sm">A</span>
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/30 px-2 py-1 rounded-sm">A</span>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">Diagnosis or differential diagnoses based on findings. You can use AI results as a starting point and edit as necessary.</p>
           <RichTextEditor

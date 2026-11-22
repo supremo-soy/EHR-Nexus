@@ -107,7 +107,7 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
     : reading ? 'Reading...' : automatic ? (snapshot.doctorSeenAt ? 'Verified automatically · shared' : 'Verified automatically · not shared yet')
     : verified ? 'Verified' : 'Needs your check';
   const statusTone = verified ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
-    : closed ? 'border-slate-200 text-slate-600 dark:border-slate-600 dark:text-slate-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200';
+    : closed ? 'border-slate-200 text-slate-600 dark:border-slate-600 dark:text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-900 dark:bg-slate-950/40 dark:text-slate-200';
   const date = snapshot.reportedAt || snapshot.date;
   const canVerify = !verified && !closed && !reading && !multiPatient && (snapshot.patientId || patientId) && !incomplete && confirmed;
 
@@ -147,7 +147,7 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
             <div className="shrink-0 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300"><CircleCheck size={16} />{rows.filter(agreed).length} confirmed</span>
-                {held.length > 0 && <span className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300"><CircleAlert size={16} />{held.length} to check</span>}
+                {held.length > 0 && <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300"><CircleAlert size={16} />{held.length} to check</span>}
                 {rows.some(row => !agreed(row)) && <span className="text-xs text-slate-500">{rows.filter(row => !agreed(row)).length} from a single reading</span>}
               </div>
               <p className="mt-1 text-xs text-slate-500">{automatic ? 'Both readers agreed and the patient name matched, so these results were verified automatically.'
@@ -156,8 +156,8 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
               {editable && held.length > 0 && <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">To check against the original</h4>
-                <ul className="space-y-2">{held.map((item, index) => <li key={index} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">To check against the original</h4>
+                <ul className="space-y-2">{held.map((item, index) => <li key={index} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-900 dark:bg-slate-950/20">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0"><p className="text-sm font-semibold">{item.name || 'Unlabelled row'}</p><p className="text-[11px] text-slate-500">{item.reason}</p></div>
                     <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium"><input type="checkbox" checked={item.include} disabled={Boolean(busy)} onChange={e => changeHeld(index, { include: e.target.checked })} />Add result</label>
@@ -196,7 +196,7 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
                           </div>
                         </div>
                       : <div className="flex items-center gap-3">
-                          {agreed(row) && !row.edited ? <CircleCheck size={16} className="shrink-0 text-teal-600" aria-label="Confirmed" /> : <Pencil size={14} className="shrink-0 text-amber-600" aria-label={row.edited ? 'Edited' : 'Check against the original'} />}
+                          {agreed(row) && !row.edited ? <CircleCheck size={16} className="shrink-0 text-teal-600" aria-label="Confirmed" /> : <Pencil size={14} className="shrink-0 text-slate-600" aria-label={row.edited ? 'Edited' : 'Check against the original'} />}
                           <span className="min-w-0 flex-1 truncate text-sm font-medium" title={row.name}>{row.name}</span>
                           <span className="text-sm font-semibold tabular-nums">{shown(row.value)} <span className="text-xs font-normal text-slate-500">{row.unit || ''}</span></span>
                           {(row.status === 'high' || row.status === 'low') && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${flagStyle[row.status]}`}>{row.status}</span>}
@@ -217,7 +217,7 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
             {!verified && !closed && !reading && <label className="flex items-start gap-2 text-xs"><input type="checkbox" aria-label="Confirm comparison with the original" className="mt-0.5" checked={confirmed} disabled={Boolean(busy) || multiPatient} onChange={e => setConfirmed(e.target.checked)} />
               <span>I compared the patient and these results with the original report.<span className="block text-[11px] text-slate-500">Verifying adds the results to the chart and shares them with the patient.</span></span></label>}
             {automatic && changed && !snapshot.doctorSeenAt && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={share} disabled={Boolean(busy)} onChange={e => setShare(e.target.checked)} />Also share the results with the patient</label>}
-            {incomplete && <p className="text-xs text-amber-700 dark:text-amber-300">Enter a result for each held row you are adding, or untick it.</p>}
+            {incomplete && <p className="text-xs text-slate-700 dark:text-slate-300">Enter a result for each held row you are adding, or untick it.</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 {!verified && !closed && REREAD_STATES.includes(snapshot.processingState) && <button type="button" className={quiet} disabled={Boolean(busy)} onClick={reread}>{busy === 'reread' ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}Read again</button>}
