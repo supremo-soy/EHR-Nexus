@@ -16,4 +16,5 @@ config.test.include.push('prescriberReadiness.test.mjs');
 config.test.include.push('bloodTypeAtSigning.test.mjs');
 config.test.include.push('passwordRules.test.mjs');
 config.test.include.push('setupChecklist.test.mjs');
+config.test.include.push('aiNotice.test.mjs');
 export default config;

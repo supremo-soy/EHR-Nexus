@@ -7,6 +7,7 @@ import {clinicToday, appointmentDate} from '../../utils/appointmentPresentation'
 import {documentCategories, validatePatientDocument} from '../../utils/patientDocuments';
 import {checkPhotoQuality} from '../../utils/photoQuality';
 import PhotoQualityWarning from './PhotoQualityWarning';
+import AiNotice from '../ui/AiNotice';
 
 const input='mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
 export default function PatientDocumentUpload({onClose,onSuccess,order=null,replacement=null,patient=null,resumeUpload=null}) {
@@ -77,7 +78,8 @@ export default function PatientDocumentUpload({onClose,onSuccess,order=null,repl
     <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
       {patient&&<p className="rounded-xl border border-slate-200 p-3 text-sm font-semibold dark:border-slate-700">Report recipient: {patient.name}</p>}
       <p className="text-sm leading-6 text-slate-500">{patient?'Upload the original for this patient. Laboratory reports are read automatically; the doctor verifies clinical results.':'This document will be linked to your patient record for doctor review. You do not need to enter lab results.'}</p>
-      {replacement&&<div className="rounded-xl border border-amber-200 p-3 text-sm dark:border-amber-800"><p className="font-semibold">Replacement requested</p><p className="mt-1 whitespace-pre-wrap text-slate-500">{replacement.replacementReason||'Please provide a clearer or correct document.'}</p><p className="mt-2 text-xs text-slate-500">Your previous upload will remain in the document history.</p></div>}
+      {!patient&&<AiNotice kind="patientUpload"/>}
+      {replacement&&<div className="rounded-xl border border-slate-300 p-3 text-sm dark:border-slate-600"><p className="font-semibold">Replacement requested</p><p className="mt-1 whitespace-pre-wrap text-slate-500">{replacement.replacementReason||'Please provide a clearer or correct document.'}</p><p className="mt-2 text-xs text-slate-500">Your previous upload will remain in the document history.</p></div>}
       <div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy&&event.dataTransfer.files[0])choose(event.dataTransfer.files[0]);}} className="rounded-xl border border-dashed border-slate-300 p-4 text-center dark:border-slate-600">
         {preview?(preview.type==='application/pdf'?<div className="mb-3"><PdfPreview title="Selected PDF preview" src={preview.src} className="h-48 w-full rounded-lg"/></div>:<img src={preview.src} alt="Selected document preview" className="mx-auto mb-3 max-h-48 max-w-full rounded-lg object-contain"/>):<FileText size={30} className="mx-auto mb-3 text-blue-500"/>}
         <p className="break-words text-sm font-semibold">{file?.name||'Choose or drop your report'}</p><p className="mt-1 text-xs text-slate-500">PDF or image, up to 15 MB. Security scanning must finish before preview, reading or submission.</p>

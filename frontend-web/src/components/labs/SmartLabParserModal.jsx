@@ -7,6 +7,7 @@ import { FrontendAPI } from '../../services/api';
 import { documentType } from '../../utils/ocrTextLayout';
 import { checkPhotoQuality } from '../../utils/photoQuality';
 import PhotoQualityWarning from './PhotoQualityWarning';
+import AiNotice from '../ui/AiNotice';
 
 /*
  * Lab reader: the document goes to the server's two-engine reader (Tesseract and
@@ -168,6 +169,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
             <p className="max-w-xs text-xs leading-6 text-slate-500">Confirmed results are marked with a check. Anything the reader was unsure about is listed separately for you to check against the original.</p>
           </div>}
           {lab && (step === 'review' || step === 'saving') && <>
+            <AiNotice kind="ocr" className="mb-3 shrink-0" />
             <div className="shrink-0 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300"><CircleCheck size={16} />{rows.filter(agreed).length} confirmed by both readers</span>

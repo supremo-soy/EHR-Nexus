@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FrontendAPI } from '../../services/api';
 import { AlertTriangle, CheckCircle2, Info, LoaderCircle, Pill, RefreshCw, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import AiNotice from '../ui/AiNotice';
 
 // Fixed colours: the theme remaps Tailwind palettes to slate, so meaning colours use hex values.
 const tone = {
@@ -22,7 +23,7 @@ export default function PrescribingReview({ patientId, medications, patientUpdat
       </div>
       <button type="button" aria-label="Refresh medication and allergy record" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700" onClick={() => setRevision(value => value + 1)}><RefreshCw size={14} aria-hidden="true"/><span className="hidden sm:inline">Refresh record</span><span className="sm:hidden">Refresh</span></button>
     </div>
-    <div className="space-y-4 p-5"><ReviewRecord key={key} patientId={patientId} medications={medications} patientUpdate={patientUpdate} onChange={onChange} /></div>
+    <div className="space-y-4 p-5"><AiNotice kind="interactions" /><ReviewRecord key={key} patientId={patientId} medications={medications} patientUpdate={patientUpdate} onChange={onChange} /></div>
   </section>;
 }
 

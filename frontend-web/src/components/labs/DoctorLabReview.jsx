@@ -7,6 +7,7 @@ import { FrontendAPI } from '../../services/api';
 import { doctorReportWork } from '../../utils/labQueuePresentation';
 import { recordDay } from '../../utils/patientDiagnoses';
 import { displayAppointmentDate } from '../../utils/appointmentPresentation';
+import AiNotice from '../ui/AiNotice';
 
 /*
  * Doctor review of a laboratory report: the original and the results side by side,
@@ -117,8 +118,9 @@ export default function DoctorLabReview({ onClose, lab, onReviewed, patients = [
           <span className="text-slate-500"> · {work.source}{date ? ` · ${displayAppointmentDate(recordDay(date))}` : ''}</span></p>
         <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusTone}`}>{status}</span>
       </div>
+      <AiNotice kind="ocr" className="mx-4 mt-3 shrink-0" />
       {error && <p role="alert" className="mx-4 mt-3 shrink-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error} <button type="button" className="ml-1 font-semibold underline" onClick={reload}>Reload report</button></p>}
-      {multiPatient && <p role="alert" className="mx-4 mt-3 shrink-0 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">This document shows more than one patient name. Ask for separate reports before verifying.</p>}
+      {multiPatient && <p role="alert" className="mx-4 mt-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">This document shows more than one patient name. Ask for separate reports before verifying.</p>}
       <div className="grid min-h-0 flex-1 gap-5 p-4 sm:p-5 lg:grid-cols-[1.1fr_1fr]">
         <section aria-label="Original report" className="flex min-h-0 min-w-0 flex-col rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-900/30">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
