@@ -254,7 +254,7 @@ export default function WorkspaceConsultation() {
             <div>
               <label htmlFor="clinical-blood-type" className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Blood Type</label>
               <select id="clinical-blood-type" aria-label="Blood type" value={formData.bloodType ?? patient?.bloodType ?? 'unknown'} onChange={event => setFormData(previous => ({ ...previous, bloodType: event.target.value }))} className="min-h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                {BLOOD_TYPES.map(value => <option key={value} value={value}>{value === 'unknown' ? 'Not recorded' : value}</option>)}
+                {[...BLOOD_TYPES, ...(patient?.bloodType && !BLOOD_TYPES.includes(patient.bloodType) ? [patient.bloodType] : [])].map(value => <option key={value} value={value}>{value === 'unknown' ? 'Not recorded' : value}</option>)}
               </select>
               <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">Saved to the patient record when you sign this visit.</span>
             </div>

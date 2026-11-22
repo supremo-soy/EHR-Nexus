@@ -96,7 +96,7 @@ PATIENT_FIELDS = {'f_name', 'm_name', 'l_name', 'name', 'age', 'dob', 'gender',
     'civilStatus', 'occupation', 'guardianName', 'guardianPhone', 'isPregnant', 'cardiovascularInputs', 'allergyDetails', 'sexAtBirth'}
 
 BLOOD_TYPES = ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown')
-CIVIL_STATUSES = ('single', 'married', 'widowed', 'separated', 'unknown')
+CIVIL_STATUSES = ('single', 'married', 'widowed', 'separated', 'divorced', 'unknown')
 
 
 def patient_input(data, existing=None, create=False):
@@ -140,8 +140,10 @@ def patient_input(data, existing=None, create=False):
         raise ClinicalError('Unsupported recorded sex')
     if data.get('bloodType') not in (None, '', *BLOOD_TYPES):
         raise ClinicalError('Blood type must be A+, A-, B+, B-, AB+, AB-, O+, O- or unknown')
+    if isinstance(data.get('civilStatus'), str):
+        data['civilStatus'] = data['civilStatus'].strip().lower()  # older forms saved 'Single', 'Married'
     if data.get('civilStatus') not in (None, '', *CIVIL_STATUSES):
-        raise ClinicalError('Civil status must be single, married, widowed, separated or not recorded')
+        raise ClinicalError('Civil status must be single, married, widowed, separated, divorced or not recorded')
     if data.get('guardianPhone'):
         digits = len(re.sub(r'\D', '', data['guardianPhone']))
         if len(data['guardianPhone']) > 40 or not re.fullmatch(r'\+?[\d\s().-]+(?:\s*(?:ext\.?|x|#)\s*\d{1,6})?', data['guardianPhone'], re.I) or not 7 <= digits <= 21:

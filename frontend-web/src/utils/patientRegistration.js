@@ -1,7 +1,9 @@
 import { appointmentDate, clinicToday } from './appointmentPresentation';
 
 export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', dobUnknown: false, estimatedAge: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', noPhone: false, email: '', city: '', address: '', guardian: '', guardianPhone: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
-export const CIVIL_STATUSES = [['unknown', 'Not recorded'], ['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated']];
+export const CIVIL_STATUSES = [['unknown', 'Not recorded'], ['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated'], ['divorced', 'Divorced']];
+/** A stored civil status as a list value; older records saved 'Single', 'Married' and so on. */
+export const civilStatusOf = value => { const key = String(value || '').trim().toLowerCase(); return CIVIL_STATUSES.some(([option]) => option === key) ? key : 'unknown'; };
 export const SEX_CHOICES = [['', 'Select sex'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other'], ['unknown', 'Not disclosed']];
 export const cleanRegistrationText = value => String(value || '').trim().replace(/\s+/g, ' ');
 const FLAGS = new Set(['privacyConsent', 'noPhone', 'dobUnknown']);

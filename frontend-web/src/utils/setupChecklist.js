@@ -19,6 +19,8 @@ export function missingSetup(role, profile) {
     if (!has(profile?.ptrNumber)) missing.push(['PTR number', 'professional']);
     if (!has(profile?.signatureUrl)) missing.push(['signature', 'professional']);
   }
-  if ((role === 'Doctor' || role === 'Secretary') && !has(profile?.phone)) missing.push(['mobile number', 'profile']);
+  // Older accounts keep the number under contactNumber or mobileNumber (Settings reads all three).
+  const phone = [profile?.phone, profile?.contactNumber, profile?.mobileNumber].some(has);
+  if ((role === 'Doctor' || role === 'Secretary') && !phone) missing.push(['mobile number', 'profile']);
   return missing;
 }

@@ -8,7 +8,7 @@ import FrontDeskPatientProfile from '../../components/patients/FrontDeskPatientP
 import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { patientName, patientDate, patientVisit } from '../../utils/patientDirectory';
 import { clinicToday } from '../../utils/appointmentPresentation';
-import { CIVIL_STATUSES } from '../../utils/patientRegistration';
+import { CIVIL_STATUSES, civilStatusOf } from '../../utils/patientRegistration';
 import { FrontendAPI } from '../../services/api';
 import StatusPill from '../../components/ui/StatusPill';
 
@@ -78,7 +78,7 @@ function DirectoryContent(){
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">Civil status <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
-                <select disabled={isSubmitting} name="civilStatus" aria-label="Civil status" defaultValue={selectedPatient.civilStatus || 'unknown'} className="mt-1 w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">{CIVIL_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+                <select disabled={isSubmitting} name="civilStatus" aria-label="Civil status" defaultValue={civilStatusOf(selectedPatient.civilStatus)} className="mt-1 w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">{CIVIL_STATUSES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
               </label>
               <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">Occupation <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
                 <input disabled={isSubmitting} type="text" name="occupation" aria-label="Occupation" maxLength={100} defaultValue={selectedPatient.occupation || ''} className="mt-1 w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg outline-hidden focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
@@ -112,7 +112,7 @@ function DirectoryContent(){
 
 // Civil status and occupation are sent only when edited, so an unchanged form never overwrites them.
 const changedDetails = (patient, data) => {
-  const before = { civilStatus: patient.civilStatus || 'unknown', occupation: patient.occupation || '' };
+  const before = { civilStatus: civilStatusOf(patient.civilStatus), occupation: patient.occupation || '' };
   return Object.fromEntries(Object.entries(before).map(([key, value]) => [key, String(data.get(key) ?? value).trim()]).filter(([key, value]) => value !== before[key]));
 };
 

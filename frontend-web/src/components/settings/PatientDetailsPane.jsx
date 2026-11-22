@@ -4,14 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import { FrontendAPI } from '../../services/api';
 import { clinicToday } from '../../utils/appointmentPresentation';
 import { patientName } from '../../utils/patientDirectory';
-import { CIVIL_STATUSES } from '../../utils/patientRegistration';
+import { CIVIL_STATUSES, civilStatusOf } from '../../utils/patientRegistration';
 import { settingInput, settingButton } from './CommonSettingsPanes';
 
 const box = 'rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-700';
 const note = 'mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400';
 function initialDraft(details) {
   const contact = details.emergencyContact;
-  return { dob: details.dob || '', sexAtBirth: details.sexAtBirth || 'unknown', civilStatus: details.civilStatus || 'unknown', occupation: details.occupation || '', address: details.address || '',
+  return { dob: details.dob || '', sexAtBirth: details.sexAtBirth || 'unknown', civilStatus: civilStatusOf(details.civilStatus), occupation: details.occupation || '', address: details.address || '',
     emergencyContact: { name: typeof contact?.name === 'string' ? contact.name : '', phone: typeof contact?.phone === 'string' ? contact.phone : '', relationship: typeof contact?.relationship === 'string' ? contact.relationship : '' } };
 }
 function checkDetails(value) {

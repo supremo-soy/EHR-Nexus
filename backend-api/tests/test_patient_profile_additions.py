@@ -74,6 +74,18 @@ class PatientFieldValidationTests(unittest.TestCase):
         with self.assertRaises(ClinicalError):
             patient_input({'occupation': 'x' * 101})
 
+    def test_older_capitalised_civil_status_is_read_and_stored_in_lowercase(self):
+        for value, stored in (('Single', 'single'), ('Married', 'married'), ('Divorced', 'divorced'), (' widowed ', 'widowed')):
+            self.assertEqual(patient_input({'civilStatus': value})['civilStatus'], stored)
+
+    def test_staff_mobile_number_accepts_the_same_formats_as_the_website(self):
+        from services.secretary_invitations import phone_input
+        for value in ('0917 123 4567', '+63 917 123 4567', '(02) 8123-4567 ext. 12', '0917-123-4567 x3'):
+            self.assertEqual(phone_input(value), value)
+        for value in ('', '123', 'call me', '0917 123 4567 ext. 1234567', None):
+            with self.assertRaises(ClinicalError):
+                phone_input(value)
+
     def test_guardian_phone_is_validated(self):
         self.assertEqual(patient_input({'guardianPhone': '0917 222 3333'})['guardianPhone'], '0917 222 3333')
         for value in ('abc', '123'):

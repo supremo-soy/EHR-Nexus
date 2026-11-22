@@ -21,6 +21,9 @@ test('existing accounts are told exactly what is missing', () => {
   expect(missingSetup('Doctor', { prcNumber: '1' }).map(([label]) => label)).toEqual(['PTR number', 'signature', 'mobile number']);
   expect(missingSetup('Doctor', { prcNumber: '1', ptrNumber: '2', signatureUrl: 'data:image/png;base64,AA', phone: '0917' })).toEqual([]);
   expect(missingSetup('Secretary', {}).map(([label]) => label)).toEqual(['mobile number']);
+  // Older accounts keep the number under contactNumber or mobileNumber; they are not asked again.
+  expect(missingSetup('Secretary', { contactNumber: '0917 555 0101' })).toEqual([]);
+  expect(missingSetup('Secretary', { mobileNumber: '0917 555 0101' })).toEqual([]);
   expect(missingSetup('Patient', {})).toEqual([]);
 });
 test('the notice lists missing items, opens Settings, and disappears once complete', async () => {

@@ -7,7 +7,7 @@ vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: ()
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { createPatient: mocks.create, getPatient: mocks.get, getPatients: mocks.directory } }));
 import NewPatientModal from '../frontend-web/src/components/patients/NewPatientModal.jsx';
 import SecretaryPatients from '../frontend-web/src/pages/secretary/SecretaryPatients.jsx';
-import { confirmedRegistration, emptyRegistration, registrationErrors, registrationName, registrationPayload, validRegistrationPhone } from '../frontend-web/src/utils/patientRegistration';
+import { civilStatusOf, confirmedRegistration, emptyRegistration, registrationErrors, registrationName, registrationPayload, validRegistrationPhone } from '../frontend-web/src/utils/patientRegistration';
 let host, root;
 const result = payload => ({ status: 'success', patient: { ...payload, name: registrationName(payload) } });
 beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.user = { uid: 'synthetic-staff' }; mocks.role = 'Secretary'; vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'synthetic-stable-id') }); mocks.create.mockImplementation(async payload => result(payload)); mocks.directory.mockResolvedValue({ patients: [], hasMore: false, nextCursor: null }); mocks.get.mockRejectedValue({ status: 404, message: 'Not found' }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
@@ -158,4 +158,11 @@ test('guardian phone is optional, validated and sent when given', () => {
   expect(registrationErrors({ ...child, guardianPhone: '0917 222 3333' }, '2026-11-22')).toEqual({});
   expect(registrationPayload({ ...child, guardianPhone: '0917 222 3333' }, 'x')).toMatchObject({ guardianName: 'Maria Cruz', guardianPhone: '0917 222 3333' });
   expect(registrationPayload(child, 'x')).not.toHaveProperty('guardianPhone');
+});
+
+test('older capitalised civil status values are read correctly instead of looking unrecorded', () => {
+  expect(civilStatusOf('Single')).toBe('single');
+  expect(civilStatusOf('Divorced')).toBe('divorced');
+  expect(civilStatusOf('')).toBe('unknown');
+  expect(civilStatusOf('something else')).toBe('unknown');
 });

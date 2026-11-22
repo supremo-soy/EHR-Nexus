@@ -24,8 +24,10 @@ def position_input(value):
 def phone_input(value):
     """A reachable mobile or landline number: 7-15 digits; +, spaces, dashes and brackets allowed."""
     text_value = value.strip() if isinstance(value, str) else ''
-    digits = len(re.sub(r'\D', '', text_value))
-    if len(text_value) > 40 or not re.fullmatch(r'\+?[\d\s().-]+', text_value) or not 7 <= digits <= 15:
+    # Same format as the website accepts: optional +, digits and separators, and a short extension.
+    number = re.fullmatch(r'(\+?[\d\s().-]+?)(?:\s*(?:ext\.?|x|#)\s*\d{1,6})?', text_value, re.I)
+    digits = len(re.sub(r'\D', '', number.group(1))) if number else 0
+    if len(text_value) > 40 or not number or not 7 <= digits <= 15:
         raise ClinicalError('Enter your mobile number (7-15 digits).')
     return text_value
 
