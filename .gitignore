@@ -61,3 +61,7 @@ _unused/*
 android-signing-key/
 *.jks
 *.keystore
+
+# Defense guide: lists security weaknesses; share directly, never commit
+DEFENSE_GUIDE.md
+EHR_Nexus_Defense_Guide.html

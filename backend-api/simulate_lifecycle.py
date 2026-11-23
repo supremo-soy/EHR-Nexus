@@ -1,8 +1,12 @@
+import os
 import requests
 import json
 import time
 
-API_KEY = "AIzaSyBNYSutOF5N7-Zg3lKI6jjkbbYkT1EKg8o"
+# Firebase web API key comes from the environment; never hardcode it.
+API_KEY = os.environ['FIREBASE_WEB_API_KEY']
+# Demo account password comes from the environment; never hardcode it.
+DEMO_PASSWORD = os.environ['DEMO_ACCOUNT_PASSWORD']
 BASE_URL = "http://localhost:5000/api"
 
 class LifecycleSimulator:
@@ -39,12 +43,12 @@ class LifecycleSimulator:
 
         # 1. ADMIN - Create New Workforce
         print("\n=== PHASE 1: ADMIN CREATING WORKFORCE ===")
-        if not self.login("Admin", "admin@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Admin", "admin@ehrnexus.com", DEMO_PASSWORD): return
         
         staff = [
-            {"email": "dr.house@ehrnexus.com", "password": "nexusPassword123!", "role": "Doctor", "name": "Dr. Gregory House"},
-            {"email": "sec.pam@ehrnexus.com", "password": "nexusPassword123!", "role": "Secretary", "name": "Pam Beesly"},
-            {"email": "lab.dexter@ehrnexus.com", "password": "nexusPassword123!", "role": "Laboratory", "name": "Dexter Morgan"}
+            {"email": "dr.house@ehrnexus.com", "password": DEMO_PASSWORD, "role": "Doctor", "name": "Dr. Gregory House"},
+            {"email": "sec.pam@ehrnexus.com", "password": DEMO_PASSWORD, "role": "Secretary", "name": "Pam Beesly"},
+            {"email": "lab.dexter@ehrnexus.com", "password": DEMO_PASSWORD, "role": "Laboratory", "name": "Dexter Morgan"}
         ]
         
         for p in staff:
@@ -58,7 +62,7 @@ class LifecycleSimulator:
 
         # 2. SECRETARY - Register Patient & Book
         print("\n=== PHASE 2: SECRETARY WORKFLOW ===")
-        if not self.login("Secretary", "sec.pam@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Secretary", "sec.pam@ehrnexus.com", DEMO_PASSWORD): return
         
         patient_data = {
             "name": "John Doe Test",
@@ -95,7 +99,7 @@ class LifecycleSimulator:
 
         # 3. DOCTOR - Consultation & Orders
         print("\n=== PHASE 3: DOCTOR WORKFLOW ===")
-        if not self.login("Doctor", "dr.house@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Doctor", "dr.house@ehrnexus.com", DEMO_PASSWORD): return
         
         consult_data = {
             "patientId": self.patient.get("id"),

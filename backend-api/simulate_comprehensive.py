@@ -1,9 +1,13 @@
+import os
 import requests
 import json
 import time
 
 # Configuration
-API_KEY = "AIzaSyBNYSutOF5N7-Zg3lKI6jjkbbYkT1EKg8o"
+# Firebase web API key comes from the environment; never hardcode it.
+API_KEY = os.environ['FIREBASE_WEB_API_KEY']
+# Demo account password comes from the environment; never hardcode it.
+DEMO_PASSWORD = os.environ['DEMO_ACCOUNT_PASSWORD']
 BASE_URL = "http://localhost:5000/api"
 
 class EHRSimulator:
@@ -48,9 +52,9 @@ class EHRSimulator:
         print("="*60)
 
         # 1. AUTHENTICATION TEST
-        if not self.login("Admin", "admin@ehrnexus.com", "nexusPassword123!"): return
-        if not self.login("Secretary", "secretary@ehrnexus.com", "nexusPassword123!"): return
-        if not self.login("Doctor", "doctor@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Admin", "admin@ehrnexus.com", DEMO_PASSWORD): return
+        if not self.login("Secretary", "secretary@ehrnexus.com", DEMO_PASSWORD): return
+        if not self.login("Doctor", "doctor@ehrnexus.com", DEMO_PASSWORD): return
 
         # 2. ADMIN ENDPOINTS TEST
         print("\n[*] Testing Admin Endpoints...")

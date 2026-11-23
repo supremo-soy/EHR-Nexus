@@ -2,6 +2,8 @@ import os
 import firebase_admin
 from firebase_admin import credentials, auth, firestore
 from dotenv import load_dotenv
+# Demo account password comes from the environment; never hardcode it.
+DEMO_PASSWORD = os.environ['DEMO_ACCOUNT_PASSWORD']
 
 load_dotenv()
 
@@ -15,19 +17,19 @@ db = firestore.client()
 users_to_create = [
     {
         "email": "doctor@ehrnexus.com",
-        "password": "nexusPassword123!",
+        "password": DEMO_PASSWORD,
         "role": "Doctor",
         "name": "Dr. Sarah Jenkins"
     },
     {
         "email": "admin@ehrnexus.com",
-        "password": "nexusPassword123!",
+        "password": DEMO_PASSWORD,
         "role": "Administrator",
         "name": "System Admin"
     },
     {
         "email": "patient@ehrnexus.com",
-        "password": "nexusPassword123!",
+        "password": DEMO_PASSWORD,
         "role": "Patient",
         "name": "John Doe"
     }

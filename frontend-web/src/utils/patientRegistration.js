@@ -1,18 +1,16 @@
 import { appointmentDate, clinicToday } from './appointmentPresentation';
 
-export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', dobUnknown: false, estimatedAge: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', noPhone: false, email: '', city: '', address: '', guardian: '', guardianPhone: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
+export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', noPhone: false, email: '', city: '', address: '', guardian: '', guardianPhone: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
 export const CIVIL_STATUSES = [['unknown', 'Not recorded'], ['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated'], ['divorced', 'Divorced']];
 /** A stored civil status as a list value; older records saved 'Single', 'Married' and so on. */
 export const civilStatusOf = value => { const key = String(value || '').trim().toLowerCase(); return CIVIL_STATUSES.some(([option]) => option === key) ? key : 'unknown'; };
 export const SEX_CHOICES = [['', 'Select sex'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other'], ['unknown', 'Not disclosed']];
 export const cleanRegistrationText = value => String(value || '').trim().replace(/\s+/g, ' ');
-const FLAGS = new Set(['privacyConsent', 'noPhone', 'dobUnknown']);
+const FLAGS = new Set(['privacyConsent', 'noPhone']);
 const cleaned = form => Object.fromEntries(Object.entries(form).filter(([key]) => !FLAGS.has(key)).map(([key, value]) => [key, cleanRegistrationText(value)]));
-const wholeYears = value => /^\d{1,3}$/.test(value) && Number(value) <= 130 ? Number(value) : null;
-/** Age in years from the birth date, or the estimated age when the birth date is unknown; null if neither is usable. */
+/** Age in years from the birth date; null when the date is missing or invalid. */
 export function registrationAge(form, today = clinicToday()) {
   const data = cleaned(form);
-  if (form.dobUnknown) return wholeYears(data.estimatedAge);
   if (!data.dob || !appointmentDate(data.dob) || data.dob > today) return null;
   return Number(today.slice(0, 4)) - Number(data.dob.slice(0, 4)) - (today.slice(5) < data.dob.slice(5) ? 1 : 0);
 }
@@ -29,9 +27,7 @@ export function registrationErrors(form, today = clinicToday()) {
     else if (data[key] && (!/[\p{L}\p{M}]/u.test(data[key]) || /[<>]/.test(data[key]) || [...data[key]].some(character => character.codePointAt(0) < 32))) errors[key] = `Enter a valid ${label.toLowerCase()}.`;
     else if (data[key].length > (key === 'suffix' ? 25 : 100)) errors[key] = `${label} is too long.`;
   }
-  if (form.dobUnknown) {
-    if (wholeYears(data.estimatedAge) === null) errors.estimatedAge = 'Enter the estimated age in whole years (0–130).';
-  } else if (!data.dob) errors.dob = 'Enter the date of birth, or tick “Birth date unknown” and give an estimated age.';
+  if (!data.dob) errors.dob = 'Enter the date of birth.';
   else {
     if (!appointmentDate(data.dob)) errors.dob = 'Choose a valid date of birth.';
     else if (data.dob > today) errors.dob = 'Date of birth cannot be in the future.';
@@ -63,7 +59,7 @@ export function registrationErrors(form, today = clinicToday()) {
 export function registrationPayload(form, id) {
   const data = cleaned(form);
   return { id, f_name: data.firstName, m_name: data.middleName, l_name: data.lastName, suffixName: data.suffix,
-    dob: form.dobUnknown ? null : data.dob || null, ...(form.dobUnknown && wholeYears(data.estimatedAge) !== null ? { age: wholeYears(data.estimatedAge) } : {}), gender: data.gender || 'unknown', civilStatus: data.civilStatus || 'unknown', occupation: data.occupation || '', contactNumber: form.noPhone ? '' : data.phone, email: data.email,
+    dob: data.dob || null, gender: data.gender || 'unknown', civilStatus: data.civilStatus || 'unknown', occupation: data.occupation || '', contactNumber: form.noPhone ? '' : data.phone, email: data.email,
     address: [data.address, data.city].filter(Boolean).join(', '), guardianName: data.guardian, ...(data.guardianPhone ? { guardianPhone: data.guardianPhone } : {}), insuranceProvider: data.provider, policyNumber: data.policy, status: 'Active',
     ...(form.privacyConsent === true ? { privacyConsent: true } : {}),
     ...(data.emergencyName || data.emergencyPhone || data.relationship ? { emergencyContact: { name: data.emergencyName, phone: data.emergencyPhone, relationship: data.relationship } } : {}) };

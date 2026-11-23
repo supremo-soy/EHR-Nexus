@@ -1,9 +1,13 @@
+import os
 import requests
 import json
 import time
 
 # Configuration
-API_KEY = "AIzaSyBNYSutOF5N7-Zg3lKI6jjkbbYkT1EKg8o"
+# Firebase web API key comes from the environment; never hardcode it.
+API_KEY = os.environ['FIREBASE_WEB_API_KEY']
+# Demo account password comes from the environment; never hardcode it.
+DEMO_PASSWORD = os.environ['DEMO_ACCOUNT_PASSWORD']
 BASE_URL = "http://localhost:5000/api"
 
 def login(email, password):
@@ -40,7 +44,7 @@ def run_simulation():
     print("="*50)
 
     # 1. Secretary Logs In
-    sec_token = login("secretary@ehrnexus.com", "nexusPassword123!")
+    sec_token = login("secretary@ehrnexus.com", DEMO_PASSWORD)
     if not sec_token: return
 
     # 2. Get Patients & Doctors
@@ -81,7 +85,7 @@ def run_simulation():
     time.sleep(1)
 
     # 4. Doctor Logs In
-    doc_token = login("doctor@ehrnexus.com", "nexusPassword123!")
+    doc_token = login("doctor@ehrnexus.com", DEMO_PASSWORD)
     if not doc_token: return
 
     # 5. Doctor creates a consultation

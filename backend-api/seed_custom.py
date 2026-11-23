@@ -2,6 +2,7 @@ import os
 from firebase_admin import auth, firestore, credentials
 import firebase_admin
 import datetime
+import getpass
 
 # Initialize Firebase
 cred_path = os.getenv('FIREBASE_SERVICE_ACCOUNT_KEY_PATH', 'firebase-adminsdk.json')
@@ -15,7 +16,8 @@ else:
 db = firestore.client()
 
 email = "dr.house@ehrnexus.com"
-password = "password123" # Firebase requires 6 chars, so let's use 123123
+# Never hardcode a password; type it when the script runs.
+password = getpass.getpass(f"Password for {email}: ")
 
 try:
     user = auth.get_user_by_email(email)
@@ -25,7 +27,7 @@ except Exception:
 
 user = auth.create_user(
     email=email,
-    password="password123",
+    password=password,
     display_name="Dr. House"
 )
 

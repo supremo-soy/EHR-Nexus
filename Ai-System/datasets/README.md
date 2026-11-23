@@ -1,37 +1,45 @@
-# EHR Nexus AI - Clinical Datasets & Scientific Bibliography
+# EHR Nexus AI: Datasets and References
 
-This repository contains both **authentic real-world hospital datasets** and **statistically modeled multi-modal clinical knowledge bases** supporting the **EHR Nexus AI & Clinical Decision Support System (CDSS)**.
+This file explains what each dataset in the repository is and whether the running system uses it.
+The full list of sources, with licences and download details, is in [SOURCES.md](SOURCES.md).
 
----
-
-## 🏥 Authentic Real-World Clinical Datasets (`datasets/real_world/`)
-
-These datasets consist of **real, de-identified patient records and clinical studies** downloaded directly from peer-reviewed public biomedical repositories:
-
-| Real-World Dataset File | Source / Institution | Sample Size | Description & Key Clinical Fields |
-| :--- | :--- | :---: | :--- |
-| **[`cleveland_clinic_heart_disease.csv`](file:///d:/EHR%20NEXUS/Ai-System/datasets/real_world/cleveland_clinic_heart_disease.csv)** | *Cleveland Clinic Foundation & Long Beach VA Medical Center (UCI Repository)* | **303 patients** | Real clinical angiographic study records evaluating age, sex, chest pain type (cp), resting BP, serum cholesterol, fasting blood sugar, resting ECG, max heart rate, exercise angina, ST depression, fluoroscopy vessels, thallium stress test, and target coronary diagnosis ($0-4$). |
-| **[`niddk_nih_diabetes.csv`](file:///d:/EHR%20NEXUS/Ai-System/datasets/real_world/niddk_nih_diabetes.csv)** | *National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK / NIH)* | **768 patients** | Real clinical diabetes study measuring oral glucose tolerance, diastolic BP, triceps skin fold thickness, 2-hour serum insulin, Body Mass Index (BMI), diabetes pedigree function, age, and binary diabetes onset. |
-| **[`columbia_disease_symptom_benchmark.csv`](file:///d:/EHR%20NEXUS/Ai-System/datasets/real_world/columbia_disease_symptom_benchmark.csv)** | *Columbia University Medical Center (Biomedical Informatics) & Kaggle* | **36 conditions** | Clinical symptom-disease relationships across 36 major diseases mapped with ICD-10 diagnostic classifications. |
+**No real patient records from any clinic were used to build or train the AI.**
 
 ---
 
-## 📂 Active System Datasets (`ehr_nexus_ai/data/`)
+## Used by the running diagnostic engine (v4)
 
-| Dataset File | Records | Primary Clinical Purpose |
-| :--- | :---: | :--- |
-| **`diagnosis_data.csv`** | 50,000 | Multi-Modal Diagnostic Classifier (SOAP Symptoms + Lab Biomarkers $\to$ ICD-10 Diagnoses). |
-| **`symptom_disease_cooccurrence.csv`** | 100+ | PubMed / Columbia University empirical co-occurrence probabilities with SNOMED-CT concept IDs. |
-| **`drug_interactions_reference.csv`** | 200+ | Real-time Drug-Drug & Drug-Allergy Interaction matrix with clinical severity tiers (`CRITICAL`, `MODERATE`). |
-| **`clinical_vitals_sepsis_bench.csv`** | 5,000 | Vital telemetry trajectories benchmarked against **NEWS2** and **qSOFA** Sepsis early warning scoring. |
-| **`longitudinal_renal_glycemic.csv`** | 2,000 | Serial multi-visit encounters tracking kidney eGFR decline velocity ($\Delta \text{eGFR} \ge 30\%$) and HbA1c control. |
-| **`symptom_pairs.csv`** | 10,000 | Semantic synonym clusters for fine-tuning clinical sentence transformers and bio-embeddings. |
+The engine (`clinical_core/evidence_engine.py`) reads `clinical_core/knowledge/knowledge_base.json`, which is built by
+`Ai-System/knowledge/build_knowledge_base.py` from the sources below. They are downloaded into `datasets/sources/`
+(git-ignored, about 190 MB) by `python Ai-System/datasets/fetch_sources.py`.
+
+| Source | What it is | Licence | Use |
+| --- | --- | --- | --- |
+| DDXPlus (Mila / Dialogue Health, NeurIPS 2022) | About 1.3 million **simulated** patients, 49 conditions, built from a physician-made knowledge base. No laboratory values. | CC BY 4.0 | Finding weights for 45 conditions, counted from the training split only (1,025,602 patients) |
+| Philippine clinical practice guidelines (dengue, hypertension, CAP, TB, leptospirosis) and ICHD-3 | Published guideline documents | Publisher terms | Hand-written profiles for 32 conditions, pending physician review |
+| Columbia Disease-Symptom Knowledge Database (DBMI) | 133 diseases, 1,865 ranked disease-symptom pairs from 2004 US discharge summaries | No licence stated; cited | Cross-check of symptom lists |
+| WHO ICD-10 2019 | Code system | WHO terms | ICD-10 codes |
+| DDInter 2.0 | 123,589 Major/Moderate drug-drug interaction pairs | **CC BY-NC-SA 4.0, non-commercial only** | Prescribing safety check |
+| Philippine National Formulary EML, 8th edition | Local generic medicine names | Government publication | Medicine name matching |
 
 ---
 
-## 📚 Official Scientific Sources & Canonical Citations
+## Other files in this repository (not used by the running engine)
 
-All clinical algorithms, risk calculations, and safety rules in EHR Nexus are built upon permanent, peer-reviewed medical literature and official institutional standards:
+| File | What it really is | Status |
+| --- | --- | --- |
+| `real_world/cleveland_clinic_heart_disease.csv` (303 rows) | The public UCI Cleveland heart disease dataset | Genuine public data; suitable only for small rule checks |
+| `real_world/niddk_nih_diabetes.csv` (768 rows) | The public NIDDK (Pima) diabetes dataset | Genuine public data; suitable only for small rule checks |
+| `real_world/columbia_disease_symptom_benchmark.csv` | A 35-row Kaggle teaching set ("Fungal infection: itching, nodal_skin_eruptions"). **It is not the Columbia database.** | Do not cite as clinical evidence |
+| `../ehr_nexus_ai/data/*.csv` (for example `diagnosis_data.csv`, 50,000 rows) | **Generated by scripts** (`generate_clinical_datasets.py`, `generate_datasets.py`), not patient data | Legacy; not clinical evidence |
+| `../models/*.pkl` | An early Random Forest prototype | Disabled; `clinical_core/model_loader.py` refuses to load it without an approved release |
+
+---
+
+## Scientific references for calculators and rules
+
+These are the published sources behind the risk calculators (`clinical_core/risk_scores.py`) and clinical standards.
+They are references, not datasets.
 
 ### 1. Sepsis & Clinical Deterioration (NEWS2 & qSOFA)
 * **NEWS2 (National Early Warning Score 2)**:
@@ -51,13 +59,11 @@ All clinical algorithms, risk calculations, and safety rules in EHR Nexus are bu
 * *Interactive Clinical Tool*: [ACC ASCVD Risk Estimator Plus](https://tools.acc.org/ascvd-risk-estimator-plus/)
 
 ### 3. Clinical Pharmacology & Drug Interactions
-* **FDA Adverse Event Reporting System (FAERS)**:
-  * *Organization*: U.S. Food and Drug Administration.
-  * *Public Portal*: [FDA FAERS Public Dashboard](https://fis.fda.gov/sense/app/d10be6bb-494e-4cd2-82e4-0135608ddc13/)
-* **DrugBank 5.0 Database**:
-  * *Citation*: Wishart DS, Feunang YD, Guo AC, et al. *DrugBank 5.0: a major update to the DrugBank database for 2018*. *Nucleic Acids Res*. 2018;46(D1):D1074-D1082.
-  * *Permanent DOI*: [https://doi.org/10.1093/nar/gkx1037](https://doi.org/10.1093/nar/gkx1037)
-  * *Portal Link*: [DrugBank Online](https://go.drugbank.com/)
+The prescribing safety check (`clinical_core/safety.py`) uses these sources. DrugBank and FAERS are **not** used.
+* **DDInter 2.0**: Xiong G, et al. *Nucleic Acids Res*. 2025;53(D1):D1356. CC BY-NC-SA 4.0 (non-commercial only).
+* **ONC high-priority drug-drug interactions**: Phansalkar S, et al. *J Am Med Inform Assoc*. 2012. Curated pairs in `Ai-System/knowledge/drug_rules.py`.
+* **FDA drug labels and clinical guidelines**: patient, pregnancy, kidney and dose rules in `Ai-System/knowledge/drug_rules.py`.
+* **Philippine National Formulary Essential Medicines List, 8th edition** (PhilHealth copy, 2022): local generic names.
 
 ### 4. Disease-Symptom Co-occurrence Mining
 * **Columbia University Biomedical Informatics Knowledge Base**:
@@ -75,25 +81,22 @@ All clinical algorithms, risk calculations, and safety rules in EHR Nexus are bu
   * *Citation*: Nathan DM, Kuenen J, Borg R, et al. *Translating the A1C assay into estimated average glucose values*. *Diabetes Care*. 2008;31(8):1473-1478.
   * *Permanent DOI*: [https://doi.org/10.2337/dc08-0545](https://doi.org/10.2337/dc08-0545)
 
-### 6. External Hospital EHR Databases (For Benchmarking)
-* **MIMIC-IV v2.2 (MIT / PhysioNet)**:
-  * *Citation*: Johnson A, Bulgarelli L, Pollard T, et al. *MIMIC-IV (version 2.2)*. PhysioNet (2023).
-  * *Permanent DOI*: [https://doi.org/10.13026/6mm1-ek67](https://doi.org/10.13026/6mm1-ek67)
-  * *Direct PhysioNet Access*: [PhysioNet MIMIC-IV Database](https://physionet.org/content/mimiciv/2.2/)
-* **Harvard PrimeKG (Precision Medicine Knowledge Graph)**:
-  * *Citation*: Chandak P, Huang K, Zitnik M. *Building a knowledge graph to enable precision medicine*. *Nature Scientific Data* 10, 67 (2023).
-  * *Permanent DOI*: [https://doi.org/10.1038/s41597-023-01960-3](https://doi.org/10.1038/s41597-023-01960-3)
-  * *Open GitHub Repo*: [Harvard PrimeKG Repository](https://github.com/mims-harvard/PrimeKG)
+
+### 6. Databases not used
+
+MIMIC-IV (PhysioNet) and Harvard PrimeKG were considered but **not used**. MIMIC-IV needs credentialing and a data use
+agreement, and its terms forbid sending records to online AI services. LOINC and UMLS need personal registration and
+were not downloaded. See [SOURCES.md](SOURCES.md).
 
 ---
 
-## 🔄 Dataset Generation & Retraining
+## Rebuilding the knowledge base and evaluation
 
-To re-download real-world datasets or regenerate extended clinical datasets:
 ```bash
-# Download authentic real-world datasets from UCI & NIH
-node Ai-System/download_real_world_datasets.js
-
-# Generate all 4 extended clinical datasets
-node Ai-System/generate_clinical_datasets.js
+python Ai-System/datasets/fetch_sources.py
+python Ai-System/knowledge/build_ddxplus_counts.py
+python Ai-System/knowledge/build_ddxplus_findings.py
+python Ai-System/knowledge/build_knowledge_base.py
+python Ai-System/knowledge/evaluate_engines.py
+python Ai-System/knowledge/evaluate_prescribing.py
 ```

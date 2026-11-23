@@ -1,4 +1,5 @@
 import os
+import getpass
 import firebase_admin
 from firebase_admin import credentials, auth, firestore
 
@@ -13,7 +14,8 @@ def setup_admin():
     db = firestore.client()
 
     email = "doctor@ehrnexus.com"
-    password = "nexusPassword123!"
+    # Never hardcode a password; type it when the script runs.
+    password = getpass.getpass(f"New password for {email}: ")
 
     try:
         user = auth.get_user_by_email(email)

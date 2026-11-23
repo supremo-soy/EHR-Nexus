@@ -1,8 +1,12 @@
+import os
 import requests
 import json
 import time
 
-API_KEY = "AIzaSyBNYSutOF5N7-Zg3lKI6jjkbbYkT1EKg8o"
+# Firebase web API key comes from the environment; never hardcode it.
+API_KEY = os.environ['FIREBASE_WEB_API_KEY']
+# Demo account password comes from the environment; never hardcode it.
+DEMO_PASSWORD = os.environ['DEMO_ACCOUNT_PASSWORD']
 BASE_URL = "http://localhost:5000/api"
 
 class TotalSimulator:
@@ -39,10 +43,10 @@ class TotalSimulator:
 
         # --- 1. ADMIN FUNCTIONS ---
         print("\n=== PHASE 1: ADMIN FUNCTIONS ===")
-        if not self.login("Admin", "admin@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Admin", "admin@ehrnexus.com", DEMO_PASSWORD): return
         
         # Admin Create User
-        new_doc = {"email": "doc.total@ehrnexus.com", "password": "nexusPassword123!", "role": "Doctor", "f_name": "Gregory", "m_name": "T.", "l_name": "House"}
+        new_doc = {"email": "doc.total@ehrnexus.com", "password": DEMO_PASSWORD, "role": "Doctor", "f_name": "Gregory", "m_name": "T.", "l_name": "House"}
         res_user = self.req("Admin", "POST", "/admin/users", new_doc)
         if res_user: print(f"    [+] /admin/users (POST) -> Created user {new_doc['f_name']} {new_doc['l_name']}")
 
@@ -53,7 +57,7 @@ class TotalSimulator:
 
         # --- 2. SECRETARY FUNCTIONS ---
         print("\n=== PHASE 2: SECRETARY FUNCTIONS ===")
-        if not self.login("Secretary", "secretary@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Secretary", "secretary@ehrnexus.com", DEMO_PASSWORD): return
         
         # Secretary Create Patient
         patient_data = {
@@ -87,7 +91,7 @@ class TotalSimulator:
 
         # --- 3. DOCTOR FUNCTIONS ---
         print("\n=== PHASE 3: DOCTOR FUNCTIONS ===")
-        if not self.login("Doctor", "doctor@ehrnexus.com", "nexusPassword123!"): return
+        if not self.login("Doctor", "doctor@ehrnexus.com", DEMO_PASSWORD): return
 
         # Doctor Check Profile & Dashboard
         profile_res = self.req("Doctor", "GET", "/profile")

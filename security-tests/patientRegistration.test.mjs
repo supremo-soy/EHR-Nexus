@@ -118,15 +118,14 @@ test('sex must be chosen on purpose; Not disclosed is a valid choice', () => {
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', gender: '' })).toHaveProperty('gender');
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', gender: 'unknown' })).not.toHaveProperty('gender');
 });
-test('birth date is required unless marked unknown, then an estimated age is recorded', async () => {
+test('birth date is always required; there is no estimated-age option', async () => {
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '' })).toHaveProperty('dob');
-  const estimated = { ...complete, firstName: 'A', lastName: 'B', dob: '', dobUnknown: true };
-  expect(registrationErrors({ ...estimated, estimatedAge: '' })).toHaveProperty('estimatedAge');
-  expect(registrationErrors({ ...estimated, estimatedAge: '131' })).toHaveProperty('estimatedAge');
-  expect(registrationErrors({ ...estimated, estimatedAge: '45' })).toEqual({});
-  expect(registrationPayload({ ...estimated, estimatedAge: '45' }, 'x')).toMatchObject({ dob: null, age: 45 });
-  await render(); await names(); await toggle('Birth date unknown'); await change('Estimated age (years)', '60'); await click('Register patient');
-  expect(mocks.create.mock.calls[0][0]).toMatchObject({ dob: null, age: 60 });
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '', dobUnknown: true, estimatedAge: '45' })).toHaveProperty('dob');
+  expect(registrationPayload({ ...complete, firstName: 'A', lastName: 'B' }, 'x')).not.toHaveProperty('age');
+  await render();
+  expect(document.querySelector('[aria-label="Birth date unknown"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true);
+  await names(); await change('Date of birth', ''); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
 });
 test('a phone is required unless No phone is ticked, which makes the emergency contact required', async () => {
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '' })).toHaveProperty('phone');
@@ -146,7 +145,6 @@ test('a parent or guardian is required for patients under 18', async () => {
   const child = { ...complete, firstName: 'A', lastName: 'B', dob: '2015-01-01' };
   expect(registrationErrors(child, '2026-11-22')).toHaveProperty('guardian');
   expect(registrationErrors({ ...child, guardian: 'Maria Cruz' }, '2026-11-22')).toEqual({});
-  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '', dobUnknown: true, estimatedAge: '10' })).toHaveProperty('guardian');
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', dob: '2000-01-01' }, '2026-11-22')).not.toHaveProperty('guardian');
   await render(); await names(); await change('Date of birth', '2020-03-03');
   expect(document.querySelector('[aria-label="Parent / guardian name"]').required).toBe(true);
