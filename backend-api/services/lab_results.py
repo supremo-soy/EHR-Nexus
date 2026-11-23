@@ -87,7 +87,10 @@ def submit_result(db, user, payload, order_id=None, standalone=False):
     for field in ('collectedAt', 'reportedAt'):
         if payload.get(field):
             if not isinstance(payload[field], str): raise ClinicalError(f'{field} must be an ISO date or timestamp')
-            date_value(payload[field][:10], field)
+            day = date_value(payload[field][:10], field)
+            # One day of slack for time zones; a later date is a typing mistake.
+            if (day - datetime.now(timezone.utc).date()).days > 1:
+                raise ClinicalError(('Collection' if field == 'collectedAt' else 'Report') + ' date cannot be in the future')
     if payload.get('ocrProvenance') and not isinstance(payload['ocrProvenance'], dict):
         raise ClinicalError('ocrProvenance must be an object')
     ref = db.collection('laboratory').document(hashlib.sha256(filename.encode()).hexdigest() if filename else None)

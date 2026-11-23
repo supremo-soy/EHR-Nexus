@@ -97,11 +97,11 @@ class QualityPhase3Tests(unittest.TestCase):
 
     def test_patient_compare_and_swap_rejects_missing_and_stale_version(self):
         first = self.call('secretary', 'get', '/patients/record-a').json
-        body = {'contactNumber':'synthetic-one', 'expectedVersion':first['version']}
+        body = {'contactNumber':'0917 000 0001', 'expectedVersion':first['version']}
         self.assertEqual(self.call('secretary', 'put', '/patients/record-a', json=body).status_code, 200)
-        self.assertEqual(self.call('secretary', 'put', '/patients/record-a', json={**body, 'contactNumber':'stale'}).status_code, 409)
+        self.assertEqual(self.call('secretary', 'put', '/patients/record-a', json={**body, 'contactNumber':'0917 000 0009'}).status_code, 409)
         self.assertEqual(self.call('secretary', 'put', '/patients/record-a', json={'notes':'no version'}).status_code, 409)
-        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'], 'synthetic-one')
+        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'], '0917 000 0001')
 
     def test_invalid_ids_aliases_and_deep_merge_fail_explicitly(self):
         for value in ([], 123, '..', 'a/b', ' '):

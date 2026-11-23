@@ -37,9 +37,9 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(age_at('2000-10-09', date(2026, 10, 8)), 25)
         self.assertEqual(age_at('2000-10-09', date(2026, 10, 9)), 26)
         self.assertEqual(self.call('secretary', 'put', f'/patients/{pid}', json={'chronicDiseases': ['Test chronic'], 'expectedVersion': loaded['version']}).status_code, 403)
-        self.assertEqual(self.call('doctor-a', 'put', f'/patients/{pid}', json={'contactNumber': '123', 'chronicDiseases': ['Test chronic'], 'expectedVersion': loaded['version']}).status_code, 200)
+        self.assertEqual(self.call('doctor-a', 'put', f'/patients/{pid}', json={'contactNumber': '0917 000 0123', 'chronicDiseases': ['Test chronic'], 'expectedVersion': loaded['version']}).status_code, 200)
         self.assertEqual(self.db.data['patients'][pid]['chronicConditions'], ['Test chronic'])
-        self.assertEqual(self.db.data['patients'][pid]['contactNumber'], '123')
+        self.assertEqual(self.db.data['patients'][pid]['contactNumber'], '0917 000 0123')
 
     def test_patient_rejects_unsupported_invalid_and_future_values(self):
         for values in ({'uid': 'spoof'}, {'dob': '2099-01-01'}, {'dob': '1800-01-01'}, {'age': '30'}, {'activeProblems': [1]}, {'gender': 1}):
@@ -56,9 +56,9 @@ class Phase2WorkflowTests(unittest.TestCase):
         response = self.call('patient-a', 'put', '/profile/patient-details', json={'dob': '2000-01-01', 'expectedVersion':version})
         self.assertEqual(response.status_code, 200, response.json)
         account = self.call('patient-a','get','/account').json
-        self.assertEqual(self.call('patient-a','put','/account',json={'phone':'456','expectedRevision':account['revision']}).status_code,200)
+        self.assertEqual(self.call('patient-a','put','/account',json={'phone':'0917 000 0456','expectedRevision':account['revision']}).status_code,200)
         self.assertEqual(self.db.data['patients']['record-a']['dob'], '2000-01-01')
-        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'], '456')
+        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'], '0917 000 0456')
         self.assertNotIn('patient-a', self.db.data['patients'])
         before = self.db.data['users']['patient-a'].copy()
         version = self.call('patient-a','get','/profile/patient-details').json['version']
@@ -258,7 +258,7 @@ class Phase2WorkflowTests(unittest.TestCase):
     def test_identity_links_and_merge_preserve_history_access(self):
         self.assertEqual(self.call('patient-a', 'post', '/patients/record-b/identity-link', json={'accountId': 'patient-a'}).status_code, 403)
         self.assertEqual(self.call('admin', 'post', '/patients/record-b/identity-link', json={'accountId': 'patient-a'}).status_code, 409)
-        response = self.call('admin', 'post', '/patients/record-a/merge/record-b', json={'reason': 'Synthetic reviewed duplicate', 'expectedSourceVersion': self.call('admin','get','/patients/record-a').json['version'], 'expectedTargetVersion': self.call('admin','get','/patients/record-b').json['version'], 'reviewedPatient': {'contactNumber': '789'}})
+        response = self.call('admin', 'post', '/patients/record-a/merge/record-b', json={'reason': 'Synthetic reviewed duplicate', 'expectedSourceVersion': self.call('admin','get','/patients/record-a').json['version'], 'expectedTargetVersion': self.call('admin','get','/patients/record-b').json['version'], 'reviewedPatient': {'contactNumber': '0917 000 0789'}})
         self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(self.db.data['users']['patient-a']['patientId'], 'record-b')
         self.assertEqual(self.db.data['consultations']['a']['patientId'], 'record-a')

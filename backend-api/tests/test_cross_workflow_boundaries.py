@@ -34,10 +34,10 @@ class ClinicalWriteBoundaryTests(unittest.TestCase):
     def test_demographic_merge_preserves_clinical_records_and_doctor_edits_still_work(self):
         self.db.data['patients']['merge-source']={'name':'Synthetic duplicate','status':'Active'}
         self.db.data['patients']['record-a'].update(allergies=['Synthetic allergy'],allergyStatus='known')
-        result=self.call('admin','post','/patients/merge-source/merge/record-a',json={'reason':'Synthetic identity review','expectedSourceVersion':self.call('admin','get','/patients/merge-source').json['version'],'expectedTargetVersion':self.call('admin','get','/patients/record-a').json['version'],'reviewedPatient':{'contactNumber':'789'}})
+        result=self.call('admin','post','/patients/merge-source/merge/record-a',json={'reason':'Synthetic identity review','expectedSourceVersion':self.call('admin','get','/patients/merge-source').json['version'],'expectedTargetVersion':self.call('admin','get','/patients/record-a').json['version'],'reviewedPatient':{'contactNumber':'0917 000 0789'}})
         self.assertEqual(result.status_code,200,result.json)
         self.assertEqual(self.db.data['patients']['record-a']['allergies'],['Synthetic allergy'])
-        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'],'789')
+        self.assertEqual(self.db.data['patients']['record-a']['contactNumber'],'0917 000 0789')
         version=self.call('doctor-a','get','/patients/record-a').json['version']
         result=self.call('doctor-a','put','/patients/record-a',json={'allergies':['Doctor reviewed allergy'],'expectedVersion':version})
         self.assertEqual(result.status_code,200,result.json)

@@ -64,6 +64,28 @@ class ReviewFixTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403, response.get_json(silent=True))
         self.assertIn('clinic assignment', response.json['message'])
 
+    def test_a_lab_result_cannot_be_collected_in_the_future(self):
+        from services.lab_results import submit_result
+        doctor = {'uid': 'doctor-a', 'role': 'Doctor'}
+        for field in ('collectedAt', 'reportedAt'):
+            with self.subTest(field=field), self.assertRaisesRegex(ClinicalError, 'cannot be in the future'):
+                submit_result(self.db, doctor, {'orderId': 'order-1', field: '2099-01-01',
+                                                'biomarkers': [{'name': 'Hemoglobin', 'value': 13}]})
+
+    def test_patient_identity_fields_follow_the_registration_form_rules(self):
+        base = {'firstName': 'Synthetic', 'dob': '1990-01-01', 'gender': 'female'}
+        refused = {'email': 'not-an-email', 'phone': 'call me', 'firstName': 'A' * 151, 'middleName': '<b>x</b>',
+                   'address': 'x' * 401, 'emergencyContact': {'name': 'Synthetic', 'phone': '12'},
+                   'medicalHistory': {'notes': 'x' * 20001}, 'allergies': ['a' * 201]}
+        for index, (field, value) in enumerate(refused.items()):
+            with self.subTest(field=field):
+                body = {**base, 'lastName': 'Refused' + 'abcdefgh'[index], field: value}
+                self.assertEqual(self.call('admin', 'post', '/patients/', json=body).status_code, 400)
+        accepted = {**base, 'lastName': "dela Cruz-O'Neil", 'middleName': 'Ñoño', 'email': 'synthetic@example.test',
+                    'phone': '+63 917 000 0000 ext 12', 'emergencyContact': {'name': 'Synthetic', 'phone': '(02) 8000 0000', 'relationship': 'Sibling'}}
+        response = self.call('admin', 'post', '/patients/', json=accepted)
+        self.assertEqual(response.status_code, 201, response.get_json(silent=True))
+
 
 if __name__ == '__main__':
     unittest.main()

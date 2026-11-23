@@ -1,5 +1,6 @@
 """Version 2 contracts. Unknown clinical facts are null, never synthetic defaults."""
 from datetime import date, datetime, timezone, timedelta
+import json
 import re
 from functools import wraps
 from flask import jsonify
@@ -99,6 +100,63 @@ BLOOD_TYPES = ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown')
 CIVIL_STATUSES = ('single', 'married', 'widowed', 'separated', 'divorced', 'unknown')
 
 
+PHONE_PATTERN = re.compile(r'\+?[\d\s().-]+(?:\s*(?:ext\.?|x|#)\s*\d{1,6})?', re.I)
+EMAIL_PATTERN = re.compile(r'[^\s@]+@[^\s@]+\.[^\s@]+')
+FIELD_LIMITS = {'address': 400, 'insuranceProvider': 100, 'policyNumber': 100, 'guardianName': 150}
+
+
+def phone_value(value, label):
+    """Same rule as the registration form: 7-15 digits, optional country code and short extension."""
+    number = re.sub(r'\s*(?:ext\.?|x|#)\s*\d{1,6}$', '', value, flags=re.I)
+    digits = len(re.sub(r'\D', '', number))
+    if len(value) > 40 or not PHONE_PATTERN.fullmatch(value) or not 7 <= digits <= 15:
+        raise ClinicalError(f'{label} must have 7-15 digits. Country codes and short extensions are supported.')
+
+
+def name_value(value, label, limit):
+    if len(value) > limit:
+        raise ClinicalError(f'{label} must be {limit} characters or fewer')
+    if not any(ch.isalpha() for ch in value) or re.search(r'[<>\x00-\x1f]', value):
+        raise ClinicalError(f'Enter a valid {label.lower()}')
+
+
+def identity_checks(data):
+    """Server copy of the registration form's rules, so records saved by any screen or app version match."""
+    for field, label, limit in (('f_name', 'First name', 150), ('m_name', 'Middle name', 150),
+                                ('l_name', 'Last name', 150), ('suffixName', 'Suffix', 40), ('name', 'Name', 400)):
+        if data.get(field):
+            name_value(data[field], label, limit)
+    if data.get('email') and (len(data['email']) > 254 or not EMAIL_PATTERN.fullmatch(data['email'])):
+        raise ClinicalError('Enter a valid email address, or leave it blank')
+    if data.get('contactNumber'):
+        phone_value(data['contactNumber'], 'Phone number')
+    for field, limit in FIELD_LIMITS.items():
+        if data.get(field) and len(data[field]) > limit:
+            raise ClinicalError(f'{field} must be {limit} characters or fewer')
+    contact = data.get('emergencyContact')
+    if isinstance(contact, dict):
+        contact = object_payload(contact, {'name', 'phone', 'relationship'})
+        for key, label, limit in (('name', 'Emergency contact name', 150), ('phone', 'Emergency contact number', 40),
+                                  ('relationship', 'Relationship', 60)):
+            value = contact.get(key)
+            if value is None:
+                continue
+            value = text(value, label)
+            if len(value) > limit:
+                raise ClinicalError(f'{label} must be {limit} characters or fewer')
+            contact[key] = value
+        if contact.get('phone'):
+            phone_value(contact['phone'], 'Emergency contact number')
+        data['emergencyContact'] = contact
+    elif isinstance(contact, str) and len(contact) > 400:
+        raise ClinicalError('Emergency contact must be 400 characters or fewer')
+    if data.get('medicalHistory') is not None and len(json.dumps(data['medicalHistory'], default=str)) > 20000:
+        raise ClinicalError('Medical history is too long; keep it under 20,000 characters')
+    for field, limit in (('allergies', 200), ('activeProblems', 500), ('chronicConditions', 500)):
+        if isinstance(data.get(field), list) and any(isinstance(v, str) and len(v) > limit for v in data[field]):
+            raise ClinicalError(f'Each item in {field} must be {limit} characters or fewer')
+
+
 def patient_input(data, existing=None, create=False):
     data = object_payload(data, PATIENT_FIELDS | set(ALIASES) | {'id', 'schemaVersion', 'name_lowercase'})
     for alias, canonical in ALIASES.items():
@@ -112,6 +170,7 @@ def patient_input(data, existing=None, create=False):
                                    'age', 'emergencyContact', 'medicalHistory', 'isPregnant', 'cardiovascularInputs', 'allergyDetails'}:
         if field in data and data[field] is not None:
             data[field] = text(data[field], field)
+    identity_checks(data)
     if 'age' in data:
         if data['age'] is not None and (type(data['age']) is not int or not 0 <= data['age'] <= 130):
             raise ClinicalError('age must be an integer between 0 and 130 or null')
