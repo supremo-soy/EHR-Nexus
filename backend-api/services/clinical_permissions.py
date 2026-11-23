@@ -20,7 +20,8 @@ def assert_merge_clinical_compatibility(source, target):
         values = {key: value for key, value in row.items()
                   if key in fields or ALIASES.get(key) in fields}
         try:
-            normalized = patient_input(values)
+            # Stored values are compared, not re-validated against rules newer than the record.
+            normalized = patient_input(values, values)
         except ClinicalError as error:
             raise ClinicalError('Clinical information needs doctor review before these records can be merged.', 409) from error
         return {key: value for key, value in normalized.items() if key in fields}

@@ -271,7 +271,9 @@ def update_patient(patient_id):
     expected = data.pop('expectedVersion', None)
     # Validate the supplied fields before comparing revisions; malformed payloads
     # remain validation errors instead of being hidden behind a version conflict.
-    patient_input(data)
+    # Personal-detail rules need the stored record (unchanged older values stay
+    # editable), so they run in the transaction below; this checks shape and types.
+    patient_input(data, data)
     def update(tx):
         pid, old = clinic_patient_id(db, request.user, patient_id, tx)
         if not isinstance(expected, str) or expected != patient_version(old):

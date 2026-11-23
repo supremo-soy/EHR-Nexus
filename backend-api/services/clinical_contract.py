@@ -120,20 +120,30 @@ def name_value(value, label, limit):
         raise ClinicalError(f'Enter a valid {label.lower()}')
 
 
-def identity_checks(data):
-    """Server copy of the registration form's rules, so records saved by any screen or app version match."""
+def identity_checks(data, existing=None):
+    """Server copy of the registration form's rules, so records saved by any screen or app version match.
+
+    A value that is unchanged from the stored record is not re-checked: edit forms send every field back,
+    and an older record must stay editable until someone corrects that field.
+    """
+    existing = existing or {}
+    def unchanged(field):
+        old = existing.get(field)
+        if field == 'contactNumber':
+            old = old or existing.get('phone') or existing.get('mobileNumber')
+        return bool(existing) and data.get(field) == old
     for field, label, limit in (('f_name', 'First name', 150), ('m_name', 'Middle name', 150),
                                 ('l_name', 'Last name', 150), ('suffixName', 'Suffix', 40), ('name', 'Name', 400)):
-        if data.get(field):
+        if data.get(field) and not unchanged(field):
             name_value(data[field], label, limit)
-    if data.get('email') and (len(data['email']) > 254 or not EMAIL_PATTERN.fullmatch(data['email'])):
+    if data.get('email') and not unchanged('email') and (len(data['email']) > 254 or not EMAIL_PATTERN.fullmatch(data['email'])):
         raise ClinicalError('Enter a valid email address, or leave it blank')
-    if data.get('contactNumber'):
+    if data.get('contactNumber') and not unchanged('contactNumber'):
         phone_value(data['contactNumber'], 'Phone number')
     for field, limit in FIELD_LIMITS.items():
-        if data.get(field) and len(data[field]) > limit:
+        if data.get(field) and not unchanged(field) and len(data[field]) > limit:
             raise ClinicalError(f'{field} must be {limit} characters or fewer')
-    contact = data.get('emergencyContact')
+    contact = None if unchanged('emergencyContact') else data.get('emergencyContact')
     if isinstance(contact, dict):
         contact = object_payload(contact, {'name', 'phone', 'relationship'})
         for key, label, limit in (('name', 'Emergency contact name', 150), ('phone', 'Emergency contact number', 40),
@@ -150,10 +160,10 @@ def identity_checks(data):
         data['emergencyContact'] = contact
     elif isinstance(contact, str) and len(contact) > 400:
         raise ClinicalError('Emergency contact must be 400 characters or fewer')
-    if data.get('medicalHistory') is not None and len(json.dumps(data['medicalHistory'], default=str)) > 20000:
+    if data.get('medicalHistory') is not None and not unchanged('medicalHistory') and len(json.dumps(data['medicalHistory'], default=str)) > 20000:
         raise ClinicalError('Medical history is too long; keep it under 20,000 characters')
     for field, limit in (('allergies', 200), ('activeProblems', 500), ('chronicConditions', 500)):
-        if isinstance(data.get(field), list) and any(isinstance(v, str) and len(v) > limit for v in data[field]):
+        if isinstance(data.get(field), list) and not unchanged(field) and any(isinstance(v, str) and len(v) > limit for v in data[field]):
             raise ClinicalError(f'Each item in {field} must be {limit} characters or fewer')
 
 
@@ -170,7 +180,7 @@ def patient_input(data, existing=None, create=False):
                                    'age', 'emergencyContact', 'medicalHistory', 'isPregnant', 'cardiovascularInputs', 'allergyDetails'}:
         if field in data and data[field] is not None:
             data[field] = text(data[field], field)
-    identity_checks(data)
+    identity_checks(data, existing)
     if 'age' in data:
         if data['age'] is not None and (type(data['age']) is not int or not 0 <= data['age'] <= 130):
             raise ClinicalError('age must be an integer between 0 and 130 or null')
