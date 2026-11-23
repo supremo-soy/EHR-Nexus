@@ -41,6 +41,10 @@ export const documentsAPI = {
       throw error;
     }
   },
+  getRequestSourceOptions: async (type, patientId) => {
+    const query = new URLSearchParams({ type, ...(patientId ? { patientId } : {}) });
+    return checkedJson(await requestJson(`${BASE_URL}/requests/source-options?${query}`, { headers: await getAuthHeaders() }));
+  },
   getRequestSources: async id => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/sources`, { headers: await getAuthHeaders() })),
   generateRequestDraft: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/draft`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),
   finalizeRequestDraft: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/finalize-draft`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),

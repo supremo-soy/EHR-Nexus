@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import RequestHistory from './RequestHistory';
+import SourceRecordPicker from './SourceRecordPicker';
 const input = 'mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900';
 export default function RequestActionModal({ row, action, onClose, onSaved, onReload }) {
   const [reason, setReason] = useState('');
   const [dueDate, setDueDate] = useState(row.dueDate || '');
-  const [sources, setSources] = useState([]);
+  const [sources, setSources] = useState(null);
   const [sourceId, setSourceId] = useState('');
   const [statement, setStatement] = useState('');
   const [referredSpecialty, setReferredSpecialty] = useState('');
@@ -25,11 +26,19 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
   useEffect(() => {
     let active = true;
     if (['prepare', 'generate'].includes(action) && clinical) FrontendAPI.getDoctors().then(result => { if (active) setDoctors(result); }).catch(cause => { if (active) setError(cause.message || 'Doctors could not load. Close this form and try again.'); });
-    if (action === 'generate') FrontendAPI.getRequestSources(row.id).then(result => { if (active) setSources(result.sources); }).catch(cause => { if (active) setError(cause.message || 'Finalized records could not load. Close and retry.'); });
+    if (action === 'generate') FrontendAPI.getRequestSources(row.id).then(result => {
+      if (!active) return;
+      const rows = Array.isArray(result?.sources) ? result.sources : [];
+      setSources(rows);
+      // The record the patient named is selected for the front desk to confirm.
+      const requested = rows.find(item => item.requested);
+      if (requested) { setSourceId(requested.id); setDoctorId(requested.doctorId || ''); }
+    }).catch(cause => { if (active) { setSources([]); setError(cause.message || 'Finalized records could not load. Close and retry.'); } });
     return () => { active = false; };
   }, [action, clinical, row.id]);
   const submit = async event => {
     event.preventDefault(); if (lock.current || conflict) return;
+    if (action === 'generate' && !sourceId) { setError('Choose the record to generate the draft from.'); return; }
     lock.current = true; setBusy(true); setError('');
     try {
       const data = { action, expectedRevision: row.revision || 0, reason, ...(action === 'prepare' && clinical ? { doctorId } : {}), ...(action === 'approve' ? { signedAcknowledged: confirmed } : {}) };
@@ -39,7 +48,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
         Object.assign(data, { fileUrl: uploaded.current.url, fileName: file.name });
       }
       let result;
-      if (action === 'generate') { const source = sources.find(item => item.id === sourceId); result = await FrontendAPI.generateRequestDraft(row.id, { expectedRevision: row.revision || 0, sourceType: source?.type, sourceId, ...(clinical ? { doctorId } : {}) }); }
+      if (action === 'generate') { const source = (sources || []).find(item => item.id === sourceId); result = await FrontendAPI.generateRequestDraft(row.id, { expectedRevision: row.revision || 0, sourceType: source?.type, sourceId, ...(clinical ? { doctorId } : {}) }); }
       else if (action === 'finalize') result = await FrontendAPI.finalizeRequestDraft(row.id, { expectedRevision: row.revision || 0, statement, signedAcknowledged: confirmed, ...(referral ? { referredSpecialty, referredDoctor } : {}) });
       else result = await FrontendAPI.requestAction(row.id, { ...data, ...(action === 'due' ? { dueDate } : {}) });
       if (result?.request?.id !== row.id) throw new Error('The change could not be confirmed. Reload this request.');
@@ -60,9 +69,14 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
         {action === 'reopen' && <p className="text-sm text-slate-600 dark:text-slate-300">Use this when the assigned doctor's account is inactive or unavailable. This reopens preparation; attach a new document and select an active reviewing doctor before approval. Existing approval cannot be reused.</p>}
         {action === 'due' && <label className="block text-sm font-semibold">Target date<input aria-label="Target date" required type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} className={input} /><span className="text-xs font-normal text-slate-500">New requests start with a three-weekday target. Weekends are excluded; adjust dates for clinic holidays.</span></label>}
         {action === 'generate' && <>
-          <label className="block text-sm font-semibold">Source record<select aria-label="Source record" required value={sourceId} onChange={event => { setSourceId(event.target.value); setDoctorId(sources.find(item => item.id === event.target.value)?.doctorId || ''); }} className={input}><option value="">Choose a finalized or verified record</option>{sources.map(item => <option key={item.id} value={item.id}>{item.label} ? {item.date}</option>)}</select></label>
-          {!sources.length && <p className="text-sm text-slate-500">No eligible records have loaded. Finalize the consultation or verify the lab report first; you can also use a manually prepared document.</p>}
-          <p className="text-xs leading-5 text-slate-500">Shows up to 100 recent eligible records. Drafts reproduce recorded findings; certificate wording, fitness decisions, referral instructions and dates require doctor review.</p>
+          <fieldset className="space-y-2"><legend className="text-sm font-semibold">Source record</legend>
+            {row.requestedSource && <p className="text-xs text-slate-500">The patient chose a record. It is listed first and selected; confirm it before generating.</p>}
+            <SourceRecordPicker rows={sources} loading={sources === null && !error} value={sourceId} requestedLabel="Chosen by patient"
+              onChange={id => { setSourceId(id); setDoctorId((sources || []).find(item => item.id === id)?.doctorId || ''); }}
+              onOpen={item => Promise.resolve().then(() => FrontendAPI.viewDocument(item.fileUrl)).catch(cause => setError(cause.message || 'The original document could not open.'))}
+              emptyText="No eligible records yet. Finalize the consultation or verify the lab report first; you can also use a manually prepared document." />
+          </fieldset>
+          <p className="text-xs leading-5 text-slate-500">Drafts reproduce recorded findings; certificate wording, fitness decisions, referral instructions and dates require doctor review.</p>
           {clinical && <label className="block text-sm font-semibold">Source consultation doctor<select aria-label="Reviewing doctor" required value={doctorId} onChange={event => setDoctorId(event.target.value)} className={input}><option value="">Choose the source consultation doctor</option>{doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select></label>}
         </>}
         {action === 'finalize' && <>

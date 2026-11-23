@@ -75,6 +75,22 @@ def requesting_patient(user, data):
         raise ClinicalError('Your account needs a confirmed patient record link. Please contact the front desk.', 409)
     return next(iter(candidates.items()))
 
+@requests_bp.get('/source-options')
+@requires_auth
+@requires_role(['Patient', 'Secretary', 'Administrator'])
+@clinical_errors
+def request_source_options():
+    """Records a new request of this type can name, so the front desk does not have to guess."""
+    from services.request_drafts import eligible_sources, patient_card
+    document_type = request.args.get('type')
+    if document_type not in DOCUMENT_TYPES:
+        raise ClinicalError('Select a supported document type')
+    patient_id, _ = requesting_patient(request.user, {'patientId': request.args.get('patientId')})
+    cards = eligible_sources(db, {'type': document_type, 'patientId': patient_id})
+    if request.user['role'] == 'Patient':
+        cards = [patient_card(card) for card in cards]
+    return jsonify(sources=cards), 200
+
 @requests_bp.route('/<request_id>',methods=['GET'])
 @requires_auth
 @requires_role(['Patient'])
@@ -155,7 +171,7 @@ def get_requests():
 def create_request():
     """Create a new record request."""
     try:
-        data = object_payload(request.get_json(silent=True), {'patient', 'patientId', 'type', 'date', 'status', 'reason', 'idempotencyKey'})
+        data = object_payload(request.get_json(silent=True), {'patient', 'patientId', 'type', 'date', 'status', 'reason', 'idempotencyKey', 'sourceId'})
         document_type = text(data.get('type'), 'Document type', True)
         if document_type not in DOCUMENT_TYPES:
             raise ClinicalError('Select a supported document type')
@@ -164,7 +180,16 @@ def create_request():
             raise ClinicalError('Reason must be 3,000 characters or fewer')
         user = request.user
         patient_id, patient = requesting_patient(user, data)
-        fingerprint = hashlib.sha256(json.dumps([patient_id, document_type, reason], ensure_ascii=False).encode()).hexdigest()
+        requested_source = None
+        if data.get('sourceId') not in (None, ''):
+            # Optional: the exact record the patient wants. It must be one this document can be made from.
+            from services.request_drafts import load_source, source_kind
+            source_id = text(data['sourceId'], 'Selected record', True)
+            kind = source_kind(document_type)
+            chosen = load_source(db, {'type': document_type, 'patientId': patient_id}, kind, source_id)
+            requested_source = {'type': kind, 'id': source_id, 'date': chosen['date']}
+        identity = [patient_id, document_type, reason] + ([requested_source['id']] if requested_source else [])
+        fingerprint = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
         token = data.get('idempotencyKey')
         if token is not None:
             token = text(token, 'Submission key', True)
@@ -185,6 +210,7 @@ def create_request():
             "workflowVersion": 2, "revision": 0,
             "history": [history_entry('Pending Review', user, actor_profile)],
             "createdBy": user['uid'],
+            **({"requestedSource": requested_source} if requested_source else {}),
             "submissionFingerprint": fingerprint,
             "created_at": firestore.SERVER_TIMESTAMP
         }

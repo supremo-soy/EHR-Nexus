@@ -3,6 +3,7 @@ import { FrontendAPI } from '../../services/api';
 import Modal from '../ui/Modal';
 import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { Loader2 } from 'lucide-react';
+import SourceRecordPicker from './SourceRecordPicker';
 
 const DOCUMENT_TYPES = ['Medical Certificate', 'Lab Report', 'Referral Letter', 'Medical Records'];
 const input = 'mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900';
@@ -16,6 +17,8 @@ export default function RecordRequestModal({ staff = false, initialType = 'Medic
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [sourceId, setSourceId] = useState('');
+  const [options, setOptions] = useState({ rows: [], loading: false, error: '' });
   const key = useRef(crypto.randomUUID());
   const lock = useRef(false);
   useEffect(() => {
@@ -33,12 +36,29 @@ export default function RecordRequestModal({ staff = false, initialType = 'Medic
     }, 250);
     return () => { active = false; clearTimeout(timer); };
   }, [staff, search, directory.retry]);
+  const patientKey = patient?.id || '';
+  useEffect(() => {
+    // Optional: the records this document can be made from, so the patient can name the exact one.
+    setSourceId('');
+    if (staff && !patientKey) { setOptions({ rows: [], loading: false, error: '' }); return undefined; }
+    let active = true;
+    setOptions({ rows: [], loading: true, error: '' });
+    (async () => {
+      try {
+        const result = await FrontendAPI.getRequestSourceOptions(type, staff ? patientKey : undefined);
+        if (active) setOptions({ rows: Array.isArray(result?.sources) ? result.sources : [], loading: false, error: '' });
+      } catch {
+        if (active) setOptions({ rows: [], loading: false, error: 'Your records could not load. You can still submit; describe the record in the reason.' });
+      }
+    })();
+    return () => { active = false; };
+  }, [type, staff, patientKey]);
   const submit = async event => {
     event.preventDefault();
     if (lock.current || (staff && !patient)) return;
     lock.current = true; setBusy(true); setError('');
     try {
-      const result = await FrontendAPI.createRequest({ type, reason: reason.trim(), idempotencyKey: key.current, ...(staff ? { patientId: patient.id } : {}) });
+      const result = await FrontendAPI.createRequest({ type, reason: reason.trim(), idempotencyKey: key.current, ...(staff ? { patientId: patient.id } : {}), ...(sourceId ? { sourceId } : {}) });
       if (!result?.request?.id) throw new Error('The submission could not be confirmed. Retry this same submission.');
       onCreated(result.request);
     } catch (cause) {
@@ -63,6 +83,12 @@ export default function RecordRequestModal({ staff = false, initialType = 'Medic
           <p className="text-xs text-slate-500">Showing up to 100 matches. Narrow the name search to find a specific patient.</p>
         </div>}
         <label className="block text-sm font-semibold">Document type<select aria-label="Document type" className={input} value={type} onChange={event => setType(event.target.value)}>{DOCUMENT_TYPES.map(item => <option key={item}>{item}</option>)}</select></label>
+        {(!staff || patientKey) && <fieldset className="space-y-2"><legend className="text-sm font-semibold">Which record? <span className="font-normal text-slate-500">(optional)</span></legend>
+          <p className="text-xs text-slate-500">{type === 'Lab Report' ? 'Choose the verified lab result you need.' : 'Choose the visit this document is for.'} This helps the front desk prepare the right one.</p>
+          <SourceRecordPicker rows={options.rows} loading={options.loading} error={options.error} value={sourceId} onChange={setSourceId}
+            noneLabel="Not sure, or more than one: describe it in the reason below"
+            emptyText={type === 'Lab Report' ? 'No verified lab results yet. Describe what you need in the reason.' : 'No completed visits yet. Describe what you need in the reason.'} />
+        </fieldset>}
         <label className="block text-sm font-semibold">Reason for request<textarea aria-label="Reason for request" className={input} rows={4} required maxLength={3000} value={reason} onChange={event => setReason(event.target.value)} placeholder="For example, a copy of records for a follow-up visit" /></label>
       </fieldset>
       <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">

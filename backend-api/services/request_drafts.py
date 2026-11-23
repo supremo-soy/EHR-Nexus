@@ -82,6 +82,72 @@ def load_source(db, row, kind, key, tx=None):
                   'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob'), 'civilStatus': patient.get('civilStatus')}
     return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name, 'letter': letter}
 
+def source_kind(document_type):
+    return 'lab' if document_type == 'Lab Report' else 'consultation'
+
+
+def _person(db, uid, names):
+    """Display name for a user ID, read once per request."""
+    if not isinstance(uid, str) or not uid or '/' in uid:
+        return None
+    if uid not in names:
+        snap = db.collection('users').document(uid).get()
+        names[uid] = (snap.to_dict() or {}).get('name') if snap.exists else None
+    return names[uid]
+
+
+def source_card(db, kind, key, source, data, names):
+    """What tells one record apart from another in a list: tests, who uploaded and verified it, or the doctor."""
+    card = {'id': key, 'type': kind, 'date': data['date'], 'doctorId': data.get('doctorId')}
+    if kind == 'lab':
+        tests = []
+        for marker in source.get('biomarkers') or []:
+            name = str(marker.get('name') or '').strip() if isinstance(marker, dict) else ''
+            if name and name not in tests:
+                tests.append(name)
+        attachment = source.get('attachment') if isinstance(source.get('attachment'), dict) else {}
+        reviewed = source.get('reviewedAt')
+        card.update(label=source.get('test') or 'Verified lab report', tests=tests[:8], moreTests=max(0, len(tests) - 8),
+                    uploadedBy='Patient' if source.get('uploaderRole') == 'Patient' else 'Clinic',
+                    verifiedBy=_person(db, source.get('reviewedBy'), names),
+                    verifiedAt=(reviewed.date().isoformat() if hasattr(reviewed, 'date') and callable(reviewed.date) else str(reviewed or '')[:10]) or None,
+                    fileName=attachment.get('originalFilename') or source.get('filename'), fileUrl=source.get('fileUrl'))
+    else:
+        card.update(label='Finalized consultation', doctorName=_person(db, source.get('doctorId'), names))
+    return card
+
+
+PATIENT_CARD_FIELDS = ('id', 'type', 'date', 'label', 'tests', 'moreTests', 'verifiedBy', 'verifiedAt', 'doctorName')
+
+
+def patient_card(card):
+    """A patient choosing their own record needs no file paths or staff IDs."""
+    return {key: card[key] for key in PATIENT_CARD_FIELDS if key in card}
+
+
+def eligible_sources(db, row, requested_id=None):
+    """Records this document type can be made from. The one the patient chose comes first."""
+    aliases = record_ids(db, row['patientId'])
+    kind = source_kind(row.get('type'))
+    collection = 'laboratory' if kind == 'lab' else 'consultations'
+    result, names, read_count = [], {}, 0
+    for pid in sorted(aliases):
+        for source in bounded_rows(db.collection(collection).where('patientId', '==', pid), 500):
+            read_count += 1
+            if read_count > 500: raise ClinicalError('Source history is too large for this selector. Use a manually reviewed document.', 503)
+            try:
+                data = load_source(db, row, kind, source.id)
+            except ClinicalError as exc:
+                if exc.status == 400: continue
+                raise
+            result.append(source_card(db, kind, source.id, source.to_dict(), data, names))
+    result.sort(key=lambda item: (item['date'], item['id']), reverse=True)
+    for item in result:
+        item['requested'] = bool(requested_id) and item['id'] == requested_id
+    result.sort(key=lambda item: not item['requested'])
+    return result[:100]
+
+
 def sources(db, actor, key):
     snap = db.collection('requests').document(key).get()
     if not snap.exists: raise ClinicalError('Request not found', 404)
@@ -92,22 +158,7 @@ def sources(db, actor, key):
         return []
     if actor['role'] not in ('Secretary', 'Administrator') and not (actor['role'] == 'Doctor' and row.get('assignedDoctorId') == actor['uid']):
         raise ClinicalError('You cannot prepare this request', 403)
-    aliases = record_ids(db, row['patientId'])
-    kind = 'lab' if row.get('type') == 'Lab Report' else 'consultation'
-    collection = 'laboratory' if kind == 'lab' else 'consultations'
-    result = []
-    read_count = 0
-    for pid in sorted(aliases):
-        for source in bounded_rows(db.collection(collection).where('patientId', '==', pid), 500):
-            read_count += 1
-            if read_count > 500: raise ClinicalError('Source history is too large for this selector. Use a manually reviewed document.', 503)
-            try:
-                data = load_source(db, row, kind, source.id)
-            except ClinicalError as exc:
-                if exc.status == 400: continue
-                raise
-            result.append({'id': source.id, 'type': kind, 'date': data['date'], 'doctorId': data.get('doctorId'), 'label': (source.to_dict().get('test') or 'Verified lab report') if kind == 'lab' else 'Finalized consultation'})
-    return sorted(result, key=lambda item: (item['date'], item['id']), reverse=True)[:100]
+    return eligible_sources(db, row, (row.get('requestedSource') or {}).get('id'))
 
 def _age(letter):
     if letter.get('age') not in (None, ''):

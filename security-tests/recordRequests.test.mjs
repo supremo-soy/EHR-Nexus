@@ -4,8 +4,8 @@ import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import SecretaryRequests from '../frontend-web/src/pages/secretary/SecretaryRequests.jsx';
 import PatientRecords from '../frontend-web/src/pages/patient/PatientRecords.jsx';
 import RecordRequestModal from '../frontend-web/src/components/records/RecordRequestModal.jsx';
-const mocks = vi.hoisted(() => ({ pages: vi.fn(), load: vi.fn(), patients: vi.fn(), create: vi.fn(), update: vi.fn(), upload: vi.fn(), toast: vi.fn(), document: vi.fn(), action: vi.fn(), doctors: vi.fn(), sources: vi.fn(), generate: vi.fn(), finalize: vi.fn(), user: { uid: 'internal-account-key', displayName: 'Synthetic Patient' } }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getRequestsPage: mocks.pages, getRequests: mocks.load, getPatients: mocks.patients, createRequest: mocks.create, updateRequest: mocks.update, uploadFile: mocks.upload, viewDocument: mocks.document, requestAction: mocks.action, getDoctors: mocks.doctors, getRequestSources: mocks.sources, generateRequestDraft: mocks.generate, finalizeRequestDraft: mocks.finalize } }));
+const mocks = vi.hoisted(() => ({ pages: vi.fn(), load: vi.fn(), patients: vi.fn(), create: vi.fn(), update: vi.fn(), upload: vi.fn(), toast: vi.fn(), document: vi.fn(), action: vi.fn(), doctors: vi.fn(), sources: vi.fn(), options: vi.fn(), generate: vi.fn(), finalize: vi.fn(), user: { uid: 'internal-account-key', displayName: 'Synthetic Patient' } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getRequestsPage: mocks.pages, getRequests: mocks.load, getPatients: mocks.patients, createRequest: mocks.create, updateRequest: mocks.update, uploadFile: mocks.upload, viewDocument: mocks.document, requestAction: mocks.action, getDoctors: mocks.doctors, getRequestSources: mocks.sources, getRequestSourceOptions: mocks.options, generateRequestDraft: mocks.generate, finalizeRequestDraft: mocks.finalize } }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user }) }));
 let host, root;
@@ -15,6 +15,7 @@ beforeEach(() => {
   mocks.pages.mockImplementation(async () => ({items: await mocks.load(), hasMore: false, nextCursor: null}));
   mocks.load.mockResolvedValue([row]); mocks.patients.mockResolvedValue({ patients: [{ id: 'internal-patient-key', name: 'Synthetic Patient', dob: '1980-01-01' }] });
   mocks.sources.mockResolvedValue({ sources: [{ id: 'source-key', type: 'consultation', doctorId: 'doctor-key', date: '2026-10-13', label: 'Finalized consultation' }] });
+  mocks.options.mockResolvedValue({ sources: [] });
   mocks.generate.mockResolvedValue({ request: { ...row, status: 'Awaiting Doctor Approval', revision: 2 } });
   mocks.finalize.mockResolvedValue({ request: { ...row, status: 'Approved', revision: 3 } });
   mocks.action.mockResolvedValue({ request: { ...row, status: 'Approved', revision: 2 } }); mocks.doctors.mockResolvedValue([{ id: 'doctor-key', name: 'Synthetic Doctor' }]);
@@ -31,6 +32,7 @@ const fill = (label, value) => act(async () => {
   Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, value);
   element.dispatchEvent(new Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
 });
+const pick = id => act(async () => document.querySelector(`input[name="source-record"][value="${id}"]`).click());
 const submit = () => act(async () => document.querySelector('[role="dialog"] form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 test('empty queue explains the workflow and offers front-desk submission', async () => {
   mocks.load.mockResolvedValue([]); await render(SecretaryRequests);
@@ -124,7 +126,7 @@ test('overdue filter and turnaround summary reflect scoped request data', async 
 });
 test('generation uses the selected finalized record rather than free-text findings', async () => {
   mocks.load.mockResolvedValue([{ ...row, type: 'Medical Certificate', status: 'Processing', revision: 1 }]);
-  await render(SecretaryRequests); await click(button('Generate from records')); await fill('Source record', 'source-key'); await submit();
+  await render(SecretaryRequests); await click(button('Generate from records')); await pick('source-key'); await submit();
   expect(mocks.generate).toHaveBeenCalledWith(row.id, { expectedRevision: 1, sourceType: 'consultation', sourceId: 'source-key', doctorId: 'doctor-key' });
   expect(mocks.upload).not.toHaveBeenCalled();
 });
@@ -212,4 +214,49 @@ test('request queue loads continuations and resets to the first page after a sta
   await fill('Filter request status','Released');
   expect(mocks.pages.mock.calls[2][0]).toMatchObject({cursor:null,status:'Released'});
   expect(host.textContent).not.toContain('Second synthetic');
+});
+
+const labs = [
+  { id: 'lab-old', type: 'lab', date: '2026-10-02', label: 'Laboratory report', tests: ['Total cholesterol', 'HDL'], uploadedBy: 'Clinic', verifiedBy: 'Synthetic Doctor', verifiedAt: '2026-10-03', fileName: 'lipids.pdf', fileUrl: '/api/v1/upload/lipids.pdf' },
+  { id: 'lab-new', type: 'lab', date: '2026-11-18', label: 'Laboratory report', tests: ['Hemoglobin', 'WBC'], uploadedBy: 'Patient', verifiedBy: 'Synthetic Doctor', verifiedAt: '2026-11-19', fileName: 'my cbc.pdf', fileUrl: '/api/v1/upload/cbc.pdf' },
+];
+test('patient can name the exact lab result; records are told apart by test names', async () => {
+  mocks.options.mockResolvedValue({ sources: labs.map(({ fileUrl, fileName, uploadedBy, ...rest }) => rest) });
+  const created = vi.fn(); await render(RecordRequestModal, { initialType: 'Lab Report', onClose: vi.fn(), onCreated: created });
+  expect(mocks.options).toHaveBeenCalledWith('Lab Report', undefined);
+  expect(document.body.textContent).toContain('Hemoglobin, WBC');
+  expect(document.body.textContent).toContain('Total cholesterol, HDL');
+  expect(document.querySelector('input[name="source-record"][value=""]').checked).toBe(true);
+  await pick('lab-new'); await fill('Reason for request', 'Synthetic copy'); await submit();
+  expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ type: 'Lab Report', sourceId: 'lab-new' }));
+});
+test('choosing a record stays optional and a load failure does not block the request', async () => {
+  mocks.options.mockRejectedValue(new Error('Synthetic outage'));
+  await render(RecordRequestModal, { initialType: 'Lab Report', onClose: vi.fn(), onCreated: vi.fn() });
+  expect(document.body.textContent).toContain('You can still submit');
+  await fill('Reason for request', 'Synthetic copy'); await submit();
+  expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('sourceId');
+});
+test('front desk sees the patient-chosen record first and selected, and can open the original', async () => {
+  mocks.load.mockResolvedValue([{ ...row, type: 'Lab Report', status: 'Processing', revision: 1, requestedSource: { type: 'lab', id: 'lab-old', date: '2026-10-02' } }]);
+  mocks.sources.mockResolvedValue({ sources: [{ ...labs[0], requested: true }, { ...labs[1], requested: false }] });
+  await render(SecretaryRequests); await click(button('Generate from records'));
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog.textContent).toContain('Chosen by patient');
+  expect(dialog.textContent).toContain('Uploaded by the patient');
+  expect(dialog.textContent).toContain('Verified by Synthetic Doctor on Nov 19, 2026');
+  expect(dialog.querySelector('input[value="lab-old"]').checked).toBe(true);
+  await click(dialog.querySelector('[aria-label="View original: Hemoglobin, WBC"]'));
+  expect(mocks.document).toHaveBeenCalledWith('/api/v1/upload/cbc.pdf');
+  expect(dialog.querySelector('input[value="lab-old"]').checked).toBe(true);
+  await submit();
+  expect(mocks.generate).toHaveBeenCalledWith(row.id, { expectedRevision: 1, sourceType: 'lab', sourceId: 'lab-old' });
+});
+test('generation without a chosen record asks for one instead of sending', async () => {
+  mocks.load.mockResolvedValue([{ ...row, type: 'Lab Report', status: 'Processing', revision: 1 }]);
+  mocks.sources.mockResolvedValue({ sources: labs });
+  await render(SecretaryRequests); await click(button('Generate from records')); await submit();
+  expect(mocks.generate).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('Choose the record to generate the draft from.');
+  expect(document.querySelector('[role="dialog"] fieldset').disabled).toBe(false);
 });
