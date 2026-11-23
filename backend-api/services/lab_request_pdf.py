@@ -250,6 +250,17 @@ def signature_column(signature_image, doctor, width):
     return block
 
 
+def checked_box(size=9):
+    """A ticked checkbox drawn with lines, so every PDF viewer shows it the same.
+    (A symbol font such as ZapfDingbats is not embedded and some phones replace it.)"""
+    from reportlab.graphics.shapes import Drawing, PolyLine, Rect
+    from services.document_layout import INK
+    box = Drawing(size, size)
+    box.add(Rect(0, 0, size, size, strokeColor=INK, strokeWidth=0.8, fillColor=None))
+    box.add(PolyLine([1.8, size * 0.5, size * 0.42, 1.8, size - 1.4, size - 1.4], strokeColor=INK, strokeWidth=1.3))
+    return box
+
+
 def _styles():
     from services.document_layout import STYLES, INK, MUTED
     return {
@@ -260,7 +271,7 @@ def _styles():
         'value': ParagraphStyle('LrValue', fontName='Helvetica', fontSize=10.5, leading=13.5, textColor=INK),
         'section': ParagraphStyle('LrSection', fontName='Helvetica-Bold', fontSize=9, leading=12, textColor=MUTED,
                                   spaceBefore=6, spaceAfter=1),
-        'test': ParagraphStyle('LrTest', fontName='Helvetica', fontSize=10.5, leading=14, textColor=INK, leftIndent=8),
+        'test': ParagraphStyle('LrTest', fontName='Helvetica', fontSize=10.5, leading=14, textColor=INK),
         'cell': ParagraphStyle('LrCell', fontName='Helvetica', fontSize=9, leading=11.5, textColor=INK),
         'cellhead': ParagraphStyle('LrCellHead', fontName='Helvetica-Bold', fontSize=8.5, leading=11, textColor=INK),
         'small': ParagraphStyle('LrSmall', fontName='Helvetica', fontSize=8.5, leading=11, textColor=MUTED),
@@ -325,10 +336,14 @@ def render(db, order):
     for section, rows in grouped(tests):
         story.append(Paragraph(safe(section.upper()), styles['section']))
         for row in rows:
-            line = '<font name="ZapfDingbats">✔</font>&nbsp;&nbsp;' + safe(row.get('details') or 'Laboratory test')
+            line = safe(row.get('details') or 'Laboratory test')
             if str(row.get('priority') or '').lower() in ('urgent', 'stat'):
                 line += '&nbsp;&nbsp;<b>' + safe(str(row['priority']).upper()) + '</b>'
-            story.append(Paragraph(line, styles['test']))
+            item = Table([[checked_box(), Paragraph(line, styles['test'])]], colWidths=[18, WIDTH - 18], hAlign='LEFT')
+            item.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('LEFTPADDING', (0, 0), (0, 0), 8),
+                                      ('LEFTPADDING', (1, 0), (1, 0), 4), ('TOPPADDING', (0, 0), (-1, -1), 0),
+                                      ('BOTTOMPADDING', (0, 0), (-1, -1), 0)]))
+            story.append(item)
 
     # Recent verified results, when the doctor chose to print them.
     if any(row.get('printRecentResults') is True for row in tests):
