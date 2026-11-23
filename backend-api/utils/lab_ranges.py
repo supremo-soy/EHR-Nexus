@@ -4,9 +4,12 @@
 REFERENCE_RANGES = {
     "hba1c": {"low": 4.0, "high": 5.6, "unit": "%"},
     "fasting blood glucose": {"low": 70, "high": 99, "unit": "mg/dL"},
+    "fasting blood sugar": {"low": 70, "high": 99, "unit": "mg/dL"},
     "white blood cells": {"low": 4.0, "high": 11.0, "unit": "x10^3/uL"},
+    "white blood cell": {"low": 4.0, "high": 11.0, "unit": "x10^3/uL"},
     "wbc": {"low": 4.0, "high": 11.0, "unit": "x10^3/uL"},
     "platelets": {"low": 150, "high": 450, "unit": "x10^3/uL"},
+    "platelet": {"low": 150, "high": 450, "unit": "x10^3/uL"},
     "hemoglobin": {"low": 12.0, "high": 17.5, "unit": "g/dL"},
     "cholesterol": {"low": 120, "high": 200, "unit": "mg/dL"},
     "total cholesterol": {"low": 120, "high": 200, "unit": "mg/dL"},
@@ -45,7 +48,8 @@ def analyze_biomarker(name, value, age=None, gender=None):
     
     # Try to find a match in REFERENCE_RANGES
     matched_range = None
-    for key, val in REFERENCE_RANGES.items():
+    # Longest name first, so 'hdl cholesterol' is not read as plain 'cholesterol'.
+    for key, val in sorted(REFERENCE_RANGES.items(), key=lambda item: -len(item[0])):
         if key in name_clean:
             matched_range = val.copy()
             break

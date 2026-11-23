@@ -34,9 +34,14 @@ def order_rows(patient_id, patient, doctor, encounter_id, medications, labs):
                      'details': '; '.join(m['name'] for m in meds), 'prescriptionId': f'RX-{encounter_id}',
                      'documentStatus': 'pending'}))
     for index, lab in enumerate(labs):
-        lab = object_payload(lab, {'id', 'name', 'priority'})
+        lab = object_payload(lab, {'id', 'name', 'priority', 'printImpression', 'printRecentResults'})
+        # The doctor's choice of what the printed request shows (diagnosis; earlier verified results).
+        for option in ('printImpression', 'printRecentResults'):
+            if option in lab and type(lab[option]) is not bool:
+                raise ClinicalError(f'{option} must be true or false')
         rows.append((f'{encounter_id}-lab-{index}', {**base, 'type': 'Laboratory Request',
-                     'details': text(lab.get('name'), 'Lab test', True), 'priority': lab.get('priority', 'Routine')}))
+                     'details': text(lab.get('name'), 'Lab test', True), 'priority': lab.get('priority', 'Routine'),
+                     'printImpression': lab.get('printImpression', False), 'printRecentResults': lab.get('printRecentResults', False)}))
     return rows
 
 def complete_encounter(db, user, payload, consultation_id=None):

@@ -296,6 +296,52 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertIn('fasting', preparation('Lipid Profile (Total Cholesterol, HDL, LDL)'))
         self.assertEqual(preparation('Complete Blood Count'), '')
 
+    def lab_request_text(self, user, labs, diagnosis='Dengue fever without warning signs [ICD-10: A90]'):
+        import fitz
+        signed = self.call('doctor-a', 'post', '/consultations/complete', json={**self.command, 'finalDiagnosis': diagnosis, 'labs': labs})
+        self.assertEqual(signed.status_code, 200, signed.json)
+        lab_id = next(key for key in signed.json['completion']['orderIds'] if '-lab-' in key)
+        response = self.call(user, 'get', f'/orders/{lab_id}/lab-request.pdf')
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        return '\n'.join(page.get_text() for page in fitz.open(stream=response.data, filetype='pdf'))
+
+    def test_lab_request_groups_tests_and_hides_impression_and_results_unless_chosen(self):
+        self.db.data.setdefault('laboratory', {})['old-cbc'] = {'patientId': 'record-a', 'state': 'verified', 'reportedAt': '2026-11-01',
+            'biomarkers': [{'name': 'Platelet count', 'value': 95, 'unit': 'x10^9/L', 'referenceRange': '150-400'}]}
+        text = self.lab_request_text('doctor-a', [{'name': 'Complete Blood Count', 'priority': 'Urgent'}, {'name': 'Fasting blood sugar'},
+                                                  {'name': 'Lipid profile'}, {'name': 'Urinalysis'}])
+        for words in ('LABORATORY REQUEST', 'Request No. LR-', 'BIRTH DATE', 'HEMATOLOGY', 'CLINICAL CHEMISTRY',
+                      'CLINICAL MICROSCOPY', 'URGENT', 'Patient preparation', 'Fast 10 to 12 hours'):
+            self.assertIn(words, text)
+        self.assertEqual(text.count('fasting required'), 0)  # one merged fasting line, not one per test
+        self.assertNotIn('Clinical impression', text)
+        self.assertNotIn('RECENT RESULTS', text)
+
+    def test_lab_request_prints_impression_and_flagged_verified_results_when_the_doctor_chooses(self):
+        labs = self.db.data.setdefault('laboratory', {})
+        labs['old-cbc'] = {'patientId': 'record-a', 'state': 'verified', 'reportedAt': '2026-11-01',
+                           'biomarkers': [{'name': 'Platelet count', 'value': 95, 'unit': 'x10^9/L', 'referenceRange': '150-400'},
+                                          {'name': 'Hemoglobin', 'value': 13.2, 'unit': 'g/dL', 'referenceRange': '12.0-16.0'}]}
+        labs['unverified'] = {'patientId': 'record-a', 'state': 'extracted', 'reportedAt': '2026-11-05',
+                              'biomarkers': [{'name': 'Platelet count', 'value': 61.7, 'unit': 'x10^9/L'}]}
+        labs['other-patient'] = {'patientId': 'record-b', 'state': 'verified', 'reportedAt': '2026-11-06',
+                                 'biomarkers': [{'name': 'Platelet count', 'value': 48.3, 'unit': 'x10^9/L'}]}
+        choice = {'printImpression': True, 'printRecentResults': True}
+        for user in ('doctor-a', 'patient-a'):
+            text = self.lab_request_text(user, [{'name': 'Complete Blood Count', **choice}])
+            self.assertIn('Clinical impression', text)
+            self.assertIn('Dengue fever without warning signs (ICD-10 A90)', text)
+            self.assertIn('RECENT RESULTS', text)
+            self.assertRegex(text, r'Platelet count\s+95\s+x10\^9/L\s+150-400\s+L\b')
+            self.assertRegex(text, r'Hemoglobin\s+13\.2\s+g/dL\s+12\.0-16\.0\s+November')
+            self.assertNotIn('61.7', text)  # only doctor-verified results
+            self.assertNotIn('48.3', text)  # only this patient's results
+
+    def test_lab_request_print_choices_must_be_true_or_false(self):
+        command = {**self.command, 'labs': [{'name': 'Complete Blood Count', 'printRecentResults': 'yes'}]}
+        response = self.call('doctor-a', 'post', '/consultations/complete', json=command)
+        self.assertEqual(response.status_code, 400, response.json)
+
     def test_unsigned_prescription_preview_uses_the_pdf_layout_and_stores_nothing(self):
         body = {'patientId': 'record-a', 'medications': [{'name': 'Synthetic medicine', 'dosage': '500mg', 'frequency': 'Once daily', 'duration': '7 days'}]}
         before = len(self.db.data.get('orders', {}))

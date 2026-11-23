@@ -90,6 +90,9 @@ test('all seven steps share one draft, preserve the appointment, and publish the
   await act(async () => [...document.querySelectorAll('button')].filter(node => node.textContent.trim() === 'Add New')[1].click());
   await change(document.querySelector('#WorkspaceOrders-labName'), 'Synthetic requested panel');
   await act(async () => document.querySelector('[role="dialog"] form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(document.querySelector('[aria-label="Print clinical impression"]').checked).toBe(true);
+  expect(document.querySelector('[aria-label="Print recent results"]').checked).toBe(false);
+  await act(async () => document.querySelector('[aria-label="Print recent results"]').click());
   await click('Review Summary');
   expect(host.textContent).toContain('Synthetic final diagnosis'); expect(host.textContent).toContain('Synthetic requested panel'); expect(host.textContent).toContain('118/76');
   await click('Edit Clinical notes'); await change(document.querySelector('[aria-label="Subjective / symptoms"]'), 'Corrected synthetic symptoms'); await click('Done editing Clinical notes');
@@ -104,7 +107,7 @@ test('all seven steps share one draft, preserve the appointment, and publish the
   if (router.state.location.pathname !== '/dashboard') throw new Error(JSON.stringify({alerts:[...host.querySelectorAll('[role=alert]')].map(node=>node.textContent),toasts:mocks.toast.mock.calls,signCalls:mocks.api.completeEncounter.mock.calls.length,blockers:[...router.state.blockers.values()].map(item=>item.state),hasLeavePrompt:document.body.textContent.includes('Unsaved encounter changes')}));
   expect(router.state.location.pathname).toBe('/dashboard');
   const command = mocks.api.completeEncounter.mock.calls[0][0];
-  expect(command).toMatchObject({ patientId: 'synthetic-patient', appointmentId: 'synthetic-booking', finalDiagnosis: 'Synthetic final diagnosis', soap: { subjective: 'Corrected synthetic symptoms', plan: 'Synthetic care plan recorded' }, patientUpdate: { vitals: { bp: '118/76' } }, medications: [{ name: 'Synthetic medicine', dosage: '5 mg' }], labs: [{ name: 'Synthetic requested panel', priority: 'Routine' }], followUp: { time: '09:00', durationMinutes: 30 } });
+  expect(command).toMatchObject({ patientId: 'synthetic-patient', appointmentId: 'synthetic-booking', finalDiagnosis: 'Synthetic final diagnosis', soap: { subjective: 'Corrected synthetic symptoms', plan: 'Synthetic care plan recorded' }, patientUpdate: { vitals: { bp: '118/76' } }, medications: [{ name: 'Synthetic medicine', dosage: '5 mg' }], labs: [{ name: 'Synthetic requested panel', priority: 'Routine', printImpression: true, printRecentResults: true }], followUp: { time: '09:00', durationMinutes: 30 } });
   expect(command.soap.objective).toContain('Source status: Verified'); expect(command.soap.assessment).toContain('Reviewed differential');
   expect(mocks.api.deleteClinicalDraft).toHaveBeenCalledOnce();
   await act(async () => router.navigate('/workspace/synthetic-patient/overview'));

@@ -85,7 +85,7 @@ export default function WorkspaceFollowUp() {
         finalDiagnosis: formData.finalDiagnosis || '', patientUpdate: patientChanges,
         medications: proposed,
         ...(proposed.length ? { medicationReview: formData.medicationReview } : {}),
-        labs: ordersLabs.map(({ name, priority }) => ({ name, priority })),
+        labs: ordersLabs.map(({ name, priority, printImpression, printRecentResults }) => ({ name, priority, printImpression: printImpression !== false, printRecentResults: printRecentResults === true })),
         ...(selectedInterval ? { followUp: { date: followDate, time: followUpTime, durationMinutes: 30 } } : {})
       };
       // Persist the exact command before sending; ambiguous retries must use it unchanged.

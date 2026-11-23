@@ -109,7 +109,7 @@ export default function WorkspaceOrders() {
   const navigate = useNavigate();
   const location = useLocation();
   const { addToast } = useToast();
-  const { userRole, userProfile } = useAuth();
+  const { userRole } = useAuth();
   const isDoctor = userRole === 'Doctor';
 
   // Modal Open/Close States
@@ -177,7 +177,9 @@ export default function WorkspaceOrders() {
     setOrdersLabs(previous => [...previous, {
       id: crypto.randomUUID(),
       name: labName.trim(),
-      priority: labPriority
+      priority: labPriority,
+      printImpression,
+      printRecentResults
     }]);
     setIsLabModalOpen(false);
     addToast(`${labName} added to pending lab requests.`, 'success');
@@ -189,6 +191,10 @@ export default function WorkspaceOrders() {
 
   const removeMed = (id) => setOrdersMeds(previous => previous.filter(m => m.id !== id));
   const removeLab = (id) => setOrdersLabs(previous => previous.filter(l => l.id !== id));
+  // The doctor's choice of what the printed lab request shows; it applies to the whole request.
+  const printImpression = ordersLabs.every(lab => lab.printImpression !== false);
+  const printRecentResults = ordersLabs.some(lab => lab.printRecentResults === true);
+  const setLabOption = (key, value) => setOrdersLabs(previous => previous.map(lab => ({ ...lab, [key]: value })));
 
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -341,6 +347,11 @@ export default function WorkspaceOrders() {
                 ))}
               </ul>
             )}
+            {ordersLabs.length > 0 && <fieldset className="mt-5 space-y-1 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">On the printed lab request</legend>
+              <label className="flex min-h-12 cursor-pointer items-start gap-3 py-1 text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" aria-label="Print clinical impression" checked={printImpression} onChange={event => setLabOption('printImpression', event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-blue-600" /><span>Clinical impression<span className="block text-xs text-slate-500 dark:text-slate-400">Shows the final diagnosis to the laboratory.</span></span></label>
+              <label className="flex min-h-12 cursor-pointer items-start gap-3 py-1 text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" aria-label="Print recent results" checked={printRecentResults} onChange={event => setLabOption('printRecentResults', event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-blue-600" /><span>Recent results<span className="block text-xs text-slate-500 dark:text-slate-400">Adds the patient’s latest doctor-verified results for these tests, with high and low flags.</span></span></label>
+            </fieldset>}
           </div>
         </div>
       </div>
