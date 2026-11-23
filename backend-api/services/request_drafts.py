@@ -108,7 +108,7 @@ def source_card(db, kind, key, source, data, names):
         attachment = source.get('attachment') if isinstance(source.get('attachment'), dict) else {}
         reviewed = source.get('reviewedAt')
         card.update(label=source.get('test') or 'Verified lab report', tests=tests[:8], moreTests=max(0, len(tests) - 8),
-                    uploadedBy='Patient' if source.get('uploaderRole') == 'Patient' else 'Clinic',
+                    uploadedBy={'Patient': 'Patient', 'Secretary': 'Clinic', 'Doctor': 'Clinic', 'Administrator': 'Clinic'}.get(source.get('uploaderRole')),
                     verifiedBy=_person(db, source.get('reviewedBy'), names),
                     verifiedAt=(reviewed.date().isoformat() if hasattr(reviewed, 'date') and callable(reviewed.date) else str(reviewed or '')[:10]) or None,
                     fileName=attachment.get('originalFilename') or source.get('filename'), fileUrl=source.get('fileUrl'))

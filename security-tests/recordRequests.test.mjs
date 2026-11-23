@@ -260,3 +260,20 @@ test('generation without a chosen record asks for one instead of sending', async
   expect(document.querySelector('[role="dialog"]').textContent).toContain('Choose the record to generate the draft from.');
   expect(document.querySelector('[role="dialog"] fieldset').disabled).toBe(false);
 });
+test('a chosen record that is no longer available is explained, not claimed as selected', async () => {
+  mocks.load.mockResolvedValue([{ ...row, type: 'Lab Report', status: 'Processing', revision: 1, requestedSource: { type: 'lab', id: 'replaced', date: '2026-10-02' } }]);
+  mocks.sources.mockResolvedValue({ sources: labs });
+  await render(SecretaryRequests); await click(button('Generate from records'));
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog.textContent).toContain('no longer available');
+  expect(dialog.textContent).not.toContain('It is listed first and selected');
+  expect([...dialog.querySelectorAll('input[name="source-record"]')].some(input => input.checked)).toBe(false);
+});
+test('a record list that fails to load says so instead of claiming there are none', async () => {
+  mocks.load.mockResolvedValue([{ ...row, type: 'Lab Report', status: 'Processing', revision: 1 }]);
+  mocks.sources.mockRejectedValue(Object.assign(new Error('Synthetic outage'), { status: 503 }));
+  await render(SecretaryRequests); await click(button('Generate from records'));
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog.textContent).toContain('Records could not load');
+  expect(dialog.textContent).not.toContain('No eligible records yet');
+});

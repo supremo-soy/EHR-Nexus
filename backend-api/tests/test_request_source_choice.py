@@ -91,5 +91,12 @@ class RequestSourceChoiceTests(unittest.TestCase):
         self.assertEqual(self.options(kind='Unknown').status_code, 400)
 
 
+    def test_an_older_upload_without_a_recorded_role_is_not_labelled_as_the_clinic(self):
+        self.labs()
+        self.db.data['laboratory']['cbc'].pop('uploaderRole')
+        created = self.call('patient-a', 'post', '/requests/', json={'type': 'Lab Report', 'reason': 'Synthetic', 'idempotencyKey': 'older'})
+        rows = self.call('secretary', 'get', '/requests/' + created.json['request']['id'] + '/sources').json['sources']
+        self.assertIsNone(next(row for row in rows if row['id'] == 'cbc')['uploadedBy'])
+
 if __name__ == '__main__':
     unittest.main()

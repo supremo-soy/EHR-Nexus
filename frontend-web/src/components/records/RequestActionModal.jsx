@@ -9,6 +9,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
   const [dueDate, setDueDate] = useState(row.dueDate || '');
   const [sources, setSources] = useState(null);
   const [sourceId, setSourceId] = useState('');
+  const [sourcesFailed, setSourcesFailed] = useState(false);
   const [statement, setStatement] = useState('');
   const [referredSpecialty, setReferredSpecialty] = useState('');
   const [referredDoctor, setReferredDoctor] = useState('');
@@ -33,7 +34,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
       // The record the patient named is selected for the front desk to confirm.
       const requested = rows.find(item => item.requested);
       if (requested) { setSourceId(requested.id); setDoctorId(requested.doctorId || ''); }
-    }).catch(cause => { if (active) { setSources([]); setError(cause.message || 'Finalized records could not load. Close and retry.'); } });
+    }).catch(cause => { if (active) { setSources([]); setSourcesFailed(true); setError(cause.message || 'Finalized records could not load. Close and retry.'); } });
     return () => { active = false; };
   }, [action, clinical, row.id]);
   const submit = async event => {
@@ -70,8 +71,8 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
         {action === 'due' && <label className="block text-sm font-semibold">Target date<input aria-label="Target date" required type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} className={input} /><span className="text-xs font-normal text-slate-500">New requests start with a three-weekday target. Weekends are excluded; adjust dates for clinic holidays.</span></label>}
         {action === 'generate' && <>
           <fieldset className="space-y-2"><legend className="text-sm font-semibold">Source record</legend>
-            {row.requestedSource && <p className="text-xs text-slate-500">The patient chose a record. It is listed first and selected; confirm it before generating.</p>}
-            <SourceRecordPicker rows={sources} loading={sources === null && !error} value={sourceId} requestedLabel="Chosen by patient"
+            {row.requestedSource && Array.isArray(sources) && <p className="text-xs text-slate-500">{sources.some(item => item.requested) ? 'The patient chose a record. It is listed first and selected; confirm it before generating.' : 'The record the patient chose is no longer available (it may have been replaced). Choose the right record below, or check with the patient.'}</p>}
+            <SourceRecordPicker rows={sources} loading={sources === null} error={sourcesFailed ? 'Records could not load. Close this form and try again.' : ''} value={sourceId} requestedLabel="Chosen by patient"
               onChange={id => { setSourceId(id); setDoctorId((sources || []).find(item => item.id === id)?.doctorId || ''); }}
               onOpen={item => Promise.resolve().then(() => FrontendAPI.viewDocument(item.fileUrl)).catch(cause => setError(cause.message || 'The original document could not open.'))}
               emptyText="No eligible records yet. Finalize the consultation or verify the lab report first; you can also use a manually prepared document." />
