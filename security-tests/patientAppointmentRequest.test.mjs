@@ -17,7 +17,7 @@ const setup = (doctorId = 'doctor-a', clinicName = 'Synthetic Clinic') => ({
 });
 let host, root;
 const doctors = [{ id: 'doctor-a', name: 'Synthetic Doctor A', clinic: 'Synthetic Clinic' }, { id: 'doctor-b', name: 'Synthetic Doctor B', clinic: 'Synthetic Clinic' }];
-const render = (extra = {}) => act(async () => root.render(React.createElement(RequestAppointmentModal, { doctors, patientId: 'synthetic-patient', onClose: mocks.close, onCreated: mocks.created, ...extra })));
+const render = (extra = {}) => act(async () => root.render(React.createElement(RequestAppointmentModal, { doctors, patientId: 'synthetic-patient', clinicRecords: [{ id: 'synthetic-patient', clinic: 'Synthetic Clinic' }], onClose: mocks.close, onCreated: mocks.created, ...extra })));
 const text = () => document.body.textContent;
 const button = name => [...document.querySelectorAll('button')].find(node => node.textContent.trim() === name);
 const click = name => act(async () => button(name).click());
@@ -29,7 +29,7 @@ async function change(selector, value) {
     node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   });
 }
-async function selectDoctor() { await change('#request-clinic', 'Synthetic Clinic'); await change('#request-doctor', 'doctor-a'); }
+async function selectDoctor() { await change('#request-doctor', 'doctor-a'); }
 async function fill() {
   await render(); await selectDoctor(); await change('#request-date', '2099-11-03');
   await act(async () => document.querySelector('input[type="radio"][value="09:00"]').click());
@@ -54,10 +54,25 @@ test('server amount, wallet priority and sandbox limitation are explicit', async
   expect(text()).toContain('there is nothing to pay now');
   expect(document.querySelector('input[autocomplete="cc-number"]')).toBeNull();
 });
-test('review validates clinic, doctor, date and available time inline', async () => {
+test('review validates doctor, date and available time inline', async () => {
   await render(); await click('Review request');
   expect(document.querySelector('[aria-current="step"]').textContent).toContain('Visit details');
-  expect(text()).toContain('Choose a clinic.'); expect(text()).toContain('Select an available time.'); expect(mocks.create).not.toHaveBeenCalled();
+  expect(text()).toContain('Choose your doctor.'); expect(text()).toContain('Select an available time.'); expect(mocks.create).not.toHaveBeenCalled();
+});
+test('the patient cannot choose a clinic: the registered clinic is fixed', async () => {
+  const others = [...doctors, { id: 'doctor-c', name: 'Synthetic Doctor C', clinic: 'Other Clinic' }];
+  await render({ doctors: others });
+  expect(document.querySelector('select#request-clinic')).toBeNull();
+  expect(document.querySelector('#request-clinic').textContent).toBe('Synthetic Clinic');
+  const offered = [...document.querySelectorAll('#request-doctor option')].map(node => node.value).filter(Boolean);
+  expect(offered).toEqual(['doctor-a', 'doctor-b']);
+  await selectDoctor();
+  expect(mocks.preview).toHaveBeenLastCalledWith({ doctorId: 'doctor-a', clinicName: 'Synthetic Clinic' });
+});
+test('without a registered clinic the patient cannot pick a doctor', async () => {
+  await render({ clinicRecords: [] });
+  expect(text()).toContain('Your registered clinic could not be found');
+  expect(document.querySelector('#request-doctor').disabled).toBe(true);
 });
 test('time choices are sorted and review preserves details until submitted', async () => {
   await fill(); expect([...document.querySelectorAll('input[type="radio"]')].map(node => node.value)).toEqual(['09:00', '10:00']);

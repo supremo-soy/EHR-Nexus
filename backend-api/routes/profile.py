@@ -33,20 +33,21 @@ def get_profile():
             
         if user['role'] == 'Patient':
             profile['patientIds'] = sorted(patient_ids_for(user))
-            if profile.pop('lastClinicLinkAt', None):
-                from services.clinical_contract import canonical_patient_id
-                records = {}
-                for pid in profile['patientIds']:
-                    try:
-                        canonical, patient = canonical_patient_id(db, pid, allow_archived=True)
-                    except ClinicalError as exc:
-                        if exc.status == 404:
-                            continue
-                        raise
-                    if (not patient.get('isDeleted') and str(patient.get('status') or '').lower() not in ('archived', 'inactive')
-                            and (patient.get('uid') == uid or canonical == profile.get('patientId'))):
-                        records[canonical] = {'id': canonical, 'clinic': patient.get('clinicName') or patient.get('clinic') or 'General Clinic'}
-                profile['clinicRecords'] = list(records.values())
+            profile.pop('lastClinicLinkAt', None)
+            # Every patient gets the clinic(s) where they are registered; bookings use it.
+            from services.clinical_contract import canonical_patient_id
+            records = {}
+            for pid in profile['patientIds']:
+                try:
+                    canonical, patient = canonical_patient_id(db, pid, allow_archived=True)
+                except ClinicalError as exc:
+                    if exc.status == 404:
+                        continue
+                    raise
+                if (not patient.get('isDeleted') and str(patient.get('status') or '').lower() not in ('archived', 'inactive')
+                        and (patient.get('uid') == uid or canonical == profile.get('patientId'))):
+                    records[canonical] = {'id': canonical, 'clinic': patient.get('clinicName') or patient.get('clinic') or 'General Clinic'}
+            profile['clinicRecords'] = list(records.values())
         for field in ('activeWebSessions', 'revokedWebAuthTimes','applicationSessionVersion','sessionAuthAfter'): profile.pop(field, None)
         return jsonify(profile), 200
         

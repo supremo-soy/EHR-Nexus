@@ -93,6 +93,14 @@ class AppointmentPaymentsTests(unittest.TestCase):
         self.assertEqual(row['paymentStatus'], 'unpaid')
         self.assertEqual(self.db.data['appointment_quotes'][quote['id']]['usedBy'], row['id'])
 
+    def test_patient_books_only_at_the_clinic_where_they_are_registered(self):
+        self.db.data['patients']['record-a']['clinic'] = 'Other Clinic'
+        response = self.call('patient-a', 'post', '/payments/quotes',
+                             json={'doctorId': 'doctor-a', 'clinicName': 'General Clinic', 'patientId': 'record-a'})
+        self.assertEqual(response.status_code, 409, response.json)
+        self.assertIn('where you are registered (Other Clinic)', response.json['message'])
+        self.assertFalse(self.db.data.get('appointment_quotes'))
+
     def test_quote_missing_spoofed_expired_or_reused_cannot_create_new_charge(self):
         payload = {'patientId': 'record-a', 'doctorId': 'doctor-a', 'date': '2099-11-03', 'time': '09:00', 'type': 'Consultation'}
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=payload).status_code, 400)

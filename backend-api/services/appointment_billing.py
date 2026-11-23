@@ -44,9 +44,10 @@ def clinic_selection(db, doctor_id, clinic, tx=None):
 
 
 def require_booking_record_clinic(db, actor, patient, clinic, tx=None):
-    profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
-    if profile.get('lastClinicLinkAt') and clinic != (patient.get('clinicName') or patient.get('clinic') or 'General Clinic'):
-        raise ClinicalError('Choose the patient record for this clinic before booking.', 409)
+    # Patients book only at the clinic where their record is registered.
+    registered = patient.get('clinicName') or patient.get('clinic') or 'General Clinic'
+    if clinic != registered:
+        raise ClinicalError(f'Appointments can only be booked at the clinic where you are registered ({registered}).', 409)
 
 
 def create_quote(db, actor, payload):

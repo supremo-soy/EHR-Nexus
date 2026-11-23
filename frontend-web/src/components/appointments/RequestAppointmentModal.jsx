@@ -13,7 +13,7 @@ const muted = 'text-sm text-slate-500 dark:text-slate-400';
 const errorStyle = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200';
 
 export default function RequestAppointmentModal({ doctors, doctorError, onRetryDoctors, patientId: primaryPatientId, clinicRecords, onClose, onCreated }) {
-  const [form, setForm] = useState(() => ({ clinic: '', doctorId: '', date: clinicToday(), time: '', reason: '' }));
+  const [form, setForm] = useState(() => ({ doctorId: '', date: clinicToday(), time: '', reason: '' }));
   const [step, setStep] = useState(0);
   const [touched, setTouched] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -33,12 +33,13 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
   const mutation = useRef(false);
   const reviewHeading = useRef(null);
   const today = clinicToday();
-  const clinics = [...new Set(doctors.flatMap(doctorClinics))]
-    .filter(clinic => !clinicRecords || clinicRecords.some(record => record.clinic === clinic));
-  const patientId = clinicRecords ? clinicRecords.find(record => record.clinic === form.clinic)?.id : primaryPatientId;
-  const choices = doctors.filter(row => doctorClinics(row).includes(form.clinic));
+  // Patients book only at the clinic where they are registered; they do not choose one.
+  const record = (clinicRecords || []).find(row => row.id === primaryPatientId) || (clinicRecords?.length === 1 ? clinicRecords[0] : null);
+  const clinic = record?.clinic || '';
+  const patientId = record?.id || '';
+  const choices = clinic ? doctors.filter(row => doctorClinics(row).includes(clinic)) : [];
   const doctor = choices.find(row => row.id === form.doctorId);
-  const currentFee = validPaymentPreview(fee, form.doctorId, form.clinic) ? fee : null;
+  const currentFee = validPaymentPreview(fee, form.doctorId, clinic) ? fee : null;
   const dateValid = Boolean(appointmentDate(form.date) && form.date >= today);
   const valid = Boolean(patientId && doctor && dateValid && form.time && slots.includes(form.time) && !loadingSlots && !slotsError && currentFee);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -47,22 +48,22 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
   useEffect(() => {
     let active = true;
     setFee(null); setFeeError(''); setAccepted(false);
-    if (form.doctorId && form.clinic) {
-      FrontendAPI.getAppointmentPaymentPreview({ doctorId: form.doctorId, clinicName: form.clinic }).then(value => {
+    if (form.doctorId && clinic) {
+      FrontendAPI.getAppointmentPaymentPreview({ doctorId: form.doctorId, clinicName: clinic }).then(value => {
         if (!active) return;
-        if (!validPaymentPreview(value, form.doctorId, form.clinic)) throw new Error('Invalid fee response');
+        if (!validPaymentPreview(value, form.doctorId, clinic)) throw new Error('Invalid fee response');
         setFee(value);
       }).catch(() => { if (active) setFeeError('The consultation fee could not be loaded. Retry before continuing.'); });
     }
     return () => { active = false; };
-  }, [form.doctorId, form.clinic, retryFee]);
+  }, [form.doctorId, clinic, retryFee]);
 
   useEffect(() => {
     let active = true;
     setSlots([]); setSlotsError(''); setLoadingSlots(false);
     if (form.doctorId && appointmentDate(form.date) && form.date >= clinicToday()) {
       setLoadingSlots(true);
-      FrontendAPI.getDoctorAvailability(form.doctorId, form.date, {clinicName:form.clinic}).then(value => {
+      FrontendAPI.getDoctorAvailability(form.doctorId, form.date, {clinicName:clinic}).then(value => {
         if (!active) return;
         if (!Array.isArray(value) || value.some(slot => typeof slot !== 'string' || appointmentTime(slot).minutes === 1440)) throw new Error('Invalid availability');
         const times = [...new Set(value)].sort((a, b) => appointmentTime(a).minutes - appointmentTime(b).minutes);
@@ -72,7 +73,7 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
         .finally(() => { if (active) setLoadingSlots(false); });
     }
     return () => { active = false; };
-  }, [form.doctorId, form.date, form.clinic, retrySlots]);
+  }, [form.doctorId, form.date, clinic, retrySlots]);
 
   const change = values => {
     if (mutation.current || uncertain) return;
@@ -87,9 +88,9 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
     if (step === 0) {
       mutation.current = true; setBusy(true); setError('');
       try {
-        const quote = await FrontendAPI.createAppointmentQuote({ doctorId: form.doctorId, clinicName: form.clinic, serviceId: 'consultation', patientId });
+        const quote = await FrontendAPI.createAppointmentQuote({ doctorId: form.doctorId, clinicName: clinic, serviceId: 'consultation', patientId });
         if (!alive.current) return;
-        if (!validAppointmentQuote(quote, form.doctorId, form.clinic)) throw new Error('Invalid fee quote');
+        if (!validAppointmentQuote(quote, form.doctorId, clinic)) throw new Error('Invalid fee quote');
         setAcceptedQuote(quote); setFee({ ...quote, estimateOnly: true }); setStep(1); setAccepted(false);
       } catch {
         if (alive.current) setError('Your fee quote could not be prepared. Retry the review step.');
@@ -97,7 +98,7 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
       return;
     }
     if (!accepted) return;
-    if (!validAppointmentQuote(acceptedQuote, form.doctorId, form.clinic)) {
+    if (!validAppointmentQuote(acceptedQuote, form.doctorId, clinic)) {
       setStep(0); setAccepted(false); setError('Your fee quote expired. Review the current fee again.'); return;
     }
     mutation.current = true; setBusy(true); setError('');
@@ -139,8 +140,8 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
             <div><h3 className="font-semibold">Choose your visit</h3><p className={'mt-1 ' + muted}>Your clinic will review the request. All visit times are in Asia/Manila.</p></div>
             {doctorError && <p role="alert" className={errorStyle}>The doctor directory could not be loaded. <button type="button" onClick={onRetryDoctors} className="font-semibold underline">Retry directory</button></p>}
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><label htmlFor="request-clinic" className="text-sm font-semibold">Clinic</label><select id="request-clinic" value={form.clinic} onChange={e => change({ clinic: e.target.value, doctorId: '', time: '' })} className={input} aria-invalid={touched && !form.clinic}><option value="">Choose a clinic</option>{clinics.map(name => <option key={name}>{name}</option>)}</select>{touched && !form.clinic && <p className="mt-1 text-xs text-red-600">Choose a clinic.</p>}</div>
-              <div><label htmlFor="request-doctor" className="text-sm font-semibold">Doctor</label><select id="request-doctor" value={form.doctorId} disabled={!form.clinic} onChange={e => change({ doctorId: e.target.value, time: '' })} className={input} aria-invalid={touched && !doctor}><option value="">Choose a doctor</option>{choices.map(row => <option key={row.id} value={row.id}>{formatDoctorName(row.name)} · {row.specialty || 'General Practice'}</option>)}</select>{touched && !doctor && <p className="mt-1 text-xs text-red-600">Choose your doctor.</p>}</div>
+              <div><p id="request-clinic-label" className="text-sm font-semibold">Clinic</p><p id="request-clinic" aria-labelledby="request-clinic-label" className="mt-1.5 flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900/60 dark:text-slate-100">{clinic || 'Not found'}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{clinic ? 'Visits are booked at the clinic where you are registered.' : 'Your registered clinic could not be found. Refresh the page, or contact your clinic.'}</p></div>
+              <div><label htmlFor="request-doctor" className="text-sm font-semibold">Doctor</label><select id="request-doctor" value={form.doctorId} disabled={!clinic} onChange={e => change({ doctorId: e.target.value, time: '' })} className={input} aria-invalid={touched && !doctor}><option value="">Choose a doctor</option>{choices.map(row => <option key={row.id} value={row.id}>{formatDoctorName(row.name)} · {row.specialty || 'General Practice'}</option>)}</select>{clinic && !doctorError && !choices.length && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No doctors at your clinic are taking requests right now.</p>}{touched && clinic && !doctor && <p className="mt-1 text-xs text-red-600">Choose your doctor.</p>}</div>
             </div>
             <div><label htmlFor="request-date" className="text-sm font-semibold">Preferred date</label><input id="request-date" type="date" min={today} value={form.date} onChange={e => change({ date: e.target.value, time: '' })} className={input} aria-invalid={touched && !dateValid} />{touched && !dateValid && <p className="mt-1 text-xs text-red-600">Choose today or a future date.</p>}</div>
             <fieldset><legend className="mb-2 text-sm font-semibold">Available times</legend>
@@ -150,13 +151,13 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
             <div><label htmlFor="request-reason" className="text-sm font-semibold">Reason for visit <span className="font-normal text-slate-500">(optional)</span></label><textarea id="request-reason" rows={2} maxLength={20000} value={form.reason} onChange={e => change({ reason: e.target.value })} className={input} placeholder="What would you like to discuss with your doctor?" /></div>
           </fieldset> : <section aria-label="Review appointment" className="space-y-4">
             <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold outline-hidden">Check your visit details</h3>{acceptedQuote && <p className={muted}>This fee quote is held for 15 minutes while you review. The payment deadline starts after clinic approval.</p>}
-            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-600"><p className="font-semibold">{formatDoctorName(doctor?.name)}</p><p className={'mt-1 ' + muted}>{form.clinic}</p><p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-blue-600" />{displayAppointmentDate(form.date)}</span><span className="flex items-center gap-2"><Clock size={16} className="text-blue-600" />{appointmentTime(form.time).label} · Asia/Manila</span></p>{form.reason.trim() && <p className="mt-4 whitespace-pre-wrap break-words border-t border-slate-100 pt-3 text-sm dark:border-slate-600">{form.reason.trim()}</p>}</div>
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-600"><p className="font-semibold">{formatDoctorName(doctor?.name)}</p><p className={'mt-1 ' + muted}>{clinic}</p><p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-blue-600" />{displayAppointmentDate(form.date)}</span><span className="flex items-center gap-2"><Clock size={16} className="text-blue-600" />{appointmentTime(form.time).label} · Asia/Manila</span></p>{form.reason.trim() && <p className="mt-4 whitespace-pre-wrap break-words border-t border-slate-100 pt-3 text-sm dark:border-slate-600">{form.reason.trim()}</p>}</div>
             <p className={'flex items-start gap-2 ' + muted}><Info size={17} className="mt-0.5 shrink-0" />Submitting sends a request for clinic review. Your visit is not confirmed yet.</p>
           </section>}
 
           <section aria-label="Consultation fee" className="rounded-xl border border-slate-200 p-4 dark:border-slate-600">
             <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Demo consultation fee</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No payment collected with this request</p></div><strong className="shrink-0 text-xl tracking-tight">{currentFee ? consultationMoney(currentFee.service.amountMinor) : '—'}</strong></div>
-            {feeError ? <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{feeError} <button type="button" onClick={() => setRetryFee(value => value + 1)} className="font-semibold underline">Retry fee</button></p> : !currentFee && <p role="status" className={'mt-3 ' + muted}>{form.doctorId ? 'Loading the clinic’s fee…' : 'Select your clinic and doctor to see the server-provided fee.'}</p>}
+            {feeError ? <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{feeError} <button type="button" onClick={() => setRetryFee(value => value + 1)} className="font-semibold underline">Retry fee</button></p> : !currentFee && <p role="status" className={'mt-3 ' + muted}>{form.doctorId ? 'Loading the clinic’s fee…' : 'Select your doctor to see the server-provided fee.'}</p>}
             {currentFee && <><p className={'mt-3 leading-relaxed ' + muted}>Payment is due after clinic approval; there is nothing to pay now.</p><div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-600"><p className="mb-2 flex items-center gap-2 text-xs font-semibold"><Wallet size={15} className="text-blue-600" />E-wallets first <span className="font-normal text-slate-500 dark:text-slate-400">· planned test methods</span></p><div className="grid grid-cols-2 gap-2">{currentFee.methods.filter(method => method.kind === 'ewallet').map(method => <div key={method.id} className={'flex items-center gap-2 rounded-lg border p-2.5 text-sm font-semibold ' + (method.id === 'gcash' ? 'border-blue-100 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200' : 'border-emerald-100 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200')}><Wallet size={17} />{method.label}</div>)}</div><p className="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"><CreditCard size={15} />Debit and credit cards also planned</p><p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Quick wallet authorization. Verification and settlement times vary.</p></div></>}
           </section>
           {step === 1 && currentFee && <label className="flex items-start gap-3 text-sm leading-relaxed"><input type="checkbox" checked={accepted} disabled={busy || uncertain} onChange={e => setAccepted(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-blue-600" /><span>I accept the <button type="button" onClick={() => setPolicyOpen(true)} className="font-semibold text-blue-600 underline dark:text-blue-300">demo appointment policy</button> and understand that this request does not collect a payment.</span></label>}

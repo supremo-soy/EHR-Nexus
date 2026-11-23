@@ -3,7 +3,7 @@ import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 const mocks = vi.hoisted(() => ({
   user: { uid: 'patient-a', displayName: 'Synthetic A', email: 'synthetic@example.test' },
-  profile: { patientId: 'record-a', patientIds: ['record-a'] },
+  profile: { patientId: 'record-a', patientIds: ['record-a'], clinicRecords: [{ id: 'record-a', clinic: 'General Clinic' }] },
   addToast: vi.fn(), createAppointment: vi.fn(), updateAppointment: vi.fn(),
   doctors: [{ id: 'doctor-a', name: 'Demo clinician', clinic: 'General Clinic' }],
   appointments: [], snapshotError: false, snapshotCallback: null, getAppointments: vi.fn(),
@@ -25,7 +25,7 @@ import { appointmentDaysAway } from '../frontend-web/src/utils/patientAppointmen
 let host, root;
 beforeEach(() => {
   globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  mocks.appointments = []; mocks.snapshotError=false; mocks.user={uid:'patient-a',displayName:'Synthetic A',email:'synthetic@example.test'}; mocks.profile={patientId:'record-a',patientIds:['record-a']};
+  mocks.appointments = []; mocks.snapshotError=false; mocks.user={uid:'patient-a',displayName:'Synthetic A',email:'synthetic@example.test'}; mocks.profile={patientId:'record-a',patientIds:['record-a'],clinicRecords:[{id:'record-a',clinic:'General Clinic'}]};
   vi.clearAllMocks(); mocks.createAppointment.mockResolvedValue({appointment:{id:'synthetic-new',status:'pending'}}); mocks.updateAppointment.mockResolvedValue({}); mocks.getAppointments.mockImplementation(async()=>mocks.appointments);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
@@ -42,7 +42,7 @@ async function change(selector, value) {
 }
 async function fillRequest() {
   await render(); await clickText('Request New Appointment');
-  await change('#request-clinic','General Clinic'); await change('#request-doctor','doctor-a');
+  await change('#request-doctor','doctor-a');
   await change('#request-date','2099-11-03'); await act(async()=>document.querySelector('input[type="radio"][value="9:00 AM"]').click());
   await change('#request-reason','Synthetic follow-up reason');
   await clickText('Review request');
@@ -141,7 +141,7 @@ test('a delayed API refresh cannot repopulate the next patient account', async()
   mocks.appointments=[visit('old',{doctor:'Previous Clinician'})]; await render();
   let resolveRead; mocks.getAppointments.mockImplementationOnce(()=>new Promise(resolve=>{resolveRead=resolve;}));
   await clickText('Refresh');
-  mocks.user={uid:'patient-b',displayName:'Synthetic B',email:'b@example.test'}; mocks.profile={patientId:'record-b',patientIds:['record-b']};
+  mocks.user={uid:'patient-b',displayName:'Synthetic B',email:'b@example.test'}; mocks.profile={patientId:'record-b',patientIds:['record-b'],clinicRecords:[{id:'record-b',clinic:'General Clinic'}]};
   mocks.appointments=[visit('new',{doctor:'Current Clinician'})]; await render();
   await act(async()=>{resolveRead([visit('late',{doctor:'Late Previous Clinician'})]);});
   expect(listed()).toContain('Current Clinician'); expect(host.textContent).not.toContain('Previous Clinician');
