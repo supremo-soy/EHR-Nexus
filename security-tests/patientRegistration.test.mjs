@@ -34,7 +34,7 @@ test('telephone validation accepts local, international and extension formats wi
   for (const value of ['abc', '+', '123', '1234567890123456', '09hello123']) expect(validRegistrationPhone(value)).toBe(false);
 });
 test('initial form has accessible labels, optional unknowns and collapsed additional sections', async () => {
-  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Sex"]').value).toBe(''); expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true); expect(document.querySelector('[aria-label="Phone number"]').required).toBe(true); expect(document.querySelector('[aria-label="City / municipality"]').required).toBe(true); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Fields marked * are required');
+  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Sex"]').value).toBe(''); expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true); expect(document.querySelector('[aria-label="Phone number"]').required).toBe(false); expect(document.querySelector('[aria-label="City / municipality"]').required).toBe(true); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Fields marked * are required');
 });
 
 test('saving with an email sends the portal invitation automatically and closes', async () => {
@@ -113,7 +113,6 @@ test('civil status and occupation are optional and sent when given', async () =>
   expect(registrationErrors({ ...base, occupation: 'x'.repeat(101) })).toHaveProperty('occupation');
 });
 
-const toggle = label => act(async () => document.querySelector(`[aria-label="${label}"]`).click());
 test('sex must be chosen on purpose; Not disclosed is a valid choice', () => {
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', gender: '' })).toHaveProperty('gender');
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', gender: 'unknown' })).not.toHaveProperty('gender');
@@ -127,15 +126,15 @@ test('birth date is always required; there is no estimated-age option', async ()
   expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true);
   await names(); await change('Date of birth', ''); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
 });
-test('a phone is required unless No phone is ticked, which makes the emergency contact required', async () => {
-  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '' })).toHaveProperty('phone');
-  const none = { ...complete, firstName: 'A', lastName: 'B', phone: '', noPhone: true };
-  expect(registrationErrors(none)).toMatchObject({ emergencyName: expect.any(String), emergencyPhone: expect.any(String) });
-  expect(registrationErrors({ ...none, emergencyName: 'Jamie Cruz', emergencyPhone: '09170000000' })).toEqual({});
-  await render(); await names(); await toggle('No phone'); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
-  expect([...document.querySelectorAll('details')].find(node => node.textContent.includes('Emergency contact')).open).toBe(true);
-  await change('Emergency contact name', 'Jamie Cruz'); await change('Emergency contact phone', '09170000000'); await click('Register patient');
-  expect(mocks.create.mock.calls[0][0]).toMatchObject({ contactNumber: '', emergencyContact: { name: 'Jamie Cruz', phone: '09170000000' } });
+test('the phone number is optional and there is no No phone option', async () => {
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '' })).toEqual({});
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '123' })).toHaveProperty('phone');
+  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '', emergencyName: 'Jamie Cruz' })).toHaveProperty('emergencyPhone');
+  await render();
+  expect(document.querySelector('[aria-label="No phone"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Phone number"]').required).toBe(false);
+  await names(); await change('Phone number', ''); await click('Register patient');
+  expect(mocks.create.mock.calls[0][0]).toMatchObject({ contactNumber: '' });
 });
 test('city or municipality is required; the street is optional and joined into one address', () => {
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', city: '' })).toHaveProperty('city');

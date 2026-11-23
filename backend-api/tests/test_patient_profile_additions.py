@@ -47,11 +47,10 @@ class RegistrationConsentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400, response.json)
 
 
-    def test_registration_needs_a_phone_for_the_patient_or_an_emergency_contact(self):
+    def test_registration_phone_is_optional(self):
         response = self.create({'id': 'no-phone', 'contactNumber': ''})
-        self.assertEqual(response.status_code, 400, response.json)
-        self.assertIn('phone', response.json['message'])
-        self.assertNotIn('no-phone', self.db.data['patients'])
+        self.assertEqual(response.status_code, 201, response.json)
+        self.assertIn('no-phone', self.db.data['patients'])
         response = self.create({'id': 'emergency-only', 'contactNumber': '',
                                 'emergencyContact': {'name': 'Jamie Cruz', 'phone': '09170000000', 'relationship': 'Mother'}})
         self.assertEqual(response.status_code, 201, response.json)

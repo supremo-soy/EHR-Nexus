@@ -1,12 +1,12 @@
 import { appointmentDate, clinicToday } from './appointmentPresentation';
 
-export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', noPhone: false, email: '', city: '', address: '', guardian: '', guardianPhone: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
+export const emptyRegistration = () => ({ firstName: '', middleName: '', lastName: '', suffix: '', dob: '', gender: '', civilStatus: 'unknown', occupation: '', phone: '', email: '', city: '', address: '', guardian: '', guardianPhone: '', emergencyName: '', emergencyPhone: '', relationship: '', provider: '', policy: '', privacyConsent: false });
 export const CIVIL_STATUSES = [['unknown', 'Not recorded'], ['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated'], ['divorced', 'Divorced']];
 /** A stored civil status as a list value; older records saved 'Single', 'Married' and so on. */
 export const civilStatusOf = value => { const key = String(value || '').trim().toLowerCase(); return CIVIL_STATUSES.some(([option]) => option === key) ? key : 'unknown'; };
 export const SEX_CHOICES = [['', 'Select sex'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other'], ['unknown', 'Not disclosed']];
 export const cleanRegistrationText = value => String(value || '').trim().replace(/\s+/g, ' ');
-const FLAGS = new Set(['privacyConsent', 'noPhone']);
+const FLAGS = new Set(['privacyConsent']);
 const cleaned = form => Object.fromEntries(Object.entries(form).filter(([key]) => !FLAGS.has(key)).map(([key, value]) => [key, cleanRegistrationText(value)]));
 /** Age in years from the birth date; null when the date is missing or invalid. */
 export function registrationAge(form, today = clinicToday()) {
@@ -42,11 +42,10 @@ export function registrationErrors(form, today = clinicToday()) {
     if (data[field] && (!validRegistrationPhone(data[field]) || data[field].length > 40)) errors[field] = 'Enter 7–15 digits. Country codes and short extensions are supported.';
   }
   if (data.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length > 254)) errors.email = 'Enter a valid email address, or leave it blank.';
-  if (!form.noPhone && !data.phone) errors.phone = 'Enter a phone number, or tick “No phone” and add an emergency contact.';
   if (!data.city) errors.city = 'Enter the city or municipality.';
   const age = registrationAge(form, today);
   if (age !== null && age < 18 && !data.guardian) errors.guardian = 'A parent or guardian is required for patients under 18.';
-  if (form.noPhone || [data.emergencyName, data.emergencyPhone, data.relationship].some(Boolean)) {
+  if ([data.emergencyName, data.emergencyPhone, data.relationship].some(Boolean)) {
     if (!data.emergencyName) errors.emergencyName = 'Add the emergency contact’s name.';
     if (!data.emergencyPhone) errors.emergencyPhone = 'Add the emergency contact’s phone number.';
   }
@@ -59,7 +58,7 @@ export function registrationErrors(form, today = clinicToday()) {
 export function registrationPayload(form, id) {
   const data = cleaned(form);
   return { id, f_name: data.firstName, m_name: data.middleName, l_name: data.lastName, suffixName: data.suffix,
-    dob: data.dob || null, gender: data.gender || 'unknown', civilStatus: data.civilStatus || 'unknown', occupation: data.occupation || '', contactNumber: form.noPhone ? '' : data.phone, email: data.email,
+    dob: data.dob || null, gender: data.gender || 'unknown', civilStatus: data.civilStatus || 'unknown', occupation: data.occupation || '', contactNumber: data.phone, email: data.email,
     address: [data.address, data.city].filter(Boolean).join(', '), guardianName: data.guardian, ...(data.guardianPhone ? { guardianPhone: data.guardianPhone } : {}), insuranceProvider: data.provider, policyNumber: data.policy, status: 'Active',
     ...(form.privacyConsent === true ? { privacyConsent: true } : {}),
     ...(data.emergencyName || data.emergencyPhone || data.relationship ? { emergencyContact: { name: data.emergencyName, phone: data.emergencyPhone, relationship: data.relationship } } : {}) };

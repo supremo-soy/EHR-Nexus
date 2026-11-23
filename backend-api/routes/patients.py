@@ -153,10 +153,6 @@ def create_patient():
     if consent is not None and consent is not True:
         raise ClinicalError('privacyConsent must be true when recorded')
     row = patient_input(data, create=True)
-    # Every record needs a number the clinic can call: the patient's own, or an emergency contact's.
-    contact = row.get('emergencyContact') if isinstance(row.get('emergencyContact'), dict) else {}
-    if not str(row.get('contactNumber') or '').strip() and not str(contact.get('phone') or '').strip():
-        raise ClinicalError('Add the patient’s phone number, or an emergency contact with a phone number.')
     row.update(created_at=firestore.SERVER_TIMESTAMP, updated_at=firestore.SERVER_TIMESTAMP, lastVisit=None)
     if consent:
         row['privacyConsent'] = {'recordedBy': request.user['uid'], 'recordedByRole': request.user.get('role'),
