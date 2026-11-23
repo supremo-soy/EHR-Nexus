@@ -40,12 +40,11 @@ def get_profile():
             for pid in profile['patientIds']:
                 try:
                     canonical, patient = canonical_patient_id(db, pid, allow_archived=True)
-                except ClinicalError as exc:
-                    if exc.status == 404:
-                        continue
-                    raise
+                except ClinicalError:
+                    # A missing or unreadable record must not stop the whole portal from loading.
+                    continue
                 if (not patient.get('isDeleted') and str(patient.get('status') or '').lower() not in ('archived', 'inactive')
-                        and (patient.get('uid') == uid or canonical == profile.get('patientId'))):
+                        and (patient.get('uid') == uid or profile.get('patientId') in (canonical, pid))):
                     records[canonical] = {'id': canonical, 'clinic': patient.get('clinicName') or patient.get('clinic') or 'General Clinic'}
             profile['clinicRecords'] = list(records.values())
         for field in ('activeWebSessions', 'revokedWebAuthTimes','applicationSessionVersion','sessionAuthAfter'): profile.pop(field, None)

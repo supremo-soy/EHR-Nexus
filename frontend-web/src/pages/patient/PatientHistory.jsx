@@ -12,7 +12,6 @@ const muted = 'text-slate-500 dark:text-slate-400';
 const panel = 'overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
 const input = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs dark:border-slate-600 dark:bg-slate-900';
-const tones = { green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300', amber: 'bg-slate-50 text-slate-800 dark:bg-slate-900/25 dark:text-slate-200', neutral: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' };
 
 function DayTile({ day }) {
   const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(day || '')) ? new Date(day + 'T00:00:00Z') : null;

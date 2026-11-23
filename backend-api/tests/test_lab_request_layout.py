@@ -47,6 +47,9 @@ class LabRequestLayoutTests(unittest.TestCase):
         self.assertEqual(flag_for('Glucose, urine', 'Negative', 'Negative'), ('', 'Negative'))
         self.assertEqual(flag_for('Synthetic marker', 5, ''), ('', ''))
 
+    def test_no_flag_when_the_report_prints_separate_ranges_for_men_and_women(self):
+        self.assertEqual(flag_for('Hemoglobin', 12.5, 'M: 13.0-17.0 / F: 12.0-15.0'), ('', 'M: 13.0-17.0 / F: 12.0-15.0'))
+
     def test_a_high_hdl_is_not_flagged_and_hdl_is_not_read_as_total_cholesterol(self):
         self.assertEqual(flag_for('HDL cholesterol', 72, None), ('', '40 or more (standard)'))
         self.assertEqual(flag_for('HDL cholesterol', 32, None)[0], 'L')

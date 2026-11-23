@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, ArrowRight, CalendarDays, CalendarClock, CheckCircle, ChevronLeft, ChevronRight, Clock, History, LoaderCircle, Lock, Plus, RefreshCw, Search, XCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, CalendarDays, CalendarClock, ChevronLeft, ChevronRight, Clock, History, LoaderCircle, Lock, Plus, RefreshCw, Search } from 'lucide-react';
 import { displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { patientAppointment, isUpcomingAppointment, isHistoricalAppointment, appointmentDaysAway, patientAppointmentList } from '../../utils/patientAppointments';
 import StatusPill from '../ui/StatusPill';

@@ -6,7 +6,7 @@ import { requestDate } from '../../utils/recordRequests';
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
-import { FileText, FileBadge, Download, Clock, Eye, Plus, Send } from 'lucide-react';
+import { FileText, FileBadge, Download, Eye, Plus, Send } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import PatientDocuments from '../../components/labs/PatientDocuments';

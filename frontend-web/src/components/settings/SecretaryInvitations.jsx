@@ -7,7 +7,7 @@ const input='mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-wh
 const button='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600';
 const empty=()=>({f_name:'',m_name:'',l_name:'',email:'',clinic:'',position:'secretary'});
 // A label for what the person does; the account still has secretary access only.
-export const POSITIONS=[['secretary','Secretary'],['receptionist','Receptionist'],['nurse','Nurse'],['medical-assistant','Medical assistant'],['other','Other']];
+const POSITIONS=[['secretary','Secretary'],['receptionist','Receptionist'],['nurse','Nurse'],['medical-assistant','Medical assistant'],['other','Other']];
 const positionLabel=value=>(POSITIONS.find(([key])=>key===value)||POSITIONS[0])[1];
 const states={preparing:'Account setup pending',pending:'Awaiting password setup',expired:'Invitation expired',revoked:'Invitation cancelled',active:'Account activated',blocked:'Existing account needs review','needs-review':'Preparation needs review'};
 export default function SecretaryInvitations(props){const {currentUser}=useAuth();return <InvitationsSession key={currentUser?.uid} {...props}/>;}
@@ -24,7 +24,7 @@ function InvitationsSession({listOnly=false}){
   if(live.current&&run===generation.current){setStaff(people);setInvitations(result.data);setConfigured(result.emailConfigured===true);}
  }catch(cause){if(live.current&&run===generation.current)setError(cause.message||'Staff records could not be loaded.');}
  finally{if(live.current&&run===generation.current)setLoading(false);}},[]);
- useEffect(()=>{live.current=true;Promise.resolve().then(()=>{if(live.current)load();});return()=>{live.current=false;generation.current++;};},[load]);
+ useEffect(()=>{const loads=generation;live.current=true;Promise.resolve().then(()=>{if(live.current)load();});return()=>{live.current=false;loads.current++;};},[load]);
  const submit=async event=>{event.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');
   const payload={...form,clinic:form.clinic||clinics[0]};const hash=JSON.stringify(payload);
   if(command.current?.hash!==hash)command.current={hash,key:crypto.randomUUID()};

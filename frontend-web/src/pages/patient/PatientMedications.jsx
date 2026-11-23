@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Ban, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock3, FileText, LoaderCircle, Pill, RefreshCw, Search, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock3, FileText, LoaderCircle, Pill, RefreshCw, Search, UserRound } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import StatusPill from '../../components/ui/StatusPill';
 import { useAuth } from '../../context/AuthContext';
@@ -11,7 +11,6 @@ const panel = 'overflow-hidden rounded-2xl border border-slate-200 bg-white dark
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
 const muted = 'text-slate-500 dark:text-slate-400';
 const statuses = { active: 'Active', finished: 'Course finished', completed: 'Completed', discontinued: 'Discontinued', unknown: 'Status not recorded' };
-const dots = { active: 'bg-emerald-500', finished: 'bg-slate-400', completed: 'bg-blue-500', discontinued: 'bg-red-500', unknown: 'bg-slate-400' };
 
 function MedicationCard({ medication }) {
   return <article className="flex gap-4 p-4 transition-colors hover:bg-slate-50/60 sm:p-5 dark:hover:bg-slate-700/20" aria-label={'Medication: ' + medication.name}>

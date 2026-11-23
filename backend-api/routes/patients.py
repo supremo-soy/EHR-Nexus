@@ -302,13 +302,15 @@ def delete_patient(patient_id):
             "deleted_at": firestore.SERVER_TIMESTAMP
         }
         from services.clinical_contract import read
+        from services.audit_events import event
+        user = request.user
         def archive(tx):
             current = read(doc_ref, tx)
             if not current.exists: raise ClinicalError('Patient not found', 404)
             tx.update(doc_ref, {**changes, **directory_fields({**current.to_dict(), **changes})})
+            # Archiving is recorded in the same step, so it is always traceable.
+            tx.create(db.collection('auditLogs').document(), event(user, 'PATIENT_ARCHIVE', ['patients/' + patient_id]))
         atomic(db, archive)
-        user = request.user
-        uid = user.get('uid', user.get('user_id', 'unknown'))
         return jsonify({"status": "success", "message": "Patient archived successfully"}), 200
     except ClinicalError:
         raise

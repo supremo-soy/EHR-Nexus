@@ -152,8 +152,10 @@ def flag_for(name, value, reference, age=None, sex=None):
     """('H' | 'L' | '', reference shown). The lab's own printed range comes first;
     the system's standard range is used only when the report had none."""
     amount = number(value)
-    bounds = parse_range(reference)
     shown = str(reference or '').strip()
+    if len(re.findall(r'\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d', shown)) > 1:
+        return '', shown  # several ranges (e.g. one for men, one for women): no guessing
+    bounds = parse_range(reference)
     if bounds is None and shown:
         return '', shown  # the report printed a non-numeric range, such as 'Negative'
     if bounds is None:

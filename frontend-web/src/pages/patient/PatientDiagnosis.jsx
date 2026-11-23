@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, FileCheck2, History, LoaderCircle, RefreshCw, Search, Stethoscope, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, FileCheck2, History, LoaderCircle, RefreshCw, Search, Stethoscope, UserRound } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import StatusPill from '../../components/ui/StatusPill';
 import { useAuth } from '../../context/AuthContext';
