@@ -39,6 +39,31 @@ class ReviewFixTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.get_json(silent=True))
         self.assertEqual(response.json['clinicRecords'], [])
 
+    def test_a_body_that_is_not_an_object_is_refused_not_a_server_error(self):
+        routes = [('doctor-a', '/ai/alerts'), ('doctor-a', '/ai/correlate'), ('doctor-a', '/ai/medication-check'),
+                  ('doctor-a', '/ai/suggest'), ('doctor-a', '/ai/summarize'), ('doctor-a', '/ai/feedback'),
+                  ('doctor-a', '/cds-services/patient-view'), ('doctor-a', '/orders/prescription-draft.pdf'),
+                  ('patient-a', '/ai/summarize'), ('secretary', '/ai/summarize')]
+        for user, url in routes:
+            for body in ('"text"', '5'):
+                with self.subTest(user=user, url=url, body=body):
+                    response = self.call(user, 'post', url, data=body, content_type='application/json')
+                    self.assertEqual(response.status_code, 400, response.get_json(silent=True))
+
+    def test_summary_and_feedback_without_a_body_are_answered_not_crashed(self):
+        self.assertEqual(self.call('patient-a', 'post', '/ai/summarize').status_code, 400)
+        self.assertEqual(self.call('doctor-a', 'post', '/ai/feedback').status_code, 400)
+
+    def test_a_fee_quote_with_a_list_as_patient_is_refused(self):
+        response = self.call('patient-a', 'post', '/payments/quotes', json={'patientId': [{'a': 1}]})
+        self.assertEqual(response.status_code, 403, response.get_json(silent=True))
+
+    def test_a_secretary_without_a_clinic_sees_the_reason_on_the_dashboard(self):
+        self.db.data['clinics'] = {'clinic-1': {'name': 'Synthetic Clinic'}}  # multi-clinic setup
+        response = self.call('secretary', 'get', '/dashboard/')
+        self.assertEqual(response.status_code, 403, response.get_json(silent=True))
+        self.assertIn('clinic assignment', response.json['message'])
+
 
 if __name__ == '__main__':
     unittest.main()

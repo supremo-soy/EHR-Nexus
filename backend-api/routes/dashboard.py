@@ -7,6 +7,7 @@ from firebase_admin import firestore
 from utils.auth import requires_auth, requires_role, STAFF_ROLES
 from services.dashboard_metrics import metrics, visible_patient
 from services.operations import bounded_rows
+from services.clinical_contract import ClinicalError, clinical_errors
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -56,6 +57,7 @@ def clear_dashboard_cache():
 @dashboard_bp.route('/', methods=['GET'])
 @requires_auth
 @requires_role(STAFF_ROLES)
+@clinical_errors
 def get_dashboard_stats():
     try:
         db = firestore.client()
@@ -175,5 +177,8 @@ def get_dashboard_stats():
         if generation is not None:
             _store(cache_key, generation, day, payload)
         return jsonify(payload), 200
+    except ClinicalError:
+        # A clear access problem (e.g. no clinic assigned) is shown as-is, not as a retry.
+        raise
     except Exception:
         return jsonify(status='error', message='Dashboard records are unavailable. Please retry.'), 503

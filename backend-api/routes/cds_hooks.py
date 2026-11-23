@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify
 from firebase_admin import firestore
 from utils.auth import requires_auth, requires_role, CLINICAL_ROLES, patient_access_error
 from services.prescribing import build_review
-from services.clinical_contract import canonical_patient_id, clinical_errors, patient_view
+from services.clinical_contract import ClinicalError, canonical_patient_id, clinical_errors, patient_view
 from clinical_core.safety import medication_review
 
 cds_hooks_bp = Blueprint('cds_hooks', __name__)
@@ -15,6 +15,8 @@ db = firestore.client()
 @clinical_errors
 def patient_view_hook():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise ClinicalError('The request must be a JSON object.')
     patient_id = data.get('patientId')
     if not patient_id:
         return jsonify(cards=[]), 200

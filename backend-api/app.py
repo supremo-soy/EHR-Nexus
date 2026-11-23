@@ -199,11 +199,23 @@ def ready_check():
     ready = all(checks.values()) and os.getenv('MAINTENANCE_MODE') != 'true'
     return jsonify(status='ready' if ready else 'unavailable', checks=checks), 200 if ready else 503
 
+def json_object():
+    """The request body as an object. A missing body counts as empty; any other shape returns None."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return {}
+    return data if isinstance(data, dict) else None
+
+def not_an_object():
+    return jsonify(status='error', message='The request must be a JSON object.'), 400
+
 @app.route('/api/v1/ai/summarize', methods=['POST'])
 @requires_auth
 def ai_summarize_notes():
+    data = json_object()
+    if data is None:
+        return not_an_object()
     try:
-        data = request.json or {}
         patient_id = data.get('patientId')
         if not patient_id:
             return jsonify({"status": "error", "message": "Missing patientId"}), 400
@@ -242,7 +254,9 @@ def ai_correlate():
     Analyzes historical patient records and correlates findings with current consultation.
     Expects JSON: { "patient": {...}, "history": [...], "current": {...} }
     """
-    data = request.json or {}
+    data = json_object()
+    if data is None:
+        return not_an_object()
     patient = data.get('patient', {})
     history = data.get('history', [])
     current = data.get('current', {})
@@ -279,7 +293,9 @@ def medication_check():
     Checks for allergy conflicts and drug interactions.
     Expects JSON: { "new_medications": [...], "current_medications": [...], "allergies": [...] }
     """
-    data = request.get_json(silent=True) or {}
+    data = json_object()
+    if data is None:
+        return not_an_object()
     if data.get('patientId'):
         denied = patient_access_error(data['patientId'])
         if denied:
@@ -307,7 +323,9 @@ def get_alerts():
     """
     Generates clinical alerts based on provided patient data.
     """
-    data = request.json
+    data = json_object()
+    if data is None:
+        return not_an_object()
     alerts = AIEngine.generate_clinical_alerts(data)
     
     return jsonify({
@@ -323,7 +341,9 @@ def generate_suggestion():
     """
     Generates AI suggestions for specific SOAP fields.
     """
-    data = request.json or {}
+    data = json_object()
+    if data is None:
+        return not_an_object()
     field = data.get('field')
     patient = data.get('patient', {})
     soap_data = data.get('soap', {})
@@ -359,8 +379,8 @@ def submit_ai_feedback():
     """
     from services.clinical_contract import ClinicalError, atomic, read
     try:
-        data = request.json or {}
-        if not isinstance(data, dict): raise ClinicalError('Feedback must be an object')
+        data = json_object()
+        if data is None: raise ClinicalError('Feedback must be an object')
         patient_id = data.get('patientId')
         if not patient_id:
             return jsonify({'status': 'error', 'message': 'patientId is required'}), 400

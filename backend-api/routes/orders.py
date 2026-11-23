@@ -286,6 +286,8 @@ def prescription_draft_preview():
     from services.lab_request_pdf import clinic_for
     from services.clinical_contract import patient_view
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise ClinicalError('The request must be a JSON object.')
     patient_id = data.get('patientId')
     medications = data.get('medications')
     if not isinstance(patient_id, str) or not patient_id or not isinstance(medications, list) or not medications or len(medications) > 50:

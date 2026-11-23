@@ -56,7 +56,7 @@ def create_quote(db, actor, payload):
         raise ClinicalError('Patient account required', 403)
     from utils.auth import patient_ids_for
     pid = data.get('patientId') or actor.get('patientId') or actor['uid']
-    if pid not in patient_ids_for(actor):
+    if not isinstance(pid, str) or pid not in patient_ids_for(actor):
         raise ClinicalError('Access denied', 403)
     pid, patient = canonical_patient_id(db, pid)
     clinic_id = clinic_selection(db, data.get('doctorId'), data.get('clinicName'))
