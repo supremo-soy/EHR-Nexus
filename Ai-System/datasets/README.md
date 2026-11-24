@@ -96,7 +96,18 @@ were not downloaded. See [SOURCES.md](SOURCES.md).
 python Ai-System/datasets/fetch_sources.py
 python Ai-System/knowledge/build_ddxplus_counts.py
 python Ai-System/knowledge/build_ddxplus_findings.py
-python Ai-System/knowledge/build_knowledge_base.py
-python Ai-System/knowledge/evaluate_engines.py
+python Ai-System/knowledge/build_knowledge_base.py     # clinical_core/knowledge/knowledge_base.json + knowledge_review.csv
+python Ai-System/knowledge/evaluate_external.py        # published outside cases (the accuracy check to quote)
+python Ai-System/knowledge/evaluate_engines.py         # simulated patients and in-house notes (regression check)
 python Ai-System/knowledge/evaluate_prescribing.py
 ```
+
+### How the diagnosis engine (version 5) gets its weights
+
+Each condition is described the way textbooks and guidelines do, as how often each finding occurs
+(`knowledge/condition_profiles.py`, `knowledge/added_conditions.py`). The builder turns that into likelihood ratios against
+all other conditions, weighted by how common they are, and blends in the DDXPlus rate where the two agree. Earlier weights
+copied the simulator, which scored 96% on its own simulated patients but about 42% (top three) on outside cases.
+
+The profiles are drafts by the engineering team. `knowledge/derived/knowledge_review.csv` lists every weight for physician
+review, and the knowledge base keeps the status `draft-pending-physician-review` until that is done.

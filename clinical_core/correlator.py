@@ -17,6 +17,9 @@ from .finding_review import REVIEW_FIELDS, identify_findings, apply_reviews, not
 from .risk_scores import calculate_news2_score, calculate_qsofa_score, calculate_ascvd_risk, systolic
 from .input_validation import vital_issues, ClinicalInputError
 
+MAXIMUM_PAST_VISITS = 40
+
+
 def plain(value):
     return re.sub(r'<[^>]+>', ' ', str(value or '')).lower()
 
@@ -60,7 +63,7 @@ def correlate_diagnostics(patient_info, history, current):
     loader = ModelLoader()
     loaded = loader.load_models()
     rules = loader.disease_symptoms
-    # Evidence engine v4 (knowledge base) reads the notes; the previous keyword
+    # Evidence engine v5 (knowledge base) reads the notes; the previous keyword
     # engine runs only as a recorded comparison further below.
     from .evidence_engine import load_knowledge, note_findings, measured_findings_for, rank_in_legacy_shape
     knowledge = load_knowledge()
@@ -70,10 +73,11 @@ def correlate_diagnostics(patient_info, history, current):
                      if isinstance(row, dict) and row.get("addenda")]
     # Free-text corrections are not machine-adjudicated replacements. Preserve
     # the context, but require review before using the original note as evidence.
-    historical_findings = [item for index, row in enumerate(history or []) if isinstance(row, dict) and not row.get('addenda')
+    # The most recent visits are enough for context; they inform the display, not the score.
+    historical_findings = [item for index, row in list(enumerate(history or []))[-MAXIMUM_PAST_VISITS:] if isinstance(row, dict) and not row.get('addenda')
                            for field in ('subjective', 'objective')
                            for item in extract_findings((row.get('soap') or row).get(field), mapping,
-                               source=f"history:{row.get('id', index)}:{field}", historical=True)]
+                               source=f"history:{row.get('id', index)}:{field}", historical=True, patterns=knowledge['patterns'], drop_contained=True)]
     policy = load_policy()
     reviews = context_rows(context.get('findingReviews'), 'Finding reviews')
     for review in reviews:
@@ -156,6 +160,10 @@ def correlate_diagnostics(patient_info, history, current):
         matched, historical = ranked_item['matches'], ranked_item['historicalMatches']
         vocab = VOCABULARY_MAPPINGS.get(disease, {})
         summary = ('Can\'t-miss condition to rule out. ' if ranked_item['cantMiss'] else '') + f"Supported by: {', '.join(matched)}."
+        if ranked_item['definingFindings']:
+            summary += f" Meets a diagnostic criterion by itself: {', '.join(ranked_item['definingFindings'])}."
+        if ranked_item['unexplained']:
+            summary += f" Not explained by this condition: {', '.join(ranked_item['unexplained'][:4])}."
         if ranked_item['warningSigns']:
             summary += f" Warning signs present: {', '.join(ranked_item['warningSigns'])}. {ranked_item['warningNote']}"
         if ranked_item['conditionNote']:
@@ -164,7 +172,8 @@ def correlate_diagnostics(patient_info, history, current):
         candidates.append({'condition': f'Consider: {disease}', 'rankingScore': ranked_item['rankingScore'],
             'scoreMeaning': 'Weighted evidence ordering score; not a probability', 'evidence': ranked_item['evidence'],
             'probability': None, 'confidence': 'Unvalidated evidence ranking (knowledge base pending physician review)',
-            'summary': summary, 'cantMiss': ranked_item['cantMiss'], 'warningSigns': ranked_item['warningSigns'],
+            'summary': summary, 'cantMiss': ranked_item['cantMiss'], 'resultEstablished': ranked_item['resultEstablished'], 'beyondTop': ranked_item['beyondTop'],
+            'unexplainedFindings': ranked_item['unexplained'], 'warningSigns': ranked_item['warningSigns'],
             'knowledgeSources': ranked_item['sources'],
             'matches': matched, 'historicalMatches': historical, 'hasHistoricalCorrelation': bool(historical),
             # recommendedMeds stays empty: no automated treatment selection. treatmentReference is a screened guideline lookup.
@@ -212,7 +221,7 @@ def correlate_diagnostics(patient_info, history, current):
         provenance['previousEngine'] = {'engineVersion': '3.3.0', 'suggestions': [row['name'] for row in previous[:3]]}
     except Exception as error:
         provenance['previousEngine'] = {'status': 'unavailable', 'reason': type(error).__name__}
-    # v4 already ordered the suggestions (top three, then can't-miss conditions).
+    # Already ordered: the top three, then dangerous conditions that also fit, then conditions a result establishes.
     if not candidates:
         candidates = [{'condition': 'Insufficient evidence for a diagnostic ranking', 'rankingScore': None, 'probability': None,
                        'confidence': 'Unavailable', 'summary': ('Ranking unavailable: '+ '; '.join(scope_issues)+'. Use clinician assessment; this does not exclude disease.' if scope_issues else f"No condition meets the configured evidence threshold of {policy['minimumCurrentGroups']} independent current finding groups. Review missing or conflicting findings; this does not exclude disease."), 'matches': [],

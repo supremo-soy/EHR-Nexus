@@ -94,7 +94,7 @@ class LiveIntegrationTests(unittest.TestCase):
         current = {'subjective': 'Crushing chest pain radiating to the left arm, sweating, nausea.'}
         output = correlate_diagnostics(PATIENT, [], current)
         self.assertEqual(output[0]['condition'], 'Consider: Possible NSTEMI / STEMI')
-        self.assertEqual(output[0]['provenance']['engineVersion'], '4.0.0')
+        self.assertEqual(output[0]['provenance']['engineVersion'], '5.0.0')
         self.assertIn('suggestions', output[0]['provenance']['previousEngine'])
         self.assertIsNone(output[0]['probability'])
 

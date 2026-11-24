@@ -57,7 +57,7 @@ class FindingTests(unittest.TestCase):
             self.assertIn('Fever', result['matches']); self.assertIn('Cough', result['matches'])
             self.assertEqual(result['evidence']['independentGroups'].count('fever'), 1)  # pyrexia and fever count once
             self.assertTrue(result['findingEvidence'])
-            self.assertEqual(result['provenance']['nlpVersion'], '2.0.0')
+            self.assertEqual(result['provenance']['nlpVersion'], '3.0.0')
 
 
 class InputTests(unittest.TestCase):

@@ -5,6 +5,7 @@ import WorkspacePatientHeader from '../frontend-web/src/components/workspace/Wor
 import {analyzeDiagnostics,hasDiagnosticFindings} from '../frontend-web/src/utils/diagnosticAnalysis.js';
 import {formatClinicalAge} from '../frontend-web/src/utils/clinicalFormatters.js';
 import {diagnosticInputIssues} from '../frontend-web/src/utils/diagnosticInputs.js';
+import {isExtraSuggestion,suggestionNote} from '../frontend-web/src/utils/diagnosticSuggestions.js';
 const mocks=vi.hoisted(()=>({context:null,addToast:vi.fn(),navigate:vi.fn(),getCDSHookCards:vi.fn(),correlateDiagnostics:vi.fn(),getTaskStatus:vi.fn(),submitAIFeedback:vi.fn(),correctDiagnosticFinding:vi.fn(),setAiData:vi.fn()}));
 vi.mock('react-router-dom',()=>({useOutletContext:()=>mocks.context,useParams:()=>({patientId:'synthetic-record'}),useNavigate:()=>mocks.navigate,useLocation:()=>({search:'?appointmentId=synthetic-booking'})}));
 vi.mock('../frontend-web/src/components/ui/ToastProvider',()=>({useToast:()=>({addToast:mocks.addToast})}));
@@ -53,6 +54,18 @@ test('successful finding rank is displayed and S/O inputs reach the analysis API
  expect(host.textContent).toContain('Consider: Synthetic condition');
  // Suggestions are ordered for review and shown without scores or percentages.
  expect(host.textContent).not.toContain('Ranking score');expect(host.textContent).not.toMatch(/d+(.d+)?%/);
+});
+test('only the best three are numbered; dangerous and result-established conditions follow as Also review',async()=>{
+ const row=(condition,extra={})=>({condition:`Consider: ${condition}`,rankingScore:2,summary:`Matched ${condition}`,matches:['cough'],beyondTop:false,cantMiss:false,resultEstablished:false,...extra});
+ mocks.correlateDiagnostics.mockResolvedValue({correlations:[row('First'),row('Second',{resultEstablished:true}),row('Third'),row('Danger',{beyondTop:true,cantMiss:true}),row('Lab result',{beyondTop:true,resultEstablished:true})]});
+ await renderAnalysis({subjective:'cough'});
+ const text=host.textContent;
+ expect(text).toContain('1. Consider: First');expect(text).toContain('2. Consider: Second');expect(text).toContain('3. Consider: Third');
+ expect(text).not.toContain('4. ');expect(text).toContain('Also review');
+ expect(text.indexOf('Also review')).toBeGreaterThan(text.indexOf('3. Consider: Third'));
+ expect(text).toContain('Dangerous condition: rule out');expect(text).toContain('A recorded result meets a diagnostic criterion');
+ expect(isExtraSuggestion({cantMiss:true})).toBe(true);expect(isExtraSuggestion({beyondTop:false,cantMiss:true})).toBe(false);expect(isExtraSuggestion(null)).toBe(false);
+ expect(suggestionNote({})).toBe('');
 });
 test('failed durable job is an error and provider payload is not exposed',async()=>{
  const api={getTaskStatus:vi.fn().mockResolvedValue({status:'FAILED',error:'private-provider-data'})};

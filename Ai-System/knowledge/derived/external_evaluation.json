@@ -1,0 +1,1256 @@
+{
+ "engineVersion": "5.0.0",
+ "nlpVersion": "3.0.0",
+ "knowledgeVersion": "5.0.0-draft",
+ "knowledgeHash": "713630e255346ca096a447ae0e024eba357c26c13d511ace1699f3742505a1d7",
+ "libraryConditions": 258,
+ "parts": {
+  "development": "read while building the engine; optimistic",
+  "sealed": "not read while building the engine"
+ },
+ "results": {
+  "development/all": {
+   "cases": 1079,
+   "diseaseInLibrary": 450,
+   "first": 323,
+   "firstShare": 0.7178,
+   "first95CI": [
+    0.6745,
+    0.7574
+   ],
+   "topThree": 406,
+   "topThreeShare": 0.9022,
+   "topThree95CI": [
+    0.8713,
+    0.9264
+   ],
+   "noSuggestion": 2,
+   "meanShown": 3.32,
+   "diseaseNotInLibrary": 629,
+   "stillSuggested": 593
+  },
+  "development/avey": {
+   "cases": 232,
+   "diseaseInLibrary": 205,
+   "first": 162,
+   "firstShare": 0.7902,
+   "first95CI": [
+    0.7294,
+    0.8404
+   ],
+   "topThree": 195,
+   "topThreeShare": 0.9512,
+   "topThree95CI": [
+    0.9125,
+    0.9733
+   ],
+   "noSuggestion": 0,
+   "meanShown": 3.2,
+   "diseaseNotInLibrary": 27,
+   "stillSuggested": 26
+  },
+  "development/medqa": {
+   "cases": 760,
+   "diseaseInLibrary": 204,
+   "first": 130,
+   "firstShare": 0.6373,
+   "first95CI": [
+    0.5693,
+    0.7001
+   ],
+   "topThree": 172,
+   "topThreeShare": 0.8431,
+   "topThree95CI": [
+    0.7869,
+    0.8866
+   ],
+   "noSuggestion": 1,
+   "meanShown": 3.45,
+   "diseaseNotInLibrary": 556,
+   "stillSuggested": 524
+  },
+  "development/osce": {
+   "cases": 87,
+   "diseaseInLibrary": 41,
+   "first": 31,
+   "firstShare": 0.7561,
+   "first95CI": [
+    0.6066,
+    0.8617
+   ],
+   "topThree": 39,
+   "topThreeShare": 0.9512,
+   "topThree95CI": [
+    0.8386,
+    0.9865
+   ],
+   "noSuggestion": 1,
+   "meanShown": 3.24,
+   "diseaseNotInLibrary": 46,
+   "stillSuggested": 43
+  },
+  "sealed/all": {
+   "cases": 824,
+   "diseaseInLibrary": 306,
+   "first": 179,
+   "firstShare": 0.585,
+   "first95CI": [
+    0.529,
+    0.6388
+   ],
+   "topThree": 230,
+   "topThreeShare": 0.7516,
+   "topThree95CI": [
+    0.7003,
+    0.7967
+   ],
+   "noSuggestion": 5,
+   "meanShown": 3.25,
+   "diseaseNotInLibrary": 518,
+   "stillSuggested": 493
+  },
+  "sealed/avey": {
+   "cases": 134,
+   "diseaseInLibrary": 115,
+   "first": 68,
+   "firstShare": 0.5913,
+   "first95CI": [
+    0.4999,
+    0.6768
+   ],
+   "topThree": 91,
+   "topThreeShare": 0.7913,
+   "topThree95CI": [
+    0.7082,
+    0.8556
+   ],
+   "noSuggestion": 4,
+   "meanShown": 3.01,
+   "diseaseNotInLibrary": 19,
+   "stillSuggested": 19
+  },
+  "sealed/bmj": {
+   "cases": 33,
+   "diseaseInLibrary": 30,
+   "first": 21,
+   "firstShare": 0.7,
+   "first95CI": [
+    0.5212,
+    0.8334
+   ],
+   "topThree": 27,
+   "topThreeShare": 0.9,
+   "topThree95CI": [
+    0.7438,
+    0.9654
+   ],
+   "noSuggestion": 0,
+   "meanShown": 3.17,
+   "diseaseNotInLibrary": 3,
+   "stillSuggested": 3
+  },
+  "sealed/medqa": {
+   "cases": 657,
+   "diseaseInLibrary": 161,
+   "first": 90,
+   "firstShare": 0.559,
+   "first95CI": [
+    0.4818,
+    0.6334
+   ],
+   "topThree": 112,
+   "topThreeShare": 0.6957,
+   "topThree95CI": [
+    0.6207,
+    0.7615
+   ],
+   "noSuggestion": 1,
+   "meanShown": 3.45,
+   "diseaseNotInLibrary": 496,
+   "stillSuggested": 471
+  }
+ },
+ "perCondition": {
+  "Abdominal Aortic Aneurysm": {
+   "cases": 5,
+   "first": 3,
+   "topThree": 4
+  },
+  "Achalasia or Esophageal Spasm": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Achilles Tendinopathy": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Acute Angle-Closure Glaucoma": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Acute Appendicitis": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Acute COPD exacerbation / infection": {
+   "cases": 18,
+   "first": 17,
+   "topThree": 17
+  },
+  "Acute Cholangitis": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Acute Gastroenteritis": {
+   "cases": 6,
+   "first": 6,
+   "topThree": 6
+  },
+  "Acute Glomerulonephritis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Acute Kidney Injury": {
+   "cases": 6,
+   "first": 3,
+   "topThree": 6
+  },
+  "Acute Leukemia": {
+   "cases": 8,
+   "first": 3,
+   "topThree": 7
+  },
+  "Acute Pancreatitis": {
+   "cases": 8,
+   "first": 6,
+   "topThree": 8
+  },
+  "Acute Prostatitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Acute laryngitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Acute pulmonary edema": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Acute rhinosinusitis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Adrenal Insufficiency": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "Allergic sinusitis": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "Anal Fissure": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Anemia": {
+   "cases": 20,
+   "first": 14,
+   "topThree": 14
+  },
+  "Ankylosing Spondylitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Aortic Dissection": {
+   "cases": 5,
+   "first": 3,
+   "topThree": 4
+  },
+  "Atrial fibrillation": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Bartholin Cyst or Abscess": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Bell's Palsy": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Benign Paroxysmal Positional Vertigo": {
+   "cases": 7,
+   "first": 6,
+   "topThree": 7
+  },
+  "Benign Prostatic Hyperplasia": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Bipolar Disorder": {
+   "cases": 6,
+   "first": 3,
+   "topThree": 3
+  },
+  "Bladder Cancer": {
+   "cases": 3,
+   "first": 0,
+   "topThree": 2
+  },
+  "Boerhaave": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 4
+  },
+  "Bowel Obstruction": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Brain Tumor or Abscess": {
+   "cases": 9,
+   "first": 3,
+   "topThree": 8
+  },
+  "Breast Cancer": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 4
+  },
+  "Bronchiectasis": {
+   "cases": 6,
+   "first": 4,
+   "topThree": 6
+  },
+  "Bronchitis": {
+   "cases": 4,
+   "first": 0,
+   "topThree": 3
+  },
+  "Bronchospasm / acute asthma exacerbation": {
+   "cases": 7,
+   "first": 4,
+   "topThree": 5
+  },
+  "COVID-19": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "Carpal Tunnel Syndrome": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Cataract": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Cellulitis or Skin Abscess": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Cervical Cancer": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Chikungunya": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Cholera": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 0
+  },
+  "Chronic Kidney Disease": {
+   "cases": 6,
+   "first": 2,
+   "topThree": 6
+  },
+  "Chronic Pancreatitis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Chronic Venous Insufficiency": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Chronic rhinosinusitis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Cluster headache": {
+   "cases": 4,
+   "first": 4,
+   "topThree": 4
+  },
+  "Colorectal Cancer": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 3
+  },
+  "Conjunctivitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Corneal Abrasion or Keratitis": {
+   "cases": 4,
+   "first": 4,
+   "topThree": 4
+  },
+  "Costochondritis": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Cushing Syndrome": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 2
+  },
+  "De Quervain Tenosynovitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Deep Vein Thrombosis": {
+   "cases": 5,
+   "first": 2,
+   "topThree": 5
+  },
+  "Dehydration or Heat Illness": {
+   "cases": 5,
+   "first": 0,
+   "topThree": 0
+  },
+  "Dementia": {
+   "cases": 6,
+   "first": 3,
+   "topThree": 3
+  },
+  "Dengue": {
+   "cases": 4,
+   "first": 4,
+   "topThree": 4
+  },
+  "Depression": {
+   "cases": 5,
+   "first": 5,
+   "topThree": 5
+  },
+  "Diabetic Ketoacidosis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Diverticulitis": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 2
+  },
+  "Drug Rash (including Stevens-Johnson)": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Dry Eye or Blepharitis": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Dysentery (Bacterial or Amoebic)": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 0
+  },
+  "Early Pregnancy": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 1
+  },
+  "Ectopic Pregnancy": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 3
+  },
+  "Eczema or Contact Dermatitis": {
+   "cases": 4,
+   "first": 2,
+   "topThree": 4
+  },
+  "Endometrial Cancer or Hyperplasia": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 1
+  },
+  "Endometriosis or Adenomyosis": {
+   "cases": 7,
+   "first": 4,
+   "topThree": 6
+  },
+  "Epididymitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Epilepsy or Seizure Disorder": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Esophageal Cancer": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Fatty Liver Disease": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 1
+  },
+  "Fibroadenoma": {
+   "cases": 6,
+   "first": 5,
+   "topThree": 5
+  },
+  "Fibromyalgia": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 2
+  },
+  "Fracture or Dislocation": {
+   "cases": 5,
+   "first": 2,
+   "topThree": 3
+  },
+  "Frozen Shoulder": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "GERD": {
+   "cases": 3,
+   "first": 0,
+   "topThree": 2
+  },
+  "Gallstone Disease or Cholecystitis": {
+   "cases": 9,
+   "first": 6,
+   "topThree": 9
+  },
+  "Gastric Cancer": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Gastritis or Dyspepsia": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Generalized Anxiety Disorder": {
+   "cases": 4,
+   "first": 2,
+   "topThree": 2
+  },
+  "Genital Herpes": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Genital Warts": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 0
+  },
+  "Giant Cell Arteritis or Polymyalgia Rheumatica": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "Gout": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Guillain-Barré syndrome": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "HIV (initial infection)": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Head Injury (Concussion or Subdural Hematoma)": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Heart Failure": {
+   "cases": 9,
+   "first": 6,
+   "topThree": 8
+  },
+  "Hemorrhoids": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "High Calcium or Hyperparathyroidism": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Hydrocele or Varicocele": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Hyperemesis Gravidarum": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Hypertension": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 1
+  },
+  "Hyperthyroidism": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 3
+  },
+  "Hypothyroidism": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Impacted Earwax": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 1
+  },
+  "Infectious Mononucleosis": {
+   "cases": 4,
+   "first": 2,
+   "topThree": 4
+  },
+  "Infective Endocarditis": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 1
+  },
+  "Inflammatory Bowel Disease": {
+   "cases": 8,
+   "first": 7,
+   "topThree": 7
+  },
+  "Influenza": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Inguinal hernia": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Interstitial Lung Disease": {
+   "cases": 5,
+   "first": 3,
+   "topThree": 3
+  },
+  "Irritable Bowel Syndrome": {
+   "cases": 4,
+   "first": 4,
+   "topThree": 4
+  },
+  "Kidney Cancer (Renal Cell Carcinoma)": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 2
+  },
+  "Kidney Stones": {
+   "cases": 5,
+   "first": 4,
+   "topThree": 4
+  },
+  "Knee Ligament or Meniscus Injury": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 1
+  },
+  "Labor or Preterm Labor": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Lactose Intolerance": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Leprosy": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Lipoma or Skin Cyst": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 0
+  },
+  "Liver Abscess": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Liver Cancer (Hepatocellular Carcinoma)": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Lumbar Spinal Stenosis or Disc Disease": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Lymphoma": {
+   "cases": 13,
+   "first": 6,
+   "topThree": 9
+  },
+  "Malaria": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 2
+  },
+  "Mastitis or Breast Abscess": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Mechanical Low Back Pain": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "Meniere's Disease": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Meningitis": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 4
+  },
+  "Menopause": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 1
+  },
+  "Migraine": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Miscarriage (Threatened or Incomplete)": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 4
+  },
+  "Mouth Ulcers (Aphthous Stomatitis)": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Multiple Myeloma": {
+   "cases": 5,
+   "first": 2,
+   "topThree": 4
+  },
+  "Multiple Sclerosis": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 1
+  },
+  "Mumps": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Muscle Strain or Contusion": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Myasthenia gravis": {
+   "cases": 5,
+   "first": 5,
+   "topThree": 5
+  },
+  "Myocarditis": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Nephrotic Syndrome": {
+   "cases": 7,
+   "first": 3,
+   "topThree": 6
+  },
+  "Obstructive Sleep Apnea": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 3
+  },
+  "Osteoarthritis": {
+   "cases": 6,
+   "first": 5,
+   "topThree": 6
+  },
+  "Otitis Externa": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Ovarian Cancer": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Ovarian Cyst or Torsion": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "PSVT": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 0
+  },
+  "Pancreatic neoplasm": {
+   "cases": 5,
+   "first": 2,
+   "topThree": 4
+  },
+  "Panic attack": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Parkinson's Disease": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Patellofemoral Pain": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 2
+  },
+  "Pelvic Inflammatory Disease": {
+   "cases": 7,
+   "first": 5,
+   "topThree": 6
+  },
+  "Peptic Ulcer Disease": {
+   "cases": 6,
+   "first": 5,
+   "topThree": 6
+  },
+  "Pericardial Effusion or Tamponade": {
+   "cases": 6,
+   "first": 0,
+   "topThree": 0
+  },
+  "Pericarditis": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 3
+  },
+  "Peripheral Artery Disease": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Peripheral Neuropathy": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Peritonitis or Perforated Viscus": {
+   "cases": 3,
+   "first": 0,
+   "topThree": 1
+  },
+  "Pituitary Adenoma": {
+   "cases": 4,
+   "first": 2,
+   "topThree": 3
+  },
+  "Placental Abruption or Previa": {
+   "cases": 6,
+   "first": 4,
+   "topThree": 6
+  },
+  "Pleural Effusion": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 1
+  },
+  "Pneumonia": {
+   "cases": 7,
+   "first": 6,
+   "topThree": 7
+  },
+  "Polycystic Kidney Disease": {
+   "cases": 5,
+   "first": 2,
+   "topThree": 3
+  },
+  "Polycystic Ovary Syndrome": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Possible NSTEMI / STEMI": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Post-Traumatic Stress Disorder": {
+   "cases": 6,
+   "first": 4,
+   "topThree": 5
+  },
+  "Pre-eclampsia": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 4
+  },
+  "Primary Dysmenorrhea": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 2
+  },
+  "Prostate Cancer": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Pseudogout": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Psychosis (including Schizophrenia)": {
+   "cases": 19,
+   "first": 13,
+   "topThree": 15
+  },
+  "Pulmonary embolism": {
+   "cases": 5,
+   "first": 5,
+   "topThree": 5
+  },
+  "Pulmonary neoplasm": {
+   "cases": 12,
+   "first": 3,
+   "topThree": 5
+  },
+  "Pyelonephritis": {
+   "cases": 5,
+   "first": 5,
+   "topThree": 5
+  },
+  "Retinal Detachment": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Retinal Disease (Diabetic Retinopathy or Macular Degeneration)": {
+   "cases": 6,
+   "first": 3,
+   "topThree": 6
+  },
+  "Rhabdomyolysis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Rheumatoid Arthritis": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Rotator Cuff Injury": {
+   "cases": 6,
+   "first": 6,
+   "topThree": 6
+  },
+  "Rubella": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "SLE": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Sarcoidosis": {
+   "cases": 5,
+   "first": 4,
+   "topThree": 5
+  },
+  "Scabies": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Sciatica (Lumbar Radiculopathy)": {
+   "cases": 4,
+   "first": 4,
+   "topThree": 4
+  },
+  "Seborrheic Dermatitis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Sepsis": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 0
+  },
+  "Shingles (Herpes Zoster)": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Spontaneous pneumothorax": {
+   "cases": 5,
+   "first": 4,
+   "topThree": 5
+  },
+  "Stable angina": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 2
+  },
+  "Strep Throat or Tonsillitis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Stroke": {
+   "cases": 3,
+   "first": 3,
+   "topThree": 3
+  },
+  "Stye or Chalazion": {
+   "cases": 4,
+   "first": 2,
+   "topThree": 2
+  },
+  "Subacute Thyroiditis": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Superficial Thrombophlebitis": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 1
+  },
+  "Syphilis": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 1
+  },
+  "Temporomandibular Disorder": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 0
+  },
+  "Tennis Elbow (Lateral Epicondylitis)": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Tension-type Headache": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Testicular Cancer": {
+   "cases": 2,
+   "first": 0,
+   "topThree": 2
+  },
+  "Testicular Torsion": {
+   "cases": 4,
+   "first": 4,
+   "topThree": 4
+  },
+  "Tetanus": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Thyroid Cancer": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Tinea (Fungal Skin Infection)": {
+   "cases": 3,
+   "first": 1,
+   "topThree": 1
+  },
+  "Tinea Versicolor": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Transient Ischemic Attack": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "Trigeminal Neuralgia": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 1
+  },
+  "Tuberculosis": {
+   "cases": 6,
+   "first": 4,
+   "topThree": 5
+  },
+  "Type 2 Diabetes Mellitus": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  },
+  "URTI": {
+   "cases": 4,
+   "first": 2,
+   "topThree": 3
+  },
+  "Unstable angina": {
+   "cases": 4,
+   "first": 3,
+   "topThree": 4
+  },
+  "Upper GI Bleeding": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 2
+  },
+  "Urethritis or Cervicitis (Gonorrhea/Chlamydia)": {
+   "cases": 5,
+   "first": 3,
+   "topThree": 5
+  },
+  "Urinary Incontinence": {
+   "cases": 9,
+   "first": 8,
+   "topThree": 9
+  },
+  "Urinary Tract Infection (cystitis)": {
+   "cases": 3,
+   "first": 2,
+   "topThree": 2
+  },
+  "Urticaria": {
+   "cases": 1,
+   "first": 1,
+   "topThree": 1
+  },
+  "Uterine Fibroids": {
+   "cases": 6,
+   "first": 3,
+   "topThree": 5
+  },
+  "Vaginitis": {
+   "cases": 11,
+   "first": 10,
+   "topThree": 11
+  },
+  "Valvular or Rheumatic Heart Disease": {
+   "cases": 10,
+   "first": 3,
+   "topThree": 8
+  },
+  "Vasovagal Syncope": {
+   "cases": 6,
+   "first": 5,
+   "topThree": 5
+  },
+  "Vertebral Compression Fracture": {
+   "cases": 2,
+   "first": 1,
+   "topThree": 2
+  },
+  "Vestibular Neuritis or Labyrinthitis": {
+   "cases": 5,
+   "first": 3,
+   "topThree": 5
+  },
+  "Viral Hepatitis": {
+   "cases": 8,
+   "first": 8,
+   "topThree": 8
+  },
+  "Viral Warts or Molluscum": {
+   "cases": 1,
+   "first": 0,
+   "topThree": 1
+  },
+  "Viral pharyngitis": {
+   "cases": 2,
+   "first": 2,
+   "topThree": 2
+  }
+ },
+ "conditionsWithAnOutsideCase": 215,
+ "limitations": [
+  "Published teaching and exam cases, not clinic patients; most have little or no examination, vital signs or laboratory data",
+  "Diagnosis names were matched to library names by the engineering team",
+  "Not evidence of clinical safety or of accuracy in this clinic"
+ ]
+}

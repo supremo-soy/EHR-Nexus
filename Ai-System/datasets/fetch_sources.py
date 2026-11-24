@@ -130,6 +130,19 @@ def pnf():
     print('parsed   pnf_ingredients.json:', len(names), 'ingredients')
 
 
+def external():
+    # Published patient cases for testing the engine from outside the project (see knowledge/external_cases.py).
+    files = {
+        'avey_vignettes.jsonl': ('https://raw.githubusercontent.com/medaks/medask-benchmarks/master/symptomcheck_bench/vignettes/avey_vignettes.jsonl', 'daf095b2799f1e9012657596a987250d'),
+        'semigran_vignettes.jsonl': ('https://raw.githubusercontent.com/medaks/medask-benchmarks/master/triage_bench/vignettes/semigran_vignettes.jsonl', '3e692879bbdb18d84cea3711a8df08e5'),
+        'medqa_train.jsonl': ('https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options/resolve/main/phrases_no_exclude_train.jsonl', '991f14b60ece103d07258753c78c6e08'),
+        'medqa_test.jsonl': ('https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options/resolve/main/phrases_no_exclude_test.jsonl', 'aedd3959d6a3edd2d9f2cc9bdd595e89'),
+        'agentclinic_medqa_extended.jsonl': ('https://raw.githubusercontent.com/SamuelSchmidgall/AgentClinic/main/agentclinic_medqa_extended.jsonl', 'db9cc92a7b44baa02461bf466c17bbc5'),
+    }
+    for name, (url, md5) in files.items():
+        download(url, ROOT / 'external' / name, md5)
+
+
 if __name__ == '__main__':
     ddxplus()
     columbia()
@@ -137,3 +150,4 @@ if __name__ == '__main__':
     guidelines()
     ddinter()
     pnf()
+    external()

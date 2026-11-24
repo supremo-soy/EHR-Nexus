@@ -44,6 +44,21 @@ Other research-based profiles cite published criteria by name (IDSA 2014 SSTI, A
 ACP 2017 low back pain, ACG dyspepsia and peptic ulcer, Tokyo Guidelines 2018, AAO-HNSF otitis externa and BPPV, IACS 2020
 scabies, PHQ-9, GAD-7, WHO mhGAP, ADA). They are not stored here.
 
+## Outside test cases (added 24 November 2026)
+
+Used only to test the diagnosis engine, never to set a weight. Downloaded into `sources/external/` (git-ignored); the case
+texts are never committed. `Ai-System/knowledge/external_cases.py` reads them and fixes which part may be read while building
+the engine (development) and which part may not (sealed).
+
+| File | Source | Licence | Use |
+| --- | --- | --- | --- |
+| `avey_vignettes.jsonl` | 400 primary-care vignettes, each approved by at least 5 of 7 physicians (Hammoud M et al., JMIR AI 2024;3:e46875); copy in medaks/medask-benchmarks | CC0 (data), MIT (repository) | Development and sealed |
+| `semigran_vignettes.jsonl` | 45 standardized vignettes of the BMJ symptom-checker audit (Semigran HL et al., BMJ 2015;351:h3480); copy in medaks/medask-benchmarks | Published supplement; MIT (repository) | Sealed |
+| `medqa_train.jsonl`, `medqa_test.jsonl` | MedQA, US licensing-exam questions (Jin D et al., 2020), GBaker/MedQA-USMLE-4-options | CC BY 4.0 | Questions asking for the most likely diagnosis; development and sealed |
+| `agentclinic_medqa_extended.jsonl` | AgentClinic OSCE-style cases built from MedQA (Schmidgall S et al., 2024) | MIT | Development |
+
+Results: `Ai-System/knowledge/derived/external_evaluation.json` (totals only).
+
 ## Prescribing safety sources (added 18 November 2026)
 
 | Folder | Source | Licence / terms | Use |

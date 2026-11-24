@@ -15,7 +15,10 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from findings_vocabulary import FINDINGS, REGIONS
+from findings_vocabulary import FINDINGS as BASE_FINDINGS, REGIONS
+from findings_outpatient import all_findings
+
+FINDINGS = all_findings(BASE_FINDINGS)
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / 'datasets' / 'sources' / 'ddxplus'
@@ -33,6 +36,19 @@ def location_codes(evidences):
 def compile_rules(evidences):
     regions = location_codes(evidences)
     characters = {value['en']: code for code, value in evidences['E_54']['value_meaning'].items()}
+    places = {value['en']: code for code, value in evidences['E_55']['value_meaning'].items()}
+
+    def where(items):
+        # Region names from the base vocabulary, or plain DDXPlus place names.
+        codes = set()
+        for item in items:
+            if item in regions:
+                codes |= regions[item]
+            elif item in places:
+                codes.add(places[item])
+            else:
+                raise SystemExit(f'Unknown DDXPlus body location: {item}')
+        return codes
     rules = {}
     for finding, spec in FINDINGS.items():
         rule = spec.get('ddxplus') or {}
@@ -43,16 +59,38 @@ def compile_rules(evidences):
             raise SystemExit(f'{finding}: unknown DDXPlus evidence {unknown}')
         rules[finding] = {
             'any': set(rule.get('any', [])),
-            'pain_at': set().union(*(regions[r] for r in rule.get('pain_at', []))) if rule.get('pain_at') else set(),
-            'radiates': set().union(*(regions[r] for r in rule.get('radiates', []))) if rule.get('radiates') else set(),
-            'swelling_at': set().union(*(regions[r] for r in rule.get('swelling_at', []))) if rule.get('swelling_at') else set(),
+            'pain_at': where(rule.get('pain_at', [])), 'radiates': where(rule.get('radiates', [])),
+            'swelling_at': where(rule.get('swelling_at', [])), 'skin_at': where(rule.get('skin_at', [])),
             'character': {characters[c] for c in rule.get('character', [])},
+            'scale': rule.get('scale', {}), 'value': {code: set(values) for code, values in rule.get('value', {}).items()},
         }
     return rules
 
 
-def present(rule, binary, pain, radiation, swelling, character):
+def read_tokens(tokens):
+    """DDXPlus evidence tokens of one patient, grouped the way the rules need them."""
+    places = {'E_55': set(), 'E_57': set(), 'E_152': set(), 'E_54': set(), 'E_133': set()}
+    binary, answers = set(), {}
+    for token in tokens:
+        code, _, value = token.partition('_@_')
+        if not value:
+            binary.add(code)
+        elif code in places:
+            places[code].add(value)
+        else:
+            answers.setdefault(code, set()).add(value)
+    return binary, places['E_55'], places['E_57'], places['E_152'], places['E_54'], places['E_133'], answers
+
+
+def present(rule, binary, pain, radiation, swelling, character, skin=frozenset(), answers=None):
     if rule['any'] & binary:
+        return True
+    answers = answers or {}
+    if rule['skin_at'] & skin:
+        return True
+    if any(value.isdigit() and int(value) >= minimum for code, minimum in rule['scale'].items() for value in answers.get(code, ())):
+        return True
+    if any(values & answers.get(code, set()) for code, values in rule['value'].items()):
         return True
     if rule['pain_at'] and rule['pain_at'] & pain and (not rule['character'] or rule['character'] & character):
         return True
@@ -71,26 +109,14 @@ def main():
         with io.TextIOWrapper(archive.open(archive.namelist()[0]), encoding='utf-8') as stream:
             for row in csv.DictReader(stream):
                 tokens = ast.literal_eval(row['EVIDENCES'])
-                binary, pain, radiation, swelling, character = set(), set(), set(), set(), set()
-                for token in tokens:
-                    code, _, value = token.partition('_@_')
-                    if not value:
-                        binary.add(code)
-                    elif code == 'E_55':
-                        pain.add(value)
-                    elif code == 'E_57':
-                        radiation.add(value)
-                    elif code == 'E_152':
-                        swelling.add(value)
-                    elif code == 'E_54':
-                        character.add(value)
+                read = read_tokens(tokens)
                 name = row['PATHOLOGY']
                 patients[name] += 1
                 age = int(row['AGE'])
                 ages[name]['0-15' if age < 16 else '16-39' if age < 40 else '40-64' if age < 65 else '65+'] += 1
                 sexes[name][row['SEX']] += 1
-                counts[name].update(f for f, rule in rules.items() if present(rule, binary, pain, radiation, swelling, character))
-    used = set().union(*(rule['any'] for rule in rules.values())) | {'E_55', 'E_57', 'E_152', 'E_54'}
+                counts[name].update(f for f, rule in rules.items() if present(rule, *read))
+    used = set().union(*(rule['any'] | set(rule['scale']) | set(rule['value']) for rule in rules.values())) | {'E_55', 'E_57', 'E_152', 'E_54', 'E_133'}
     by_name = {value['condition_name']: value for value in conditions.values()}
     output = {
         'source': 'DDXPlus English, release_train_patients (CC BY 4.0)',

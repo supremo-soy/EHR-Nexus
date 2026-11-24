@@ -1,6 +1,6 @@
 {
   "cardVersion": 1,
-  "engineVersion": "4.0.0",
+  "engineVersion": "5.0.0",
   "evaluationReportSchemaVersion": 3,
   "status": "not-approved",
   "intendedUse": "Clinician-reviewed research ranking of documented findings",
@@ -9,7 +9,8 @@
     "Validated prescribing safety",
     "Automated treatment selection"
   ],
-  "datasetProvenance": "Unverified; local CSV and derived keyword rules do not establish independent clinical evidence",
+  "datasetProvenance": "Evidence engine 5: how often each finding occurs in each condition, drafted from published guidelines and standard texts and blended with DDXPlus (CC BY 4.0, simulated patients) where they agree. Pending physician review; see knowledge/derived/knowledge_review.csv",
+  "externalCaseEvaluation": "knowledge/derived/external_evaluation.json: published teaching cases, not clinic patients; not evidence of clinical safety",
   "independentEvaluation": null,
   "calibration": "Not established",
   "subgroupPerformance": "Not established",

@@ -31,7 +31,8 @@
     "shortness of breath": 15445,
     "muscle spasms": 25878,
     "brief choking episodes": 15456,
-    "antipsychotic use": 18382
+    "antipsychotic use": 18382,
+    "ptosis": 15414
    },
    "age": {
     "16-39": 8842,
@@ -52,6 +53,7 @@
     "sore throat": 23979,
     "hoarse voice": 20769,
     "smoker": 14373,
+    "recent viral illness": 16052,
     "fever": 13252,
     "cough": 13885
    },
@@ -108,7 +110,10 @@
     "hypertension history": 14237,
     "heart disease history": 15558,
     "heart failure history": 17291,
+    "pain radiating to the back": 12630,
     "kidney disease history": 14232,
+    "leg pain": 5297,
+    "sudden onset": 2189,
     "abdominal pain": 260,
     "epigastric pain": 260
    },
@@ -133,8 +138,13 @@
     "headache": 10401,
     "eye pain": 9728,
     "asthma history": 11877,
+    "recent viral illness": 8405,
+    "facial pain or pressure": 13361,
+    "nasal polyps": 12384,
     "smoker": 9660,
-    "fever": 4813
+    "fever": 4813,
+    "atopy history": 10972,
+    "recurrent chest infections": 9817
    },
    "age": {
     "65+": 1973,
@@ -155,6 +165,7 @@
     "runny nose": 23029,
     "itchy eyes or nose": 25350,
     "asthma history": 19936,
+    "atopy history": 24086,
     "cough": 16526
    },
    "age": {
@@ -173,7 +184,6 @@
    "severity": 1,
    "patients": 27718,
    "findings": {
-    "rash": 27718,
     "swelling": 27536,
     "shortness of breath": 16681,
     "stridor": 16625,
@@ -182,8 +192,13 @@
     "epigastric pain": 15246,
     "nausea": 15168,
     "diarrhea": 16772,
+    "itching": 27718,
+    "atopy history": 18519,
+    "groin pain": 22187,
+    "allergen exposure": 26444,
     "wheezing": 16524,
-    "dizziness": 17498
+    "dizziness": 17498,
+    "sudden onset": 3983
    },
    "age": {
     "40-64": 8936,
@@ -207,6 +222,7 @@
     "black stools": 30320,
     "headache": 50175,
     "kidney disease history": 38079,
+    "travel to an endemic area": 23132,
     "shortness of breath": 30612,
     "blood in stool": 30410,
     "heavy periods": 11035
@@ -236,6 +252,8 @@
     "heart disease history": 15129,
     "copd history": 15703,
     "obesity": 13153,
+    "heart murmur": 16121,
+    "rheumatic fever history": 14015,
     "irregular heartbeat": 16051
    },
    "age": {
@@ -259,7 +277,9 @@
     "epigastric pain": 11510,
     "nausea": 11527,
     "vomiting": 12120,
+    "sudden onset": 9047,
     "heavy alcohol use": 10756,
+    "pain radiating to the back": 14845,
     "shortness of breath": 9678,
     "vomiting blood": 10836
    },
@@ -283,6 +303,7 @@
     "shortness of breath": 13502,
     "asthma history": 11002,
     "immunosuppressed": 13412,
+    "recurrent chest infections": 11965,
     "coughing blood": 11077,
     "copd history": 12398,
     "productive cough": 16006
@@ -308,6 +329,7 @@
     "shortness of breath": 261,
     "runny nose": 261,
     "loss of appetite": 151,
+    "snoring": 144,
     "wheezing": 188
    },
    "age": {
@@ -333,6 +355,7 @@
     "smoker": 15188,
     "copd history": 20752,
     "wheezing": 14325,
+    "pain at night": 15094,
     "runny nose": 12184
    },
    "age": {
@@ -354,7 +377,10 @@
     "shortness of breath": 16924,
     "wheezing": 17185,
     "asthma history": 19763,
-    "cough": 15358
+    "allergic or exercise trigger": 14263,
+    "recent viral illness": 15534,
+    "cough": 15358,
+    "atopy history": 14607
    },
    "age": {
     "16-39": 6593,
@@ -381,8 +407,11 @@
     "fever": 5609,
     "swollen lymph nodes": 4911,
     "back pain": 7726,
+    "neck pain": 7726,
+    "travel to an endemic area": 987,
     "epigastric pain": 2379,
-    "nausea": 5225
+    "nausea": 5225,
+    "groin pain": 903
    },
    "age": {
     "40-64": 3191,
@@ -406,7 +435,12 @@
     "headache": 17820,
     "eye pain": 14763,
     "smoker": 14581,
-    "asthma history": 17889
+    "asthma history": 17889,
+    "atopy history": 16803,
+    "recent viral illness": 12730,
+    "recurrent chest infections": 14598,
+    "facial pain or pressure": 20236,
+    "nasal polyps": 18708
    },
    "age": {
     "16-39": 7334,
@@ -427,7 +461,9 @@
     "runny nose": 12354,
     "headache": 20479,
     "eye pain": 19572,
+    "sudden onset": 15561,
     "heavy alcohol use": 13847,
+    "facial pain or pressure": 19553,
     "one-sided weakness": 372,
     "itchy eyes or nose": 12596
    },
@@ -451,7 +487,9 @@
     "shortness of breath": 1888,
     "stridor": 2057,
     "runny nose": 1858,
-    "coughing fits": 2077
+    "drooling": 1675,
+    "coughing fits": 2077,
+    "pain at night": 1822
    },
    "age": {
     "0-15": 2852
@@ -475,6 +513,7 @@
     "nausea": 417,
     "confusion": 510,
     "sick contact": 592,
+    "travel to an endemic area": 718,
     "sore throat": 468,
     "diarrhea": 424
    },
@@ -501,7 +540,10 @@
     "pain relieved leaning forward": 10463,
     "difficulty swallowing": 12539,
     "back pain": 12724,
+    "sudden onset": 5029,
     "diabetes history": 10379,
+    "drooling": 12675,
+    "neck pain": 16911,
     "hoarse voice": 13058,
     "hypertension history": 10301,
     "heavy alcohol use": 10237
@@ -555,7 +597,9 @@
     "shortness of breath": 15079,
     "one-sided weakness": 19057,
     "numbness": 21821,
-    "limb weakness": 17067
+    "limb weakness": 17067,
+    "recent viral illness": 15812,
+    "weakness worse with use": 15139
    },
    "age": {
     "16-39": 7674,
@@ -577,14 +621,19 @@
     "sweating": 17994,
     "weight loss": 19536,
     "swollen lymph nodes": 21818,
-    "rash": 29013,
     "nausea": 18517,
     "diarrhea": 17275,
     "headache": 28813,
+    "mouth ulcers": 28995,
+    "unprotected sex": 26746,
     "fatigue": 18454,
+    "iv drug use": 17319,
     "muscle pain": 18377,
     "sore throat": 16354,
-    "back pain": 14033
+    "back pain": 14033,
+    "travel to an endemic area": 1647,
+    "neck pain": 14033,
+    "groin lump": 44
    },
    "age": {
     "16-39": 9847,
@@ -606,15 +655,16 @@
     "fatigue": 20847,
     "muscle pain": 18574,
     "loss of appetite": 16242,
-    "rash": 23198,
     "cough": 22017,
     "runny nose": 17452,
     "sore throat": 17915,
     "headache": 26777,
     "smoker": 20068,
+    "neck pain": 25909,
     "chills": 17647,
     "sweating": 18313,
     "back pain": 18323,
+    "itching": 7707,
     "immunosuppressed": 15350
    },
    "age": {
@@ -633,10 +683,13 @@
    "severity": 3,
    "patients": 20235,
    "findings": {
-    "rash": 18322,
     "coughing fits": 13098,
     "abdominal pain": 18343,
     "joint pain": 18252,
+    "testicular pain": 16536,
+    "groin lump": 18322,
+    "groin pain": 18343,
+    "hip pain": 18252,
     "bloating": 12451,
     "obesity": 7167
    },
@@ -657,6 +710,7 @@
    "patients": 10998,
    "findings": {
     "stridor": 10998,
+    "recent viral illness": 5848,
     "smoker": 5902,
     "asthma history": 5725
    },
@@ -678,13 +732,16 @@
    "findings": {
     "swelling": 27825,
     "leg swelling": 27824,
+    "sudden onset": 3984,
     "nsaid use": 15774,
     "heart failure history": 20923,
     "past blood clot": 15737,
     "immunosuppressed": 17740,
     "weight gain": 16713,
     "joint pain": 23349,
-    "liver cirrhosis history": 18570
+    "liver cirrhosis history": 18570,
+    "leg pain": 24884,
+    "heart murmur": 17545
    },
    "age": {
     "16-39": 9534,
@@ -706,6 +763,8 @@
     "one-sided weakness": 10581,
     "limb weakness": 11881,
     "double vision": 13882,
+    "ptosis": 13796,
+    "weakness worse with use": 9199,
     "slurred speech": 13850,
     "difficulty swallowing": 14164
    },
@@ -729,6 +788,7 @@
     "breathless lying flat": 6947,
     "chest pain": 11009,
     "pain worse on exertion": 7149,
+    "recent viral illness": 7909,
     "breathless on exertion": 6685,
     "fatigue": 6461,
     "palpitations": 5935
@@ -753,7 +813,8 @@
     "dizziness": 17714,
     "headache": 12249,
     "anxiety": 12746,
-    "shortness of breath": 10534
+    "shortness of breath": 10534,
+    "sudden onset": 1750
    },
    "age": {
     "65+": 2789,
@@ -773,14 +834,15 @@
    "findings": {
     "fatigue": 11430,
     "weight loss": 11646,
-    "rash": 13551,
     "abdominal pain": 18331,
     "epigastric pain": 11547,
     "diarrhea": 10561,
     "jaundice": 13661,
     "smoker": 12634,
     "diabetes history": 11193,
+    "itching": 2721,
     "obesity": 12524,
+    "pain radiating to the back": 10939,
     "nausea": 9320,
     "cough": 9433
    },
@@ -806,8 +868,11 @@
     "numbness": 22816,
     "anxiety": 23048,
     "heavy alcohol use": 14269,
+    "groin pain": 16220,
+    "migraine history": 13563,
     "palpitations": 18114,
     "brief choking episodes": 14218,
+    "sudden onset": 12454,
     "sweating": 15188,
     "nausea": 13384,
     "asthma history": 15835,
@@ -834,7 +899,10 @@
     "palpitations": 12757,
     "abdominal pain": 10822,
     "epigastric pain": 10822,
+    "pain radiating to the back": 22394,
     "shortness of breath": 14355,
+    "sudden onset": 6448,
+    "recent viral illness": 17088,
     "breathless lying flat": 16192
    },
    "age": {
@@ -856,7 +924,6 @@
     "chills": 17730,
     "fatigue": 15590,
     "muscle pain": 17812,
-    "rash": 25588,
     "cough": 21329,
     "productive cough": 21972,
     "runny nose": 10819,
@@ -867,12 +934,16 @@
     "asthma history": 15875,
     "copd history": 18960,
     "heavy alcohol use": 15933,
+    "recurrent chest infections": 20757,
     "fever": 17951,
     "loss of appetite": 17152,
     "coughing blood": 13429,
     "recent immobility or surgery": 12806,
+    "pain at night": 14744,
+    "previous stroke": 15093,
     "shortness of breath": 17657,
-    "pleuritic pain": 13578
+    "pleuritic pain": 13578,
+    "itching": 8680
    },
    "age": {
     "16-39": 8672,
@@ -898,18 +969,21 @@
     "abdominal pain": 14902,
     "epigastric pain": 14902,
     "nausea": 12740,
+    "sudden onset": 10728,
     "smoker": 15832,
     "former smoker": 12555,
     "diabetes history": 16249,
     "hypertension history": 15377,
     "immunosuppressed": 14237,
+    "pain radiating to the back": 15764,
     "heavy chest pain": 15807,
     "high cholesterol history": 15968,
     "heart disease history": 15295,
     "sweating": 13579,
     "obesity": 14559,
     "back pain": 2160,
-    "sore throat": 1733
+    "sore throat": 1733,
+    "shoulder pain": 1486
    },
    "age": {
     "65+": 3750,
@@ -935,10 +1009,13 @@
     "recent immobility or surgery": 26973,
     "past blood clot": 18166,
     "cancer history": 18561,
+    "pain radiating to the back": 27315,
     "shortness of breath": 19782,
     "coughing blood": 17296,
     "abdominal pain": 925,
-    "epigastric pain": 925
+    "epigastric pain": 925,
+    "leg pain": 511,
+    "sudden onset": 7555
    },
    "age": {
     "16-39": 9318,
@@ -981,14 +1058,20 @@
    "severity": 4,
    "patients": 11867,
    "findings": {
-    "rash": 11538,
     "shortness of breath": 8388,
     "joint pain": 11866,
     "mouth ulcers": 7747,
     "smoker": 7816,
+    "small joint pain": 10366,
+    "shoulder pain": 10304,
+    "malar rash": 11538,
     "back pain": 7710,
+    "neck pain": 7732,
     "fatigue": 6965,
-    "swelling": 100
+    "knee pain": 1967,
+    "travel to an endemic area": 309,
+    "swelling": 100,
+    "hip pain": 122
    },
    "age": {
     "0-15": 2423,
@@ -1012,6 +1095,11 @@
     "joint pain": 21158,
     "red eyes": 11760,
     "obesity": 14873,
+    "small joint pain": 21137,
+    "vaginal discharge": 9170,
+    "shoulder pain": 8019,
+    "knee pain": 547,
+    "hip pain": 47,
     "chest pain": 7
    },
    "age": {
@@ -1030,10 +1118,12 @@
    "severity": 2,
    "patients": 18535,
    "findings": {
-    "rash": 18535,
     "dizziness": 9622,
     "nausea": 9931,
     "diarrhea": 9709,
+    "itching": 18535,
+    "flushing": 18258,
+    "fish meal before symptoms": 18122,
     "shortness of breath": 10299,
     "palpitations": 9926,
     "wheezing": 9899
@@ -1057,6 +1147,7 @@
     "shortness of breath": 6634,
     "pleuritic pain": 9180,
     "chest pain": 10162,
+    "sudden onset": 5016,
     "smoker": 8094,
     "copd history": 6017,
     "chest pain at rest": 5784,
@@ -1083,8 +1174,11 @@
     "pleuritic pain": 5666,
     "chest pain": 5691,
     "back pain": 5223,
+    "sudden onset": 4205,
     "pain worse with movement": 5690,
     "heavy alcohol use": 3852,
+    "pain radiating to the back": 5194,
+    "osteoporosis": 4231,
     "shortness of breath": 2460,
     "cough": 3591,
     "cancer history": 3850,
@@ -1114,13 +1208,16 @@
     "pain worse on exertion": 14261,
     "abdominal pain": 10841,
     "epigastric pain": 10841,
+    "sudden onset": 4891,
     "smoker": 12157,
     "diabetes history": 12930,
     "hypertension history": 11501,
     "high cholesterol history": 11968,
     "heavy alcohol use": 10673,
+    "pain radiating to the back": 11660,
     "heart disease history": 13938,
     "obesity": 12366,
+    "shoulder pain": 2174,
     "sore throat": 2130,
     "back pain": 3256
    },
@@ -1145,6 +1242,7 @@
     "diabetes history": 11246,
     "immunosuppressed": 13357,
     "heavy alcohol use": 9670,
+    "iv drug use": 9324,
     "coughing blood": 12526,
     "shortness of breath": 9459
    },
@@ -1171,6 +1269,7 @@
     "sore throat": 50206,
     "headache": 63069,
     "smoker": 37051,
+    "facial pain or pressure": 51163,
     "runny nose": 51938,
     "muscle pain": 37857,
     "sick contact": 42192
@@ -1205,10 +1304,14 @@
     "hypertension history": 14401,
     "heart disease history": 17361,
     "obesity": 15448,
+    "pain radiating to the back": 15226,
+    "worsening chest pain pattern": 14792,
     "fatigue": 11509,
+    "sudden onset": 6144,
     "high cholesterol history": 14965,
     "heavy alcohol use": 13337,
     "shortness of breath": 13428,
+    "shoulder pain": 1929,
     "sweating": 11209,
     "sore throat": 2155
    },
@@ -1271,7 +1374,6 @@
   }
  },
  "unmapped_evidence": [
-  "E_0",
   "E_1",
   "E_3",
   "E_4",
@@ -1279,15 +1381,11 @@
   "E_6",
   "E_7",
   "E_11",
-  "E_12",
-  "E_13",
   "E_17",
   "E_18",
   "E_19",
   "E_20",
   "E_21",
-  "E_22",
-  "E_23",
   "E_24",
   "E_25",
   "E_26",
@@ -1296,50 +1394,34 @@
   "E_29",
   "E_35",
   "E_38",
-  "E_42",
   "E_47",
   "E_48",
   "E_49",
   "E_53",
   "E_56",
   "E_58",
-  "E_59",
   "E_60",
-  "E_61",
   "E_62",
   "E_73",
   "E_80",
   "E_81",
-  "E_83",
-  "E_86",
   "E_87",
-  "E_90",
-  "E_92",
   "E_95",
   "E_98",
-  "E_99",
   "E_100",
-  "E_101",
   "E_102",
-  "E_107",
   "E_108",
-  "E_115",
-  "E_116",
-  "E_118",
   "E_119",
-  "E_120",
   "E_121",
   "E_125",
+  "E_129",
   "E_130",
   "E_131",
   "E_132",
-  "E_133",
   "E_134",
   "E_135",
-  "E_136",
   "E_137",
   "E_138",
-  "E_139",
   "E_141",
   "E_142",
   "E_143",
@@ -1347,37 +1429,28 @@
   "E_147",
   "E_149",
   "E_150",
-  "E_153",
   "E_158",
   "E_160",
-  "E_163",
   "E_165",
   "E_167",
   "E_171",
-  "E_172",
   "E_183",
   "E_184",
   "E_185",
   "E_186",
-  "E_187",
-  "E_189",
-  "E_190",
   "E_195",
   "E_197",
   "E_198",
   "E_199",
   "E_200",
-  "E_204",
   "E_207",
   "E_208",
   "E_209",
   "E_213",
-  "E_219",
   "E_221",
   "E_222",
   "E_223",
   "E_224",
-  "E_225",
-  "E_226"
+  "E_225"
  ]
 }

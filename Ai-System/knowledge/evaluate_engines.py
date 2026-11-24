@@ -1,12 +1,15 @@
-"""Measure the v4 evidence engine (and compare with the current engine).
+"""Measure the evidence engine on simulated patients and in-house notes.
 
   python Ai-System/knowledge/evaluate_engines.py [--note-sample 3000]
 
 1. structured: every adult, in-scope DDXPlus *test* patient is converted to
-   findings directly (no note reading) and ranked by v4. Measures the knowledge
-   and scoring. Optimistic: weights come from the same simulator's training split.
-2. notes: a sample of those patients is written as a short English note and
-   ranked by BOTH engines from text. Only conditions both engines know count.
+   findings directly (no note reading) and ranked. Simulated patients differ from
+   real ones (for example a rash in most pneumonia patients), and from version 5 the
+   weights follow clinical descriptions instead of the simulator, so this is a
+   regression check, not an accuracy claim. See evaluate_external.py for outside cases.
+2. notes: a sample of those patients is written as a short English note and ranked
+   by this engine ("engine") and the old keyword engine ("keyword"). Only conditions
+   both know count.
 3. vignettes: hand-written realistic notes with vitals and labs (vignettes.json).
 
 Results are written to knowledge/derived/evaluation_report.json.
@@ -26,9 +29,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT)]
-from build_ddxplus_findings import compile_rules, present  # noqa: E402
-from findings_vocabulary import FINDINGS  # noqa: E402
-from clinical_core.evidence_engine import score_conditions, rank, load_knowledge  # noqa: E402
+from build_ddxplus_findings import FINDINGS, compile_rules, present, read_tokens  # noqa: E402
+from clinical_core.evidence_engine import ENGINE_V5_VERSION, score_conditions, choose, rank, load_knowledge  # noqa: E402
 
 SOURCE = HERE.parent / 'datasets' / 'sources' / 'ddxplus'
 REPORT = HERE / 'derived' / 'evaluation_report.json'
@@ -54,14 +56,8 @@ def test_patients(rules):
     with zipfile.ZipFile(SOURCE / 'release_test_patients.zip') as archive:
         with io.TextIOWrapper(archive.open(archive.namelist()[0]), encoding='utf-8') as stream:
             for row in csv.DictReader(stream):
-                binary, pain, radiation, swelling, character = set(), set(), set(), set(), set()
-                for token in ast.literal_eval(row['EVIDENCES']):
-                    code, _, value = token.partition('_@_')
-                    if not value:
-                        binary.add(code)
-                    else:
-                        {'E_55': pain, 'E_57': radiation, 'E_152': swelling, 'E_54': character}.get(code, set()).add(value)
-                found = [f for f, rule in rules.items() if present(rule, binary, pain, radiation, swelling, character)]
+                read = read_tokens(ast.literal_eval(row['EVIDENCES']))
+                found = [f for f, rule in rules.items() if present(rule, *read)]
                 yield {'age': int(row['AGE']), 'sex': 'male' if row['SEX'] == 'M' else 'female', 'truth': row['PATHOLOGY'], 'findings': found}
 
 
@@ -79,9 +75,9 @@ def summarize(outcomes):
 
 
 def note_text(findings):
-    symptoms = [FINDINGS[f]['synonyms'][0] for f in findings if FINDINGS[f]['kind'] in ('symptom',)]
-    signs = [FINDINGS[f]['synonyms'][0] for f in findings if FINDINGS[f]['kind'] == 'sign']
-    history = [FINDINGS[f]['synonyms'][0] for f in findings if FINDINGS[f]['kind'] == 'history']
+    def words(kind):
+        return [(FINDINGS[f]['synonyms'] or [f])[0] for f in findings if FINDINGS[f]['kind'] == kind]
+    symptoms, signs, history = words('symptom'), words('sign'), words('history')
     subjective = ('Patient reports ' + ', '.join(symptoms) + '.') if symptoms else ''
     if history:
         subjective += ' History: ' + ', '.join(history) + '.'
@@ -96,14 +92,14 @@ def main():
     knowledge = load_knowledge()
     rules = compile_rules(json.loads((SOURCE / 'release_evidences.json').read_text(encoding='utf-8')))
     in_scope = set(knowledge['conditions'])
-    report = {'knowledgeVersion': knowledge['version'], 'knowledgeHash': knowledge['hash']}
+    report = {'engineVersion': ENGINE_V5_VERSION, 'knowledgeVersion': knowledge['version'], 'knowledgeHash': knowledge['hash']}
 
     started, structured, per_condition, adults = time.time(), [], defaultdict(list), []
     for patient in test_patients(rules):
         if patient['age'] < 16 or patient['truth'] not in in_scope:
             continue
         adults.append(patient)
-        ranked = [row for row in score_conditions([affirmed(f) for f in patient['findings']], knowledge) if row['eligible']]
+        ranked = choose(score_conditions([affirmed(f) for f in patient['findings']], knowledge, patient['age'], patient['sex']))[0]
         outcome = topk(ranked, patient['truth'])
         structured.append(outcome)
         per_condition[patient['truth']].append(outcome)
@@ -125,9 +121,10 @@ def main():
         old_outcomes.append({'top1': old[:1] == [patient['truth']], 'top3': patient['truth'] in old[:3], 'abstained': not old})
         new = [s['name'] for s in rank(info, current, [])['suggestions'] if not s['cantMiss']]
         new_outcomes.append({'top1': new[:1] == [patient['truth']], 'top3': patient['truth'] in new[:3], 'abstained': not new})
-    report['notes'] = {'sharedConditions': sorted(shared & {p['truth'] for p in pool}), 'current': summarize(old_outcomes),
-                       'v4': summarize(new_outcomes)}
-    print('notes   current', report['notes']['current'], '\n        v4     ', report['notes']['v4'])
+    report['notes'] = {'sharedConditions': sorted(shared & {p['truth'] for p in pool}), 'keyword': summarize(old_outcomes),
+                       'engine': summarize(new_outcomes)}
+    print('notes   keyword', report['notes']['keyword'])
+    print('notes   engine ', report['notes']['engine'])
 
     for key, filename in (('vignettes', 'vignettes.json'), ('holdout', 'vignettes_holdout.json'), ('research', 'vignettes_research.json')):
         report[key] = run_vignettes(json.loads((HERE / filename).read_text(encoding='utf-8')))
@@ -137,7 +134,7 @@ def main():
 
 
 def previous_engine(info, current):
-    """The pre-v4 keyword engine's suggestions (recorded by correlate_diagnostics for comparison)."""
+    """The old keyword engine's suggestions (recorded by correlate_diagnostics for comparison)."""
     from clinical_core.correlator import correlate_diagnostics
     output = correlate_diagnostics(info, [], current)
     names = (output[0].get('provenance') or {}).get('previousEngine', {}).get('suggestions', [])
@@ -156,11 +153,11 @@ def run_vignettes(vignettes):
         except Exception as error:
             old = [f'error: {type(error).__name__}']
         new = [s['name'] for s in rank(info, current, labs)['suggestions'] if not s['cantMiss']]
-        rows.append({'id': case['id'], 'expected': case['expected'], 'current': old[:3], 'v4': new[:3],
-                     'currentTop1': old[:1] == [case['expected']], 'currentTop3': case['expected'] in old[:3],
-                     'v4Top1': new[:1] == [case['expected']], 'v4Top3': case['expected'] in new[:3]})
-    return {'cases': len(rows), 'current': {'top1': sum(r['currentTop1'] for r in rows), 'top3': sum(r['currentTop3'] for r in rows)},
-            'v4': {'top1': sum(r['v4Top1'] for r in rows), 'top3': sum(r['v4Top3'] for r in rows)}, 'rows': rows}
+        rows.append({'id': case['id'], 'expected': case['expected'], 'keyword': old[:3], 'engine': new[:3],
+                     'keywordTop1': old[:1] == [case['expected']], 'keywordTop3': case['expected'] in old[:3],
+                     'engineTop1': new[:1] == [case['expected']], 'engineTop3': case['expected'] in new[:3]})
+    return {'cases': len(rows), 'keyword': {'top1': sum(r['keywordTop1'] for r in rows), 'top3': sum(r['keywordTop3'] for r in rows)},
+            'engine': {'top1': sum(r['engineTop1'] for r in rows), 'top3': sum(r['engineTop3'] for r in rows)}, 'rows': rows}
 
 
 if __name__ == '__main__':

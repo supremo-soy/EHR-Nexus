@@ -66,7 +66,7 @@ class InternalAuthTests(unittest.TestCase):
             rows = result.json()['correlations']
             self.assertIsNone(rows[0]['rankingScore'])
             self.assertTrue(rows[0]['findingEvidence'])
-            self.assertEqual(rows[0]['provenance']['engineVersion'], '4.0.0')
+            self.assertEqual(rows[0]['provenance']['engineVersion'], '5.0.0')
 
 
     def test_shared_pipeline_parity_across_remote_serialization(self):
