@@ -6,7 +6,7 @@
  "libraryConditions": 258,
  "parts": {
   "development": "read while building the engine; optimistic",
-  "sealed": "not read while building the engine"
+  "sealed": "held out; not used to set the weights"
  },
  "results": {
   "development/all": {

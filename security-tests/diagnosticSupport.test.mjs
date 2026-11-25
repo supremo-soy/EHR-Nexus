@@ -60,6 +60,7 @@ test('every list of suggestions carries the reminder that an unlisted disease is
  await renderAnalysis({subjective:'Synthetic finding'});
  const note=[...host.querySelectorAll('[role="note"]')].find(element=>element.textContent.includes(NOT_LISTED_REMINDER));
  expect(note).toBeTruthy();
+ expect(host.textContent).toContain('verified results that match a condition count in its ranking');expect(host.textContent).not.toContain('not scored');
  expect(note.compareDocumentPosition(host.querySelector('article')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 test('only the best three are numbered; dangerous and result-established conditions follow as Also review',async()=>{

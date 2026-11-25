@@ -11,7 +11,7 @@ Sets (all public; texts are never committed)
 Two parts, fixed by a hash so they cannot drift:
   development  read while building engine v5 (old-library Avey cases, half of the other Avey cases, 60% of
                MedQA training questions, osce)
-  sealed       never read while building: all bmj, the other half of the Avey cases, MedQA test questions and
+  sealed       held out, not used to set the weights (two, avey-0 and bmj-2, were displayed when first downloaded): all bmj, the other half of the Avey cases, MedQA test questions and
                40% of its training questions; osce cases built from a sealed question are dropped. Only its
                totals were looked at, a few times, to check that changes generalize
 

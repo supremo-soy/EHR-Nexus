@@ -87,7 +87,7 @@ def main():
             counts[1] += row['first']
             counts[2] += row['inTopThree']
     report = {'engineVersion': ENGINE_VERSION, 'nlpVersion': NLP_VERSION, 'knowledgeVersion': knowledge['version'], 'knowledgeHash': knowledge['hash'], 'libraryConditions': len(library),
-              'parts': {'development': 'read while building the engine; optimistic', 'sealed': 'not read while building the engine'},
+              'parts': {'development': 'read while building the engine; optimistic', 'sealed': 'held out; not used to set the weights'},
               'results': {key: summary(value) for key, value in sorted(groups.items())},
               'perCondition': {name: {'cases': c[0], 'first': c[1], 'topThree': c[2]} for name, c in sorted(per_condition.items())},
               'conditionsWithAnOutsideCase': len(per_condition),
