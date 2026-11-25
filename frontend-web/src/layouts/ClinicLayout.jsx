@@ -9,6 +9,7 @@ import NotificationCenter from '../components/notifications/NotificationCenter';
 import PortalSettingsModal from '../components/settings/PortalSettingsModal';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
+import { inAndroidApp } from '../utils/appShell';
 
 const navItems = [
   { path: '/clinic', label: 'Overview', icon: LayoutDashboard },
@@ -18,7 +19,22 @@ const navItems = [
   { path: '/clinic/details', label: 'Clinic details', icon: Building2 },
 ];
 
+/** The phone app is for doctors and patients; clinic administration and its checkout need a browser. */
 export default function ClinicLayout() {
+  return inAndroidApp() ? <BrowserOnly /> : <ClinicPortal />;
+}
+
+function BrowserOnly() {
+  const { logout } = useAuth();
+  return <main id="main-content" tabIndex={-1} className="flex min-h-dvh flex-col items-center justify-center bg-[#F8FAFC] p-8 text-center text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+    <BrandLogo className="w-40" />
+    <h1 className="mt-6 text-xl font-bold">Use a browser for clinic administration</h1>
+    <p className="mt-2 max-w-sm text-sm text-slate-600 dark:text-slate-300">This app is for doctors and patients. Open {window.location.host} on a computer or in your phone’s browser and sign in there.</p>
+    <button type="button" onClick={() => logout()} className="mt-6 min-h-12 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700">Sign out</button>
+  </main>;
+}
+
+function ClinicPortal() {
   const navigate = useNavigate();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { addToast } = useToast();

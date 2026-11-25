@@ -2,12 +2,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import { MemoryRouter, createMemoryRouter, RouterProvider } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ uid: 'clinic-admin', role: 'ClinicAdmin', api: new Proxy({}, { get: (target, key) => target[key] ||= vi.fn() }) }));
-vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.uid ? { uid: mocks.uid } : null, userRole: mocks.uid ? mocks.role : null, userProfile: { clinic: 'General Clinic' }, login: vi.fn() }) }));
+const mocks = vi.hoisted(() => ({ uid: 'clinic-admin', role: 'ClinicAdmin', logout: vi.fn(async () => {}), api: new Proxy({}, { get: (target, key) => target[key] ||= vi.fn() }) }));
+vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.uid ? { uid: mocks.uid } : null, userRole: mocks.uid ? mocks.role : null, userProfile: { clinic: 'General Clinic' }, login: vi.fn(), logout: mocks.logout }) }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: mocks.api }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 vi.mock('../frontend-web/src/services/sessionAuth', () => ({ signIn: vi.fn(), recoverPassword: vi.fn() }));
 vi.mock('../frontend-web/src/services/secretaryActivation', () => ({ activateSecretary: vi.fn(async () => ({ data: { state: 'active' } })) }));
+import ClinicLayout from '../frontend-web/src/layouts/ClinicLayout';
 import Login from '../frontend-web/src/pages/Login';
 import ClinicRegistration from '../frontend-web/src/pages/ClinicRegistration';
 import SecretaryActivation from '../frontend-web/src/pages/SecretaryActivation';
@@ -47,6 +48,16 @@ test('the sign-in page offers clinic registration and the role has its own porta
   mocks.uid = undefined; await render(Login);
   expect(host.querySelector('a[href="/clinic/register"]').textContent).toContain('Register your clinic');
   expect(portalForRole('ClinicAdmin')).toBe('/clinic');
+});
+
+test('the phone app offers no clinic registration and sends clinic administrators to a browser', async () => {
+  const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 EHRNexusAndroidWeb/1.5.2');
+  try {
+    mocks.uid = undefined; await render(Login); expect(host.querySelector('a[href="/clinic/register"]')).toBeNull(); expect(button('Sign in')).toBeTruthy();
+    mocks.uid = 'clinic-admin'; await render(ClinicLayout);
+    expect(host.textContent).toContain('Use a browser for clinic administration'); expect(host.querySelector('a[href="/clinic/subscription"]')).toBeNull();
+    await click('Sign out'); expect(mocks.logout).toHaveBeenCalledTimes(1);
+  } finally { agent.mockRestore(); }
 });
 
 test('registration explains each missing detail before anything is sent', () => {

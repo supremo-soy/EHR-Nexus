@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { recoverPassword } from '../services/sessionAuth';
 import { portalForRole } from '../utils/portalRoles';
+import { inAndroidApp } from '../utils/appShell';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -133,10 +134,10 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="login-register">
+          {!inAndroidApp() && <div className="login-register">
             <p>Own or manage a clinic?</p>
             <Link to="/clinic/register"><Building2 size={18} aria-hidden="true" /> Register your clinic</Link>
-          </div>
+          </div>}
 
           <div className="login-session-note">
             <ShieldCheck size={18} aria-hidden="true" />
