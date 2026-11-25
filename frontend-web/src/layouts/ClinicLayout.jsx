@@ -57,8 +57,7 @@ function ClinicPortal() {
     </aside>
     <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
       <MobileNavigation items={navItems} onLogout={handleLogout} onSettings={() => setIsSettingsOpen(true)} />
-      <header className="portal-header z-10 flex h-20 items-center justify-between border-b border-slate-100 bg-white px-3 shadow-xs sm:px-6 dark:border-slate-700/60 dark:bg-slate-800/80">
-        <div className="min-w-0 truncate text-lg font-bold">Clinic administration</div>
+      <header className="portal-header z-10 flex h-20 items-center justify-end border-b border-slate-100 bg-white px-3 shadow-xs sm:px-6 dark:border-slate-700/60 dark:bg-slate-800/80">
         <div className="flex items-center gap-2 sm:gap-4"><NotificationCenter />
           <div className="flex items-center gap-3 border-l pl-3 dark:border-slate-700"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600 dark:bg-slate-700 dark:text-blue-400"><AccountAvatar>CA</AccountAvatar></div>
             <div className="hidden text-left md:block"><p className="text-sm font-bold">{userProfile?.name || currentUser?.email || 'Clinic administrator'}</p><p className="text-xs font-medium text-slate-500 dark:text-slate-400">Clinic Administrator</p></div></div>

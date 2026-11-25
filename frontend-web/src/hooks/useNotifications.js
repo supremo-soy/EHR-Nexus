@@ -95,6 +95,7 @@ export function useNotifications() {
       if (open && path && notification.kind === 'record-request' && notification.href === path) navigate(path);
       const appointmentPath = {Patient:'/patient/appointments',Doctor:'/dashboard/appointments',Secretary:'/secretary/appointments'}[userRole];
       if (open && appointmentPath && notification.kind === 'appointment-update' && notification.href === appointmentPath) navigate(appointmentPath);
+      if (open && userRole === 'ClinicAdmin' && notification.kind === 'doctor-invitation' && notification.href === '/clinic/doctors') navigate('/clinic/doctors');
       const documentTarget=documentNotificationTarget(notification,userRole);
       if(open&&documentTarget)navigate(documentTarget.path,{state:{uploadedDocument:{id:documentTarget.id,ownerId:uid,notificationId:notification.id}}});
       return true;

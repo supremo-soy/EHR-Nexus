@@ -56,7 +56,7 @@ def send_invitation(recipient, link, activation_url, account_kind='secretary', s
     message['From'], message['To'] = config['sender'], recipient
     label = 'clinic administrator' if account_kind == 'clinic' else account_kind
     message['Subject'] = f'Set up your EHR Nexus {label} account'
-    instructions = ('Choose your password and submit your professional details for clinic approval.'
+    instructions = ('Choose your password and submit your professional details to the clinic.'
                     if account_kind == 'doctor' else 'Choose your password to activate your account.')
     title = f'Set up your {label} account'
     items = setup_checklist(account_kind, solo)

@@ -31,6 +31,52 @@ def phone_input(value):
         raise ClinicalError('Enter your mobile number (7-15 digits).')
     return text_value
 
+def prc_key(value):
+    """A PRC number without spaces, dashes or leading zeros, so the same license compares equal."""
+    return re.sub(r'[\s./-]', '', value).upper().lstrip('0') if isinstance(value, str) else ''
+
+def checked_prc(data):
+    """The PRC number the clinic administrator checked before inviting, or None. It must be confirmed as checked."""
+    if 'prcNumber' not in data and 'prcChecked' not in data:
+        return None
+    value = data.get('prcNumber').strip() if isinstance(data.get('prcNumber'), str) else ''
+    if not re.fullmatch(r'\d{4,10}', prc_key(value)) or len(value) > 20:
+        raise ClinicalError('Enter the PRC number as printed on the license (4-10 digits).')
+    if data.get('prcChecked') is not True:
+        raise ClinicalError('Confirm that you checked the PRC number, or leave it empty and approve the doctor later.')
+    return value
+
+def prc_matches(row):
+    """True when the doctor entered the number that the inviting clinic administrator checked."""
+    return bool(row.get('checkedPrcNumber') and row.get('prcCheckedBy') == row.get('inviterId')
+                and prc_key(row['checkedPrcNumber']) == prc_key(row.get('prcNumber')))
+
+def notify_clinic_admin(tx, db, uid, key, revision, title, message):
+    from firebase_admin import firestore
+    tx.set(db.collection('notifications').document(fingerprint(['doctor-invitation', key, revision])), {
+        'recipientId': uid, 'kind': 'doctor-invitation', 'category': 'system', 'title': title, 'message': message,
+        'href': '/clinic/doctors', 'read': False, 'timestamp': firestore.SERVER_TIMESTAMP})
+
+def activate_doctor(tx, db, actor, key, row, ref, clinic_ref, clinic_snap, user_ref, user, action, **invitation_changes):
+    """Open a doctor account whose license was checked. Every read happened before this."""
+    clinic = registration.clinic_view(clinic_snap, key)
+    changes = {**invitation_changes, 'state': 'active', 'revision': row['revision']+1, 'activatedAt': now()}
+    tx.update(ref, changes)
+    clinic_changes = {}
+    if clinic_snap.to_dict().get('pendingDoctorInvitation') == key:
+        clinic_changes['pendingDoctorInvitation'] = None
+    if (clinic_snap.to_dict().get('firstDoctorInvitationId') == key and not clinic_snap.to_dict().get('administratorDoctorId')
+            and not clinic_snap.to_dict().get('clinicAdminId')):
+        clinic_changes.update(administratorDoctorId=row['uid'], administratorAssignmentEligible=False)
+    if clinic_changes: tx.update(clinic_ref, clinic_changes)
+    tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
+              'accessRevision': user.get('accessRevision', 0)+1, 'specialty': row['specialty'],
+              'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True,
+              **{field: row[field] for field in ('ptrNumber', 'phone', 'signatureUrl') if row.get(field)}, 'affiliations': [registration.affiliation(clinic)],
+              'managedClinicIds': [clinic['id']]})
+    audit(tx, db, actor, key, action, 'active', 'Doctor')
+    return {**row, **changes}
+
 def fingerprint(value): return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 COLLECTIONS = {'Doctor': 'doctor_invitations', 'ClinicAdmin': 'clinic_admin_invitations'}
@@ -83,6 +129,7 @@ def view(row, key):
             **({'clinicId': row.get('clinicId'), 'phone': row.get('phone')} if row.get('accountKind') == 'ClinicAdmin' else {}),
             **({'specialty': row.get('specialty'), 'prcNumber': row.get('prcNumber'), 'ptrNumber': row.get('ptrNumber'),
                 'phone': row.get('phone'), 'signatureProvided': bool(row.get('signatureUrl')),
+                'checkedPrcNumber': row.get('checkedPrcNumber'),
                 'practiceAddress': row.get('practiceAddress'), 'practiceContact': row.get('practiceContact')}
                if row.get('clinicId') and row.get('accountKind') != 'ClinicAdmin' else {})}
 
@@ -90,7 +137,7 @@ def create_invitation(db, actor, payload, role='Secretary'):
     is_doctor, is_admin = role == 'Doctor', role == 'ClinicAdmin'
     by_clinic = actor.get('role') == 'ClinicAdmin'
     data = object_payload(payload, {'f_name', 'm_name', 'l_name', 'email', 'idempotencyKey'} |
-                          ({'clinicId'} if is_admin else set() if is_doctor else {'position'} if by_clinic else {'clinic', 'position'}))
+                          ({'clinicId'} if is_admin else {'prcNumber', 'prcChecked'} if is_doctor else {'position'} if by_clinic else {'clinic', 'position'}))
     profile = actor_profile(db, actor)
     own_key = None
     if is_admin:
@@ -115,6 +162,7 @@ def create_invitation(db, actor, payload, role='Secretary'):
             raise ClinicalError('Choose one of your existing clinics')
         if registration.has_clinic_admin(db, clinic):
             raise ClinicalError('Your clinic administrator registers the secretaries of this clinic.', 403)
+    prc = checked_prc(data) if is_doctor else None
     key = data.get('idempotencyKey')
     if not isinstance(key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', key):
         raise ClinicalError('An invitation request key is required')
@@ -126,7 +174,8 @@ def create_invitation(db, actor, payload, role='Secretary'):
     with_clinic_id = is_doctor or is_admin
     identity = fingerprint([actor['uid'], role, key] if with_clinic_id else [actor['uid'], key]); uid = 'invite-'+identity[:48]
     location = {'clinicId': clinic_ref.id} if with_clinic_id else {'clinic': clinic}
-    content = {**fields, 'email': email, **location, **({} if with_clinic_id else {'position': position_input(data.get('position'))})}
+    content = {**fields, 'email': email, **location, **({} if with_clinic_id else {'position': position_input(data.get('position'))}),
+               **({'checkedPrcNumber': prc} if prc else {})}
     request_hash = fingerprint(content)
     ref = db.collection(collection(role)).document(identity)
     email_ref = db.collection('secretary_invitation_emails').document(fingerprint(email))
@@ -177,6 +226,7 @@ def create_invitation(db, actor, payload, role='Secretary'):
                'deliveryCount': 0, 'createdAt': at, 'expiresAt': at+timedelta(hours=48)}
         if is_admin: row['accountKind'] = 'ClinicAdmin'
         if by_clinic: row['invitedByClinic'] = True
+        if prc: row['prcCheckedBy'] = actor['uid']
         tx.create(ref, row)
         if is_admin:
             tx.update(clinic_ref, {'pendingClinicAdminInvitation': identity})
@@ -335,27 +385,12 @@ def manage(db, actor, key, payload, role='Secretary'):
                 raise ClinicalError('Refresh the invitation and review the submitted professional details.', 409)
             clinic_ref = registration.clinic_ref(db, row['clinicId'])
             clinic_snap = read(clinic_ref, tx)
-            clinic = registration.clinic_view(clinic_snap, key)
+            registration.clinic_view(clinic_snap, key)
             user_ref = db.collection('users').document(row['uid'])
             user = read(user_ref, tx).to_dict() or {}
             if user.get('role') != role or user.get('pendingInvitationId') != key or user.get('isActive') is not False:
                 raise ClinicalError('Pending account needs administrator review', 409)
-            changes = {'state': 'active', 'revision': row['revision']+1, 'activatedAt': now()}
-            tx.update(ref, changes)
-            clinic_changes = {}
-            if clinic_snap.to_dict().get('pendingDoctorInvitation') == key:
-                clinic_changes['pendingDoctorInvitation'] = None
-            if (clinic_snap.to_dict().get('firstDoctorInvitationId') == key and not clinic_snap.to_dict().get('administratorDoctorId')
-                    and not clinic_snap.to_dict().get('clinicAdminId')):
-                clinic_changes.update(administratorDoctorId=row['uid'], administratorAssignmentEligible=False)
-            if clinic_changes: tx.update(clinic_ref, clinic_changes)
-            tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
-                      'accessRevision': user.get('accessRevision', 0)+1, 'specialty': row['specialty'],
-                      'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True,
-                      **{field: row[field] for field in ('ptrNumber', 'phone', 'signatureUrl') if row.get(field)}, 'affiliations': [registration.affiliation(clinic)],
-                      'managedClinicIds': [clinic['id']]})
-            audit(tx, db, actor, key, 'APPROVE', 'active', role)
-            return {**row, **changes}
+            return activate_doctor(tx, db, actor, key, row, ref, clinic_ref, clinic_snap, user_ref, user, 'APPROVE')
         return view(atomic(db, approve), key)
     if action == 'set-position' and role == 'Secretary':
         position = position_input(data.get('position'))
@@ -489,10 +524,24 @@ def activate(db, decoded, payload, role='Secretary'):
                                   'practiceRequestHash': fingerprint(new_clinic),
                                   'practiceAddress': new_clinic['address'], 'practiceContact': new_clinic['contact']}
             else:
-                registration.clinic_view(read(registration.clinic_ref(db, row['clinicId']), tx))
+                clinic_ref = registration.clinic_ref(db, row['clinicId'])
+                clinic_snap = read(clinic_ref, tx)
+                registration.clinic_view(clinic_snap)
+            submitted = {**row, **professional, **contact}
+            if by_clinic and not new_clinic and prc_matches(submitted):
+                # The license was checked before the invitation, and the doctor entered the same number.
+                activate_doctor(tx, db, {'uid': uid, 'role': role}, key, submitted, ref, clinic_ref, clinic_snap, user_ref, user, 'ACTIVATE_CHECKED_PRC',
+                                **professional, **contact, activationProofHash=row['tokenHash'], tokenHash=None, deliveryLease=None)
+                notify_clinic_admin(tx, db, row['inviterId'], key, row['revision']+1, 'Doctor joined your clinic',
+                                    f"{row['name']} finished setup with the PRC number you checked and can now sign in.")
+                return 'active'
             tx.update(ref, {**professional, **contact, **clinic_changes, 'state': 'awaiting-approval', 'activationProofHash': row['tokenHash'],
                             'tokenHash': None, 'revision': row['revision']+1, 'deliveryLease': None})
             audit(tx, db, {'uid': uid, 'role': role}, key, 'SUBMIT_PROFILE', 'awaiting-approval', role)
+            if by_clinic:
+                notify_clinic_admin(tx, db, row['inviterId'], key, row['revision']+1, 'Doctor waiting for approval',
+                                    f"{row['name']} entered a PRC number different from the one you checked. Review it before approving."
+                                    if row.get('checkedPrcNumber') else f"{row['name']} finished setup. Check the PRC number, then approve.")
             return 'awaiting-approval'
         if row['clinic'] != inviting_clinic[1]['name'] if by_clinic else row['clinic'] not in clinics(inviter): raise ClinicalError('The inviting clinic changed. Contact the administrator.', 403)
         tx.update(ref, {'state': 'active', 'activationProofHash': row['tokenHash'], 'tokenHash': None, 'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})

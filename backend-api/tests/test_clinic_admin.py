@@ -342,6 +342,80 @@ class ClinicTeamTests(ClinicAdminCase):
         self.assertFalse(self.db.data['users'][uid]['isActive'])
 
 
+class CheckedLicenseTests(ClinicAdminCase):
+    """A doctor opens without a second approval only with the PRC number the clinic administrator checked."""
+    def invite(self, admin, **changes):
+        return self.call(admin, 'post', '/clinic/doctor-invitations', json={**PERSON, 'prcNumber': '0012345', 'prcChecked': True, **changes})
+
+    def setup_doctor(self, prc='0012345'):
+        return self.activate('/doctors/doctor-invitations/activate', 'doctor_invitations', specialty='Internal Medicine', prcNumber=prc,
+                             ptrNumber='SYN-PTR-1', signatureUrl=base.SIGNATURE)
+
+    def notices(self, admin):
+        return [row['title'] for row in self.db.data.get('notifications', {}).values() if row.get('recipientId') == admin and row.get('kind') == 'doctor-invitation']
+
+    def test_the_same_number_opens_the_account_and_tells_the_clinic(self):
+        key, admin = self.clinic()
+        created = self.invite(admin)
+        self.assertEqual(created.status_code, 201, created.json)
+        uid = self.db.data['doctor_invitations'][created.json['data']['id']]['uid']
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+        result, uid = self.setup_doctor('12-345')
+        self.assertEqual((result.status_code, result.json['data']['state']), (200, 'active'), result.json)
+        doctor = self.db.data['users'][uid]
+        self.assertEqual((doctor['isActive'], doctor['managedClinicIds'], doctor['prcNumber'], doctor['doctorRegistrationReviewed'], doctor['pendingInvitationId']), (True, [key], '12-345', True, None))
+        self.assertTrue(doctor['signatureUrl'] and doctor['ptrNumber'] and doctor['phone'])
+        self.assertEqual(self.notices(admin), ['Doctor joined your clinic'])
+        saved = self.db.data['doctor_invitations'][created.json['data']['id']]
+        self.assertEqual((saved['state'], saved['tokenHash']), ('active', None))
+        self.assertTrue(any('ACTIVATE_CHECKED_PRC' in row['action'] for row in self.db.data['auditLogs'].values()))
+
+    def test_a_different_number_waits_for_review(self):
+        _, admin = self.clinic()
+        created = self.invite(admin)
+        result, uid = self.setup_doctor('0099999')
+        self.assertEqual(result.json['data']['state'], 'awaiting-approval')
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+        self.assertNotIn('0012345', result.get_data(as_text=True))
+        self.assertEqual(self.notices(admin), ['Doctor waiting for approval'])
+        row = self.call(admin, 'get', '/clinic/doctor-invitations').json['data'][0]
+        self.assertEqual((row['checkedPrcNumber'], row['prcNumber']), ('0012345', '0099999'))
+        approved = self.call(admin, 'post', f"/clinic/doctor-invitations/{created.json['data']['id']}/actions", json={'action': 'approve', 'expectedRevision': row['revision']})
+        self.assertEqual(approved.status_code, 200, approved.json)
+        self.assertTrue(self.db.data['users'][uid]['isActive'])
+
+    def test_without_a_checked_number_the_clinic_still_approves(self):
+        _, admin = self.clinic()
+        self.assertEqual(self.call(admin, 'post', '/clinic/doctor-invitations', json=PERSON).status_code, 201)
+        result, uid = self.setup_doctor()
+        self.assertEqual((result.json['data']['state'], self.db.data['users'][uid]['isActive']), ('awaiting-approval', False))
+        self.assertEqual(self.notices(admin), ['Doctor waiting for approval'])
+
+    def test_an_unconfirmed_or_invalid_number_is_refused(self):
+        _, admin = self.clinic()
+        for changes in ({'prcChecked': False}, {'prcChecked': 'yes'}, {'prcNumber': ''}, {'prcNumber': '000'}, {'prcNumber': '12'}, {'prcNumber': 'ABC123'}, {'prcNumber': 12345}, {'prcNumber': '1' * 11}):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.invite(admin, **changes).status_code, 400)
+        self.assertFalse(self.db.data.get('doctor_invitations'))
+        self.assertEqual(self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'prcNumber': '0012345', 'prcChecked': True}).status_code, 400)
+
+    def test_only_the_check_of_the_current_inviter_counts(self):
+        _, admin = self.clinic()
+        created = self.invite(admin)
+        self.db.data['doctor_invitations'][created.json['data']['id']]['prcCheckedBy'] = 'previous-administrator'
+        result, uid = self.setup_doctor()
+        self.assertEqual((result.json['data']['state'], self.db.data['users'][uid]['isActive']), ('awaiting-approval', False))
+
+    def test_the_doctor_cannot_supply_the_checked_number(self):
+        _, admin = self.clinic()
+        self.call(admin, 'post', '/clinic/doctor-invitations', json=PERSON)
+        proof, decoded = self.proof('doctor_invitations')
+        with patch('firebase_config.verify_token', return_value=decoded):
+            result = self.base.fixture.client.post('/api/v1/doctors/doctor-invitations/activate', headers={'Authorization': 'Bearer synthetic'}, json={
+                **proof, 'phone': '0917 000 2222', 'specialty': 'X', 'prcNumber': '0012345', 'ptrNumber': 'P', 'signatureUrl': base.SIGNATURE, 'checkedPrcNumber': '0012345'})
+        self.assertEqual(result.status_code, 400)
+
+
 class StaffAccessTests(ClinicAdminCase):
     def change(self, admin, uid, active, revision=None):
         revision = self.db.data['users'][uid].get('accessRevision', 0) if revision is None else revision

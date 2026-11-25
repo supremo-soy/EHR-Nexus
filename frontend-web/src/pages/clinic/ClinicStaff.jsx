@@ -10,7 +10,7 @@ import { deliveryStates, invitationStates } from '../../utils/clinicRegistration
 
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const danger = adminButton + ' text-rose-600 dark:text-rose-300';
-const blank = { f_name: '', m_name: '', l_name: '', email: '' };
+const blank = { f_name: '', m_name: '', l_name: '', email: '', prcNumber: '', prcChecked: false };
 const initials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 const sentText = row => row?.state === 'revoked' ? 'That invitation was cancelled. Submit again to send a new one.'
   : row?.deliveryState === 'sent' ? 'Invitation sent. The person chooses their own password.' : 'Invitation saved, but the email is unconfirmed. Check its status before resending.';
@@ -41,7 +41,7 @@ function Staff({ role }) {
 
   const invite = event => {
     event.preventDefault();
-    const payload = { f_name: form.f_name, m_name: form.m_name, l_name: form.l_name, email: form.email };
+    const payload = { f_name: form.f_name, m_name: form.m_name, l_name: form.l_name, email: form.email, ...(doctors && form.prcNumber.trim() ? { prcNumber: form.prcNumber.trim(), prcChecked: form.prcChecked } : {}) };
     const fingerprint = JSON.stringify(payload);
     if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, key: crypto.randomUUID() };
     const body = { ...payload, idempotencyKey: command.current.key };
@@ -70,7 +70,7 @@ function Staff({ role }) {
   return <div className="mx-auto max-w-5xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic team</p>
       <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{doctors ? 'Doctors' : 'Secretaries'}</h1>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{doctors ? 'Invite doctors, check their PRC number, then approve them.' : 'Secretaries register the patients and handle the front desk.'}</p></div>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{doctors ? 'Invite doctors after checking their PRC number, or approve them when they finish setup.' : 'Secretaries register the patients and handle the front desk.'}</p></div>
       <button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button></header>
     <Notices error={error} notice={notice} />
     {data && !data.emailConfigured && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900">Invitation email is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
@@ -82,6 +82,9 @@ function Staff({ role }) {
         {[['f_name', 'First name', true, 'text'], ['m_name', 'Middle name (optional)', false, 'text'], ['l_name', 'Last name', true, 'text']].map(([key, label, required, type]) =>
           <label key={key} className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">{label}<input name={key} type={type} required={required} maxLength={150} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}
         <label className={'text-xs font-semibold text-slate-600 sm:col-span-4 dark:text-slate-300'}>Email<input name="email" type="email" required maxLength={254} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
+        {doctors && <><label className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">PRC number (optional)<input name="prcNumber" inputMode="numeric" maxLength={20} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.prcNumber} onChange={event => setForm({ ...form, prcNumber: event.target.value, prcChecked: false })} /></label>
+          {form.prcNumber.trim() ? <label className="flex items-start gap-2 text-sm sm:col-span-4"><input name="prcChecked" type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" checked={form.prcChecked} onChange={event => setForm({ ...form, prcChecked: event.target.checked })} /><span>I checked this number on the PRC website and it belongs to this doctor. The account opens by itself when the doctor enters the same number.</span></label>
+            : <p className="self-center text-xs text-slate-500 sm:col-span-4 dark:text-slate-400">Leave it empty to check and approve the doctor after setup.</p>}</>}
         <button className={primary + ' sm:col-span-2'}><Mail size={15} aria-hidden="true" />{busy ? 'Working…' : 'Send invitation'}</button>
       </fieldset>
     </form>
@@ -89,6 +92,8 @@ function Staff({ role }) {
     {open.length > 0 && <section className={adminPanel + ' overflow-hidden'} aria-label="Open invitations"><h2 className="border-b border-slate-100 px-5 py-4 text-base font-semibold dark:border-slate-700">Invitations</h2>
       <ul className="divide-y divide-slate-100 dark:divide-slate-700">{open.map(row => { const [label, tone] = invitationStates[row.state] || invitationStates['needs-review']; return <li key={row.id} className="space-y-2 px-5 py-4 text-sm">
         <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{row.name}</p><p className="break-words text-xs text-slate-500 dark:text-slate-400">{row.email} · {deliveryStates[row.deliveryState] || 'Email status unavailable'}</p></div><StatusPill tone={tone}>{label}</StatusPill></div>
+        {doctors && row.checkedPrcNumber && ['preparing', 'pending', 'expired'].includes(row.state) && <p className="text-xs text-slate-500 dark:text-slate-400">PRC {row.checkedPrcNumber} checked. The account opens when the doctor enters the same number.</p>}
+        {row.state === 'awaiting-approval' && row.checkedPrcNumber && <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">Review needed: you checked PRC {row.checkedPrcNumber}, but the doctor entered {row.prcNumber}.</p>}
         {row.state === 'awaiting-approval' && <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><p>Specialty {row.specialty} · PRC {row.prcNumber} · PTR {row.ptrNumber}{row.phone ? ` · Mobile ${row.phone}` : ''} · Signature {row.signatureProvided ? 'provided' : 'missing'}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Check the PRC number on the PRC website before approving.</p></div>}
         {row.state === 'blocked' && doctors && <p className="text-xs text-slate-500 dark:text-slate-400">If this is a doctor at another clinic, ask them to join below.</p>}
         <div className="flex flex-wrap gap-2">{row.state === 'awaiting-approval' && <button type="button" disabled={busy} className={primary + ' min-h-10 text-xs'} onClick={() => manage(row, 'approve')}>Approve verified doctor</button>}

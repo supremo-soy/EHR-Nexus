@@ -4533,78 +4533,90 @@
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
       "line": 85,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
+      "line": 86,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
+      "line": 88,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 94,
+      "line": 99,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 95,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 96,
+      "line": 100,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
       "line": 101,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
+      "line": 106,
       "tag": "form",
       "staticName": "Ask a doctor to join"
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 102,
+      "line": 107,
       "tag": "input",
       "staticName": "Email of the doctor"
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 102,
+      "line": 107,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 103,
+      "line": 108,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 114,
+      "line": 119,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 115,
+      "line": 120,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 116,
+      "line": 121,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 125,
+      "line": 130,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 125,
+      "line": 130,
       "tag": "button",
       "staticName": null
     },
@@ -10887,7 +10899,7 @@
     "backend-api/services/financial_ordering.py": "3bb0570c1cefc247f313d8cc6f1c85c034a352fa6b97bd08c8e4d75ae81c41ad",
     "backend-api/services/finding_reviews.py": "d7e5ee6e79af2d898da1ecf47daa1724418a7aac5e0285a1ca68911325a3b54a",
     "backend-api/services/integrity_review.py": "077c2bd1125ff420beef6eac5d8fed482f2f09b740a3afd7d95ffc056a6b754c",
-    "backend-api/services/invitation_mail.py": "79164df24d7cdd1644e8b83d74c798cf400a0987982ffcd22d2ea65838ffabb1",
+    "backend-api/services/invitation_mail.py": "2f91224380d62bd7000d3b418577a3c6c3b3fdc4b34353753af1450a325aacb8",
     "backend-api/services/lab_automatic.py": "06df27c1e45ab09d9a401dde25c6339ff47c2ccb14058cb1fd4d5c1982d41f96",
     "backend-api/services/lab_request_pdf.py": "8c61f4d762ee3be6e2387a9cc0892e878c1ee43a85a8e8be7fb4b5debdbe7199",
     "backend-api/services/lab_results.py": "bd3d587c59e80860009a3121fd74e28bf1409e3c7a2863ad801c38dc8a515eb1",
@@ -10916,7 +10928,7 @@
     "backend-api/services/request_tracking.py": "4bc6500368873ff6a76c172da97b7aa7da2e0f4c2d8281efdc026b6a8d18b574",
     "backend-api/services/runtime.py": "bcd02c18654ae95d3406d08cc15b669806567f3254b1a986dd06e5d37baae7ba",
     "backend-api/services/scheduling.py": "914c47177dcb276c2f1c03a5614df915195f4d5bcf72ac21cd2a146282507090",
-    "backend-api/services/secretary_invitations.py": "3d7aea081920ce3e4aaddc393a4a3be2e90254f622143ed5b34dff27f5ea26c2",
+    "backend-api/services/secretary_invitations.py": "3f0fad509cfb7bfe4be96e981bb1e4b1c8b99860f609ed1f1a3a58de9a838121",
     "backend-api/services/subscription_payments.py": "3cf369902197bf1acc5b7c5aefa7457cd84033052d6835e1315f73bacaa1200a",
     "backend-api/services/subscriptions.py": "588d0f4afc29086b6a3398fe53fc5738636db51bee593df2d60b9ffaf8f0d20b",
     "backend-api/services/task_queue.py": "a61d64547a9e8ee1611ca52f3a8ee55bc0ca4503c26cbed28020e38a697f8086",
@@ -10944,7 +10956,7 @@
     "backend-api/tests/test_android_release_acceptance.py": "581f23f1545dc8c53efc858d3b3aa73407d13bb5f73b06fa07fe8316e7994ed8",
     "backend-api/tests/test_android_workspace_contracts.py": "6bc1fdbbf6ea779621b5942d92d43554f4abcd02d913ebcbee5663debb415d38",
     "backend-api/tests/test_appointment_payments.py": "24e8a7fb64051fbe31326203a3f987b7a715a368afabbfad56ad43008a3dee42",
-    "backend-api/tests/test_clinic_admin.py": "c09b829a37bc55f783ce5e541606eee6852d5109ad281fc05c9145f6a1700308",
+    "backend-api/tests/test_clinic_admin.py": "475a9759dc596f3031391c6522a315347c57195d24915c735b944dde18a6e8f8",
     "backend-api/tests/test_clinic_isolation_regressions.py": "fed312ba7cfc5a58d4658ae8e1bccb4e7d2b370ea7887c1d784e4d3d66fd013d",
     "backend-api/tests/test_clinical_orders.py": "834cf6f1d3c25a7e401db78c83759f1c6b039a23f5a0b7eb67875ae424345ccc",
     "backend-api/tests/test_clinician_resolution.py": "a01306947c4e8224920d801bb3936fe20d011d7aa151058d7fe3efbabaf9afcb",
@@ -11177,11 +11189,11 @@
     "frontend-web/src/hooks/useClinicalDraft.js": "0cb109061bbd7a53b135649333236bac0f8ab427a2f6248bf1f3a77d0f3e3d73",
     "frontend-web/src/hooks/useDashboardRefresh.js": "de44e6d1bff4228550431fb07d2f5cd5fd9c1aab153f1a4c46dd74e614b88cd2",
     "frontend-web/src/hooks/useDraftNavigation.js": "6ff92ede7cecd4bb16a6f3f4613ca493867b6a88641d9b0fdf32747f9945f512",
-    "frontend-web/src/hooks/useNotifications.js": "688929665e713311e1a548fcea2d0601b258efc17e2c4cee8b98e6b53d1352eb",
+    "frontend-web/src/hooks/useNotifications.js": "dd82853b2f9014b6319ebd501b7504d11e2f12681521e63436284999f0fbcced",
     "frontend-web/src/hooks/useTheme.js": "55e43cdf101a3d21305e66a4b797e4cccd9ee633913b854b52f2e07d63a19c73",
     "frontend-web/src/index.css": "76473c2e46b195b55ea75ad4509a294dd1e7ae634741b382c62829082f1eae25",
     "frontend-web/src/layouts/AdminLayout.jsx": "8b1ecc67731f13689f54c8ff0c57f22ac45e9a39ead0ad7ecf2f157fddec8a4d",
-    "frontend-web/src/layouts/ClinicLayout.jsx": "eb4eed26afe28cac89e2a8ed7d8beffacd2a83c8cc6b39eb0272243bf7bf30ee",
+    "frontend-web/src/layouts/ClinicLayout.jsx": "70e7b6aa743be71be8c368424ed53a40a8254da7b74dc950aa7656c7dac83fa5",
     "frontend-web/src/layouts/DashboardLayout.jsx": "d2c0dffbb98643aaf5250b4d86be060be8bd5e745d33fe71424a7792be57d747",
     "frontend-web/src/layouts/PatientLayout.jsx": "46e748e2c226eb447195037b406eb97c7eac9a9b3f2f16299b97613bfc5fedb6",
     "frontend-web/src/layouts/SecretaryLayout.jsx": "53ea0c5e39becfaaa410cddf3cdbf4038d5230a777a7b48665161d4cbd38a871",
@@ -11200,7 +11212,7 @@
     "frontend-web/src/pages/Login.jsx": "99b4acbb153988e081d43dfbbd479cf3764d55840cededc407a766639f7cc880",
     "frontend-web/src/pages/Orders.jsx": "b1bf04303289c92f819613d14e82f7a2b841947771ea977b2db9134273ed6c8d",
     "frontend-web/src/pages/PatientRecord.jsx": "ae01012f9cc7c74ccc74f3751adc1493cc4e6698ebee0facf001b320e8f743d6",
-    "frontend-web/src/pages/SecretaryActivation.jsx": "707d5a78f40c077edf32dd133f688488beedf3da70a60f754e92c66519761169",
+    "frontend-web/src/pages/SecretaryActivation.jsx": "ac1b4386d37e8e47cd2f5ccf59513f9eb0db816c98f9429c424b5a7121aa9692",
     "frontend-web/src/pages/admin/AdminDashboard.jsx": "8acbfa8b8acdd221927b5d3c15fca3ee19b118828c47ba1574e96fe0099ce993",
     "frontend-web/src/pages/admin/AuditLogs.jsx": "a9135e6f4fd83a4ae9bcacc8556bf7304698741cdc58db2558c8d796e9f3387a",
     "frontend-web/src/pages/admin/Clinics.jsx": "3f824bd233f3e0ede838a55c52c39a496b9c22f6b0386a5bc1713cdbb72df4d6",
@@ -11208,7 +11220,7 @@
     "frontend-web/src/pages/admin/UserManagement.jsx": "1e081eae6d65f75be91f1a02a1d33a8b431e2c70fe5fa43c6fe14cbae1420718",
     "frontend-web/src/pages/clinic/ClinicDetails.jsx": "0dfd1da1a985cae1b2389d9b0e8a700fd0097056f28c4db347b0e27b638952ad",
     "frontend-web/src/pages/clinic/ClinicHome.jsx": "fa10834f09db0f90158681c4cabe710c368ef5a448f6cfffba5cac844435aa78",
-    "frontend-web/src/pages/clinic/ClinicStaff.jsx": "a2879d2c7f56d3feb590255ac0ad1b1b9557edd411ea4f6719ddf3067c184193",
+    "frontend-web/src/pages/clinic/ClinicStaff.jsx": "37d73826d3c048955b0d66b65e425c3b0dcc72717b08794fe64abbf0913a0ef8",
     "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "8f66cc425c41e87e92af907fb0218c5296d9809d7ef50530295a5515f5e85089",
     "frontend-web/src/pages/doctor/DocumentApprovals.jsx": "8f117d2b66bd38508156aff5f7cddcf129c0c1e05555843a9de07c042a973d75",
     "frontend-web/src/pages/doctor/FeedbackReview.jsx": "a8edb06d356a62cdfe73396cac539b06480d27c413e38a6b8268aa99ce809a6f",
@@ -11321,7 +11333,7 @@
     "security-tests/applicationSessions.test.mjs": "fdae486fa5453c2e3dec7fd54e4faeb223811d58fd10bde9146a1fa1ed8dad24",
     "security-tests/appointmentCheckout.test.mjs": "344fa6c0bc2f71087247fcec02d91e5425fa399b95e51b3b573364c9a763d5f2",
     "security-tests/bloodTypeAtSigning.test.mjs": "f53d4c572d1d66adcf5a12aac817508e95dd5e7b03c25c02dfaec7d300797662",
-    "security-tests/clinicAdmin.test.mjs": "95138c22510d845b10b1b357d62fd00b58f7b9245fd7421066be94b77458aa7c",
+    "security-tests/clinicAdmin.test.mjs": "90fa2021d27685efab9e36dc973283b7692dcb6984a3289adb3747bb38f239af",
     "security-tests/clinicalDraft.test.mjs": "c71ab811df705230011bc52df5c3788f8929643c55b487742780aebe9a7d7801",
     "security-tests/clinicalOrders.test.mjs": "027381b0db41d154e1d5f434e3ec96c3a875801241c2b9880482dcde50cacba8",
     "security-tests/clinicalOverview.test.mjs": "490c9a252112f348ca07c49ab6bf1923538ca438798b8808920333f1e9afcaa7",
