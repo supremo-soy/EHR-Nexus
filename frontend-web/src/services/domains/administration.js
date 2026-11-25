@@ -22,6 +22,7 @@ export const administrationAPI = {
   checkSubscriptionPayment: async () => (await write('POST', '/clinic/subscription/check-payment')).data,
   getClinicOverview: async () => (await read('/clinic/details')).data,
   saveClinicOverview: async data => (await write('PUT', '/clinic/details', data)).data,
+  getClinicActivity: async () => (await read('/clinic/activity')).data,
   getClinicTeam: async () => read('/clinic/team'),
   updateClinicStaffAccess: async (id,data) => write('PATCH', `/clinic/team/${at(id)}`, data),
   removeClinicDoctor: async (id,data) => write('POST', `/clinic/team/${at(id)}/remove`, data),

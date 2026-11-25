@@ -4,6 +4,7 @@ import { Check, RefreshCw } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import useClinicLoad from '../../hooks/useClinicLoad';
+import PlanUsage from '../../components/ui/PlanUsage';
 import StatusPill from '../../components/ui/StatusPill';
 import { adminButton, adminPanel } from '../../utils/adminPresentation';
 import { dayText, intervalText, peso, planAction, safeCheckout, subscriptionSentence, subscriptionStates } from '../../utils/subscriptions';
@@ -11,7 +12,6 @@ import { Notices } from './ClinicStaff';
 
 const primary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const whole = value => Number(value).toLocaleString('en-PH');
-const usageRows = [['doctors', 'Doctors', 'seats'], ['secretaries', 'Secretaries', 'seats'], ['aiUses', 'AI diagnosis support', 'usage'], ['labReads', 'Lab reports read', 'usage']];
 
 export default function ClinicSubscription() {
   const { currentUser } = useAuth();
@@ -62,8 +62,7 @@ function Subscription() {
 
     {data && <section className={adminPanel + ' space-y-4 p-5'} aria-label="Current subscription">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{data.planLabel || 'No plan'}{intervalText(data.interval) && <span className="font-normal text-slate-500 dark:text-slate-400"> · {intervalText(data.interval)}</span>}</h2><p className="mt-1 text-sm">{subscriptionSentence(data)}</p></div><StatusPill tone={tone}>{label}</StatusPill></div>
-      {data.limits && <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{usageRows.map(([key, name, source]) => { const used = data[source]?.[key] ?? 0, limit = data.limits[key]; return <div key={key}><dt className="text-xs text-slate-500 dark:text-slate-400">{name}</dt><dd className="mt-1 text-sm font-semibold">{whole(used)} of {whole(limit)}</dd>
-        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" aria-hidden="true"><div className={'h-full rounded-full ' + (used >= limit ? 'bg-rose-500' : 'bg-blue-500')} style={{ width: `${Math.min(100, limit ? used / limit * 100 : 0)}%` }} /></div></div>; })}</dl>}
+      {data.limits && <PlanUsage data={data} />}
       {data.limits && <p className="text-xs text-slate-500 dark:text-slate-400">{data.plan === 'trial' ? 'AI and lab counts cover the whole trial.' : 'AI and lab counts restart each month.'} Doctors and secretaries include open invitations.</p>}
       {data.paymentWaiting && <button type="button" className={adminButton} disabled={busy} onClick={check}>I already paid, check payment</button>}
     </section>}

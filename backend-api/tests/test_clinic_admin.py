@@ -1,13 +1,15 @@
 """EHR Nexus admin -> clinic administrator -> doctors and secretaries. Synthetic accounts, captured mail, no provider IO."""
 import time
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import test_phase1_access as fixtures
 import test_security_hardening_phase23 as base
 from services import clinic_applications, secretary_invitations as invitations
 from services.clinic_registration import clinic_key
+from services.clinical_contract import ClinicalError
 from utils.auth import clinic_admin_allowed
 
 APPLICATION = {'clinicName': 'Synthetic Family Clinic', 'address': '1 Sample Street', 'phone': '032 000 0000', 'email': 'front@clinic.test',
@@ -438,6 +440,98 @@ class ExistingDoctorTests(ClinicAdminCase):
         self.assertEqual(self.call('doctor-b', 'post', path, json={'action': 'accept', 'expectedRevision': 0}).status_code, 200)
         doctor = self.db.data['users']['doctor-b']
         self.assertEqual((doctor['managedClinicIds'], [row['name'] for row in doctor['affiliations']]), ([older, clinic_key({'name': 'Other Clinic'})], ['Older Clinic', 'Other Clinic']))
+
+
+class OverviewCountTests(ClinicAdminCase):
+    """The overview shows counts of this clinic only, and never a patient's name or the reason for a visit."""
+    def setUp(self):
+        super().setUp()
+        item = patch('services.clinic_activity.last_sign_ins', side_effect=lambda uids: {uid: 1764000000000 for uid in uids})
+        item.start(); self.addCleanup(item.stop)
+        clock = patch('services.clinic_activity.now', return_value=datetime(2026, 11, 25, 17, tzinfo=timezone.utc))  # November 26 in Manila
+        clock.start(); self.addCleanup(clock.stop)
+        self.db.data['appointments'], self.db.data['patients'] = {}, {}
+
+    def book(self, key, **row):
+        self.db.data['appointments'][key] = {'date': '2026-11-26', 'status': 'confirmed', 'patientName': 'Private Person', 'reason': 'private reason', **row}
+
+    def counts(self, admin):
+        result = self.call(admin, 'get', '/clinic/activity')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertNotIn('rivate', result.get_data(as_text=True))
+        return result.json['data']
+
+    def test_a_new_clinic_counts_nothing(self):
+        _, admin = self.clinic()
+        data = self.counts(admin)
+        self.assertEqual((data['date'], data['patients'], data['doctors'], data['appointments']['today']['total']), ('2026-11-26', {'total': 0, 'newThisMonth': 0}, [], 0))
+        self.assertEqual([row['date'] for row in data['appointments']['days']], [f'2026-11-{day}' for day in range(20, 27)])
+
+    def test_appointments_of_this_clinic_by_day_status_and_doctor(self):
+        _, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        name = 'Synthetic Family Clinic'
+        for number, status in enumerate(('confirmed', 'Approved', 'pending', 'pending approval', 'awaiting_payment', 'payment_review', 'completed', 'cancelled', 'declined', 'expired')):
+            self.book(f'own-{number}', clinicName=name, doctorId=uid, status=status)
+        self.book('quoted', feeQuote={'clinicName': name}, doctorId='doctor-b')
+        self.book('untagged', doctorId=uid)
+        self.book('first-day', clinicName=name, date='2026-11-20')
+        self.book('too-old', clinicName=name, date='2026-11-19')
+        self.book('tomorrow', clinicName=name, date='2026-11-27')
+        self.book('other', clinicName='Other Clinic', doctorId=uid)
+        self.book('disagrees', clinicName=name, feeQuote={'clinicName': 'Other Clinic'})
+        self.book('stranger', doctorId='doctor-b')
+        self.book('nobody')
+        data = self.counts(admin)
+        self.assertEqual(data['appointments']['today'], {'confirmed': 4, 'waiting': 4, 'completed': 1, 'cancelled': 3, 'total': 9})
+        self.assertEqual([row['count'] for row in data['appointments']['days']], [1, 0, 0, 0, 0, 0, 9])
+        self.assertEqual(data['doctors'], [{'id': uid, 'appointmentsToday': 8, 'lastSignInAt': 1764000000000}])
+
+    def test_an_untagged_appointment_of_a_doctor_with_two_clinics_is_not_claimed(self):
+        _, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        self.db.data['users'][uid]['managedClinicIds'].append('f' * 64)
+        self.book('untagged', doctorId=uid)
+        self.assertEqual(self.counts(admin)['appointments']['today']['total'], 0)
+
+    def test_patients_of_this_clinic_once_each(self):
+        key, admin = self.clinic()
+        name, month, before = 'Synthetic Family Clinic', datetime(2026, 11, 1, 1, tzinfo=timezone.utc), datetime(2026, 10, 31, 15, tzinfo=timezone.utc)
+        self.db.data['patients'] = {
+            'a': {'clinic': name, 'clinicId': key, 'created_at': month, 'name': 'Private Person'}, 'b': {'clinicName': name, 'created_at': before}, 'c': {'clinicId': key},
+            'boundary': {'clinic': name, 'created_at': datetime(2026, 10, 31, 16, tzinfo=timezone.utc)},  # November 1 in Manila
+            'other': {'clinic': 'Other Clinic', 'created_at': month}, 'mixed': {'clinic': name, 'clinicId': 'f' * 64}, 'untagged': {'created_at': month},
+            'merged': {'clinic': name, 'mergedInto': 'a'}, 'deleted': {'clinic': name, 'isDeleted': True}, 'archived': {'clinic': name, 'status': 'Archived'}}
+        self.assertEqual(self.counts(admin)['patients'], {'total': 4, 'newThisMonth': 2})
+
+    def test_too_many_patients_is_unknown_and_never_zero(self):
+        _, admin = self.clinic()
+        with patch('services.clinic_activity.patient_counts', side_effect=ClinicalError('too many', 503)):
+            self.assertIsNone(self.counts(admin)['patients'])
+
+    def test_only_the_fields_needed_for_counting_are_read(self):
+        from services import clinic_activity
+        for field in ('name', 'patientName', 'patient', 'reason', 'notes', 'symptoms', 'patientId'):
+            self.assertNotIn(field, clinic_activity.APPOINTMENT_FIELDS + clinic_activity.PATIENT_FIELDS)
+
+    def test_other_roles_and_removed_administrators_are_refused(self):
+        key, admin = self.clinic()
+        for actor in ('admin', 'doctor-b'):
+            self.assertEqual(self.call(actor, 'get', '/clinic/activity').status_code, 403)
+        self.db.data['clinics'][key]['clinicAdminId'] = 'someone-else'
+        self.assertEqual(self.call(admin, 'get', '/clinic/activity').status_code, 403)
+
+
+class SignInTimeTests(unittest.TestCase):
+    def test_sign_in_times_are_optional(self):
+        from services.clinic_activity import last_sign_ins
+        with patch('firebase_admin.auth.get_users', side_effect=RuntimeError('offline')):
+            self.assertIsNone(last_sign_ins(['a']))
+        users = [SimpleNamespace(uid=uid, user_metadata=SimpleNamespace(last_sign_in_timestamp=stamp)) for uid, stamp in (('a', 5), ('b', None))]
+        with patch('firebase_admin.auth.get_users', return_value=SimpleNamespace(users=users)) as call:
+            self.assertEqual(last_sign_ins(['a', 'b']), {'a': 5})
+            self.assertEqual(last_sign_ins([]), {})
+        self.assertEqual(call.call_count, 1)
 
 
 if __name__ == '__main__':

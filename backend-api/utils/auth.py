@@ -11,7 +11,7 @@ CLINICAL_READ_ROLES = ['Doctor', 'Administrator']
 CLINICAL_ROLES = CLINICAL_READ_ROLES  # Compatibility alias for oversight reads only.
 DOCTOR_ROLES = ['Doctor']
 STAFF_ROLES = CLINICAL_READ_ROLES + ['Secretary']
-# A clinic administrator manages one clinic's accounts and details and never sees patient records.
+# A clinic administrator manages one clinic's accounts and details, sees counts, and never sees patient records.
 CLINIC_ADMIN = 'ClinicAdmin'
 KNOWN_ROLES = STAFF_ROLES + ['Patient', CLINIC_ADMIN]
 # Fail closed: many endpoints are open to every signed-in role, so this role is limited to a list.

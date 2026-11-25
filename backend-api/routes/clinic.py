@@ -45,6 +45,15 @@ def details():
     return jsonify(data=update_details(db, request.user, request.get_json(silent=True)))
 
 
+@clinic_bp.get('/activity')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def activity():
+    from services.clinic_activity import activity as counts
+    return jsonify(data=counts(db, request.user))
+
+
 @clinic_bp.get('/subscription')
 @requires_auth
 @requires_role([CLINIC_ADMIN])

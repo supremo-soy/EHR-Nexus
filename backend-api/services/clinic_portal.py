@@ -1,4 +1,4 @@
-"""What a clinic administrator can see and change: their clinic's details, doctors and secretaries. Never patients."""
+"""What a clinic administrator can see and change: their clinic's details, doctors and secretaries. Never patient records."""
 from datetime import datetime, timezone
 from firebase_admin import firestore
 from services import clinic_registration as registration

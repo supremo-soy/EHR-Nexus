@@ -19,6 +19,7 @@ import ClinicSubscription from '../frontend-web/src/pages/clinic/ClinicSubscript
 import Subscriptions from '../frontend-web/src/pages/admin/Subscriptions';
 import SubscriptionNotice from '../frontend-web/src/components/ui/SubscriptionNotice';
 import { peso, planAction, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
+import { attentionItems, daysLeft } from '../frontend-web/src/utils/clinicOverview';
 import ClinicDetails from '../frontend-web/src/pages/clinic/ClinicDetails';
 import SecretaryInvitations from '../frontend-web/src/components/settings/SecretaryInvitations';
 import { activateSecretary } from '../frontend-web/src/services/secretaryActivation';
@@ -186,7 +187,52 @@ test('unconfigured email blocks the invitation form and secretaries never appear
 
 test('the overview points to approvals and first steps', async () => {
   clinicReads({ doctors: [{ id: 'i', state: 'awaiting-approval' }] }); api.getClinicOverview.mockResolvedValue({ name: 'Synthetic Clinic', address: 'Street' }); api.getClinicSubscription.mockResolvedValue({ status: 'trial', periodEnd: '2026-12-25T02:00:00Z' });
+  api.getClinicActivity.mockRejectedValue(new Error('Offline'));
   await render(ClinicHome); expect(host.textContent).toContain('1 doctor is waiting for your approval'); expect(host.textContent).toContain('Invite a secretary, who registers the patients'); expect(host.textContent).toContain('Your free trial ends on December 25, 2026');
+});
+
+const activityRow = (over = {}) => ({ date: '2026-11-25', appointments: { today: { confirmed: 2, waiting: 1, completed: 3, cancelled: 4, total: 6 }, days: ['19', '20', '21', '22', '23', '24', '25'].map((day, index) => ({ date: '2026-11-' + day, count: index })) }, patients: { total: 1250, newThisMonth: 8 }, doctors: [{ id: 'd1', appointmentsToday: 1, lastSignInAt: null }], ...over });
+const homeReads = (over = {}) => {
+  clinicReads({ team: [member(), member({ id: 's1', role: 'Secretary', name: 'Sam Desk' })] });
+  api.getClinicOverview.mockResolvedValue({ name: 'Synthetic Clinic', address: 'Street', phone: '1' });
+  api.getClinicSubscription.mockResolvedValue({ status: 'active', plan: 'basic', planLabel: 'Basic', interval: 'monthly', periodEnd: '2099-12-25T02:00:00Z', limits: { doctors: 2, secretaries: 2, aiUses: 300, labReads: 200 }, usage: { aiUses: 10, labReads: 20 }, seats: { doctors: 1, secretaries: 1 }, ...over });
+};
+
+test('the overview shows counts, the plan and each doctor, and hides finished steps', async () => {
+  homeReads(); api.getClinicActivity.mockResolvedValue(activityRow()); await render(ClinicHome);
+  for (const text of ['1,250', '8 new this month', '3 completed', 'Last 7 days', 'Basic', '10 of 300', 'Alex Rivera', '1 appointment today', 'Last sign-in: Not recorded']) expect(host.textContent).toContain(text);
+  expect([...host.querySelectorAll('[aria-label="Appointments"] dd')].map(node => node.textContent)).toEqual(['2', '1', '3', '4']);
+  expect(host.querySelectorAll('[aria-label="Appointments"] li')).toHaveLength(7); expect(host.querySelector('[aria-label="Appointments"] li:last-child').textContent).toContain('Today');
+  expect(host.querySelector('[aria-label="Getting started"]')).toBeNull(); expect(host.querySelector('[aria-label="Needs your attention"]')).toBeNull();
+});
+
+test('counts that fail to load are never shown as zero, and the rest of the overview stays', async () => {
+  homeReads(); api.getClinicActivity.mockRejectedValue(new Error('Offline')); await render(ClinicHome);
+  expect(host.textContent).toContain('could not be loaded'); expect(host.textContent).toContain('Could not be counted'); expect(host.textContent).toContain('Alex Rivera');
+  expect(host.textContent).not.toContain('appointments today'); expect(host.textContent).not.toContain('first patient'); expect(host.querySelector('[role="alert"]')).toBeNull();
+  await act(async () => root.unmount()); root = createRoot(host);
+  homeReads(); api.getClinicActivity.mockResolvedValue(activityRow({ patients: null })); await render(ClinicHome);
+  expect(host.textContent).toContain('Could not be counted'); expect(host.textContent).toContain('Last 7 days');
+});
+
+test('a new clinic sees what to do instead of an empty chart', async () => {
+  homeReads({ status: 'trial', plan: 'trial', planLabel: 'Free trial', interval: null }); clinicReads();
+  api.getClinicActivity.mockResolvedValue(activityRow({ doctors: [], patients: { total: 0, newThisMonth: 0 }, appointments: { today: { confirmed: 0, waiting: 0, completed: 0, cancelled: 0, total: 0 }, days: [{ date: '2026-11-25', count: 0 }] } }));
+  await render(ClinicHome);
+  expect(host.textContent).toContain('Appointments appear here after your first doctor joins.'); expect(host.textContent).toContain('1 of 4 done');
+  expect(host.querySelector('[aria-label="Getting started"] a[href="/clinic/details"]')).toBeNull(); expect(host.querySelector('[aria-label="Getting started"] a[href="/clinic/doctors"]')).toBeTruthy();
+});
+
+test('attention lists plan endings, limits and invitation problems only', () => {
+  const at = Date.parse('2026-11-25T02:00:00Z');
+  const plan = { status: 'active', planLabel: 'Basic', periodEnd: '2026-12-01T02:00:00Z', limits: { aiUses: 300, labReads: 200 }, usage: { aiUses: 300, labReads: 160 } };
+  const keys = attentionItems({ subscription: plan, emailConfigured: false,
+    doctorInvitations: [{ state: 'awaiting-approval', deliveryState: 'sent' }, { state: 'expired' }, { state: 'revoked', deliveryState: 'unconfirmed' }, { state: 'active' }],
+    secretaryInvitations: [{ state: 'pending', deliveryState: 'unconfirmed' }, { state: 'blocked' }, { state: 'pending', deliveryState: 'sent' }] }, at).map(item => item.key);
+  expect(keys).toEqual(['plan', 'aiUses', 'labReads', 'approvals', 'doctorexpired', 'secretaryunsent', 'secretaryblocked', 'email']);
+  expect(attentionItems({ subscription: { ...plan, periodEnd: '2026-12-25T02:00:00Z', usage: { aiUses: 239, labReads: 159 } }, emailConfigured: true }, at)).toEqual([]);
+  expect(attentionItems({ subscription: { status: 'not-started' } }, at)).toEqual([]);
+  expect(daysLeft(plan, at)).toBe(6); expect(daysLeft({ status: 'read-only', periodEnd: plan.periodEnd }, at)).toBeNull();
 });
 
 test('clinic details save only address and contact with the current revision', async () => {
