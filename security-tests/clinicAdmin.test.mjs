@@ -235,6 +235,18 @@ test('after buying Basic, Pro offers an upgrade', async () => {
   expect(planAction('basic', 'pro')).toBe('Downgrade'); expect(planAction('pro', null)).toBe('Choose');
 });
 
+test('only the pressed plan button shows progress, and neither can be pressed twice', async () => {
+  let finish; api.startSubscriptionCheckout.mockImplementation(() => new Promise((_, reject) => { finish = reject; }));
+  api.getClinicSubscription.mockResolvedValue(subscription({ status: 'active', plan: 'basic', planLabel: 'Basic', payments: [{ id: 'p1', plan: 'basic', interval: 'monthly', amountMinor: 99900, paidAt: '2026-11-25T01:00:00Z', periodEnd: '2026-12-25T01:00:00Z' }] }));
+  await renderAt(ClinicSubscription, '/clinic/subscription');
+  const basic = () => host.querySelector('[aria-label="Basic"] button'), pro = () => host.querySelector('[aria-label="Pro"] button');
+  expect(host.textContent).toContain('Payment history'); expect(host.textContent).not.toContain('(test)');
+  await act(async () => pro().click());
+  expect([basic().textContent, pro().textContent]).toEqual(['Renew', 'Working…']); expect(basic().disabled && pro().disabled).toBe(true);
+  await act(async () => finish(new Error('Lost'))); await act(async () => {});
+  expect([basic().textContent, pro().textContent, pro().disabled]).toEqual(['Renew', 'Upgrade', false]);
+});
+
 test('returning from checkout asks the server once and never assumes a payment', async () => {
   api.getClinicSubscription.mockResolvedValue(subscription()); api.checkSubscriptionPayment.mockResolvedValue({ paymentFound: false });
   const router = await renderAt(ClinicSubscription, '/clinic/subscription?checkout=returned');

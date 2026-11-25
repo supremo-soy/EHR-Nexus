@@ -4558,25 +4558,25 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 52,
+      "line": 55,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 62,
+      "line": 65,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 66,
+      "line": 69,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 72,
+      "line": 75,
       "tag": "button",
       "staticName": null
     },
@@ -11132,7 +11132,7 @@
     "frontend-web/src/pages/clinic/ClinicDetails.jsx": "0dfd1da1a985cae1b2389d9b0e8a700fd0097056f28c4db347b0e27b638952ad",
     "frontend-web/src/pages/clinic/ClinicHome.jsx": "74b2592170df7dc73ab3b9b27f156e1fff71b6cf28840eaac89a8445ef6dff31",
     "frontend-web/src/pages/clinic/ClinicStaff.jsx": "34879c5c0fcc758dc4175aba2a243b33f03ddca55205127f9ccd5059f02f39d4",
-    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "25e40b3487e88852d3292d35c2848be8a3501a8d97c7c3e30dc27b41b1a7af32",
+    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "277cd08b0ac3ba95cd497173bef387dfd9877774ff8a57946b50ab700eb8b387",
     "frontend-web/src/pages/doctor/DocumentApprovals.jsx": "8f117d2b66bd38508156aff5f7cddcf129c0c1e05555843a9de07c042a973d75",
     "frontend-web/src/pages/doctor/FeedbackReview.jsx": "a8edb06d356a62cdfe73396cac539b06480d27c413e38a6b8268aa99ce809a6f",
     "frontend-web/src/pages/doctor/StaffManagement.jsx": "93cbf71d8bf601476e1ba447e9741a2be6471fc2784aa49413e70e2359c48fc5",
@@ -11242,7 +11242,7 @@
     "security-tests/applicationSessions.test.mjs": "fdae486fa5453c2e3dec7fd54e4faeb223811d58fd10bde9146a1fa1ed8dad24",
     "security-tests/appointmentCheckout.test.mjs": "344fa6c0bc2f71087247fcec02d91e5425fa399b95e51b3b573364c9a763d5f2",
     "security-tests/bloodTypeAtSigning.test.mjs": "f53d4c572d1d66adcf5a12aac817508e95dd5e7b03c25c02dfaec7d300797662",
-    "security-tests/clinicAdmin.test.mjs": "42127516c8b1bc20d176e5bee3a9971bdaba1c7a73e7d785f20877754b1bb815",
+    "security-tests/clinicAdmin.test.mjs": "6e6713829354825b5a8a75d54fd55bbd41ff5da7783c63e3f6d5484398ef90d5",
     "security-tests/clinicalDraft.test.mjs": "c71ab811df705230011bc52df5c3788f8929643c55b487742780aebe9a7d7801",
     "security-tests/clinicalOrders.test.mjs": "027381b0db41d154e1d5f434e3ec96c3a875801241c2b9880482dcde50cacba8",
     "security-tests/clinicalOverview.test.mjs": "490c9a252112f348ca07c49ab6bf1923538ca438798b8808920333f1e9afcaa7",

@@ -20,6 +20,7 @@ export default function ClinicSubscription() {
 function Subscription() {
   const { data, loading, busy, error, notice, load, perform } = useClinicLoad(() => FrontendAPI.getClinicSubscription());
   const [interval, setInterval] = useState('monthly');
+  const [pressed, setPressed] = useState('');
   const [params, setParams] = useSearchParams();
   const request = useRef(null), checked = useRef(false);
   const returned = params.get('checkout');
@@ -38,11 +39,13 @@ function Subscription() {
     const choice = plan.id + interval;
     if (request.current?.choice !== choice) request.current = { choice, key: crypto.randomUUID() };
     let url = '';
+    setPressed(plan.id);
     const ok = await perform(async () => {
       const result = await FrontendAPI.startSubscriptionCheckout({ plan: plan.id, interval, idempotencyKey: request.current.key });
       url = safeCheckout(result?.checkoutUrl);
       if (!url) throw new Error('The checkout page could not be confirmed. Nothing was charged.');
     }, 'Opening the payment page…');
+    setPressed('');
     if (ok && url) window.location.assign(url); else request.current = null;
   };
 
@@ -69,12 +72,12 @@ function Subscription() {
         <h3 className="flex items-center justify-between gap-2 text-base font-bold">{plan.label}{current && <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">Current</span>}</h3>
         <p className="mt-2 text-2xl font-bold">{paid ? peso(plan[interval + 'Minor']) : 'Free'}<span className="text-sm font-normal text-slate-500 dark:text-slate-400">{paid ? (interval === 'yearly' ? ' / year' : ' / month') : ` for ${data.trialDays} days`}</span></p>
         <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm">{[`${plan.doctors} doctors`, `${plan.secretaries} ${plan.secretaries === 1 ? 'secretary' : 'secretaries'}`, `${plan.aiUses} AI diagnosis uses${paid ? ' a month' : ' in total'}`, `${plan.labReads} lab reports read${paid ? ' a month' : ' in total'}`, 'Records, appointments, prescriptions and patient portal', 'Allergy and drug interaction warnings'].map(text => <li key={text} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />{text}</li>)}</ul>
-        {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy ? 'Working…' : planAction(plan.id, data.plan)}</button>}
+        {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy && pressed === plan.id ? 'Working…' : planAction(plan.id, data.plan)}</button>}
       </article>; })}</div>
       {!data.checkoutAvailable && <p className="text-sm text-slate-600 dark:text-slate-300">Test checkout is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
       <p className="text-xs text-slate-500 dark:text-slate-400">Renewing adds time to what is left. Changing plan takes effect at once and converts the remaining paid days by price. If a subscription ends, everything works for {data.graceDays} more days, then the clinic becomes read-only. Records are never deleted or hidden.</p>
     </section>}
 
-    {data?.payments.length > 0 && <section className={adminPanel + ' overflow-hidden'} aria-label="Payment history"><h2 className="border-b border-slate-100 px-5 py-4 text-base font-semibold dark:border-slate-700">Payment history (test)</h2><ul className="divide-y divide-slate-100 dark:divide-slate-700">{data.payments.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"><span>{dayText(row.paidAt)} · {row.plan === 'pro' ? 'Pro' : 'Basic'}, {intervalText(row.interval).toLowerCase()} · until {dayText(row.periodEnd)}</span><strong>{peso(row.amountMinor)}</strong></li>)}</ul></section>}
+    {data?.payments.length > 0 && <section className={adminPanel + ' overflow-hidden'} aria-label="Payment history"><h2 className="border-b border-slate-100 px-5 py-4 text-base font-semibold dark:border-slate-700">Payment history</h2><ul className="divide-y divide-slate-100 dark:divide-slate-700">{data.payments.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"><span>{dayText(row.paidAt)} · {row.plan === 'pro' ? 'Pro' : 'Basic'}, {intervalText(row.interval).toLowerCase()} · until {dayText(row.periodEnd)}</span><strong>{peso(row.amountMinor)}</strong></li>)}</ul></section>}
   </div>;
 }
