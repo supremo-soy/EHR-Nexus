@@ -44,7 +44,7 @@ function ClinicPortal() {
 
   return <div className="portal-frame flex h-screen bg-[#F8FAFC] text-slate-800 dark:bg-slate-900 dark:text-slate-100">
     <aside className="portal-sidebar z-10 hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 lg:flex dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100">
-      <div className="border-b border-slate-100 p-5 dark:border-slate-600"><BrandLogo className="w-full" /><p className="mt-3 break-words text-xs font-semibold text-slate-500 dark:text-slate-200">{userProfile?.clinic || 'Clinic administration'}</p></div>
+      <div className="border-b border-slate-100 p-5 dark:border-slate-600"><BrandLogo className="w-full" /></div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6" aria-label="Clinic administration">
         {navItems.map(item => <NavLink key={item.path} to={item.path} end={item.path === '/clinic'} className={({ isActive }) => 'flex items-center gap-3 rounded-lg px-4 py-2.5 font-medium transition-all duration-200 ' + (isActive
           ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-100' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-100 dark:hover:bg-slate-600')}><item.icon size={20} aria-hidden="true" />{item.label}</NavLink>)}

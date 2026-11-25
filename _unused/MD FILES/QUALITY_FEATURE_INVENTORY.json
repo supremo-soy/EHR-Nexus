@@ -11148,7 +11148,7 @@
     "frontend-web/src/hooks/useTheme.js": "55e43cdf101a3d21305e66a4b797e4cccd9ee633913b854b52f2e07d63a19c73",
     "frontend-web/src/index.css": "081cda138324588aabc9bb3526c12fae3bbb35f3773f2775eff5afaef9b2b0d0",
     "frontend-web/src/layouts/AdminLayout.jsx": "28dd363f6e85103389f14e1e39010e504b6d2815c856759017d9e1c162022a87",
-    "frontend-web/src/layouts/ClinicLayout.jsx": "f15e4340a98e7186d59f2c08ac3b7f5018c2ab3f6bc3b4eac66c35a498d986e2",
+    "frontend-web/src/layouts/ClinicLayout.jsx": "eb4eed26afe28cac89e2a8ed7d8beffacd2a83c8cc6b39eb0272243bf7bf30ee",
     "frontend-web/src/layouts/DashboardLayout.jsx": "d2c0dffbb98643aaf5250b4d86be060be8bd5e745d33fe71424a7792be57d747",
     "frontend-web/src/layouts/PatientLayout.jsx": "46e748e2c226eb447195037b406eb97c7eac9a9b3f2f16299b97613bfc5fedb6",
     "frontend-web/src/layouts/SecretaryLayout.jsx": "53ea0c5e39becfaaa410cddf3cdbf4038d5230a777a7b48665161d4cbd38a871",
