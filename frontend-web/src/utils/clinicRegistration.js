@@ -29,4 +29,3 @@ export const invitationStates = {
   expired: ['Expired', 'problem'], revoked: ['Cancelled', 'neutral'], blocked: ['Email already in use', 'problem'], 'needs-review': ['Needs review', 'problem'],
 };
 export const deliveryStates = { 'not-sent': 'Email not sent', sending: 'Email sending', sent: 'Email sent', unconfirmed: 'Email delivery unconfirmed', 'existing-account': 'An account already uses this email' };
-export const positions = [['secretary', 'Secretary'], ['receptionist', 'Receptionist'], ['nurse', 'Nurse'], ['medical-assistant', 'Medical assistant'], ['other', 'Other']];

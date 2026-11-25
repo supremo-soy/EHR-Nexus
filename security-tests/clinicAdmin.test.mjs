@@ -155,12 +155,12 @@ test('a clinic approves a doctor after checking the PRC number', async () => {
 test('inviting never asks for a password, role or clinic and keeps its key on retry', async () => {
   clinicReads(); api.inviteClinicSecretary.mockRejectedValueOnce(new Error('Unconfirmed')).mockResolvedValue({ deliveryState: 'sent' });
   await render(ClinicStaff, { role: 'Secretary' });
-  expect(host.querySelector('input[type="password"]')).toBeNull();
-  await set('input[name="f_name"]', 'Sam'); await set('input[name="l_name"]', 'Desk'); await set('input[name="email"]', 'desk@x.test'); await set('select[name="position"]', 'nurse');
+  expect(host.querySelector('input[type="password"]')).toBeNull(); expect(host.textContent).not.toContain('Position');
+  await set('input[name="f_name"]', 'Sam'); await set('input[name="l_name"]', 'Desk'); await set('input[name="email"]', 'desk@x.test');
   await submit('form[aria-label="Invite a secretary"]'); expect(host.querySelector('[role="alert"]').textContent).toContain('Unconfirmed');
   await submit('form[aria-label="Invite a secretary"]');
   const [first, second] = api.inviteClinicSecretary.mock.calls.map(call => call[0]);
-  expect(Object.keys(first).sort()).toEqual(['email', 'f_name', 'idempotencyKey', 'l_name', 'm_name', 'position']); expect(second.idempotencyKey).toBe(first.idempotencyKey);
+  expect(Object.keys(first).sort()).toEqual(['email', 'f_name', 'idempotencyKey', 'l_name', 'm_name']); expect(second.idempotencyKey).toBe(first.idempotencyKey);
   expect(host.querySelector('[role="status"]').textContent).toContain('Invitation sent'); expect(host.textContent).not.toContain('Ask a doctor');
 });
 
