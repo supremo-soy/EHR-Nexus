@@ -11174,7 +11174,7 @@
     "frontend-web/src/pages/admin/Subscriptions.jsx": "9d50002a6c73096082a06b324828fcceedbe243e66820feacec035ed6972e0de",
     "frontend-web/src/pages/admin/UserManagement.jsx": "1e081eae6d65f75be91f1a02a1d33a8b431e2c70fe5fa43c6fe14cbae1420718",
     "frontend-web/src/pages/clinic/ClinicDetails.jsx": "0dfd1da1a985cae1b2389d9b0e8a700fd0097056f28c4db347b0e27b638952ad",
-    "frontend-web/src/pages/clinic/ClinicHome.jsx": "27ccc6dd19c9b859755bc7f223d25e583be690e9d16fe344d996c41af826faa8",
+    "frontend-web/src/pages/clinic/ClinicHome.jsx": "fa10834f09db0f90158681c4cabe710c368ef5a448f6cfffba5cac844435aa78",
     "frontend-web/src/pages/clinic/ClinicStaff.jsx": "a2879d2c7f56d3feb590255ac0ad1b1b9557edd411ea4f6719ddf3067c184193",
     "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "51032b44f288e80564fd5ecb2431f6e8815ecb5eb8ad788ef7cf67cc76fb77f7",
     "frontend-web/src/pages/doctor/DocumentApprovals.jsx": "8f117d2b66bd38508156aff5f7cddcf129c0c1e05555843a9de07c042a973d75",
