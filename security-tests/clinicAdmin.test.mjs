@@ -235,6 +235,22 @@ test('after buying Basic, Pro offers an upgrade', async () => {
   expect(planAction('basic', 'pro')).toBe('Downgrade'); expect(planAction('pro', null)).toBe('Choose');
 });
 
+test('a clinic that pays monthly is offered yearly as an upgrade, and the reverse as a monthly renewal', async () => {
+  api.getClinicSubscription.mockResolvedValue(subscription({ status: 'active', plan: 'basic', planLabel: 'Basic', interval: 'monthly' }));
+  await renderAt(ClinicSubscription, '/clinic/subscription');
+  const basic = () => host.querySelector('[aria-label="Basic"]');
+  expect(basic().textContent).toContain('Current'); expect(basic().querySelector('button').textContent).toBe('Renew');
+  await click('Yearly');
+  expect(basic().textContent).not.toContain('Current'); expect(basic().querySelector('button').textContent).toBe('Upgrade to yearly'); expect(host.querySelector('[aria-label="Pro"] button').textContent).toBe('Upgrade');
+  expect(planAction('basic', 'basic', 'monthly', 'yearly')).toBe('Renew monthly'); expect(planAction('basic', 'basic', 'yearly', 'yearly')).toBe('Renew');
+});
+
+test('a clinic that pays yearly opens on the yearly prices', async () => {
+  api.getClinicSubscription.mockResolvedValue(subscription({ status: 'active', plan: 'pro', planLabel: 'Pro', interval: 'yearly' }));
+  await renderAt(ClinicSubscription, '/clinic/subscription');
+  expect(host.querySelector('[aria-label="Pro"]').textContent).toContain('/ year'); expect(host.querySelector('[aria-label="Pro"]').textContent).toContain('Current');
+});
+
 test('only the pressed plan button shows progress, and neither can be pressed twice', async () => {
   let finish; api.startSubscriptionCheckout.mockImplementation(() => new Promise((_, reject) => { finish = reject; }));
   api.getClinicSubscription.mockResolvedValue(subscription({ status: 'active', plan: 'basic', planLabel: 'Basic', payments: [{ id: 'p1', plan: 'basic', interval: 'monthly', amountMinor: 99900, paidAt: '2026-11-25T01:00:00Z', periodEnd: '2026-12-25T01:00:00Z' }] }));

@@ -19,7 +19,9 @@ export default function ClinicSubscription() {
 
 function Subscription() {
   const { data, loading, busy, error, notice, load, perform } = useClinicLoad(() => FrontendAPI.getClinicSubscription());
-  const [interval, setInterval] = useState('monthly');
+  const [picked, setInterval] = useState('');
+  // Opens on what the clinic pays now.
+  const interval = picked || data?.interval || 'monthly';
   const [pressed, setPressed] = useState('');
   const [params, setParams] = useSearchParams();
   const request = useRef(null), checked = useRef(false);
@@ -68,11 +70,11 @@ function Subscription() {
     {data && <section aria-label="Plans" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Plans</h2><div role="radiogroup" aria-label="Billing" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">{[['monthly', 'Monthly'], ['yearly', 'Yearly']].map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={interval === value} onClick={() => setInterval(value)} className={'min-h-10 rounded-lg px-4 text-sm font-semibold ' + (interval === value ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300')}>{text}</button>)}</div></div>
       {interval === 'yearly' && <p className="text-sm text-slate-600 dark:text-slate-300">Yearly costs the same as 10 months.</p>}
-      <div className="grid gap-4 md:grid-cols-3">{data.plans.map(plan => { const current = plan.id === data.plan, paid = plan.id !== 'trial'; return <article key={plan.id} className={adminPanel + ' flex flex-col p-5 ' + (current ? 'ring-2 ring-blue-500' : '')} aria-label={plan.label}>
+      <div className="grid gap-4 md:grid-cols-3">{data.plans.map(plan => { const paid = plan.id !== 'trial', current = plan.id === data.plan && (!paid || !data.interval || data.interval === interval); return <article key={plan.id} className={adminPanel + ' flex flex-col p-5 ' + (current ? 'ring-2 ring-blue-500' : '')} aria-label={plan.label}>
         <h3 className="flex items-center justify-between gap-2 text-base font-bold">{plan.label}{current && <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">Current</span>}</h3>
         <p className="mt-2 text-2xl font-bold">{paid ? peso(plan[interval + 'Minor']) : 'Free'}<span className="text-sm font-normal text-slate-500 dark:text-slate-400">{paid ? (interval === 'yearly' ? ' / year' : ' / month') : ` for ${data.trialDays} days`}</span></p>
         <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm">{[`${plan.doctors} doctors`, `${plan.secretaries} ${plan.secretaries === 1 ? 'secretary' : 'secretaries'}`, `${plan.aiUses} AI diagnosis uses${paid ? ' a month' : ' in total'}`, `${plan.labReads} lab reports read${paid ? ' a month' : ' in total'}`, 'Records, appointments, prescriptions and patient portal', 'Allergy and drug interaction warnings'].map(text => <li key={text} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />{text}</li>)}</ul>
-        {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy && pressed === plan.id ? 'Working…' : planAction(plan.id, data.plan)}</button>}
+        {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy && pressed === plan.id ? 'Working…' : planAction(plan.id, data.plan, interval, data.interval)}</button>}
       </article>; })}</div>
       {!data.checkoutAvailable && <p className="text-sm text-slate-600 dark:text-slate-300">Test checkout is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
       <p className="text-xs text-slate-500 dark:text-slate-400">Renewing adds time to what is left. Changing plan takes effect at once and converts the remaining paid days by price. If a subscription ends, everything works for {data.graceDays} more days, then the clinic becomes read-only. Records are never deleted or hidden.</p>

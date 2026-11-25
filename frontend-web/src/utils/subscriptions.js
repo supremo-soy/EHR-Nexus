@@ -9,7 +9,8 @@ export function dayText(value) {
 export const intervalText = value => value === 'yearly' ? 'Yearly' : value === 'monthly' ? 'Monthly' : '';
 const planOrder = ['trial', 'basic', 'pro'];
 /** What paying for a plan means from the clinic's current plan. A trial or no plan is a first choice. */
-export function planAction(plan, current) {
+export function planAction(plan, current, interval, currentInterval) {
+  if (plan === current && currentInterval && interval !== currentInterval) return interval === 'yearly' ? 'Upgrade to yearly' : 'Renew monthly';
   if (plan === current) return 'Renew';
   if (!['basic', 'pro'].includes(current)) return 'Choose';
   return planOrder.indexOf(plan) > planOrder.indexOf(current) ? 'Upgrade' : 'Downgrade';
