@@ -80,6 +80,9 @@ class PlanTests(SubscriptionCase):
         self.assertEqual([p['id'] for p in rules['plans'].values()], ['trial', 'basic', 'pro'])
         for plan in ('basic', 'pro'):
             self.assertEqual(rules['plans'][plan]['yearlyMinor'], rules['plans'][plan]['monthlyMinor'] * 10)
+        for field in plans.LIMITS:  # a larger plan never allows less
+            values = [rules['plans'][plan][field] for plan in ('trial', 'basic', 'pro')]
+            self.assertEqual(values, sorted(values))
 
     def test_a_new_clinic_starts_its_trial_when_its_administrator_activates(self):
         self.register()
@@ -88,7 +91,7 @@ class PlanTests(SubscriptionCase):
         self.db.data['operation_budgets'] = {}
         self.clinic()
         data = self.overview()
-        self.assertEqual((data['status'], data['plan'], data['limits']), ('trial', 'trial', {'doctors': 2, 'secretaries': 1, 'labReads': 30, 'aiUses': 30}))
+        self.assertEqual((data['status'], data['plan'], data['limits']), ('trial', 'trial', {'doctors': 2, 'secretaries': 1, 'labReads': 50, 'aiUses': 100}))
         self.assertAlmostEqual((instant(data['periodEnd']) - now()).total_seconds(), 30 * 86400, delta=60)
 
     def test_replacing_the_administrator_does_not_give_a_second_trial(self):
@@ -289,10 +292,10 @@ class LimitTests(SubscriptionCase):
         for _ in range(2):
             self.assertEqual(self.analyse('analysis-000001').status_code, 202)
         self.assertEqual(self.overview()['usage']['aiUses'], 1)
-        self.db.data['clinic_usage'][self.key + '-trial']['aiUses'] = 30
+        self.db.data['clinic_usage'][self.key + '-trial']['aiUses'] = 100
         refused = self.analyse('analysis-000002')
         self.assertEqual(refused.status_code, 403)
-        self.assertIn('all 30', refused.json['message'])
+        self.assertIn('all 100', refused.json['message'])
         self.assertEqual(self.analyse('analysis-000001').status_code, 202)  # already counted
         # Safety checks never depend on the plan.
         check = self.call('doctor-a', 'post', '/ai/medication-check', json={'patientId': 'record-a', 'new_medications': [{'name': 'ibuprofen'}]})
@@ -313,13 +316,13 @@ class LimitTests(SubscriptionCase):
     def test_lab_upload_is_always_stored_but_reading_stops_at_the_limit(self):
         self.assertEqual(self.submit('one.pdf').json['lab']['processingState'], 'queued')
         self.assertEqual(self.overview()['usage']['labReads'], 1)
-        self.db.data['clinic_usage'][self.key + '-trial']['labReads'] = 30
+        self.db.data['clinic_usage'][self.key + '-trial']['labReads'] = 50
         second = self.submit('two.pdf')
         self.assertEqual((second.status_code, second.json['lab']['processingState']), (201, 'not-started'), second.json)
         row = self.db.data['laboratory'][second.json['lab']['id']]
-        self.assertIn('all 30', row['processingMessage'])
+        self.assertIn('all 50', row['processingMessage'])
         self.assertNotIn('processingTaskId', row)
-        self.assertEqual(self.overview()['usage']['labReads'], 30)
+        self.assertEqual(self.overview()['usage']['labReads'], 50)
 
 
 class ReadOnlyTests(SubscriptionCase):

@@ -4552,25 +4552,25 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 57,
+      "line": 58,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 67,
+      "line": 68,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 71,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "button",
       "staticName": null
     },
@@ -10706,7 +10706,7 @@
     "backend-api/config/payment-worker.indexes.json": "f97ca78c5da73fb1cf06db070b77b899524cc97dd8741db0a9739594baca51a1",
     "backend-api/config/payments.demo.json": "c3b8c358f0d6f3281368c11af9de5777c15a1fbff08283cb02ef8fcb5c240cdf",
     "backend-api/config/payments.release.json": "1a7398f334fe85d2a3823fc7e582e53d02e2629b861d8a4020c5f9f3311e252d",
-    "backend-api/config/subscription_plans.json": "6fe25cea2c372cd2e283b6b24c9273e113a4a58ff64bb9d15b26a690996afc82",
+    "backend-api/config/subscription_plans.json": "914b0d499fde8e3e3f46d68a0e83cd692988db5d3554d8393291defa7d8a6412",
     "backend-api/integration-tests/android_completion_phase1.py": "246b497a6928fa18cb3bb565f7fc853687dce5564b2f4c68cc0ff56b241b7223",
     "backend-api/integration-tests/phase2_firestore.py": "417194ca1fd21e0d2bcfe24ab440834e4238fac0856e80403362f1d43a329c7e",
     "backend-api/integration-tests/wide_audit_firestore.py": "2fef5ea1b0271a507561077b25720f204671a782eea809d4e8dc3ea5de7d2906",
@@ -10942,7 +10942,7 @@
     "backend-api/tests/test_security_hardening_phase8.py": "b85c99ad1977bf68a59eab98b5eb6e344b2de83fe70e7df394c05e63f015ef60",
     "backend-api/tests/test_security_hardening_phase9.py": "faa6522111efc42fd07df0bb0e352c16667c740185f9791fbad287abd322f1bd",
     "backend-api/tests/test_session_timeout_policy.py": "14472ece5fa676a25c7a7cc8fc925bb95eacebf0a49f64cff05ef05710c76265",
-    "backend-api/tests/test_subscriptions.py": "c3f615c12866cdfae25ae2091a83c476c6ebfc4479987e94e3b92e7cb9cc8305",
+    "backend-api/tests/test_subscriptions.py": "2b9d86ef2f51fc7e306b99553e0865b1daf13caf6828e4b083c75a0d60e1f839",
     "backend-api/tests/test_treatment_references.py": "20a4baa59cbc9ff5b6b5d2ee3be0780d3df3c36eb83f7cc7e7e10d9a7d4e3865",
     "backend-api/tests/test_upload_and_queries.py": "164554cd5908547bbe02b267858986ca9e8fba0bae91ed608974969d34fb2839",
     "backend-api/tests/test_validators.py": "66aa1f790aa564dbc166a6555e936e2c44b2d460dc544934166a99fc7cc0daa5",
@@ -11126,7 +11126,7 @@
     "frontend-web/src/pages/clinic/ClinicDetails.jsx": "0dfd1da1a985cae1b2389d9b0e8a700fd0097056f28c4db347b0e27b638952ad",
     "frontend-web/src/pages/clinic/ClinicHome.jsx": "74b2592170df7dc73ab3b9b27f156e1fff71b6cf28840eaac89a8445ef6dff31",
     "frontend-web/src/pages/clinic/ClinicStaff.jsx": "a2879d2c7f56d3feb590255ac0ad1b1b9557edd411ea4f6719ddf3067c184193",
-    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "26beab0082f57909a5eee8d5f8c594966fcc6846efed2ac24b89ad0e377e428d",
+    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "f924df4e61281f07aa08b113f82448ae0b6adc25976806ba020a9fae53179a36",
     "frontend-web/src/pages/doctor/DocumentApprovals.jsx": "8f117d2b66bd38508156aff5f7cddcf129c0c1e05555843a9de07c042a973d75",
     "frontend-web/src/pages/doctor/FeedbackReview.jsx": "a8edb06d356a62cdfe73396cac539b06480d27c413e38a6b8268aa99ce809a6f",
     "frontend-web/src/pages/doctor/StaffManagement.jsx": "93cbf71d8bf601476e1ba447e9741a2be6471fc2784aa49413e70e2359c48fc5",

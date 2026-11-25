@@ -10,6 +10,7 @@ import { dayText, intervalText, peso, planAction, safeCheckout, subscriptionSent
 import { Notices } from './ClinicStaff';
 
 const primary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
+const whole = value => Number(value).toLocaleString('en-PH');
 const usageRows = [['doctors', 'Doctors', 'seats'], ['secretaries', 'Secretaries', 'seats'], ['aiUses', 'AI diagnosis support', 'usage'], ['labReads', 'Lab reports read', 'usage']];
 
 export default function ClinicSubscription() {
@@ -61,7 +62,7 @@ function Subscription() {
 
     {data && <section className={adminPanel + ' space-y-4 p-5'} aria-label="Current subscription">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{data.planLabel || 'No plan'}{intervalText(data.interval) && <span className="font-normal text-slate-500 dark:text-slate-400"> · {intervalText(data.interval)}</span>}</h2><p className="mt-1 text-sm">{subscriptionSentence(data)}</p></div><StatusPill tone={tone}>{label}</StatusPill></div>
-      {data.limits && <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{usageRows.map(([key, name, source]) => { const used = data[source]?.[key] ?? 0, limit = data.limits[key]; return <div key={key}><dt className="text-xs text-slate-500 dark:text-slate-400">{name}</dt><dd className="mt-1 text-sm font-semibold">{used} of {limit}</dd>
+      {data.limits && <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{usageRows.map(([key, name, source]) => { const used = data[source]?.[key] ?? 0, limit = data.limits[key]; return <div key={key}><dt className="text-xs text-slate-500 dark:text-slate-400">{name}</dt><dd className="mt-1 text-sm font-semibold">{whole(used)} of {whole(limit)}</dd>
         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" aria-hidden="true"><div className={'h-full rounded-full ' + (used >= limit ? 'bg-rose-500' : 'bg-blue-500')} style={{ width: `${Math.min(100, limit ? used / limit * 100 : 0)}%` }} /></div></div>; })}</dl>}
       {data.limits && <p className="text-xs text-slate-500 dark:text-slate-400">{data.plan === 'trial' ? 'AI and lab counts cover the whole trial.' : 'AI and lab counts restart each month.'} Doctors and secretaries include open invitations.</p>}
       {data.paymentWaiting && <button type="button" className={adminButton} disabled={busy} onClick={check}>I already paid, check payment</button>}
@@ -73,7 +74,7 @@ function Subscription() {
       <div className="grid gap-4 md:grid-cols-3">{data.plans.map(plan => { const paid = plan.id !== 'trial', current = plan.id === data.plan && (!paid || !data.interval || data.interval === interval); return <article key={plan.id} className={adminPanel + ' flex flex-col p-5 ' + (current ? 'ring-2 ring-blue-500' : '')} aria-label={plan.label}>
         <h3 className="flex items-center justify-between gap-2 text-base font-bold">{plan.label}{current && <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">Current</span>}</h3>
         <p className="mt-2 text-2xl font-bold">{paid ? peso(plan[interval + 'Minor']) : 'Free'}<span className="text-sm font-normal text-slate-500 dark:text-slate-400">{paid ? (interval === 'yearly' ? ' / year' : ' / month') : ` for ${data.trialDays} days`}</span></p>
-        <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm">{[`${plan.doctors} doctors`, `${plan.secretaries} ${plan.secretaries === 1 ? 'secretary' : 'secretaries'}`, `${plan.aiUses} AI diagnosis uses${paid ? ' a month' : ' in total'}`, `${plan.labReads} lab reports read${paid ? ' a month' : ' in total'}`, 'Records, appointments, prescriptions and patient portal', 'Allergy and drug interaction warnings'].map(text => <li key={text} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />{text}</li>)}</ul>
+        <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm">{[`${plan.doctors} doctors`, `${plan.secretaries} ${plan.secretaries === 1 ? 'secretary' : 'secretaries'}`, `${whole(plan.aiUses)} AI diagnosis uses${paid ? ' a month' : ' in total'}`, `${whole(plan.labReads)} lab reports read${paid ? ' a month' : ' in total'}`, 'Records, appointments, prescriptions and patient portal', 'Allergy and drug interaction warnings'].map(text => <li key={text} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />{text}</li>)}</ul>
         {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy && pressed === plan.id ? 'Working…' : planAction(plan.id, data.plan, interval, data.interval)}</button>}
       </article>; })}</div>
       {!data.checkoutAvailable && <p className="text-sm text-slate-600 dark:text-slate-300">Test checkout is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
