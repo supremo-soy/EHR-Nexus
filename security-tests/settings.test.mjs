@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ role: 'Doctor', user: { uid: 'private-account-
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ userRole: mocks.role, currentUser: mocks.user, userProfile: { name: 'Sample User' }, applySessionPolicy:mocks.applyPolicy, logout: async () => {} }) }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/components/notifications/NotificationCenter', () => ({ default: () => null }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAccount: async () => mocks.account, getDoctorSettings:async()=>({specialty:'',license:'',extension:'',prcNumber:'',ptrNumber:'',signatureUrl:'',affiliations:[],version:'synthetic'}), saveAccount: mocks.save, getBrowserSessions: async () => ({sessions:[]}), getProblemReports: async () => ({issues:[]}), getPatients: mocks.patients, getProfile: async () => ({ name: 'Sample User' }), getClinicDetails: async () => [{ id: 'synthetic-clinic', name: 'Synthetic Clinic', address: 'Synthetic address', contact: '000', canEdit: false, revision: 0 }], saveClinicDetails: vi.fn() } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAccount: async () => mocks.account, getDoctorSettings:async()=>({specialty:'',license:'',extension:'',prcNumber:'',ptrNumber:'',signatureUrl:'',affiliations:[],version:'synthetic'}), saveAccount: mocks.save, getBrowserSessions: async () => ({sessions:[]}), getProblemReports: async () => ({issues:[]}), getPatients: mocks.patients, getProfile: async () => ({ name: 'Sample User' }), getClinicDetails: async () => [{ managedByClinic: mocks.managedByClinic === true, id: 'synthetic-clinic', name: 'Synthetic Clinic', address: 'Synthetic address', contact: '000', canEdit: false, revision: 0 }], saveClinicDetails: vi.fn() } }));
 vi.mock('../frontend-web/src/lib/firebase', () => ({ auth: {} }));
 let host, root;
 function Path() { const location = useLocation(); return React.createElement('p', { id: 'path' }, location.pathname); }
@@ -82,6 +82,13 @@ test('removing a profile photo persists the revision and restores initials witho
     expect(button('Remove photo')).toBeUndefined();
     expect(document.querySelector('[role="dialog"]').textContent).toContain('Changes saved.');
   } finally { mocks.account = previous; }
+});
+test('a doctor whose clinic has its own administrator has no clinic settings or staff tool', async () => {
+  mocks.managedByClinic = true;
+  try {
+    await render(Harness); expect(button('Clinic')).toBeUndefined();
+    await click(button('Workspace tools')); expect(button('AI Feedback Review')).toBeTruthy(); expect(button('Staff Management')).toBeUndefined();
+  } finally { mocks.managedByClinic = false; }
 });
 test('doctor main navigation is simplified while settings still contains both moved tools', async () => {
   await render(DashboardLayout); const sidebar = host.querySelector('aside');

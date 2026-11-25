@@ -273,7 +273,9 @@ test('clinic details save only address and contact with the current revision', a
   await render(ClinicDetails); expect(host.querySelector('input[name="name"]')).toBeNull();
   await set('input[name="phone"]', ''); await submit('form'); expect(api.saveClinicOverview).not.toHaveBeenCalled();
   await set('input[name="phone"]', '032 2'); await set('input[name="address"]', 'New'); await submit('form');
-  expect(api.saveClinicOverview).toHaveBeenCalledWith({ address: 'New', phone: '032 2', email: '', expectedRevision: 2 });
+  expect(api.saveClinicOverview).toHaveBeenCalledWith({ address: 'New', phone: '032 2', email: '', startTime: '', endTime: '', expectedRevision: 2 });
+  await set('input[name="startTime"]', '18:00'); await set('input[name="endTime"]', '08:00'); await submit('form'); expect(api.saveClinicOverview).toHaveBeenCalledTimes(1); expect(host.querySelector('[role="alert"]').textContent).toContain('start time before');
+  await set('input[name="startTime"]', '08:00'); await set('input[name="endTime"]', '20:00'); await submit('form'); expect(api.saveClinicOverview.mock.calls[1][0]).toMatchObject({ startTime: '08:00', endTime: '20:00' });
 });
 
 test('a doctor whose clinic has an administrator sees the team, not the invitation form, and answers clinic requests', async () => {

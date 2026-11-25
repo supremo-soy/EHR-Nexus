@@ -60,7 +60,7 @@ def get_doctor_availability(doctor_id):
         if not date_str:
             return jsonify({"status": "error", "message": "Missing date query parameter"}), 400
         from services.clinical_contract import date_value
-        from services.scheduling import OCCUPIED, actor_clinic, minutes, require_appointment_clinic, working_window
+        from services.scheduling import OCCUPIED, actor_clinic, clinic_hours, minutes, require_appointment_clinic, working_window
         from utils.auth import patient_ids_for
         date_value(date_str)
         secretary_scope = actor_clinic(db, request.user)
@@ -102,7 +102,7 @@ def get_doctor_availability(doctor_id):
             if clinic and clinic != secretary_scope:
                 raise ClinicalError('Availability is outside your assigned clinic', 403)
             clinic = secretary_scope
-        start_minute, end_minute, _ = working_window(doc_data, clinic)
+        start_minute, end_minute, _ = working_window(doc_data, clinic, clinic_hours(db, doc_data, clinic))
         start_time_str = f'{start_minute // 60:02}:{start_minute % 60:02}'
         end_time_str = f'{end_minute // 60:02}:{end_minute % 60:02}'
         slot_duration = int(avail.get('slotDuration', 30))

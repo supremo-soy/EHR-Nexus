@@ -57,11 +57,11 @@ def overview(db, actor):
     phone, email = registration.split_contact(clinic)
     return {'id': key, 'name': clinic['name'], 'address': clinic.get('address') or '', 'phone': phone, 'email': email,
             'businessPermitNumber': clinic.get('businessPermitNumber') or '', 'dohLicenseNumber': clinic.get('dohLicenseNumber') or '',
-            'revision': clinic.get('detailsRevision', 0)}
+            'startTime': clinic.get('startTime') or '', 'endTime': clinic.get('endTime') or '', 'revision': clinic.get('detailsRevision', 0)}
 
 
 def update_details(db, actor, payload):
-    changes, expected = registration.details_input(payload)
+    changes, expected = registration.details_input(payload, with_hours=True)
     def update(tx):
         key, clinic = registration.admin_clinic(db, actor, tx)
         registration.write_details(db, tx, actor, registration.clinic_ref(db, key), clinic, changes, expected)
@@ -156,7 +156,7 @@ def ask_doctor(db, actor, payload):
                      'state': 'pending', 'revision': revision, 'askedBy': actor['uid'], 'askedAt': datetime.now(timezone.utc)})
         tx.set(db.collection('notifications').document(fingerprint([ref.id, revision])), {
             'recipientId': uid, 'kind': 'clinic-request', 'category': 'system', 'title': 'A clinic asked you to join',
-            'message': f"{clinic['name']} asked you to join as a doctor. Accept or decline in Staff.", 'href': '/dashboard/staff',
+            'message': f"{clinic['name']} asked you to join as a doctor. Accept or decline on your dashboard.", 'href': '/dashboard',
             'read': False, 'timestamp': firestore.SERVER_TIMESTAMP})
         tx.create(db.collection('auditLogs').document(), event(actor, 'DOCTOR_CLINIC_ASK', [ref.path], 'pending'))
     atomic(db, ask)

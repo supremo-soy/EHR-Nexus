@@ -144,12 +144,25 @@ def doctor_clinic_details(db, actor):
         phone, email = split_contact(row)
         result.append({'id': key, 'name': row.get('name', ''), 'address': row.get('address', ''),
                        'contact': row.get('contact', ''), 'phone': phone, 'email': email, 'canEdit': row.get('administratorDoctorId') == actor['uid'] and not row.get('clinicAdminId'),
+                       # The clinic administrator looks after this clinic, and the doctor works nowhere else.
+                       'managedByClinic': bool(row.get('clinicAdminId')) and len([item for item in profile.get('affiliations') or [] if isinstance(item, dict)]) <= 1,
                        'revision': row.get('detailsRevision', 0)})
     return result
 
-def details_input(payload):
+def hours_input(data):
+    """Clinic opening hours: both times, or neither."""
+    import re
+    start, end = data.get('startTime') or '', data.get('endTime') or ''
+    if not start and not end:
+        return {'startTime': '', 'endTime': ''}
+    if not all(isinstance(value, str) and re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', value) for value in (start, end)) or start >= end:
+        raise ClinicalError('Enter a start time before the end time, or leave both empty.')
+    return {'startTime': start, 'endTime': end}
+
+
+def details_input(payload, with_hours=False):
     """Validated (address, contact, phone, email, expectedRevision) of a clinic details form."""
-    data = object_payload(payload, {'address', 'contact', 'phone', 'email', 'expectedRevision'})
+    data = object_payload(payload, {'address', 'contact', 'phone', 'email', 'expectedRevision'} | ({'startTime', 'endTime'} if with_hours else set()))
     address = bounded_text(data.get('address'), 'Clinic address', 250, True)
     if 'phone' in data or 'email' in data:
         phone = bounded_text(data.get('phone'), 'Clinic phone', 60, False) or ''
@@ -159,7 +172,8 @@ def details_input(payload):
         phone, email = split_contact({'contact': bounded_text(data.get('contact'), 'Clinic contact', 100, True)})
     contact = ' / '.join(part for part in (phone, email) if part)
     if type(data.get('expectedRevision')) is not int: raise ClinicalError('Reload clinic details before saving.', 409)
-    return {'address': address, 'contact': contact, 'phone': phone, 'email': email}, data['expectedRevision']
+    hours = hours_input(data) if 'startTime' in data or 'endTime' in data else {}
+    return {'address': address, 'contact': contact, 'phone': phone, 'email': email, **hours}, data['expectedRevision']
 
 
 def write_details(db, tx, actor, ref, row, changes, expected):

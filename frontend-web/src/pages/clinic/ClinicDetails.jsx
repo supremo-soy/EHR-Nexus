@@ -18,12 +18,14 @@ function Details() {
   const save = async event => {
     event.preventDefault();
     if (!form.phone.trim() && !form.email.trim()) { setProblem('Enter a clinic phone number or email address.'); return; }
+    const { startTime = '', endTime = '' } = form;
+    if ((startTime || endTime) && (!startTime || !endTime || startTime >= endTime)) { setProblem('Enter a start time before the end time, or leave both empty.'); return; }
     setProblem('');
-    const saved = await perform(() => FrontendAPI.saveClinicOverview({ address: form.address, phone: form.phone, email: form.email, expectedRevision: clinic.revision }), 'Clinic details saved.');
+    const saved = await perform(() => FrontendAPI.saveClinicOverview({ address: form.address, phone: form.phone, email: form.email, startTime, endTime, expectedRevision: clinic.revision }), 'Clinic details saved.');
     if (saved) setDraft(null);
   };
   return <div className="mx-auto max-w-2xl space-y-5">
-    <header><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Clinic details</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Printed on prescriptions and clinic documents.</p></header>
+    <header><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Clinic details</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">The address and contact are printed on prescriptions and clinic documents.</p></header>
     <Notices error={problem || error} notice={notice} />
     {loading && !clinic && <p role="status" className="text-sm">Loading clinic details…</p>}
     {form && <form onSubmit={save} className={adminPanel + ' space-y-4 p-5'} aria-label="Clinic details"><fieldset disabled={busy} className="space-y-4">
@@ -33,6 +35,8 @@ function Details() {
       <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold">Phone<input name="phone" type="tel" maxLength={60} className={adminInput + ' mt-1 w-full'} value={form.phone} onChange={event => setDraft({ ...form, phone: event.target.value })} /></label>
         <label className="block text-sm font-semibold">Email<input name="email" type="email" maxLength={120} className={adminInput + ' mt-1 w-full'} value={form.email} onChange={event => setDraft({ ...form, email: event.target.value })} /></label></div>
       <p className="text-xs text-slate-500 dark:text-slate-400">Enter at least a phone number or an email address.</p>
+      <div className="grid gap-4 sm:grid-cols-2">{[['startTime', 'Start time'], ['endTime', 'End time']].map(([key, label]) => <label key={key} className="block text-sm font-semibold">{label}<input name={key} type="time" className={adminInput + ' mt-1 w-full'} value={form[key] || ''} onChange={event => setDraft({ ...form, [key]: event.target.value })} /></label>)}</div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Appointments are offered within these hours. If empty, 9:00 AM to 5:00 PM is used unless a doctor set their own hours.</p>
       <button disabled={!draft} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{busy ? 'Saving…' : 'Save clinic details'}</button>
     </fieldset></form>}
   </div>;

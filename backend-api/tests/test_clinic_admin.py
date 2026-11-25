@@ -321,6 +321,65 @@ class ClinicTeamTests(ClinicAdminCase):
         self.assertEqual(self.call(admin, 'put', '/clinic/details', json=body).status_code, 409)
         self.assertEqual(self.call(admin, 'put', '/clinic/details', json={**body, 'expectedRevision': 1, 'name': 'Renamed'}).status_code, 400)
 
+    def test_clinic_hours_limit_the_bookings_of_its_doctor(self):
+        key, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        body = {'address': 'A', 'phone': '1234567', 'email': ''}
+        slots = lambda: self.call(uid, 'get', f'/doctors/availability/{uid}?date=2026-12-07').json['slots']
+        first = lambda: (slots()[0], slots()[-1])
+        before = first()
+        for revision, hours in enumerate(({'startTime': '07:00', 'endTime': '20:00'}, {'startTime': '10:00', 'endTime': '12:00'})):
+            saved = self.call(admin, 'put', '/clinic/details', json={**body, **hours, 'expectedRevision': revision})
+            self.assertEqual((saved.status_code, saved.json['data']['startTime'], saved.json['data']['endTime']), (200, hours['startTime'], hours['endTime']), saved.json)
+            from services.scheduling import clinic_hours, working_window
+            profile = self.db.data['users'][uid]
+            window = working_window(profile, None, clinic_hours(self.db, profile))
+            self.assertEqual((f'{window[0] // 60:02}:00', f'{window[1] // 60:02}:00'), (hours['startTime'], hours['endTime']))
+        self.assertNotEqual(first(), before)
+        self.assertEqual(len(slots()), 4)
+        # Hours are kept when a client does not send them, and cleared when both are empty.
+        kept = self.call(admin, 'put', '/clinic/details', json={**body, 'expectedRevision': 2})
+        self.assertEqual(kept.json['data']['startTime'], '10:00')
+        cleared = self.call(admin, 'put', '/clinic/details', json={**body, 'startTime': '', 'endTime': '', 'expectedRevision': 3})
+        self.assertEqual((cleared.json['data']['startTime'], first()), ('', before))
+
+    def test_clinic_hours_are_validated_and_belong_to_the_clinic_administrator(self):
+        key, admin = self.clinic()
+        body = {'address': 'A', 'phone': '1234567', 'email': '', 'expectedRevision': 0}
+        for hours in ({'startTime': '18:00', 'endTime': '08:00'}, {'startTime': '08:00'}, {'endTime': '08:00'}, {'startTime': '8', 'endTime': '17:00'}, {'startTime': '08:00', 'endTime': '24:00'}, {'startTime': 8, 'endTime': 17}):
+            with self.subTest(hours=hours):
+                self.assertEqual(self.call(admin, 'put', '/clinic/details', json={**body, **hours}).status_code, 400)
+        self.assertNotIn('startTime', self.db.data['clinics'][key])
+
+    def test_several_clinics_keep_the_doctors_own_hours_and_one_clinic_follows_the_clinic(self):
+        from services.scheduling import working_window
+        here = {'name': 'Here', 'startTime': '13:00', 'endTime': '16:00'}
+        self.assertEqual(working_window({'affiliations': [here]}, 'Here', ('08:00', '20:00'))[:2], (480, 1200))
+        self.assertEqual(working_window({'affiliations': [here, {'name': 'There'}]}, 'Here', ('08:00', '15:00'))[:2], (780, 900))
+        self.assertEqual(working_window({'affiliations': [here]}, 'Here')[:2], (780, 960))
+
+    def test_a_booked_visit_can_still_be_confirmed_after_the_hours_change(self):
+        from services.scheduling import normalize, prepare_booking
+        key, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        self.db.data['clinics'][key].update(startTime='07:00', endTime='20:00')
+        self.db.data['appointments'] = {}
+        old = normalize({'patientId': 'record-a', 'doctorId': uid, 'date': '2026-12-07', 'time': '18:00', 'status': 'pending', 'clinicName': 'Synthetic Family Clinic'})
+        tx = fixtures.BufferedTransaction()
+        prepare_booking(self.db, tx, old, 'x')
+        self.db.data['clinics'][key].update(startTime='09:00', endTime='12:00')
+        prepare_booking(self.db, tx, normalize({'status': 'confirmed'}, old), 'x', old)
+        with self.assertRaises(ClinicalError):
+            prepare_booking(self.db, tx, normalize({'time': '18:30'}, old), 'x', old)
+
+    def test_doctor_settings_know_when_the_clinic_is_managed(self):
+        _, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        details = lambda: self.call(uid, 'get', '/profile/clinic-details').json['data'][0]['managedByClinic']
+        self.assertTrue(details())
+        self.db.data['users'][uid]['affiliations'].append({'name': 'Other Hospital'})
+        self.assertFalse(details())
+
     def test_doctors_invite_secretaries_only_until_the_clinic_has_an_administrator(self):
         key = self.call('admin', 'post', '/admin/clinics', json={'name': 'General Clinic', 'address': 'Address', 'phone': '032 1', 'email': ''}).json['data']['id']
         self.assertEqual(self.call('doctor-a', 'get', '/doctors/secretary-invitations').json['invitableClinics'], ['General Clinic'])

@@ -19,6 +19,8 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const navigate = useNavigate(); const location = useLocation();
   const [tab, setTab] = useState(() => ['appearance','profile','clinic','notifications','security'].includes(initialTab) ? initialTab : 'appearance');
   const [clinicSaves, setClinicSaves] = useState(0);
+  // A doctor whose only clinic has its own administrator has no clinic settings or staff tools.
+  const [ownClinic, setOwnClinic] = useState(false);
   const [profileVisited, setProfileVisited] = useState(initialTab === 'profile');
   const selectTab = value => { if (value === 'profile') setProfileVisited(true); setTab(value); };
   const [account, setAccount] = useState(null);
@@ -55,15 +57,16 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const load = useCallback(async () => {
     const run = ++generation.current; setLoading(true); setMessage(''); setError(false);
     try {
-      const value = await FrontendAPI.getAccount();
+      const [value, clinics] = await Promise.all([FrontendAPI.getAccount(), userRole === 'Doctor' ? Promise.resolve(FrontendAPI.getClinicDetails?.()).catch(() => []) : []]);
       if (!Number.isInteger(value?.revision) || !value.preferences) throw new Error('Account settings could not be read.');
       if (owner.current !== uid || run !== generation.current) return;
+      setOwnClinic(!(Array.isArray(clinics) && clinics.length === 1 && clinics[0].managedByClinic === true));
       timeoutRevision.current = value.revision;
       setAccount(value); setDraft({ name: value.name || '', phone: value.phone || '' });
       saved.current = normalizePreferences({ ...value.preferences, theme: getThemeMode() }); setPreferences(saved.current); apply(saved.current);
     } catch (cause) { if (owner.current === uid && run === generation.current) { setMessage(cause.message || 'Settings unavailable.'); setError(true); } }
     finally { if (owner.current === uid && run === generation.current) setLoading(false); }
-  }, [uid, apply]);
+  }, [uid, apply, userRole]);
   useEffect(() => {
     const actor = owner, requests = generation, savedValue = saved;
     actor.current = uid;
@@ -90,9 +93,9 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const administrator = userRole === 'Administrator';
   const tools = ['Doctor', 'Administrator'].includes(userRole) ? [
     ...(!administrator ? [{ title: 'AI Feedback Review', description: 'Review AI suggestions and clinician feedback.', path: '/dashboard/feedback', icon: MessageSquare, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300' }] : []),
-    { title: administrator ? 'User Management' : 'Staff Management', description: administrator ? 'Manage portal access.' : 'See your clinic team and clinic requests.', path: administrator ? '/admin/users' : '/dashboard/staff', icon: Users, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300' },
+    ...(!administrator && !ownClinic ? [] : [{ title: administrator ? 'User Management' : 'Staff Management', description: administrator ? 'Manage portal access.' : 'See your clinic team and clinic requests.', path: administrator ? '/admin/users' : '/dashboard/staff', icon: Users, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300' }]),
   ] : [];
-  const tabs = [['appearance', 'Appearance', Palette], ['profile', 'Profile', UserCircle], ...(userRole === 'Doctor' ? [['clinic', 'Clinic', Building2]] : []), ['notifications', 'Notifications', Bell], ['security', 'Security', ShieldCheck], ...(tools.length ? [['tools', 'Workspace tools', Users]] : [])];
+  const tabs = [['appearance', 'Appearance', Palette], ['profile', 'Profile', UserCircle], ...(userRole === 'Doctor' && ownClinic ? [['clinic', 'Clinic', Building2]] : []), ['notifications', 'Notifications', Bell], ['security', 'Security', ShieldCheck], ...(tools.length ? [['tools', 'Workspace tools', Users]] : [])];
   const dirty = account && JSON.stringify(normalizePreferences(account.preferences)) !== JSON.stringify(preferences);
   const keyboard = event => {
     const buttons = [...tabButtons.current.querySelectorAll('button')]; const index = buttons.indexOf(document.activeElement);
@@ -114,7 +117,7 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
           </div>}
           {tab === 'security' && <><ScreenTimeoutSetting value={preferences.screenTimeoutMinutes} busy={busy} onChange={minutes => save({ preferences: { ...saved.current, screenTimeoutMinutes: minutes } })} /><SecurityPane /></>}
           {tab === 'tools' && <div className="space-y-4"><div><h3 className="text-base font-semibold">Workspace tools</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tools available for your account role.</p></div>{tools.map(tool => <button type="button" key={tool.path} onClick={() => { onClose(); navigate(tool.path); }} className="group flex min-h-20 w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:border-blue-700 dark:hover:bg-blue-900/10"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tool.tone}`}><tool.icon size={19} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{tool.title}</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{tool.description}</span>{location.pathname === tool.path && <span className="mt-1 block text-[10px] text-blue-600 dark:text-blue-300">Current page</span>}</span><ArrowUpRight size={17} className="shrink-0 text-slate-400" aria-hidden="true" /></button>)}</div>}
-          {tab === 'clinic' && userRole === 'Doctor' && <div className="space-y-6"><div className="rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-700"><ClinicDetailsPane /></div><DoctorDetailsPane section="clinic" busy={busy} run={run} onSaved={() => setClinicSaves(count => count + 1)} /></div>}
+          {tab === 'clinic' && userRole === 'Doctor' && ownClinic && <div className="space-y-6"><div className="rounded-2xl border border-slate-200 p-4 sm:p-5 dark:border-slate-700"><ClinicDetailsPane /></div><DoctorDetailsPane section="clinic" busy={busy} run={run} onSaved={() => setClinicSaves(count => count + 1)} /></div>}
         </>}
       </section>
     </div>

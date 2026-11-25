@@ -40,16 +40,35 @@ def require_appointment_clinic(row, clinic):
         raise ClinicalError('Appointment is outside your assigned clinic', 403)
 
 
-def working_window(profile, clinic_name=None):
-    """Intersect global working hours with the selected practice location."""
+def clinic_hours(db, profile, clinic_name=None, tx=None):
+    """Opening hours set by the clinic administrator for the selected clinic, or None."""
+    from services.clinic_registration import clinic_key
+    name = selected_clinic(profile, clinic_name)
+    row = read(db.collection('clinics').document(clinic_key({'name': name})), tx).to_dict() or {}
+    return (row['startTime'], row['endTime']) if row.get('name') == name and row.get('startTime') and row.get('endTime') else None
+
+
+def selected_clinic(profile, clinic_name=None):
+    names = [item['name'] for item in profile.get('affiliations', []) if isinstance(item, dict) and item.get('name')] or [profile.get('clinic') or 'General Clinic']
+    return clinic_name or (profile.get('clinic') if profile.get('clinic') in names else names[0])
+
+
+def working_window(profile, clinic_name=None, hours=None):
+    """The doctor's bookable hours at the selected clinic.
+
+    Clinic hours replace the 9-to-5 default. A doctor with one clinic follows them; a doctor with several
+    clinics also keeps their own hours at each one.
+    """
     availability = profile.get('availability') or {}
-    start, end = minutes(availability.get('startTime', '09:00')), minutes(availability.get('endTime', '17:00'))
+    opens, closes = hours or ('09:00', '17:00')
+    start, end = minutes(availability.get('startTime', opens)), minutes(availability.get('endTime', closes))
+    if hours: start, end = max(start, minutes(opens)), min(end, minutes(closes))
     affiliations = [item for item in profile.get('affiliations', []) if isinstance(item, dict) and item.get('name')]
     names = [item['name'] for item in affiliations] or [profile.get('clinic') or 'General Clinic']
-    selected = clinic_name or (profile.get('clinic') if profile.get('clinic') in names else names[0])
+    selected = selected_clinic(profile, clinic_name)
     if selected not in names:
         raise ClinicalError('Doctor is not available at this clinic', 409)
-    for affiliation in affiliations:
+    for affiliation in affiliations if not hours or len(affiliations) > 1 else ():
         if affiliation['name'] != selected or not (affiliation.get('startTime') or affiliation.get('endTime')):
             continue
         if not affiliation.get('startTime') or not affiliation.get('endTime'):
@@ -129,8 +148,11 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
             working = avail.get('workingDays', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
             if row['date'] in avail.get('blockedDates', []) or date_value(row['date']).strftime('%A') not in working:
                 raise ClinicalError('Doctor is unavailable on this date', 409)
-            start, end, clinic = working_window(doctor.to_dict(), (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName'))
-            if row['startMinute'] < start or row['endMinute'] > end:
+            wanted = (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName')
+            start, end, clinic = working_window(doctor.to_dict(), wanted, clinic_hours(db, doctor.to_dict(), wanted, tx))
+            # Changed clinic hours never block confirming or finishing a visit that keeps its booked time.
+            kept = bool(old) and old.get('status') in OCCUPIED and old.get('clinicName') == clinic and all(old.get(key) == row.get(key) for key in ('doctorId', 'date', 'startMinute', 'endMinute'))
+            if not kept and (row['startMinute'] < start or row['endMinute'] > end):
                 raise ClinicalError('Booking is outside doctor or clinic working hours', 409)
             row['clinicName'] = clinic
         query = db.collection('appointments').where('date', '==', row['date'])

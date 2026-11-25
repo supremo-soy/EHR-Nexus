@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { FrontendAPI } from '../services/api';
 import PatientVolumeChart from '../components/dashboard/PatientVolumeChart';
 import UpcomingAppointments, { WeekCalendar } from '../components/dashboard/UpcomingAppointments';
+import ClinicRequests from '../components/settings/ClinicRequests';
 import Skeleton from '../components/ui/Skeleton';
 import RequestState from '../components/ui/RequestState';
 import useDashboardRefresh from '../hooks/useDashboardRefresh';
@@ -56,6 +57,7 @@ function Overview() {
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6">
+      <ClinicRequests />
 
       <div className="flex flex-wrap gap-4 justify-between items-center">
         <div>
