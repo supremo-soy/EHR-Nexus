@@ -10335,7 +10335,7 @@
     "security-tests/quality/ocr_benchmark.py": "0b7058c5dbb0dbcba586bc20ffecc24c1a47a4e33a097c935d83da10ef3f9b0d",
     "security-tests/quality/ocr_ph_benchmark.py": "e4ec227b94e7a3889dc987ebc2d33541fe4e167d57c3c8a644260904194d232b",
     "security-tests/quality/ocr_real_report_check.py": "669f6f20f47bcb256d66d872b2e7f691229622514eea828caf31cf8fb9c7d8a7",
-    "security-tests/quality/ocr_realistic_benchmark.py": "847e869d591ad9b201f1c1df40eb69dba92d5556190ff49d2d1090a2133c37a1",
+    "security-tests/quality/ocr_realistic_benchmark.py": "6f2f286a77eb859a8263f7c42257327486d7ac934a81fb2441ffa90d3bbb3491",
     "security-tests/quality/phase8-ui.config.mjs": "98769584cc05df478c85b467b6a5bcc0402019aa7d42d45eb8d96575d2e647fe",
     "security-tests/quality/phase8-ui.cy.js": "5f31efcbf0cea273042ca8f36cb346bdd5cc3fd37da3355cb78483141347d547",
     "security-tests/quality/pilot_acceptance.py": "3f0649955cb5873506d7d12cf8c68b27f04550f33a04e80a697e1d85c3af0fad",

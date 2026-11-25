@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ocr_benchmark as bench  # noqa: E402
-from clinical_core.ocr import NAMES  # noqa: E402
+from clinical_core.ocr import canonical_lab_name  # noqa: E402
 
 # (printed label, unit, reference range, low, high, decimals)
 CBC_SI = [
@@ -89,7 +89,7 @@ LAYOUTS = ['result-unit-range', 'result-flag-unit-range', 'range-before-result']
 
 
 def canonical_name(label):
-    return NAMES[label.casefold()]
+    return canonical_lab_name(label)
 
 
 def make_value(rng, low, high, decimals):
