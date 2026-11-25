@@ -76,7 +76,7 @@ function Subscription() {
         <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm">{[`${plan.doctors} doctors`, `${plan.secretaries} ${plan.secretaries === 1 ? 'secretary' : 'secretaries'}`, `${whole(plan.aiUses)} AI diagnosis uses${paid ? ' a month' : ' in total'}`, `${whole(plan.labReads)} lab reports read${paid ? ' a month' : ' in total'}`, 'Records, appointments, prescriptions and patient portal', 'Allergy and drug interaction warnings'].map(text => <li key={text} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />{text}</li>)}</ul>
         {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy && pressed === plan.id ? 'Working…' : planAction(plan.id, data.plan, interval, data.interval)}</button>}
       </article>; })}</div>
-      {!data.checkoutAvailable && <p className="text-sm text-slate-600 dark:text-slate-300">Test checkout is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
+      {!data.checkoutAvailable && <p className="text-sm text-slate-600 dark:text-slate-300">Online payment is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
       <p className="text-xs text-slate-500 dark:text-slate-400">Renewing adds time to what is left. Changing plan takes effect at once and converts the remaining paid days by price. If a subscription ends, everything works for {data.graceDays} more days, then the clinic becomes read-only. Records are never deleted or hidden.</p>
     </section>}
 

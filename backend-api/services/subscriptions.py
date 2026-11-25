@@ -238,7 +238,7 @@ def admin_list(db, actor):
     payments = [{'id': snap.id, **{field: snap.to_dict().get(field) for field in ('clinicName', 'plan', 'interval', 'amountMinor', 'paidAt', 'periodEnd')}}
                 for snap in bounded_rows(db.collection('subscription_payments'))]
     payments.sort(key=lambda row: str(row['paidAt']), reverse=True)
-    return {'clinics': sorted(clinics, key=lambda row: row['clinicName'].casefold()), 'payments': payments[:100],
+    return {'clinics': sorted(clinics, key=lambda row: row['clinicName'].casefold()), 'payments': payments,
             'plans': list(catalog()['plans'].values()), 'demo': True}
 
 

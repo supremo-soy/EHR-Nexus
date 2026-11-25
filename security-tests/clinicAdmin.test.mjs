@@ -352,6 +352,17 @@ test('the administrator adds days with a reason and the current revision', async
   await click('Start trial'); expect(api.changeSubscription).toHaveBeenLastCalledWith('c2', { action: 'start-trial', expectedRevision: 0 });
 });
 
+test('subscriptions are paged, filtered by status card, and payments have their own tab', async () => {
+  mocks.role = 'Administrator';
+  api.getSubscriptions.mockResolvedValue({ clinics: Array.from({ length: 25 }, (_, n) => ({ clinicId: 'c' + n, clinicName: `Clinic ${n}`, status: n ? 'not-started' : 'active', plan: n ? null : 'pro', planLabel: 'Pro', interval: 'yearly', periodEnd: '2028-06-15T02:00:00Z', revision: 0 })),
+    payments: Array.from({ length: 11 }, (_, n) => ({ id: 'p' + n, clinicName: 'Clinic 0', plan: n ? 'basic' : 'pro', interval: 'monthly', amountMinor: 99900, paidAt: '2026-11-25T02:00:00Z', periodEnd: '2026-12-25T02:00:00Z' })) });
+  await render(Subscriptions); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 25'); expect(host.textContent).not.toMatch(/\btest\b/i);
+  await click('Active1'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(host.textContent).toContain('Until June 15, 2028');
+  await click('Read-only0'); expect(host.textContent).toContain('No clinic has this status.');
+  await click('Payments11'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('₱999'); expect(host.textContent).not.toMatch(/\btest\b/i);
+  await set('section select', 'pro'); expect(host.querySelectorAll('section li')).toHaveLength(1);
+});
+
 test('staff see when their clinic is read-only, and a failed check stays silent', async () => {
   mocks.role = 'Doctor'; api.getClinicSubscriptionNotices.mockRejectedValueOnce(new Error('Offline'));
   await render(SubscriptionNotice); expect(host.textContent).toBe('');

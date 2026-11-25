@@ -5,7 +5,8 @@ import { useAuth } from '../../context/AuthContext';
 import useClinicLoad from '../../hooks/useClinicLoad';
 import Modal from '../../components/ui/Modal';
 import PagedList from '../../components/ui/PagedList';
-import StatusPill from '../../components/ui/StatusPill';
+import RecordRow from '../../components/ui/RecordRow';
+import RecordTabs from '../../components/ui/RecordTabs';
 import { adminButton, adminDate, adminInput } from '../../utils/adminPresentation';
 import { clinicAdminStates, deliveryStates, invitationStates, registrationStates } from '../../utils/clinicRegistration';
 import { Notices } from '../clinic/ClinicStaff';
@@ -27,13 +28,6 @@ const personFields = [['f_name', 'First name', 150, 'text', true], ['l_name', 'L
 const muted = 'text-xs text-slate-500 dark:text-slate-400';
 const clinicFilters = [['active', 'Active'], ['invited', 'Setup pending'], ['inactive', 'Deactivated'], ['none', 'No administrator']].map(([value, label]) => ({ value, label, matches: row => (row.clinicAdmin?.state || 'none') === value }));
 const reviewFilters = [['approved', 'Approved'], ['rejected', 'Refused']].map(([value, label]) => ({ value, label, matches: row => row.state === value }));
-
-/** One record on one line: who, details, status, actions. Stacks on a phone. */
-function Row({ title, detail, middle, label, tone, children }) {
-  return <li className="grid items-center gap-x-4 gap-y-2 px-5 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_9rem_minmax(0,auto)]">
-    <div className="min-w-0 break-words"><p className="font-semibold">{title}</p><p className={muted}>{detail}</p></div><div className="min-w-0 break-words text-xs max-lg:empty:hidden">{middle}</div>
-    <div><StatusPill tone={tone}>{label}</StatusPill></div><div className="flex flex-wrap gap-2 max-lg:empty:hidden lg:w-80 lg:justify-end">{children}</div></li>;
-}
 
 export default function Clinics() {
   const { currentUser } = useAuth();
@@ -96,8 +90,7 @@ function ClinicList() {
     <Notices error={error} notice={notice} />
     {loading && !data && <p role="status" className="text-sm">Loading clinics…</p>}
 
-    {data && <div role="group" aria-label="Clinic records" className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">{tabs.map(([key, label, count]) => <button key={key} type="button" aria-pressed={open === key} onClick={() => setTab(key)}
-      className={'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 sm:px-4 text-sm font-semibold ' + (open === key ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700')}>{label}<span className={'rounded-full px-2 py-0.5 text-xs ' + (open === key ? 'bg-white/20' : 'bg-slate-100 dark:bg-slate-700')}>{count}</span></button>)}</div>}
+    {data && <RecordTabs label="Clinic records" tabs={tabs} open={open} onOpen={setTab} />}
 
     {open === 'verify' && data && <PagedList key="verify" label="Registrations to verify" rows={waiting} size={5} empty="No clinic is waiting." placeholder="Search clinic, reference or email"
       searchText={row => [row.clinic.name, row.reference, personName(row), row.adminEmail, row.businessPermitNumber, row.dohLicenseNumber]}>{row => <li key={row.id} className="space-y-3 px-5 py-4 text-sm">
@@ -109,25 +102,25 @@ function ClinicList() {
 
     {open === 'clinics' && data && <PagedList key="clinics" label="Registered clinics" rows={data.clinics} empty="No clinics yet. Add the first one or approve a registration." placeholder="Search clinic or administrator" filters={clinicFilters}
       searchText={row => [row.name, row.address, row.clinicAdmin?.name, row.clinicAdmin?.email]}>{row => { const admin = row.clinicAdmin || { state: 'none' }; const [label, tone] = clinicAdminStates[admin.state] || clinicAdminStates.none; const pending = admin.state !== 'active' && admin.invitation && !['revoked', 'blocked', 'active'].includes(admin.invitation.state) ? admin.invitation : null;
-        return <Row key={row.id} title={row.name} detail={[row.address, row.contact].filter(Boolean).join(' · ')} label={label} tone={tone}
+        return <RecordRow key={row.id} title={row.name} detail={[row.address, row.contact].filter(Boolean).join(' · ')} label={label} tone={tone}
           middle={(admin.name || admin.email) && <><p className="font-medium">{admin.name || admin.email}</p><p className={muted}>{[admin.name && admin.email, pending && (invitationStates[pending.state] || invitationStates['needs-review'])[0], pending && (deliveryStates[pending.deliveryState] || 'Email status unavailable')].filter(Boolean).join(' · ')}</p></>}>
           {!pending && admin.state !== 'active' && <button type="button" disabled={busy} className={adminButton} onClick={() => setInviting(row)}>{admin.state === 'inactive' ? 'Replace administrator' : 'Invite administrator'}</button>}
           {pending?.canResend && <button type="button" disabled={busy} className={adminButton} onClick={() => manage(pending, 'resend')}>Resend invitation</button>}
           {pending?.canRevoke && <button type="button" disabled={busy} className={danger} onClick={() => manage(pending, 'revoke')}>Cancel invitation</button>}
-        </Row>; }}</PagedList>}
+        </RecordRow>; }}</PagedList>}
 
     {open === 'reviewed' && data && <PagedList key="reviewed" label="Reviewed registrations" rows={reviewed} empty="No registration has been reviewed yet." placeholder="Search clinic or reference" filters={reviewFilters}
       searchText={row => [row.clinic.name, row.reference, row.adminEmail]}>{row => { const [label, tone] = registrationStates[row.state] || [row.state, 'neutral'];
-        return <Row key={row.id} title={row.clinic.name} detail={`${row.reference} · ${adminDate(row.submittedAt)}`} label={label} tone={tone} middle={row.reason && <p className={muted}>{row.reason}</p>} />; }}</PagedList>}
+        return <RecordRow key={row.id} title={row.clinic.name} detail={`${row.reference} · ${adminDate(row.submittedAt)}`} label={label} tone={tone} middle={row.reason && <p className={muted}>{row.reason}</p>} />; }}</PagedList>}
 
     {open === 'earlier' && <PagedList key="earlier" label="Earlier doctor invitations" note="Sent before clinics managed their own doctors. Finish or cancel them here." rows={data.earlier} placeholder="Search doctor or clinic"
       searchText={row => [row.name, row.email, row.clinic, row.prcNumber]}>{row => { const [label, tone] = invitationStates[row.state] || invitationStates['needs-review'];
-        return <Row key={row.id} title={row.name} detail={row.email} label={label} tone={tone}
+        return <RecordRow key={row.id} title={row.name} detail={row.email} label={label} tone={tone}
           middle={<><p className="font-medium">{row.clinic}</p>{row.state === 'awaiting-approval' && <p className={muted}>{[row.specialty, row.prcNumber && `PRC ${row.prcNumber}`, row.practiceAddress, row.practiceContact].filter(Boolean).join(' · ')}</p>}</>}>
           {row.state === 'awaiting-approval' && <button type="button" disabled={busy} className={adminButton} onClick={() => manageEarlier(row, 'approve')}>Approve verified doctor</button>}
           {row.canResend && <button type="button" disabled={busy} className={adminButton} onClick={() => manageEarlier(row, 'resend')}>Resend invitation</button>}
           {row.canRevoke && <button type="button" disabled={busy} className={danger} onClick={() => manageEarlier(row, 'revoke')}>Cancel invitation</button>}
-        </Row>; }}</PagedList>}
+        </RecordRow>; }}</PagedList>}
 
     <Modal isOpen={adding || Boolean(inviting)} onClose={() => { if (!busy) close(); }} title={adding ? 'Add a clinic' : inviting?.clinicAdmin?.state === 'inactive' ? 'Replace clinic administrator' : 'Invite clinic administrator'} width="max-w-xl"><form onSubmit={adding ? add : invite} className="space-y-4 p-5" aria-label={adding ? 'Add a clinic' : 'Invite clinic administrator'}><fieldset disabled={busy} className="space-y-4">
       {adding ? <><p className="text-sm text-slate-600 dark:text-slate-300">Add only a clinic you have already verified.</p><Fields fields={clinicFields} value={clinic} onChange={setClinic} /></> : <p className="text-sm">Clinic: <strong>{inviting?.name}</strong></p>}
