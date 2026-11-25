@@ -75,10 +75,10 @@ class DocumentProcessingTests(unittest.TestCase):
 
     def test_worker_restart_fences_late_result(self):
         key,row=self.submit();first=self.queue.claim(row['processingTaskId'],self.now)
-        second=self.queue.claim(row['processingTaskId'],self.now+timedelta(seconds=361))
+        second=self.queue.claim(row['processingTaskId'],self.now+timedelta(seconds=661))
         self.assertNotEqual(first['leaseId'],second['leaseId'])
-        self.assertFalse(self.queue.finish(first,self.output(),now=self.now+timedelta(seconds=362)))
-        self.assertTrue(self.queue.finish(second,self.output(),now=self.now+timedelta(seconds=362)))
+        self.assertFalse(self.queue.finish(first,self.output(),now=self.now+timedelta(seconds=662)))
+        self.assertTrue(self.queue.finish(second,self.output(),now=self.now+timedelta(seconds=662)))
         self.assertEqual(self.db.data['laboratory'][key]['revision'],2)
 
     def test_manual_corrections_are_not_overwritten_by_pending_read(self):

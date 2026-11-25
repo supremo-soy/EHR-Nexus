@@ -252,12 +252,11 @@ def vital_absences(vitals):
 
 def _lab_name(name):
     """Canonical analyte name using the document reader's alias table."""
-    from .ocr import NAMES, NAME_PATTERN, LAB_NAMES
+    from .ocr import LAB_NAMES, canonical_lab_name
     text = str(name or '').strip()
     if text in LAB_NAMES:
         return text
-    match = NAME_PATTERN.fullmatch(text)
-    return NAMES[match[0].casefold()] if match else None
+    return canonical_lab_name(text)
 
 
 def _number(value):

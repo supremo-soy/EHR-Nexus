@@ -1075,6 +1075,90 @@
       "staticName": null
     },
     {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 96,
+      "tag": "form",
+      "staticName": "Upload several files"
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 102,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 106,
+      "tag": "input",
+      "staticName": "Add more files"
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 107,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 113,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 113,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 114,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 116,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 118,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 124,
+      "tag": "select",
+      "staticName": "Document category"
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 125,
+      "tag": "input",
+      "staticName": "Report date"
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 127,
+      "tag": "textarea",
+      "staticName": "Document note"
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 130,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/DocumentBatchUpload.jsx",
+      "line": 131,
+      "tag": "button",
+      "staticName": null
+    },
+    {
       "source": "frontend-web/src/components/labs/DocumentNotification.jsx",
       "line": 32,
       "tag": "button",
@@ -1328,67 +1412,73 @@
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 78,
+      "line": 92,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 86,
+      "line": 100,
       "tag": "input",
       "staticName": "Choose patient document"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 87,
+      "line": 101,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 88,
+      "line": 102,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 90,
+      "line": 103,
+      "tag": "input",
+      "staticName": "Add another file"
+    },
+    {
+      "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
+      "line": 105,
       "tag": "select",
       "staticName": "Document category"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 90,
+      "line": 105,
       "tag": "input",
       "staticName": "Report date"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 91,
+      "line": 106,
       "tag": "select",
       "staticName": "Link to lab order"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 91,
+      "line": 106,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 92,
+      "line": 107,
       "tag": "textarea",
       "staticName": "Document note"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 95,
+      "line": 110,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocumentUpload.jsx",
-      "line": 95,
+      "line": 110,
       "tag": "button",
       "staticName": null
     },
@@ -1460,127 +1550,169 @@
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 121,
+      "line": 181,
       "tag": "input",
       "staticName": "Find patient by name"
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 124,
+      "line": 184,
       "tag": "select",
       "staticName": "Assign to patient"
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 134,
+      "line": 194,
       "tag": "input",
       "staticName": "Choose lab document"
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 143,
+      "line": 204,
       "tag": "select",
       "staticName": "Document zoom"
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 145,
+      "line": 206,
       "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 152,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 189,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 192,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 195,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 196,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 197,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 209,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 210,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 211,
-      "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
       "line": 213,
       "tag": "button",
-      "staticName": "Keep edit"
+      "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 221,
+      "line": 231,
       "tag": "button",
-      "staticName": "Cancel edit"
+      "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 230,
+      "line": 232,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 235,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 236,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
       "line": 238,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 239,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
-      "line": 242,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
       "line": 243,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 252,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 269,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 272,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 275,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 276,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 277,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 289,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 290,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 291,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 293,
+      "tag": "button",
+      "staticName": "Keep edit"
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 301,
+      "tag": "button",
+      "staticName": "Cancel edit"
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 310,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 318,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 319,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 322,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/SmartLabParserModal.jsx",
+      "line": 323,
       "tag": "button",
       "staticName": null
     },
@@ -5548,6 +5680,7 @@
     "requestAction",
     "updateRequest",
     "uploadFile",
+    "joinUploadedPages",
     "getUploadScan",
     "getUploadPreview",
     "getUploadSecurity",
@@ -8150,13 +8283,30 @@
       ]
     },
     {
+      "path": "/api/v1/upload/pages",
+      "methods": [
+        "POST"
+      ],
+      "handler": "join_pages",
+      "source": "backend-api/routes/upload.py",
+      "line": 118,
+      "authentication": "token",
+      "roles": "resource/handler checks; review contract matrix",
+      "decorators": [
+        "upload_bp.route('/pages', methods=['POST'])",
+        "requires_auth",
+        "clinical_errors",
+        "budget('join')"
+      ]
+    },
+    {
       "path": "/api/v1/upload/request-status",
       "methods": [
         "POST"
       ],
       "handler": "upload_request_status",
       "source": "backend-api/routes/upload.py",
-      "line": 117,
+      "line": 130,
       "authentication": "token",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -8172,7 +8322,7 @@
       ],
       "handler": "discard_upload",
       "source": "backend-api/routes/upload.py",
-      "line": 134,
+      "line": 147,
       "authentication": "token",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -8188,7 +8338,7 @@
       ],
       "handler": "cleanup_uploads",
       "source": "backend-api/routes/upload.py",
-      "line": 143,
+      "line": 156,
       "authentication": "token",
       "roles": [
         "Administrator"
@@ -8207,7 +8357,7 @@
       ],
       "handler": "security_queue",
       "source": "backend-api/routes/upload.py",
-      "line": 198,
+      "line": 211,
       "authentication": "token",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -8223,7 +8373,7 @@
       ],
       "handler": "get_file",
       "source": "backend-api/routes/upload.py",
-      "line": 214,
+      "line": 227,
       "authentication": "token",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -8239,7 +8389,7 @@
       ],
       "handler": "scan_status",
       "source": "backend-api/routes/upload.py",
-      "line": 228,
+      "line": 241,
       "authentication": "token",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -8255,7 +8405,7 @@
       ],
       "handler": "retry_scan",
       "source": "backend-api/routes/upload.py",
-      "line": 243,
+      "line": 256,
       "authentication": "token",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -8272,7 +8422,7 @@
       ],
       "handler": "extract_labs",
       "source": "backend-api/routes/upload.py",
-      "line": 253,
+      "line": 266,
       "authentication": "token",
       "roles": [
         "Doctor",
@@ -9632,7 +9782,7 @@
     "backend-api/routes/pdf_generator.py": "afb4399bfb056f49be3c66e33e68a129771e940d3cbb6ec8d204c2cbc3684a91",
     "backend-api/routes/profile.py": "2fc8e9af5587536acbe25335a196a37a3eba9b92a020a509989d11eef9f8295b",
     "backend-api/routes/requests.py": "0efa897522ff0c6b3a4e5644734f35f707b6df64892246aaad93ffb614090ae1",
-    "backend-api/routes/upload.py": "1cf102d6ec0af0dfbbe302883055940e1128efd7461e3bb76115bd9f2e9e718d",
+    "backend-api/routes/upload.py": "57e8e320e37cc3e0d6ef8ee421d9b0650fa9b7b6939ddbc89a723e8480a972b5",
     "backend-api/scripts/android_release_acceptance.py": "64f9947bca2be39660747a94839c84b276db54496e963dbc55e8981ef75f06fd",
     "backend-api/scripts/apply_phase2_migration.py": "64a139434d5296ed7d4dd91ee109d8719eb9398a830c15e36fb6891f0746ba08",
     "backend-api/scripts/build_android_release.py": "8c4e82988a2dfd1f78a2175970e1f193843d8ba5e7a671f9bb959bfff5912043",
@@ -9685,16 +9835,18 @@
     "backend-api/services/clinician_names.py": "f5d83341b7b922f55569bafb809f80bb7e2fc998061242b79446b6fb2de0a5cf",
     "backend-api/services/consultation_history.py": "63eed0a7b087a8689fc0e95fd9facc5b594943c1168ccf8f2a2f615db0a37887",
     "backend-api/services/consultation_queue.py": "58ffb648720accaa6b508ad2c96f62c2545aba06247d68cf2add79601c2ade8e",
-    "backend-api/services/cost_limits.py": "1c81acf9c520c101c127a4673a9649e9211c0a29fbdebd222daf4de7306cbe64",
+    "backend-api/services/cost_limits.py": "58b6f363e9e99c8a852bc3d06be9f908e55b3b54997dc6f362e005d002858afd",
     "backend-api/services/dashboard_metrics.py": "b98a73442c78353cf80713ce0c17a626061d4f1ae4fa1cf961eefdda04276bc8",
     "backend-api/services/dashboard_reports.py": "f53a2cdbafe8fca02a62652d900230397458910eea8203ebb01949a76245b5d3",
     "backend-api/services/diagnostic_currentness.py": "e933b98170c07f9913d90dede188382165cb5399623a175260c084828071716e",
     "backend-api/services/doctor_request_review.py": "4334ed177de519e0330942f39dabac86d52ba1fdd838191db3bd75c54d548974",
     "backend-api/services/doctor_settings.py": "ba9873590aadaaceb5b0446d6786d8641b8bd585bf98dec19e8127d519a8625b",
+    "backend-api/services/document_imaging.py": "910ca169d0b737615fe7f2af04af0d5ca0f762db8fdc153311a8b625ef164ae4",
     "backend-api/services/document_layout.py": "1005bfda211abceb1bdc92d05c097e62007cd457c97c5d11607f67494a4497cf",
     "backend-api/services/document_notifications.py": "2338d5fd09b5ca6a16393d900c013b7985757c2e3d482d7d35e01bb55d60e5d5",
     "backend-api/services/document_ocr.cjs": "c029efea0af8d38804841267c172337d6eb5c54d4dfe942ca20f0e5b556ec7c1",
-    "backend-api/services/document_processing.py": "14701229a49ae60ff1886d781ba4b234c055a0240f541ff102978128fa2d8003",
+    "backend-api/services/document_pages.py": "ea80e1aadc1d4a449b9ec43be05443fc800d385391140e7066fc3459de137211",
+    "backend-api/services/document_processing.py": "570597caa1a83e4b74bb569578cf0e0e49073d70b3509038626e6e7018ba443f",
     "backend-api/services/documents.py": "395dd3901cb78e58d9c099e574cef7eb521a69b6d8f108c2a93ffa9d3eb8e9e3",
     "backend-api/services/draft_identity.py": "d7876e995a5a112360a6d76adec45dd0a749bc23fb46bf4e9716d92f220a2185",
     "backend-api/services/encounters.py": "802dcd7c9a2d845de935e81a6de24992c6f2659953554f163dd042a695497595",
@@ -9732,7 +9884,7 @@
     "backend-api/services/runtime.py": "bcd02c18654ae95d3406d08cc15b669806567f3254b1a986dd06e5d37baae7ba",
     "backend-api/services/scheduling.py": "914c47177dcb276c2f1c03a5614df915195f4d5bcf72ac21cd2a146282507090",
     "backend-api/services/secretary_invitations.py": "3703c7350658e26c613c15be3d36580489afaf71b239e221d4d2867fc5acd13b",
-    "backend-api/services/task_queue.py": "a7eee937e04c5eb80be6148df63a6357ac51b08ab7a7c1b02746349b7ba418b2",
+    "backend-api/services/task_queue.py": "a61d64547a9e8ee1611ca52f3a8ee55bc0ca4503c26cbed28020e38a697f8086",
     "backend-api/services/upload_clearance.py": "a2012d813a8322fe53f98b4c922041ba901dc9c23c5b231630975c7d111a2c4c",
     "backend-api/services/upload_safety.py": "f58d2d8c0d9819f5b534c79e85f7001f6fad4c439b8504283a3e1dfb5ce32e42",
     "backend-api/services/uploads.py": "550a6bb1f690e1184c9a4951b8d1e45bf4642ed823aed2a78ee56dac1d595fcf",
@@ -9771,8 +9923,9 @@
     "backend-api/tests/test_doctor_settings.py": "9e5a70bfc75ab59ee13e8b9236dab495ddc12cedfd51bb6a74fdf4d1e42d842b",
     "backend-api/tests/test_document_backup_boundaries.py": "55e84b9dfe16abd565c1480016af8dc23372e1f37bc3185e56aaf2e080ef3dc3",
     "backend-api/tests/test_document_notifications.py": "7b465edac87bed9c72df9aa52384b6f006410da2cc8a1bd836de70f1b4539733",
+    "backend-api/tests/test_document_pages.py": "837014527eb2465814d0ab0445cc6edc9b73412dcf2f5c9dffeb6d006608da8c",
     "backend-api/tests/test_document_presentation.py": "c4ca84f81a93e45186eace0792bdbb5ea891c647becf5bf7ad6938d4bcf99aec",
-    "backend-api/tests/test_document_processing.py": "39376434ad8c8360b9d6d711a9ce79c6cc8bb362c0bdabdb699b3ba5e495047f",
+    "backend-api/tests/test_document_processing.py": "6e0313bf8b0fe0959f40ff47dad157266ddc9be6cf3a387b8b7c2988b6ff1729",
     "backend-api/tests/test_evidence_engine_v4.py": "a900f99a19e14f2f373fab1fc6b56cda5bebbf8593cb610e6ed42c63746bd695",
     "backend-api/tests/test_evidence_engine_v5.py": "d50c87f0585dbcbe34970918124f42a36a4c762e9f9fc39f3109801924224425",
     "backend-api/tests/test_feedback_history.py": "d7547f8b7a08b0fc627a68100b83c23d2d5692b6b628bc37305cfe9ab2a71b4f",
@@ -9781,7 +9934,8 @@
     "backend-api/tests/test_invitation_checklist.py": "4335eca62918e59d8d5164e854596b9b050a45aa2ec44d540f5234ac0379202b",
     "backend-api/tests/test_lab_automatic_verification.py": "2dd59806f324d7594cc373486efb820499515fafface1ebe33a64b87b5d59dc8",
     "backend-api/tests/test_lab_formats.py": "d21dc3eee475ee99d3f33b1ee3889a597a2988131e60060c1424faa7b7cfe851",
-    "backend-api/tests/test_lab_parser.py": "15c59ea3aeed81960a0c16d80fada5301bfd58bd5bcdceb55b23034602a72ffa",
+    "backend-api/tests/test_lab_parser.py": "0c9ae0de88d7ac88ee85b8c49f1ada685afc53f51128392ec5fab8f5875f8546",
+    "backend-api/tests/test_lab_reader_v3.py": "dac9e367f88471fd4535e02232ce50deaf28dc4b4278ae25960592abcbe1fdf6",
     "backend-api/tests/test_lab_request_layout.py": "dd38635c8ea6bba5105f6478e18832e2126267add5138f44b560dd4064c1673e",
     "backend-api/tests/test_lab_review.py": "db2d9f38c33f581b9cf2782108b7ac8726a816496359adeea503295482455e9d",
     "backend-api/tests/test_medication_reconciliation.py": "f37ed81445d72c73982a105dae4b1cad53f361f5e942039be8ae0e2990a1c515",
@@ -9849,11 +10003,11 @@
     "backend-api/utils/auth.py": "99f9f8d65f564bc82af9803aa8a5753401c4cc9559e63a27469ce3c9f1b2da84",
     "backend-api/utils/lab_ranges.py": "332129de6a1b2e35d5be29022e383a1bdadd5755338b56b32a9672ebe77bd7e8",
     "backend-api/utils/validators.py": "c14b267c483192feaf20ed22f29da596f22a00f6961bbee62ee393e5d0cb1faf",
-    "backend-api/worker.py": "df4c4be8c323aafc93481f2d2405454034994628a03f4498bd33c566ca113cb1",
+    "backend-api/worker.py": "6b0ef56846aeed3e30a3ea11b7032ae8c7dd1630fa7b2a0d84f7e9f4490c933e",
     "clinical_core/__init__.py": "eff10eb2176ea1d6181cb91349ca6d4d35e897f5086ff0758d3521084eb091bb",
     "clinical_core/constants.py": "793717696c2c9bf2774625ecb7a692308ffc1b93df35903794e97f04db15604c",
     "clinical_core/correlator.py": "e3f43fa7f86ce199de39f0c936e1deb5995e2d8ad897e273e0242a5873516b61",
-    "clinical_core/document_identity.py": "15ec3c293755a47b32ea569c3c38eebe212cd2b5715337d97803460cb4b670e7",
+    "clinical_core/document_identity.py": "ec2f7b9a879fedc3a285e13cc3f0aaf48da812fcc03ac54e0393a438ec34fc4e",
     "clinical_core/error_safety.py": "4d332a0aea3337ab90bc3b91047a5ac47dc27e5036c3fd616417d9871e373dc7",
     "clinical_core/evaluation.py": "3da8c92f24850637b6d31fe9faa8175baaee9a5d85a8afcf91729e608438086f",
     "clinical_core/evidence_engine.py": "2b4bef0bcefae17c8d743a3acb1a58cbe5ce3edb3c9f2bc5cc906fb7eb4a4c65",
@@ -9861,11 +10015,12 @@
     "clinical_core/finding_review.py": "11805ac3365901debb3f61ed260beeeab7ea00a038bffa5a947b09d2de381c93",
     "clinical_core/governance.py": "170dc3ceb3ab60a6d4f76f244cd041381c44f0b077ef0ef2c57ffabd274a5f8b",
     "clinical_core/input_validation.py": "ec0bbb7b5aa966b5905938d7bcdc98d86deab9c2330fcc57fdb32fdb089295f2",
-    "clinical_core/lab_specimens.py": "5633977de0701fa005c313ce2f53e93fd75f77fc50d8c42126aa98688492767c",
-    "clinical_core/measured_findings.py": "2aa69504a9a5ede5bb627f458acda8f359753e417285366eda03fc63d02a5a8e",
+    "clinical_core/lab_catalog.py": "9e91da68e6e8455bc1c42a6d0b28f223e0946993c5e7e6c13fb2b3b53b81d01e",
+    "clinical_core/lab_specimens.py": "d723e9a553715907e55f625253da4e2b9259231b1ac66f46411fb4db535d9c01",
+    "clinical_core/measured_findings.py": "07ba2b2bf2987caaff188d4fc075ff3cf99c7ffbb6b7dfad020637f5478db7fa",
     "clinical_core/model_loader.py": "d375af2415a64adcefa878639dbb597c405b0ab5feb3a4dabd963b51959274a6",
     "clinical_core/nlp.py": "08f31a160cc5cd3c6eeb01598d83649d3c3c08496ced5ef8eb15acb1cd9967dc",
-    "clinical_core/ocr.py": "23e9a777729dfca9a320fb7326fd056e04fd35f579bfe3602d7fc2be66c9af64",
+    "clinical_core/ocr.py": "cebb2717162e05226a3058879ae80d4a9070855ed8da517b8845625fbeb9e7b9",
     "clinical_core/parity.py": "caf1dcfaeffad7379aada7c01bd8d37ed100d4ca8def8fc8ed06dd72b7a3f638",
     "clinical_core/ranking_policy.json": "8dfff27c723676ca5f3da30cfb5937cd336145a81a72545fa51dcab29fce6499",
     "clinical_core/regression.py": "2f6f338bab93ac42c22e3dd462d1cef381059d8af7dff0f50f670a939c6d6a17",
@@ -9911,14 +10066,15 @@
     "frontend-web/src/components/feedback/FeedbackCard.jsx": "7f71e8c9e20ddf00611b9a8a0ec3796f2b9d5c29900f9ec89dcf6b68021af73f",
     "frontend-web/src/components/labs/BiomarkerSparkline.jsx": "109ff313843fdc75462b7943e1d88aa9b3351899eb35177df010eaae96842795",
     "frontend-web/src/components/labs/DoctorLabReview.jsx": "ad7a4888eee8a16ae4f816f50616c0da5f1c3ebaef4ba353040432111950e62e",
+    "frontend-web/src/components/labs/DocumentBatchUpload.jsx": "3537c67cf229be19d4f18fb1019a2f06a91b5a78aa65b98402c44c3583501882",
     "frontend-web/src/components/labs/DocumentNotification.jsx": "bbe9a7ebd61e75d238335fddbc311c7b364f1bfd058c2bb2e7aa85dd1bdc5155",
     "frontend-web/src/components/labs/LabDetailsModal.jsx": "ddaf0eb4de45482a51a46b24fb8fde341fef91befa558632bc9233d1ab6fbad4",
     "frontend-web/src/components/labs/LabReportReview.jsx": "2d5216bc5c4893d44614765ef30ceaeac58ad6f015fb3d35e7a05784ee1d2ca6",
     "frontend-web/src/components/labs/LaboratoryQueue.jsx": "4d085e9e9bef5072a950c26cb445ecaafbc82e0a7424af4c11b3c2bbbba0b459",
-    "frontend-web/src/components/labs/PatientDocumentUpload.jsx": "7b15dd71ce65d1aedc7eb1670de345ea97f2074156cc3d583cf66f883ee9ea98",
+    "frontend-web/src/components/labs/PatientDocumentUpload.jsx": "5864cd469d9fa16d13124bf3f6e9e0abb9e451909754a72ad17c3aa3e448c5ea",
     "frontend-web/src/components/labs/PatientDocuments.jsx": "d3215f20d8c807d5f177fc9ccbcb2d8a1346668c5f2e925e1059d24a406b01ba",
     "frontend-web/src/components/labs/PhotoQualityWarning.jsx": "00c8ef64f169467ca685aae53b4f46519f914e44f09d62fd8edd7e62668faff4",
-    "frontend-web/src/components/labs/SmartLabParserModal.jsx": "9610cc10ae9eb561d5e24e0d984728f764602c35c9e69a12e9bb91d2abdde1ff",
+    "frontend-web/src/components/labs/SmartLabParserModal.jsx": "c678ac2c8efab0dd6d22249af6d7fced531a6142d61b31bca1e069532f26c6af",
     "frontend-web/src/components/labs/UploadLabModal.jsx": "d99b985dca72579b2068517846c6124848a09085ffc509ab1253fa3d893216db",
     "frontend-web/src/components/labs/UploadSecurityQueue.jsx": "5a80bf4a960719f5462f0edd8b1535ef4cd47dabbcbf72d4ac428ba2801d1803",
     "frontend-web/src/components/notifications/NotificationCenter.jsx": "bab0500444c22c993e57bbfc77b1511cfa92967a3ec35fed67eeb26270c9eb86",
@@ -10015,7 +10171,7 @@
     "frontend-web/src/pages/patient/PatientRecords.jsx": "8b4480baa569405b38c56a006bde81257b769ee66c209e744e50d18cbab14ac6",
     "frontend-web/src/pages/secretary/SecretaryAppointments.jsx": "cc4bf8a09f06f12abd69087e78db2390b7dd1a0a01f3d0e82f30d951bb8dd23d",
     "frontend-web/src/pages/secretary/SecretaryDashboard.jsx": "6420e9810f5dbc6170d39837ca6d9601690304c504824345537143495e8959f9",
-    "frontend-web/src/pages/secretary/SecretaryDocuments.jsx": "b230bb8d81c4b19baafe383c6acd25a535cddccfef0d5c4725ac22c03602fd79",
+    "frontend-web/src/pages/secretary/SecretaryDocuments.jsx": "42be1ace7163523cba22bbccdb1805532e457dddaf6dc6ba341f4ab94071fe7f",
     "frontend-web/src/pages/secretary/SecretaryPatients.jsx": "0d49e28dd21a671ffe8500fb7b10bccf96ef133029395dcd547604747d59e424",
     "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "f79cbc99778ef99fd71316b4e577d9a81ba815b7ec21a94eb800cff4cdbf1332",
     "frontend-web/src/pages/secretary/SecretaryRequests.jsx": "1b10988d66ff6ddc417e2db18ca7f0af0cac8096357c4b4b1ca4b776881c5b18",
@@ -10035,7 +10191,7 @@
     "frontend-web/src/services/domains/accounts.js": "12b35cf92cbaaaa3478ab64be27b44167a3ede99adf8a8032f46ffc714cf1e26",
     "frontend-web/src/services/domains/administration.js": "4c3eb53cacc3366b8d91bc485cf8ba6cdde6a2ded9721f6234191618c1cb6286",
     "frontend-web/src/services/domains/clinical.js": "a6c286f021946aff5fc4855d6cd88675b2eee7b598b018086ef331646b5baa0e",
-    "frontend-web/src/services/domains/documents.js": "7d9dec7e12b8f9b63fa4446294906bcdd6265f5646928c44497c08f08186dc6a",
+    "frontend-web/src/services/domains/documents.js": "36f37a59900c90cfaf28d9647d7c946ac922919204290a6b71114dfd1c5cc2bb",
     "frontend-web/src/services/domains/patients.js": "17ea31f4f85313c6c41c4b535ee821d84a65fbe1e294c149a96f23412bebbad8",
     "frontend-web/src/services/domains/payments.js": "3f8f19b3c854bf41d1e793a0bd8728abf8570dceaab67764a756430f71b9b790",
     "frontend-web/src/services/domains/scheduling.js": "fbbf803d223ce5269aefaeaef4777218b6df000d8a7ff05cef4c4f1de89b4109",
@@ -10066,6 +10222,7 @@
     "frontend-web/src/utils/diagnosticSuggestions.js": "bc2335043a2d45ea0b2b17bd51496efb76f91d29c03e8c8d73beb8bca2c77248",
     "frontend-web/src/utils/doctorInvitations.js": "caea6b7831128b4bfbdc2a7c384872ef29b61e2442b1e571eeccc89be78d1de7",
     "frontend-web/src/utils/doctorSchedule.js": "1077c562be339805be59a563e08029cd9f961b6372fa8ac3f8f82c52a991b775",
+    "frontend-web/src/utils/documentBatch.js": "612c8e3336d62fdb035de59161eadb4483a21083fc3c195c905657d7aa406b27",
     "frontend-web/src/utils/documentNotifications.js": "520798339808c266db8f1b598f550ec5435e333e239e486a03ca7f8da7d570e6",
     "frontend-web/src/utils/documentOcr.js": "5769e0284e48c68110bbb150353997e67292aa31847e4e767b78de15fc665692",
     "frontend-web/src/utils/draftPrivacy.js": "daaffceba563585e46ba1da62c0cf5947d0f19456cb0f2dd3933b00fcf96ebba",
@@ -10120,6 +10277,7 @@
     "security-tests/doctorLabReview.test.mjs": "414c55cbbafeb6b739405461567dda42dc7400671105992c0ad2ef1b00540cf6",
     "security-tests/doctorProfile.test.mjs": "d317a5884446c6cf0640c545469ebb07fec3990361e5c43e4f96be9a5315a8ff",
     "security-tests/doctorScheduling.test.mjs": "e6fe822e73a48928b4ad577f6e528ec512a92d1a98263c99dc2818edec4ba64c",
+    "security-tests/documentBatch.test.mjs": "33b1c5234272e57be3cf70880a9f8d11c45882d2e0c1c3305f468b855d2614f0",
     "security-tests/documentNotificationLinks.test.mjs": "8c94b0432d4b58141c1a522b05a42f722f2772133a332aee36d91455584941c5",
     "security-tests/documentViewing.test.mjs": "32363f926f60e5517a3605062338ca23788c0ff5fd20fd12c9a3f715f76dea75",
     "security-tests/draftApiIdentity.test.mjs": "260e77e3a66278254bb6d8dd20028cab841089326a24c1798a01533490c27c18",
@@ -10175,6 +10333,7 @@
     "security-tests/quality/journeys.cy.js": "1cfaddfd00996b78bc47c02219e013ad4d823696877cfb3d9902e83b81dff0e1",
     "security-tests/quality/mobile_contract.py": "6baaa413b67607065509590269b81536f3382bb4e8a2803e4e0df761d327b858",
     "security-tests/quality/ocr_benchmark.py": "0b7058c5dbb0dbcba586bc20ffecc24c1a47a4e33a097c935d83da10ef3f9b0d",
+    "security-tests/quality/ocr_ph_benchmark.py": "e4ec227b94e7a3889dc987ebc2d33541fe4e167d57c3c8a644260904194d232b",
     "security-tests/quality/ocr_real_report_check.py": "669f6f20f47bcb256d66d872b2e7f691229622514eea828caf31cf8fb9c7d8a7",
     "security-tests/quality/ocr_realistic_benchmark.py": "847e869d591ad9b201f1c1df40eb69dba92d5556190ff49d2d1090a2133c37a1",
     "security-tests/quality/phase8-ui.config.mjs": "98769584cc05df478c85b467b6a5bcc0402019aa7d42d45eb8d96575d2e647fe",
@@ -10210,7 +10369,7 @@
     "security-tests/sourceRecords.test.mjs": "ee29a573f555a88b0a51c25ef2b792c1a9adcae83b0a1d1d7229aa2a2a49f0eb",
     "security-tests/theme.test.mjs": "d97a44c0260024393d107cbdecae6f4d25a683006928b4787bdd25b0ad4307d0",
     "security-tests/uploadSecurity.test.mjs": "c04b0274c2a36d0fc7b4a430801502757731cbf7c97cdfa7cc13f39e8f25c1d2",
-    "security-tests/vitest.config.mjs": "fb8c274d1fc6f6e8b811e058a35abebb9a03b6d47707a4c51542dc926df62e37",
+    "security-tests/vitest.config.mjs": "f3eba5decfbde41aa83536eec2546ab884a272b2039f7be0deafe13ca88c2957",
     "security-tests/workspaceFlow.test.mjs": "2bb0ca6db9901b72d67c446177ca57a7ac7b6dda2e262583e7d8784fb23f3cce",
     "security-tests/workspaceSummary.test.mjs": "e23137387be71956762668e3f50aa3eb5b9a534d044b77bca50b6a1712e8d817"
   }

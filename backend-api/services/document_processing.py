@@ -13,10 +13,11 @@ from services.ai.ocr import AGREEMENT_VERSION  # also places clinical_core on th
 ROTATION_RETRIES_PER_REPORT = 6
 ROTATION_RETRY_TIMEOUT_SECONDS = 8
 ALTERNATE_ROTATIONS = (90, 180, 270)
-# Extra Tesseract page layouts (4 = columns of rows, 11 = sparse text) for skipped columns; a reading
-# with thinned strokes follows for bold text (see read_both_engines).
-EXTRA_LAYOUTS = (4, 11)
-SECOND_LOOK_THIN_LAYOUTS = (None, 4)
+# Extra Tesseract readings for rows still held back, in the order they are tried: (preparation, page layout).
+# Layout 4 reads columns of rows and 11 sparse text, for skipped columns; thinned strokes help bold text, where
+# decimal points vanish; an enlarged page helps small photos.
+EXTRA_READINGS = (('enlarged', None), ('thin', None), ('plain', 4), ('thin', 4), ('plain', 11))
+ENLARGED_WIDTH = 2600
 
 def create_read_job(tx, db, report, report_id, generation=1, now=None):
     from services.upload_clearance import require_clean
@@ -246,7 +247,14 @@ def preprocess_for_ocr(image):
     if result.width < 2000:
         scale = 2000 / result.width
         result = result.resize((2000, max(1, round(result.height * scale))), Image.Resampling.LANCZOS)
-    return result.convert('RGB')
+    # Crisp edges keep decimal points apart from their digits.
+    return result.filter(ImageFilter.UnsharpMask(radius=2, percent=250, threshold=2)).convert('RGB')
+
+def enlarge(image):
+    """A larger copy of a small page, before preparation."""
+    from PIL import Image
+    scale = ENLARGED_WIDTH / image.width
+    return image.resize((ENLARGED_WIDTH, max(1, round(image.height * scale))), Image.Resampling.BICUBIC) if scale > 1.05 else image.copy()
 
 def thin_strokes(image):
     """Thin dark strokes by one pixel (3x3 maximum filter) so bold digits and decimal points separate."""
@@ -272,10 +280,9 @@ def skew_angle(ink):
 
 _SECOND_ENGINE = None
 
-def second_reading(image):
-    """Independent OCR engine (PaddleOCR models via RapidOCR, bundled and offline)."""
+def second_engine():
+    """The RapidOCR engine (PaddleOCR models, bundled and offline), started once."""
     global _SECOND_ENGINE
-    import numpy as np
     try:
         if _SECOND_ENGINE is None:
             import logging
@@ -284,7 +291,67 @@ def second_reading(image):
             _SECOND_ENGINE = RapidOCR()
     except Exception as error:
         raise RuntimeError('Second OCR engine is unavailable') from error
-    result = _SECOND_ENGINE(np.asarray(image.convert('RGB')))
+    return _SECOND_ENGINE
+
+def find_lines(image):
+    """Corner boxes of the text lines on a page; nothing is read."""
+    import numpy as np
+    result = second_engine()(np.asarray(image.convert('RGB')), use_det=True, use_cls=False, use_rec=False)
+    return list(result.boxes) if getattr(result, 'boxes', None) is not None else []
+
+def read_line(image):
+    """(text, score) of one cut-out line, read as it lies. Used only to tell which way up a page is."""
+    import numpy as np
+    result = second_engine()(np.asarray(image.convert('RGB')), use_det=False, use_cls=False, use_rec=True)
+    texts, scores = result.txts or [], result.scores or []
+    return (texts[0] or '', float(scores[0])) if texts and scores else ('', 0.0)
+
+def upright_page(image):
+    """(page, details): a photographed sheet cut out, flattened and turned the right way up. Unsure steps change nothing."""
+    from services.document_imaging import flatten_page, page_turn, text_boxes
+    details, page = {}, image
+    try:
+        boxes = text_boxes(image, find_lines)
+        angle = page_turn(image, boxes, read_line)
+        page, flattened = flatten_page(image, boxes)
+        if flattened:
+            details['pageFlattened'] = True
+        if angle:
+            turned = page.rotate(angle, expand=True, fillcolor='white')
+            if page is not image:
+                page.close()
+            page = turned
+            details['turnedDegrees'] = angle
+    except Exception as error:  # geometry is an aid; the page is still read as it came
+        import logging
+        logging.getLogger('operations').warning('page_geometry_skipped exception_type=%s', type(error).__name__)
+    return page, details
+
+def reading_size(image):
+    """Enlarge small photos and reduce very large ones before reading."""
+    from PIL import Image
+    scale = min(3000 / max(image.size), max(1, 1600 / image.width))
+    if abs(scale - 1) < .01:
+        return image
+    return image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.Resampling.LANCZOS)
+
+def page_scale(page):
+    """Zoom for drawing a scanned PDF page: the resolution of its picture, within limits."""
+    longest = max(page.rect.width, page.rect.height)
+    low, high = min(3, 2000 / longest), 3000 / longest
+    try:
+        pictures = [page.get_image_rects(item[0]) for item in page.get_images(full=True)]
+        native = [item[2] / rects[0].width for item, rects in zip(page.get_images(full=True), pictures)
+                  if rects and rects[0].width > .6 * page.rect.width and rects[0].height > .6 * page.rect.height]
+    except (RuntimeError, ValueError, IndexError, ZeroDivisionError):
+        native = []
+    return min(high, max([low, *native]))
+
+def second_reading(image):
+    """Independent OCR engine (PaddleOCR models via RapidOCR, bundled and offline)."""
+    import numpy as np
+    # The engine remembers the switches of its last call, so every call names all three.
+    result = second_engine()(np.asarray(image.convert('RGB')), use_det=True, use_cls=True, use_rec=True)
     words = []
     for box, token, score in zip(result.boxes if result.boxes is not None else [], result.txts or [], result.scores or []):
         token = (token or '').strip()
@@ -359,51 +426,44 @@ def read_both_engines(image, page_number, remaining_retries):
         return text, {**metadata, 'secondReading': 'unavailable'}, remaining_retries, None, None
     readings = [parse_and_extract_lab_document(marker + text), parse_and_extract_lab_document(marker + second_text)]
     engines = ['tesseract', 'rapidocr']
-    # Automatic page layout can skip a column (for example bold results next to an H/L flag column).
-    # When Tesseract found fewer results than RapidOCR, read again in column and sparse-text layouts.
-    # These are extra Tesseract readings: agreement must still span both engines, and any reading
-    # that finds a different value holds the row back.
-    def extra_reading(source, layout):
-        try:
-            extra_text, _ = ocr_image(source, timeout=ROTATION_RETRY_TIMEOUT_SECONDS * 2, layout=layout)
-        except (RuntimeError, subprocess.SubprocessError, ValueError):
-            return None
-        return parse_and_extract_lab_document(marker + extra_text) if len(extra_text) <= 200000 else None
-    prepared = None
-    if len(readings[0]['biomarkers']) < len(readings[1]['biomarkers']):
-        prepared = preprocess_for_ocr(image.rotate(angle, expand=True, fillcolor='white') if angle else image)
-        for layout in EXTRA_LAYOUTS:
-            parsed = extra_reading(prepared, layout)
-            if parsed is not None:
-                readings.append(parsed); engines.append('tesseract')
+    def settled(rows):
+        return {(row.get('sourcePage', row.get('page', 1)), row['name']) for row in rows}
+    accepted, held = accept_readings(readings, engines)
+    # Rows still held back get more Tesseract readings, one at a time, only while one could settle something: the
+    # engines disagree, or RapidOCR found a row that Tesseract missed. (A row only Tesseract found still needs
+    # RapidOCR.) These readings only add: rows confirmed above stay confirmed, every added row needs both engines to
+    # agree, and a reading that finds a different value keeps its row held back.
+    rapid_rows = {(row.get('sourcePage', 1), row['name']) for row in readings[1]['biomarkers']}
+    def unsettled():
+        return any(row['reason'].startswith('The readings disagree') or (row.get('page', 1), row['name']) in rapid_rows for row in held)
+    prepared = {}
     try:
-        accepted, held = accept_readings(readings, engines)
-        # Worth a second look only when another Tesseract reading could settle it: the engines disagree,
-        # or RapidOCR found a row that Tesseract missed. Tesseract-only rows still need RapidOCR.
-        rapid_rows = {(row.get('sourcePage', 1), row['name']) for row in readings[1]['biomarkers']}
-        if any(row['reason'].startswith('The readings disagree') or (row.get('page', 1), row['name']) in rapid_rows
-               for row in held):
-            # Second look for rows still held back, for example a bold "9.8" that Tesseract read as "98"
-            # while RapidOCR read 9.8. Extra Tesseract readings (column layouts, and thinned strokes, since
-            # thick strokes merge and decimal points vanish) may confirm them. This only adds: rows already
-            # confirmed above stay confirmed, and every added row still needs both engines to agree.
-            first_look = prepared is not None
-            if prepared is None:
-                prepared = preprocess_for_ocr(image.rotate(angle, expand=True, fillcolor='white') if angle else image)
-            extra = [] if first_look else [extra_reading(prepared, layout) for layout in EXTRA_LAYOUTS]
-            with thin_strokes(prepared) as thinned:
-                extra += [extra_reading(thinned, layout) for layout in SECOND_LOOK_THIN_LAYOUTS]
-            extra = [parsed for parsed in extra if parsed is not None]
-            if extra:
-                more, more_held = accept_readings(readings + extra, engines + ['tesseract'] * len(extra))
-                confirmed = {(row.get('sourcePage', 1), row['name']) for row in accepted}
-                added = [row for row in more if (row.get('sourcePage', 1), row['name']) not in confirmed]
-                accepted = accepted + added
-                now = confirmed | {(row.get('sourcePage', 1), row['name']) for row in added}
-                held = [row for row in more_held if (row.get('page', 1), row['name']) not in now]
+        for preparation, layout in EXTRA_READINGS:
+            if not unsettled():
+                break
+            if not prepared:
+                prepared['page'] = image.rotate(angle, expand=True, fillcolor='white') if angle else image.copy()
+                prepared['plain'] = preprocess_for_ocr(prepared['page'])
+            if preparation == 'enlarged' and 'enlarged' not in prepared:
+                with enlarge(prepared['page']) as larger:
+                    prepared['enlarged'] = preprocess_for_ocr(larger)
+            if preparation == 'thin' and 'thin' not in prepared:
+                prepared['thin'] = thin_strokes(prepared['plain'])
+            try:
+                extra_text, _ = ocr_image(prepared[preparation], timeout=ROTATION_RETRY_TIMEOUT_SECONDS * 2, layout=layout)
+            except (RuntimeError, subprocess.SubprocessError, ValueError):
+                continue
+            if len(extra_text) > 200000:
+                continue
+            readings.append(parse_and_extract_lab_document(marker + extra_text)); engines.append('tesseract')
+            more, more_held = accept_readings(readings, engines)
+            confirmed = settled(accepted)
+            accepted = accepted + [row for row in more if (row.get('sourcePage', 1), row['name']) not in confirmed]
+            confirmed = settled(accepted)
+            held = [row for row in more_held if (row.get('page', 1), row['name']) not in confirmed]
     finally:
-        if prepared is not None:
-            prepared.close()
+        for picture in prepared.values():
+            picture.close()
     return text, {**metadata, 'secondReading': second_meta['engineIdentity']}, remaining_retries, (accepted, held), second_text
 
 def read_saved_document(filename, cleared_source=None):
@@ -421,7 +481,7 @@ def read_saved_document(filename, cleared_source=None):
     def source_hash():
         with path.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
     checksum=hashlib.sha256(raw).hexdigest()
-    pages, chunks, second_chunks = [], [], []
+    pages, chunks, second_chunks, second_pages = [], [], [], []
     accepted, held, automatic = [], [], True
     remaining_retries = ROTATION_RETRIES_PER_REPORT
     def collect(agreement):
@@ -441,15 +501,20 @@ def read_saved_document(filename, cleared_source=None):
                     metadata = {'method':'pdf-text', 'confidence':None, 'quality':'review-required'}
                     from services.ai.ocr import accept_single_reading
                     collect(accept_single_reading(parse_and_extract_lab_document(f'--- Page {n+1} ---\n{text}')) if len(text) <= 200000 else None)
+                    second_pages.append(f'--- Page {n+1} ---\n{text}')
                 else:
                     import math
                     if not all(math.isfinite(v) and v>0 for v in (page.rect.width,page.rect.height)):raise ValueError('Invalid PDF page geometry')
-                    scale = min(3, 2000/max(page.rect.width, page.rect.height))
+                    scale = page_scale(page)
                     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
                     with Image.frombytes('RGB', (pix.width,pix.height), pix.samples) as image:
-                        text, metadata, remaining_retries, agreement, second_text = read_both_engines(image, n+1, remaining_retries)
+                        upright, geometry = upright_page(image)
+                        with upright:
+                            text, metadata, remaining_retries, agreement, second_text = read_both_engines(upright, n+1, remaining_retries)
+                    metadata = {**metadata, **geometry}
                     collect(agreement)
                     if second_text: second_chunks.append(second_text)
+                    second_pages.append(f'--- Page {n+1} ---\n{second_text or text}')
                     del pix
                     metadata['method'] = 'scanned-pdf-ocr'
                 chunks.append(f'--- Page {n+1} ---\n{text}')
@@ -461,13 +526,14 @@ def read_saved_document(filename, cleared_source=None):
                 raise ValueError('Image is too large to process')
             original.draft('RGB',(2000,2000))
             image = ImageOps.exif_transpose(original).convert('RGB')
-            scale = min(3000/max(image.size), max(1,1600/image.width))
             with image:
-                resized = image.resize((max(1,round(image.width*scale)),max(1,round(image.height*scale))), Image.Resampling.LANCZOS)
-                with resized:
+                upright, geometry = upright_page(image)
+                with reading_size(upright) as resized:
                     text, metadata, _, agreement, second_text = read_both_engines(resized, 1, remaining_retries)
+            metadata = {**metadata, **geometry}
             collect(agreement)
             if second_text: second_chunks.append(second_text)
+            second_pages.append('--- Page 1 ---\n'+(second_text or text))
             chunks.append('--- Page 1 ---\n'+text)
             pages.append({'page':1, 'method':'image-ocr', **metadata})
     text = '\n\n'.join(chunks)
@@ -475,7 +541,8 @@ def read_saved_document(filename, cleared_source=None):
         raise ValueError('Document text exceeds the processing limit')
     parsed = parse_and_extract_lab_document(text)
     from clinical_core.document_identity import source_identity
-    identity={**source_identity(text),'sourceSha256':checksum}
+    # The second reading of each page (a text page is exact, so it stands for both).
+    identity={**source_identity(text, '\n\n'.join(second_pages)),'sourceSha256':checksum}
     if source_hash()!=checksum:raise ValueError('Source changed during extraction')
     rows = [{key:row.get(key) for key in ('name','value','unit','referenceRange','status','sourceText')}
             | {'source':f"Page {row.get('sourcePage',1)}, line {row.get('sourceLine','unknown')}"}

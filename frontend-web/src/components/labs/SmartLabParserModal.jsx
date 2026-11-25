@@ -8,6 +8,8 @@ import { documentType } from '../../utils/ocrTextLayout';
 import { checkPhotoQuality } from '../../utils/photoQuality';
 import PhotoQualityWarning from './PhotoQualityWarning';
 import AiNotice from '../ui/AiNotice';
+import { MAX_BATCH_FILES, moveItem } from '../../utils/documentBatch';
+import { inAndroidApp } from '../../utils/appShell';
 
 /*
  * Lab reader: the document goes to the server's two-engine reader (Tesseract and
@@ -23,6 +25,19 @@ const shown = value => (value === null || value === undefined || value === '' ? 
 const asValue = text => (/^-?\d+(\.\d+)?$/.test(text.trim()) ? Number(text.trim()) : text.trim());
 const flagStyle = { high: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300', low: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' };
 
+// The report once the server has finished reading it; null when the reader was closed meanwhile.
+async function untilRead(lab, stillOpen) {
+  const started = Date.now();
+  let latest = lab;
+  while (READING_STATES.includes(latest.processingState || 'queued') && latest.state !== 'verified') {
+    if (Date.now() - started > POLL_LIMIT_MS) throw new Error('Reading is taking longer than usual. The report stays in the Laboratory queue and will update when reading finishes.');
+    await new Promise(resolve => setTimeout(resolve, Date.now() - started > SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS));
+    if (!stillOpen()) return null;
+    latest = (await FrontendAPI.getLabResult(lab.id))?.lab || latest;
+  }
+  return latest;
+}
+
 export default function SmartLabParserModal(props) {
   return props.isOpen ? <ReaderSession {...props} /> : null;
 }
@@ -33,6 +48,7 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
   const [lab, setLab] = useState(null), [edits, setEdits] = useState({}), [editing, setEditing] = useState(null);
   const [held, setHeld] = useState([]), [confirmed, setConfirmed] = useState(false), [share, setShare] = useState(false);
   const [photoProblems, setPhotoProblems] = useState([]);
+  const [waiting, setWaiting] = useState(null), [queue, setQueue] = useState([]), [position, setPosition] = useState(0), [notUploaded, setNotUploaded] = useState([]);
   const picker = useRef(null), alive = useRef(true), previewUrl = useRef(null), run = useRef(0);
   useEffect(() => () => { alive.current = false; run.current++; if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); }, []);
   const selected = patients.find(p => p.id === patientId);
@@ -43,47 +59,90 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
   const incomplete = included.some(item => !item.name.trim() || !String(item.value).trim());
   const busy = ['uploading', 'reading', 'saving'].includes(step);
 
-  const read = async chosen => {
+  // Files chosen together: one report per file, or the pages of one report joined in order.
+  const choose = chosen => {
     if (busy) return;
+    const files = Array.from(chosen || []);
+    if (!files.length) return;
     setError('');
     if (!selected) { setError('Choose the patient for this report first.'); return; }
-    try { if (!['pdf', 'image'].includes(documentType(chosen))) throw new Error('Choose a PDF or an image of the report.'); }
-    catch (failure) { setError(failure.message); return; }
-    if (chosen.size > 15 * 1024 * 1024) { setError('Document exceeds the 15 MB limit.'); return; }
-    const id = ++run.current;
+    try {
+      files.forEach(item => { if (!['pdf', 'image'].includes(documentType(item))) throw new Error('Choose a PDF or an image of the report.'); });
+    } catch (failure) { setError(failure.message); return; }
+    if (files.some(item => item.size > 15 * 1024 * 1024)) { setError('Document exceeds the 15 MB limit.'); return; }
+    if (files.length > MAX_BATCH_FILES) { setError(`Choose up to ${MAX_BATCH_FILES} files at once.`); return; }
+    if (files.length === 1) { start([files]); return; }
+    setWaiting(files);
+  };
+  const show = chosen => {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = URL.createObjectURL(chosen);
-    setFile(chosen); setPreview(previewUrl.current); setZoom(0); setLab(null); setPhotoProblems([]); setEdits({}); setEditing(null); setHeld([]); setConfirmed(false); setShare(false);
+    setFile(chosen); setPreview(previewUrl.current); setZoom(0);
+  };
+  const clearResult = () => { setLab(null); setPhotoProblems([]); setEdits({}); setEditing(null); setHeld([]); setConfirmed(false); setShare(false); };
+  // Shows one report of the queue and waits until the server has read it.
+  const openReport = async (reports, index, id) => {
+    const current = () => alive.current && run.current === id;
+    const report = reports[index];
+    setPosition(index); setError(''); clearResult(); show(report.files[0]);
     // Advisory only: a poor photo is still read, and held rows show what could not be confirmed.
-    checkPhotoQuality(chosen).then(result => { if (alive.current && run.current === id) setPhotoProblems(result?.problems || []); }).catch(() => {});
+    Promise.all(report.files.map(item => checkPhotoQuality(item).catch(() => null))).then(results => {
+      if (current()) setPhotoProblems([...new Map(results.flatMap(result => result?.problems || []).map(item => [item.code, item])).values()]);
+    });
     try {
-      setStep('uploading'); setStatus('Uploading and running the security check...');
-      const attachment = await FrontendAPI.uploadFile(chosen);
-      if (!alive.current || run.current !== id) return;
-      if (!attachment?.url || !attachment.filename) throw new Error('The upload could not be confirmed.');
-      const created = await FrontendAPI.uploadLabResult({ patientId, test: 'General Lab Test', type: documentType(chosen) === 'pdf' ? 'pdf' : 'image',
-        documentCategory: 'laboratory', fileUrl: attachment.url, filename: attachment.filename });
-      if (!created?.lab?.id) throw new Error('The report could not be created. Check the Laboratory queue before retrying.');
       setStep('reading'); setStatus('Reading with two OCR engines and comparing their results... This can take a few minutes for multi-page or unclear reports.');
-      const started = Date.now();
-      let current = created.lab;
-      while (READING_STATES.includes(current.processingState || 'queued') && current.state !== 'verified') {
-        if (Date.now() - started > POLL_LIMIT_MS) throw new Error('Reading is taking longer than usual. The report stays in the Laboratory queue and will update when reading finishes.');
-        await new Promise(resolve => setTimeout(resolve, Date.now() - started > SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS));
-        if (!alive.current || run.current !== id) return;
-        current = (await FrontendAPI.getLabResult(created.lab.id))?.lab || current;
-      }
-      if (current.processingState === 'failed') throw new Error(current.processingMessage || 'The document could not be read. Try a clearer photo or the PDF.');
-      setLab(current);
-      setHeld((current.automaticVerification?.heldBack || []).map(item => {
+      if (report.joined) FrontendAPI.getUploadPreview(report.joined).then(blob => { if (current()) show(new File([blob], `${report.files.length} pages.pdf`, { type: 'application/pdf' })); }).catch(() => {});
+      const latest = await untilRead(report.lab, current);
+      if (!latest || !current()) return;
+      if (latest.processingState === 'failed') throw new Error(latest.processingMessage || 'The document could not be read. Try a clearer photo or the PDF.');
+      setLab(latest);
+      setHeld((latest.automaticVerification?.heldBack || []).map(item => {
         const first = item.readings?.[0] || {};
         return { ...item, include: false, value: '', unit: shown(first.unit), referenceRange: shown(first.referenceRange) };
       }));
       setStep('review'); setStatus('');
     } catch (failure) {
-      if (alive.current && run.current === id) { setError(failure.message || 'The document could not be read.'); setStep(lab ? 'review' : 'choose'); }
+      if (current()) { setError(failure.message || 'The document could not be read.'); setStep(reports.length > 1 ? 'failed' : 'choose'); }
     }
   };
+  // reports: one list of files for each report. Each is uploaded and queued for reading, then they open one by one.
+  const start = async reports => {
+    const id = ++run.current;
+    const current = () => alive.current && run.current === id;
+    setWaiting(null); setQueue([]); setPosition(0); clearResult(); show(reports[0][0]);
+    const created = [], failures = [];
+    for (const [index, files] of reports.entries()) {
+      const prefix = reports.length > 1 ? `Report ${index + 1} of ${reports.length}. ` : '';
+      try {
+        setStep('uploading'); setStatus(`${prefix}Uploading and running the security check...`);
+        const uploads = [];
+        for (const item of files) {
+          const attachment = await FrontendAPI.uploadFile(item);
+          if (!current()) return;
+          if (!attachment?.url || !attachment.filename) throw new Error('The upload could not be confirmed.');
+          uploads.push(attachment);
+        }
+        if (uploads.length > 1) setStatus(`${prefix}Joining ${uploads.length} pages into one report...`);
+        const attachment = uploads.length > 1 ? await FrontendAPI.joinUploadedPages(uploads.map(item => item.filename)) : uploads[0];
+        if (!current()) return;
+        const response = await FrontendAPI.uploadLabResult({ patientId, test: 'General Lab Test', type: uploads.length > 1 || documentType(files[0]) === 'pdf' ? 'pdf' : 'image',
+          documentCategory: 'laboratory', fileUrl: attachment.url, filename: attachment.filename });
+        if (!response?.lab?.id) throw new Error('The report could not be created. Check the Laboratory queue before retrying.');
+        created.push({ lab: response.lab, files, joined: uploads.length > 1 ? attachment.filename : null });
+        if (reports.length > 1 && current()) onSaved(response.lab);
+      } catch (failure) {
+        if (!current()) return;
+        failures.push({ name: files[0].name, message: failure.message || 'The document could not be read.' });
+      }
+    }
+    if (!current()) return;
+    if (!created.length) { setError(reports.length > 1 ? failures.map(item => `${item.name}: ${item.message}`).join(' ') : failures[0].message); setStep('choose'); return; }
+    setQueue(created);
+    setNotUploaded(failures);
+    await openReport(created, 0, id);
+  };
+  const last = position >= queue.length - 1;
+  const next = () => openReport(queue, position + 1, run.current);
 
   const changeHeld = (index, changes) => setHeld(previous => previous.map((item, i) => (i === index ? { ...item, ...changes } : item)));
   const save = async () => {
@@ -109,10 +168,11 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
         current = (await FrontendAPI.reviewLabResult(current.id, { expectedRevision: current.revision || 0, biomarkers, state: 'verified', sourceCompared: true })).lab;
       }
       if (!current?.id) throw new Error('The save could not be confirmed. Check the report in the Laboratory queue.');
-      onSaved(current); onClose();
+      onSaved(current);
+      if (last) onClose(); else next();
     } catch (failure) { setError(failure.message || 'Could not save. Your entries are kept.'); setStep('review'); }
   };
-  const restart = () => { run.current++; setPhotoProblems([]); setFile(null); setPreview(null); setLab(null); setHeld([]); setEdits({}); setEditing(null); setError(''); setStep('choose'); };
+  const restart = () => { run.current++; setWaiting(null); setQueue([]); setNotUploaded([]); setPosition(0); setPhotoProblems([]); setFile(null); setPreview(null); setLab(null); setHeld([]); setEdits({}); setEditing(null); setError(''); setStep('choose'); };
 
   return <Modal isOpen onClose={step === 'saving' ? () => {} : onClose} title="Lab report reader" width="max-w-7xl" panelClassName="lg:h-[90dvh] lg:max-h-[90dvh]" bodyClassName="min-h-0 lg:overflow-hidden">
     <div className="flex flex-col lg:h-full">
@@ -131,9 +191,10 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
             <li key={label} className={`flex items-center gap-1.5 ${active.includes(step) ? 'font-semibold text-blue-600 dark:text-blue-300' : ''}`}>{i > 0 && <span className="text-slate-300">/</span>}{label}</li>)}
         </ol>
       </div>
-      <input ref={picker} type="file" aria-label="Choose lab document" accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" className="sr-only" disabled={busy}
-        onChange={e => { const chosen = e.target.files?.[0]; e.target.value = ''; if (chosen) read(chosen); }} />
+      <input ref={picker} type="file" multiple={!inAndroidApp()} aria-label="Choose lab document" accept=".pdf,.png,.jpg,.jpeg,.jfif,.webp,.bmp" className="sr-only" disabled={busy}
+        onChange={e => { const chosen = Array.from(e.target.files || []); e.target.value = ''; choose(chosen); }} />
       {photoProblems.length > 0 && <div className="mx-4 mt-3 shrink-0"><PhotoQualityWarning problems={photoProblems} fileName={file?.name} /></div>}
+      {notUploaded.length > 0 && <p role="alert" className="mx-4 mt-3 shrink-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">Not uploaded: {notUploaded.map(item => `${item.name} (${item.message})`).join('; ')}</p>}
       {error && <p role="alert" className="mx-4 mt-3 shrink-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
       <div className="grid min-h-0 flex-1 gap-5 p-4 sm:p-5 lg:grid-cols-[1.1fr_1fr]">
         <section aria-label="Original report" className="flex min-h-0 min-w-0 flex-col rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-900/30">
@@ -145,14 +206,14 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
               {file && !busy && <button type="button" onClick={restart} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><RotateCcw size={13} />Read another</button>}
             </div>
           </div>
-          <div className="min-h-0 flex-1 p-2" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!busy && !lab && e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); }}>
+          <div className="min-h-0 flex-1 p-2" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!busy && !lab) choose(e.dataTransfer.files); }}>
             {preview ? (documentType(file) === 'image'
               ? <div className="h-[420px] overflow-auto rounded-lg bg-white lg:h-full dark:bg-slate-950"><img src={preview} alt="Original lab report" className={zoom === 0 ? 'mx-auto h-full w-full object-contain p-2' : 'mx-auto object-contain'} style={zoom === 0 ? undefined : { width: `${zoom * 100}%`, maxWidth: 'none' }} /></div>
               : <PdfPreview title="Original PDF lab report" src={preview} className="h-[420px] w-full rounded-lg lg:h-full" />)
               : <button type="button" disabled={busy || !selected} onClick={() => picker.current?.click()} className="flex h-[320px] w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-slate-300 text-center hover:border-blue-400 hover:bg-blue-50/40 disabled:cursor-not-allowed disabled:opacity-60 lg:h-full dark:border-slate-600 dark:hover:bg-slate-800">
                   <Upload size={30} className="text-blue-500" />
-                  <span className="text-sm font-semibold">{selected ? 'Choose or drop the lab report' : 'Choose the patient first'}</span>
-                  <span className="max-w-xs text-xs text-slate-500">PDF or photo, up to 15 MB. Two OCR engines read it; results they agree on are confirmed automatically.</span>
+                  <span className="text-sm font-semibold">{selected ? 'Choose or drop one or more lab reports' : 'Choose the patient first'}</span>
+                  <span className="max-w-xs text-xs text-slate-500">PDF or photo, up to 15 MB each, {MAX_BATCH_FILES} at once. Two OCR engines read them; results they agree on are marked ready for you to verify.</span>
                 </button>}
           </div>
         </section>
@@ -163,13 +224,32 @@ function ReaderSession({ onClose, patients, patientId, onPatientChange, onSaved,
             <p className="text-sm font-semibold">{status}</p>
             <p className="max-w-xs text-xs text-slate-500">This usually takes 20 to 60 seconds. You can close this window; the report keeps reading in the Laboratory queue.</p>
           </div>}
-          {step === 'choose' && <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 p-8 text-center dark:border-slate-700">
+          {waiting && step === 'choose' && <section aria-label="Files chosen together" className="flex flex-1 flex-col gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <h4 className="text-sm font-semibold">{waiting.length} files chosen. What are they?</h4>
+            <ol className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700">{waiting.map((item, index) => <li key={item.name + index} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <span className="w-6 text-xs text-slate-500">{index + 1}.</span><span className="min-w-0 flex-1 truncate" title={item.name}>{item.name}</span>
+              <button type="button" aria-label={`Move ${item.name} up`} disabled={index === 0} onClick={() => setWaiting(rows => moveItem(rows, index, -1))} className="rounded-md border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-600">Up</button>
+              <button type="button" aria-label={`Move ${item.name} down`} disabled={index === waiting.length - 1} onClick={() => setWaiting(rows => moveItem(rows, index, 1))} className="rounded-md border border-slate-200 px-2 py-1 text-xs disabled:opacity-40 dark:border-slate-600">Down</button>
+            </li>)}</ol>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => start(waiting.map(item => [item]))} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:border-blue-400 dark:border-slate-600">{waiting.length} separate reports</button>
+              <button type="button" onClick={() => start([waiting])} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:border-blue-400 dark:border-slate-600">Pages of one report, in this order</button>
+            </div>
+            <button type="button" onClick={() => setWaiting(null)} className="self-start text-xs text-slate-500 underline">Choose other files</button>
+          </section>}
+          {step === 'failed' && <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 p-8 text-center dark:border-slate-700">
+            <CircleAlert size={28} className="text-slate-500" /><p className="text-sm font-semibold">Report {position + 1} of {queue.length} could not be read here.</p>
+            <p className="max-w-xs text-xs text-slate-500">The original stays in the Laboratory queue.</p>
+            <button type="button" onClick={last ? onClose : next} className="min-h-10 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white">{last ? 'Close' : 'Next report'}</button>
+          </div>}
+          {!waiting && step === 'choose' && <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 p-8 text-center dark:border-slate-700">
             <ScanText size={28} className="text-blue-500" />
             <h4 className="text-sm font-semibold">Results will appear here</h4>
             <p className="max-w-xs text-xs leading-6 text-slate-500">Confirmed results are marked with a check. Anything the reader was unsure about is listed separately for you to check against the original.</p>
           </div>}
           {lab && (step === 'review' || step === 'saving') && <>
             <AiNotice kind="ocr" className="mb-3 shrink-0" />
+            {queue.length > 1 && <div className="mb-3 flex shrink-0 items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900/40"><span className="font-semibold">Report {position + 1} of {queue.length}</span>{!last && <button type="button" disabled={busy} onClick={next} className="text-xs font-semibold text-blue-600 underline disabled:opacity-50 dark:text-blue-300">Skip for now, next report</button>}</div>}
             <div className="shrink-0 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-300"><CircleCheck size={16} />{rows.filter(agreed).length} confirmed by both readers</span>

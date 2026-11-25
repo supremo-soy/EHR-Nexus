@@ -38,6 +38,10 @@ def failure_details(error, stage='queue_poll'):
         return 'database_unavailable', 'Check network connectivity and Firestore availability.'
     return 'unexpected_failure', 'Inspect the failed stage and exception type; no task payload is logged.'
 
+# Waiting jobs looked at before choosing the next one, and the time allowed for a multi-page report.
+QUEUE_LOOKAHEAD = 12
+LAB_READ_SECONDS = 600
+
 def calculate(connection, kind, args):
     try:
         if kind == 'lab-read':
@@ -251,13 +255,14 @@ def main():
             if os.getenv('MAINTENANCE_MODE') == 'true':
                 time.sleep(2)
                 continue
-            candidates = queue.candidates(limit=1)[:1]
+            # A batch of lab reports must not hold up a doctor's AI request: calculations go first.
+            candidates = sorted(queue.candidates(limit=QUEUE_LOOKAHEAD), key=lambda task_id: task_id.startswith('lab-read-'))[:1]
             for task_id in candidates:
                 stage = 'claim'
                 job = queue.claim(task_id)
                 if job:
                     stage = 'execution'
-                    success, result = execute(job, timeout=300 if job['kind'] == 'lab-read' else 90, heartbeat=heartbeat)
+                    success, result = execute(job, timeout=LAB_READ_SECONDS if job['kind'] == 'lab-read' else 90, heartbeat=heartbeat)
                     stage = 'completion'
                     queue.finish(job, result, failed=not success)
             if time.monotonic() - last_cleanup > 300:

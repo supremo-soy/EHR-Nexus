@@ -14,6 +14,7 @@ from services.clinical_contract import atomic, read, ClinicalError
 KINDS = {'correlate', 'suggest', 'lab-read'}
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 120
+LAB_READ_LEASE_SECONDS = 660  # longer than the worker's time limit for one report
 
 class DurableTaskQueue:
     def __init__(self, db):
@@ -110,7 +111,7 @@ class DurableTaskQueue:
                 from services.upload_clearance import require_clean
                 require_clean(self.db,report['filename'],tx)
             processing_change(self.db, tx, report_ref, report, row, 'reading')
-            lease_seconds = 360 if row.get('kind') == 'lab-read' else LEASE_SECONDS
+            lease_seconds = LAB_READ_LEASE_SECONDS if row.get('kind') == 'lab-read' else LEASE_SECONDS
             tx.update(ref, {'status': 'RUNNING', 'leaseId': token, 'leaseUntil': now + timedelta(seconds=lease_seconds),
                             'attempts': row.get('attempts', 0) + 1, 'updated_at': now})
             return {**row, 'id': task_id, 'leaseId': token, 'attempts': row.get('attempts', 0) + 1, 'args': args}

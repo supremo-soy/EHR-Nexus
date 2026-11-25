@@ -3,6 +3,24 @@ import {reportClientFailure} from '../clientDiagnostics';
 // documents endpoints. Transport, session identity and response checks are shared.
 import {BASE_URL,getAuthHeaders,consumeResponse,requestJson,pendingRequestQueues,checkedJson,ApiError,auth} from '../transport';
 import {FrontendAPI} from '../registry';
+
+// Waits for the security scan of one upload; only a cleared file is returned.
+async function untilScanned(upload, owner) {
+  if (!upload.scanState) throw new ApiError('Upload security status could not be confirmed. Refresh your upload security list.',423);
+  for(let attempt=0;attempt<60;attempt++){
+    if(auth.currentUser!==owner)throw new ApiError('Account changed. Reopen your documents after signing in.',401);
+    if(upload.scanState==='clean')return upload;
+    if(['scan-failed','rejected','unscanned'].includes(upload.scanState)){
+      const error=new ApiError(upload.message||'File remains quarantined. Retry the security scan before attaching it.',423);
+      error.upload=upload;throw error;
+    }
+    await new Promise(resolve=>setTimeout(resolve,2000));
+    const status=await checkedJson(await requestJson(`${BASE_URL}/upload/${encodeURIComponent(upload.filename)}/scan`,{headers:await getAuthHeaders()}));
+    Object.assign(upload,status);
+  }
+  const error=new ApiError('File remains quarantined. Reopen upload security status before retrying; do not upload a duplicate.',423);error.upload=upload;throw error;
+}
+
 export const documentsAPI = {
   getRequestsPage: filters => readPage('requests/', filters),
   getRequests: async () => {
@@ -81,23 +99,18 @@ export const documentsAPI = {
 
       const upload=await checkedJson(response);
       pendingUpload=upload;
-      if (!upload.scanState) throw new ApiError('Upload security status could not be confirmed. Refresh your upload security list.',423);
-      for(let attempt=0;attempt<60;attempt++){
-        if(auth.currentUser!==owner)throw new ApiError('Account changed. Reopen your documents after signing in.',401);
-        if(upload.scanState==='clean')return upload;
-        if(['scan-failed','rejected','unscanned'].includes(upload.scanState)){
-          const error=new ApiError(upload.message||'File remains quarantined. Retry the security scan before attaching it.',423);
-          error.upload=upload;throw error;
-        }
-        await new Promise(resolve=>setTimeout(resolve,2000));
-        const status=await checkedJson(await requestJson(`${BASE_URL}/upload/${encodeURIComponent(upload.filename)}/scan`,{headers:await getAuthHeaders()}));
-        Object.assign(upload,status);
-      }
-      const error=new ApiError('File remains quarantined. Reopen upload security status before retrying; do not upload a duplicate.',423);error.upload=upload;throw error;
+      return await untilScanned(upload,owner);
     } catch (error) {
       if(pendingUpload&&error.status!==401)error.upload=pendingUpload;
       throw error;
     }
+  },
+  // Joins the caller's own uploaded pages, in order, into one PDF report.
+  joinUploadedPages: async filenames => {
+    const owner=auth.currentUser;
+    const upload=await checkedJson(await requestJson(`${BASE_URL}/upload/pages`,{method:'POST',headers:await getAuthHeaders(),body:JSON.stringify({filenames})}));
+    try{return await untilScanned(upload,owner);}
+    catch(error){if(error.status!==401)error.upload=upload;throw error;}
   },
   getUploadScan:async filename=>checkedJson(await requestJson(`${BASE_URL}/upload/${encodeURIComponent(filename)}/scan`,{headers:await getAuthHeaders()})),
   getUploadPreview: async filename => {

@@ -111,6 +111,19 @@ def upload_file():
         logging.getLogger('operations').warning('upload_not_confirmed exception_type=%s',type(error).__name__)
         return jsonify(status='error', message='Upload could not be confirmed. Refresh your documents before retrying.'), 503
 
+@upload_bp.route('/pages', methods=['POST'])
+@requires_auth
+@clinical_errors
+@budget('join')
+def join_pages():
+    """Join the caller's own cleared uploads into one multi-page report."""
+    from services.document_pages import join_uploads
+    from services.upload_clearance import public_status
+    data = object_payload(request.get_json(silent=True), {'filenames'})
+    row, name = join_uploads(firestore.client(), request.user, current_app.config['UPLOAD_FOLDER'], data.get('filenames'))
+    return jsonify(status='success', filename=name, url=f'/api/v1/upload/{name}', resultId=row.get('resultId'),
+                   **public_status(row)), 201 if row.get('scanState') == 'clean' else 202
+
 @upload_bp.route('/request-status',methods=['POST'])
 @requires_auth
 @clinical_errors

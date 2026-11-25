@@ -11,6 +11,12 @@ import re
 
 NUMBER = r'(?:\d+(?:\.\d+)?|\.\d+)'
 
+
+def alias_key(text):
+    """Comparison key of a printed test name: letter case, spaces and hyphens do not matter."""
+    return re.sub(r'[\s\u2010-\u2015-]+', '', text).casefold()
+
+
 # --- Names -------------------------------------------------------------------
 # Blood-specimen tests recognized anywhere (added to the reader's main table).
 SEROLOGY_PANELS = [
@@ -90,15 +96,16 @@ STOOL_ONLY = {'consistency', 'ova/parasites', 'ova/parasite', 'ova or parasites'
 NEEDS_HEADING = {'pus cells', 'pus cell', 'wbc/pus cells', 'epithelial cells', 'epithelial cell', 'yeast cells'}
 
 SECTION_TABLES = {
-    'urine': {alias: name for name, aliases in URINE.items() for alias in aliases},
-    'stool': {alias: name for name, aliases in STOOL.items() for alias in aliases},
-    **{key: {alias: name for name, aliases in table.items() for alias in aliases} for key, table in HEADED.items()},
+    'urine': {alias_key(alias): name for name, aliases in URINE.items() for alias in aliases},
+    'stool': {alias_key(alias): name for name, aliases in STOOL.items() for alias in aliases},
+    **{key: {alias_key(alias): name for name, aliases in table.items() for alias in aliases} for key, table in HEADED.items()},
 }
-WITHOUT_HEADING = {**{a: SECTION_TABLES['urine'][a] for a in URINE_ONLY}, **{a: SECTION_TABLES['stool'][a] for a in STOOL_ONLY}}
+WITHOUT_HEADING = {alias_key(a): SECTION_TABLES[kind][alias_key(a)] for kind, names in (('urine', URINE_ONLY), ('stool', STOOL_ONLY)) for a in names}
+_NEEDS_HEADING_KEYS = {alias_key(a) for a in NEEDS_HEADING}
 # Blood tests that may legitimately appear under a urine/stool heading.
 ALLOWED_UNDER_SPECIMEN = {'Pregnancy Test (hCG)'}
 SPECIMEN_NAMES = set(SECTION_TABLES['urine'].values()) | set(SECTION_TABLES['stool'].values())
-SECTION_ALIASES = {alias for table in SECTION_TABLES.values() for alias in table} | NEEDS_HEADING
+SECTION_ALIASES = {alias for table in (URINE, STOOL, *HEADED.values()) for aliases in table.values() for alias in aliases} | NEEDS_HEADING
 
 SECTION_HEADERS = [
     ('urine', r'(?:routine\s+)?urinalysis|urine\s+(?:exam(?:ination)?|analysis|test|microscopy|chemistry)|'
@@ -108,7 +115,9 @@ SECTION_HEADERS = [
     ('typhoid', r'typh(?:idot|oid)\b.*'),
     ('leptospira', r'lepto(?:spira|spirosis)?\b.*'),
     ('blood', r'ha?ematology|complete\s+blood\s+count.*|cbc(?:\s+.*)?|(?:clinical|blood)\s+chemistry|chemistry|serology|immunology|'
-              r'lipid\s+profile|blood\s+typing\s+and\s+rh.*'),
+              r'(?:special|routine)\s+chemistry|lipid\s+(?:profile|panel)|blood\s+typing\s+and\s+rh.*|(?:serum\s+)?electrolytes?|coagulation(?:\s+(?:studies|profile|tests?))?|'
+              r'(?:liver|kidney|renal|thyroid)\s+function\s+tests?|(?:liver|kidney|renal|thyroid)\s+(?:profile|panel)|immunoassays?|immunochemistry|immunoserology|'
+              r'tumou?r\s+markers?|cardiac\s+markers?|hormones?|endocrinology'),
 ]
 _HEADER = [(kind, re.compile(r'^[\W_]*(?:' + pattern + r')[\W_]*$', re.I)) for kind, pattern in SECTION_HEADERS]
 _SPECIMEN_LINE = re.compile(r'^\s*specimen(?:\s+type)?\s*[:=]\s*(urine|stool|feces|faeces|blood|serum|plasma)\b', re.I)
@@ -131,20 +140,20 @@ def section_heading(line):
 
 def resolve(alias, section, global_names):
     """(canonical name or None, reason to hold back or None) for a matched name under a section."""
-    key = alias.casefold()
+    key = alias_key(alias)
     table = SECTION_TABLES.get(section)
     if table and key in table:
         return table[key], None
     if section in ('urine', 'stool'):
         name = global_names.get(key)
-        if name and name not in ALLOWED_UNDER_SPECIMEN:
+        if name and name not in ALLOWED_UNDER_SPECIMEN and not name.startswith(('Urine ', '24-Hour Urine')):
             return None, f'Listed under a {section} heading; check which specimen this result is from.'
         return name, None
     if key in global_names:
         return global_names[key], None
     if key in WITHOUT_HEADING:
         return WITHOUT_HEADING[key], None
-    if key in NEEDS_HEADING:
+    if key in _NEEDS_HEADING_KEYS:
         return None, 'No urinalysis or fecalysis heading was found; check which specimen this result is from.'
     return None, None
 
@@ -156,7 +165,7 @@ def _clean(text):
 
 POSNEG = (r'non[\s-]?reactive|weakly\s+reactive|reactive|not\s+detected|detected|negative|positive|equivocal|indeterminate|invalid|'
           r'\(\s*-\s*\)|\(\s*\+\s*\)')
-GRADE = r'trace|\+{1,4}(?![\w])|[1-4]\s*\+|\(\s*\+{1,4}\s*\)'
+GRADE = r'trace|\+{1,4}(?![\w])|[1-4]\s*\+|\+\s*[1-4](?![\w.])|\(\s*\+{1,4}\s*\)'
 COLOR = (r'(?:(?:light|pale|dark|deep|straw)\s+)?(?:yellow(?:ish)?|amber|red(?:dish)?|brown(?:ish)?|orange|green(?:ish)?|black|'
          r'yellowish\s+brown|reddish\s+brown)(?:\s+(?:yellow|brown))?|straw|colou?rless')
 CLARITY = r'(?:(?:slightly|very|sl\.?)\s+)?(?:clear|hazy|turbid|cloudy)'
@@ -181,6 +190,8 @@ def _normal_grade(text):
         return 'trace'
     if set(text) == {'+'}:
         return f'{len(text)}+'
+    if re.fullmatch(r'\+[1-4]', text):
+        return text[1] + '+'
     return text
 
 
@@ -253,8 +264,10 @@ TITER_SPEC = Spec(TITER + '|' + POSNEG, lambda t: re.sub(r'\s+', '', t) if ':' i
                   lambda v: bool(re.fullmatch(r'1:\d+', str(v))) or str(v).casefold() in ACCEPTED_POSNEG)
 QUALITATIVE = {
     **{name: SERO for name in ('Dengue NS1 Antigen', 'Dengue IgM', 'Dengue IgG', 'Typhoid IgM', 'Typhoid IgG', 'Leptospira IgM',
-                               'HBsAg', 'Anti-HCV', 'HIV Screening', 'Pregnancy Test (hCG)', 'Stool Occult Blood')},
-    **{name: TITER_SPEC for name in ('Widal Typhi O', 'Widal Typhi H', 'Widal Paratyphi A', 'Widal Paratyphi B', 'RPR/VDRL')},
+                               'HBsAg', 'Anti-HCV', 'HIV Screening', 'Pregnancy Test (hCG)', 'Stool Occult Blood', 'Anti-HBs', 'HBeAg', 'Anti-HBe',
+                               'Anti-HBc', 'Anti-HBc IgM', 'Anti-HAV IgM', 'SARS-CoV-2 Antigen', 'H. pylori Antigen')},
+    **{name: TITER_SPEC for name in ('Widal Typhi O', 'Widal Typhi H', 'Widal Paratyphi A', 'Widal Paratyphi B', 'RPR/VDRL',
+                                     'Antinuclear Antibody (ANA)')},
     'Blood Type (ABO)': Spec(BLOOD_TYPE, _normal_type, lambda v: bool(re.fullmatch(r'(AB|A|B|O)( positive| negative)?', str(v)))),
     'Rh Type': Spec(r'positive|negative|pos|neg|\(\s*[+-]\s*\)|\+|-', _normal_rh, _in({'positive', 'negative'})),
     'Urine Color': Spec(COLOR, _clean, lambda v: True), 'Stool Color': Spec(COLOR, _clean, lambda v: True),
@@ -293,6 +306,11 @@ CONVERSIONS = {
     ('Blood Urea Nitrogen (BUN)', 'mg/dl', 'mmol/l'): 0.357, ('Calcium', 'mg/dl', 'mmol/l'): 1 / 4.008,
     ('Hemoglobin (Hgb)', 'g/dl', 'g/l'): 10.0, ('Sodium (Na+)', 'meq/l', 'mmol/l'): 1.0, ('Potassium (K+)', 'meq/l', 'mmol/l'): 1.0,
     ('Chloride', 'meq/l', 'mmol/l'): 1.0,
+    ('VLDL Cholesterol', 'mg/dl', 'mmol/l'): 1 / 38.67, ('Non-HDL Cholesterol', 'mg/dl', 'mmol/l'): 1 / 38.67, ('2-Hour Glucose', 'mg/dl', 'mmol/l'): 1 / 18.016,
+    ('Total Bilirubin', 'mg/dl', 'umol/l'): 17.1, ('Direct Bilirubin', 'mg/dl', 'umol/l'): 17.1, ('Indirect Bilirubin', 'mg/dl', 'umol/l'): 17.1,
+    ('Total Protein', 'g/dl', 'g/l'): 10.0, ('Albumin', 'g/dl', 'g/l'): 10.0, ('Globulin', 'g/dl', 'g/l'): 10.0,
+    ('Phosphorus', 'mg/dl', 'mmol/l'): 1 / 3.097, ('Magnesium', 'mg/dl', 'mmol/l'): 1 / 2.431, ('Ionized Calcium', 'mg/dl', 'mmol/l'): 1 / 4.008,
+    ('Mean Corpuscular Hemoglobin Concentration (MCHC)', 'g/dl', 'g/l'): 10.0,
 }
 
 
