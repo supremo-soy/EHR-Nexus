@@ -4112,13 +4112,37 @@
     },
     {
       "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
-      "line": 18,
+      "line": 55,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
-      "line": 21,
+      "line": 69,
+      "tag": "Link",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
+      "line": 88,
+      "tag": "a",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
+      "line": 88,
+      "tag": "Link",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
+      "line": 92,
+      "tag": "Link",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/AdminDashboard.jsx",
+      "line": 97,
       "tag": "Link",
       "staticName": null
     },
@@ -11155,7 +11179,7 @@
     "frontend-web/src/hooks/useDraftNavigation.js": "6ff92ede7cecd4bb16a6f3f4613ca493867b6a88641d9b0fdf32747f9945f512",
     "frontend-web/src/hooks/useNotifications.js": "688929665e713311e1a548fcea2d0601b258efc17e2c4cee8b98e6b53d1352eb",
     "frontend-web/src/hooks/useTheme.js": "55e43cdf101a3d21305e66a4b797e4cccd9ee633913b854b52f2e07d63a19c73",
-    "frontend-web/src/index.css": "1c782b0689e0ce40226db284eac8e9d32899ddfe5e44ef7d55954913d64d8dc7",
+    "frontend-web/src/index.css": "76473c2e46b195b55ea75ad4509a294dd1e7ae634741b382c62829082f1eae25",
     "frontend-web/src/layouts/AdminLayout.jsx": "28dd363f6e85103389f14e1e39010e504b6d2815c856759017d9e1c162022a87",
     "frontend-web/src/layouts/ClinicLayout.jsx": "eb4eed26afe28cac89e2a8ed7d8beffacd2a83c8cc6b39eb0272243bf7bf30ee",
     "frontend-web/src/layouts/DashboardLayout.jsx": "d2c0dffbb98643aaf5250b4d86be060be8bd5e745d33fe71424a7792be57d747",
@@ -11177,7 +11201,7 @@
     "frontend-web/src/pages/Orders.jsx": "b1bf04303289c92f819613d14e82f7a2b841947771ea977b2db9134273ed6c8d",
     "frontend-web/src/pages/PatientRecord.jsx": "ae01012f9cc7c74ccc74f3751adc1493cc4e6698ebee0facf001b320e8f743d6",
     "frontend-web/src/pages/SecretaryActivation.jsx": "707d5a78f40c077edf32dd133f688488beedf3da70a60f754e92c66519761169",
-    "frontend-web/src/pages/admin/AdminDashboard.jsx": "fd2878b3acf7ac45eb05cfef5f32f8bbcbca895acd4f0ffa71d2db2d971f1b11",
+    "frontend-web/src/pages/admin/AdminDashboard.jsx": "4d2f51336e9370074fe4be063c9aa8f7a6315d1cacb57bd39646c5bbb2d5764f",
     "frontend-web/src/pages/admin/AuditLogs.jsx": "a9135e6f4fd83a4ae9bcacc8556bf7304698741cdc58db2558c8d796e9f3387a",
     "frontend-web/src/pages/admin/Clinics.jsx": "d1de43dab9b56bc920e41d079b514abfac265b799f20109d96031545e5fb600c",
     "frontend-web/src/pages/admin/Subscriptions.jsx": "540ea12449b77b476254853c9af8dbbd9d07c283be351560e8520acc27b5994a",
@@ -11233,6 +11257,7 @@
     "frontend-web/src/styles/dark-theme.css": "d60025d60842b5cbca44cb1c8896dc5d10a7bcab46b785e51ce120162ba1bd1e",
     "frontend-web/src/styles/theme.css": "92131c5b6c928e9be98eccddf7846349e3ff7866f73743bf14e610acf4140a9e",
     "frontend-web/src/utils/accountPreferences.js": "0ece2f76f9a0df277c8d5461bb060ee5369a3b93320aee61031bdc186b710db9",
+    "frontend-web/src/utils/adminOverview.js": "330384d60587b7cdac40329fd0b35eadfd6e39c10c405f945cd2e37c044c4ca1",
     "frontend-web/src/utils/adminPresentation.js": "84b8c1034f3f03589062e72c56c87d2968daff29854bab1871523c242c37d7e3",
     "frontend-web/src/utils/aiNotices.js": "941a2b98050be29f0b2d959ef8f587a1bebd6cac5a8004be1a7be3b21dfa5425",
     "frontend-web/src/utils/appShell.js": "587877d4e687af3b1f0d8799194ac4443b49bb3e998f4b961288d5aa12e2d901",
@@ -11285,7 +11310,7 @@
     "frontend-web/src/utils/subscriptions.js": "330222d28b3b1c2cca92aa53dc0d39969f4ab52547bb56719a8843c597142609",
     "frontend-web/src/utils/workspaceFlow.js": "75cfab27da57438c9b9db59ad03acefa5e771d4d385a4c865e205b35ce5b0ad1",
     "frontend-web/vite.config.js": "50216e8bf7873201de1328d609a42ab4ed29aeeaf817d88d25a11756a86103af",
-    "security-tests/adminPortal.test.mjs": "70dbbfb6b6a36533c8d4d11fad416746512d8f9a3d1a2aefd4ea9ac4a4234502",
+    "security-tests/adminPortal.test.mjs": "16876a3d61c02a60549cd9e4f3025be9e43350abaaa2e1f6a2dad0c864808597",
     "security-tests/aiNotice.test.mjs": "9d4971da03e633aad0a731822fb940f74cec42da201260965c843eea4719a504",
     "security-tests/androidAppPdfPreview.test.mjs": "b95d19d74524ad13848eb0fbf15c59776250da347fe15b575ce073b24d2c287f",
     "security-tests/androidClinicManagement.test.mjs": "732d771ef6ede2b6873311606a95da3570f0669a0cce85e5ded0aa271dc91cb2",

@@ -2,25 +2,26 @@ import {beforeEach,afterEach,expect,test,vi} from 'vitest';
 import React,{act} from '../frontend-web/node_modules/react/index.js';
 import {createRoot} from '../frontend-web/node_modules/react-dom/client.js';
 import {MemoryRouter,Routes,Route} from 'react-router-dom';
-const mocks=vi.hoisted(()=>({uid:'admin-current',users:vi.fn(),operations:vi.fn(),update:vi.fn(),create:vi.fn(),logs:vi.fn(),toast:vi.fn(),recovery:vi.fn(),reconcile:vi.fn(),inviteDoctor:vi.fn(),clinicInvitations:vi.fn()}));
+const mocks=vi.hoisted(()=>({uid:'admin-current',users:vi.fn(),operations:vi.fn(),update:vi.fn(),create:vi.fn(),logs:vi.fn(),toast:vi.fn(),recovery:vi.fn(),reconcile:vi.fn(),inviteDoctor:vi.fn(),clinicInvitations:vi.fn(),registrations:vi.fn(),subscriptions:vi.fn()}));
 vi.mock('../frontend-web/src/context/AuthContext',()=>({useAuth:()=>({currentUser:{uid:mocks.uid},userRole:'Administrator'})}));
 vi.mock('../frontend-web/src/components/ui/ToastProvider',()=>({useToast:()=>({addToast:mocks.toast})}));
 vi.mock('../frontend-web/src/services/api',()=>({FrontendAPI:{getSecretaries:async()=>[],getSecretaryInvitations:async()=>({data:[],emailConfigured:false}),adminGetOperationalAlerts:async()=>({monitorFresh:false,alerts:[]}),adminGetUsers:mocks.users,adminGetOperations:mocks.operations,adminUpdateUser:mocks.update,adminCreateUser:mocks.create,adminGetAuditLogs:mocks.logs,adminGetAccountRecovery:mocks.recovery,adminReconcileAccount:mocks.reconcile,
-  getRegisteredClinics:async()=>[{id:'registered',name:'Synthetic Clinic'}],getDoctorInvitations:mocks.clinicInvitations,inviteDoctor:mocks.inviteDoctor}}));
+  getRegisteredClinics:async()=>[{id:'registered',name:'Synthetic Clinic',clinicAdmin:{state:'active'}}],getClinicRegistrations:mocks.registrations,getSubscriptions:mocks.subscriptions,getDoctorInvitations:mocks.clinicInvitations,inviteDoctor:mocks.inviteDoctor}}));
 import UserManagement from '../frontend-web/src/pages/admin/UserManagement';
 import AdminDashboard from '../frontend-web/src/pages/admin/AdminDashboard';
 import AuditLogs from '../frontend-web/src/pages/admin/AuditLogs';
+import {accountCounts,adminAttention} from '../frontend-web/src/utils/adminOverview';
 import {auditCsv,adminDate} from '../frontend-web/src/utils/adminPresentation';
 const h=React.createElement;
 const accounts=[{id:'admin-current',name:'Alex Administrator',email:'admin@example.test',role:'Administrator',isActive:true,accessRevision:2},{id:'sample-doctor',name:'Jamie Clinician',email:'doctor@example.test',role:'Doctor',isActive:true,accessRevision:4},{id:'sample-secretary',name:'Taylor Front Desk',role:'Secretary',isActive:false},{id:'legacy-user',name:'Retired Account',role:'Healthcare Worker',isActive:true}];
 let host,root;
-beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.uid='admin-current';mocks.clinicInvitations.mockReset().mockResolvedValue([]);mocks.users.mockResolvedValue(accounts);mocks.operations.mockResolvedValue({readiness:{database:true,worker:false,uploadStorage:true,rateLimiter:true},queue:{pending:3,olderThan60Seconds:1,expiredLeases:0,failedLast15Minutes:0},checkedAt:'2026-10-16T05:00:00Z'});mocks.logs.mockResolvedValue([{id:'event',userId:'sample-doctor',timestamp:'2026-10-16T05:00:00Z',resource:'users/private',action:'PATCH:admin.update_user'}]);mocks.update.mockResolvedValue({data:{...accounts[1],isActive:false,accessRevision:5}});host=document.createElement('div');document.body.append(host);root=createRoot(host);});
+beforeEach(()=>{globalThis.React=React;globalThis.IS_REACT_ACT_ENVIRONMENT=true;vi.clearAllMocks();mocks.uid='admin-current';mocks.clinicInvitations.mockReset().mockResolvedValue([]);mocks.registrations.mockReset().mockResolvedValue([]);mocks.subscriptions.mockReset().mockResolvedValue({clinics:[],payments:[]});mocks.users.mockResolvedValue(accounts);mocks.operations.mockResolvedValue({readiness:{database:true,worker:false,uploadStorage:true,rateLimiter:true},queue:{pending:3,olderThan60Seconds:1,expiredLeases:0,failedLast15Minutes:0},checkedAt:'2026-10-16T05:00:00Z'});mocks.logs.mockResolvedValue([{id:'event',userId:'sample-doctor',timestamp:'2026-10-16T05:00:00Z',resource:'users/private',action:'PATCH:admin.update_user'}]);mocks.update.mockResolvedValue({data:{...accounts[1],isActive:false,accessRevision:5}});host=document.createElement('div');document.body.append(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 const render=Component=>act(async()=>root.render(h(MemoryRouter,null,h(Component))));
 const button=label=>[...document.querySelectorAll('button')].find(node=>node.textContent.trim()===label||node.getAttribute('aria-label')===label);
 const click=label=>act(async()=>button(label).click());
 async function change(selector,value){await act(async()=>{const node=document.querySelector(selector);Object.getOwnPropertyDescriptor(node.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));});}
-test('dashboard uses readiness instead of claiming every service is healthy and links to users',async()=>{await act(async()=>root.render(h(MemoryRouter,{initialEntries:['/admin']},h(Routes,null,h(Route,{path:'/admin',element:h(AdminDashboard)}),h(Route,{path:'/admin/users',element:h(UserManagement)})))));expect(host.textContent).toContain('1 checks need attention');expect(host.textContent).not.toContain('Online & Stable');await act(async()=>host.querySelector('a[href="/admin/users"]').click());expect(host.querySelector('h1').textContent).toBe('User accounts');});
+test('dashboard uses readiness instead of claiming every service is healthy and links to users',async()=>{await act(async()=>root.render(h(MemoryRouter,{initialEntries:['/admin']},h(Routes,null,h(Route,{path:'/admin',element:h(AdminDashboard)}),h(Route,{path:'/admin/users',element:h(UserManagement)})))));expect(host.textContent).toContain('1 check needs attention');expect(host.textContent).not.toContain('Online & Stable');await act(async()=>host.querySelector('a[href="/admin/users"]').click());expect(host.querySelector('h1').textContent).toBe('User accounts');});
 test('failed account and telemetry reads are unavailable, never empty success or healthy badges',async()=>{mocks.users.mockRejectedValue(new Error('offline'));mocks.operations.mockRejectedValue(new Error('offline'));await render(AdminDashboard);expect(host.querySelectorAll('[role="alert"]')).toHaveLength(2);expect(host.textContent).toContain('Not confirmed');expect(host.textContent).not.toContain('Reported checks passed');});
 test('filters work and retired accounts are not treated as active portal users',async()=>{await render(UserManagement);await change('[aria-label="Filter account status"]','active');expect(host.textContent).toContain('Jamie Clinician');expect(host.textContent).not.toContain('Retired Account');await change('[aria-label="Filter account status"]','');await change('[aria-label="Filter user role"]','retired');expect(host.textContent).toContain('Portal unavailable');expect(host.textContent).not.toContain('Jamie Clinician');});
 test('self deactivation is blocked and other access changes require confirmation with current revision',async()=>{await render(UserManagement);expect(button('Your account')).toBeUndefined();expect(host.textContent).toContain('Your account');await click('Deactivate');expect(mocks.update).not.toHaveBeenCalled();await click('Confirm deactivation');expect(mocks.update).toHaveBeenCalledWith('sample-doctor',{isActive:false,expectedRevision:4});expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('deactivated'),'success');});
@@ -53,7 +54,29 @@ test('recovery read failures remain unavailable and do not claim all operations 
 
 test('payment maintenance readiness is visible independently from the document worker',async()=>{
  mocks.operations.mockResolvedValue({readiness:{database:true,worker:true,uploadStorage:true,rateLimiter:true,payments:false},queue:{pending:0,olderThan60Seconds:0,expiredLeases:0,failedLast15Minutes:0}});
- await render(AdminDashboard);expect(host.textContent).toContain('Payment maintenance');expect(host.textContent).toContain('1 checks need attention');
+ await render(AdminDashboard);expect(host.textContent).toContain('Payment maintenance');expect(host.textContent).toContain('1 check needs attention');
 });
 
 test('partial queue failures preserve confirmed service checks without claiming all checks passed',async()=>{mocks.operations.mockResolvedValue({readiness:{database:true,worker:true,uploadStorage:true,rateLimiter:true},queue:{pending:0,olderThan60Seconds:null,expiredLeases:0,failedLast15Minutes:null},queueErrors:{olderThan60Seconds:'missing_index',failedLast15Minutes:'missing_index'}});await render(AdminDashboard);expect(host.textContent).toContain('Partial results');expect(host.textContent).toContain('Required Firestore indexes');expect(host.textContent).not.toContain('Reported checks passed');expect(host.textContent).not.toContain('Not confirmed');});
+
+test('the overview lists what needs attention and shows clinics, plans and waiting registrations',async()=>{
+ const waiting=Array.from({length:6},(_,n)=>({id:'r'+n,state:'pending-review',reference:'REF'+n,clinic:{name:'Waiting '+n},submittedAt:'2026-11-25T01:00:00Z'}));
+ mocks.registrations.mockResolvedValue([...waiting,{id:'done',state:'approved',clinic:{name:'Done Clinic'}}]);
+ mocks.subscriptions.mockResolvedValue({clinics:[{status:'read-only'},{status:'active',periodEnd:'2099-01-01T00:00:00Z'},{status:'active',periodEnd:'2099-01-01T00:00:00Z'}]});
+ await render(AdminDashboard);const attention=host.querySelector('[aria-label="Needs your attention"]');
+ expect(attention.textContent).toContain('6 clinic registrations are waiting to be verified');expect(attention.textContent).toContain('1 service check needs attention');expect(attention.textContent).toContain('1 clinic is read-only');
+ expect(host.textContent).toContain('1 with an active administrator');expect(host.textContent).toContain('And 3 more');expect(host.textContent).not.toContain('Done Clinic');
+ expect([...host.querySelectorAll('[aria-label="Clinic plans"] li')].map(node=>node.textContent)).toEqual(['No subscription0','Free trial0','Active2','Payment due0','Read-only1']);
+});
+
+test('a list that fails to load is not shown as empty or clear',async()=>{
+ mocks.registrations.mockRejectedValue(new Error('offline'));mocks.subscriptions.mockResolvedValue({});await render(AdminDashboard);
+ expect(host.querySelectorAll('[role="alert"]')).toHaveLength(2);expect(host.textContent).not.toContain('No clinic is waiting.');expect(host.textContent).not.toContain('No clinics yet.');expect(host.textContent).toContain('Could not be loaded');
+});
+
+test('attention and account counts follow each status',()=>{
+ const at=Date.parse('2026-11-25T02:00:00Z'),plan=(status,periodEnd)=>({status,periodEnd});
+ expect(adminAttention({registrations:[{state:'approved'}],clinics:[{clinicAdmin:{state:'inactive'}},{clinicAdmin:{state:'none'}}],subscriptions:{clinics:[plan('trial','2026-12-01T02:00:00Z'),plan('active','2026-12-25T02:00:00Z'),plan('grace','2026-11-20T02:00:00Z'),plan('not-started')]},problems:0},at).map(item=>item.key)).toEqual(['grace','ending','inactive']);
+ expect(adminAttention({problems:0},at)).toEqual([]);
+ expect(accountCounts([{role:'Doctor'},{role:'Doctor',isActive:false,invitationPending:true},{role:'Doctor',isActive:false},{role:'Secretary'}],'Doctor')).toEqual({active:1,pending:1,inactive:1});
+});
