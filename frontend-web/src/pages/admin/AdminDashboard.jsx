@@ -43,7 +43,7 @@ export default function AdminDashboard() {
   }, [uid, load]);
 
   const { users, operations, clinics, registrations, subscriptions } = data;
-  const problems = errors.operations || !operations ? 0 : Object.values(operations.readiness).filter(value => value !== true).length;
+  const problems = errors.operations || !operations ? 0 : Object.entries(operations.readiness).filter(([key, value]) => key !== 'payments' && value !== true).length;
   const attention = adminAttention({ registrations, clinics, subscriptions, problems });
   const waiting = registrations?.filter(row => row.state === 'pending-review');
   const role = name => users && accountCounts(users, name);
@@ -111,7 +111,7 @@ function PlanBars({ rows, total }) {
 function Readiness({ operations, failed, loading, problems }) {
   const checks = operations?.readiness || {}, partial = Object.keys(operations?.queueErrors || {}).length > 0;
   const [tone, text] = failed ? ['neutral', 'Unavailable'] : !operations ? ['neutral', loading ? 'Checking...' : 'Not checked'] : problems ? ['problem', problems === 1 ? '1 check needs attention' : `${problems} checks need attention`] : partial ? ['waiting', 'Partial results'] : ['done', 'Reported checks passed'];
-  const rows = [...services, ...(typeof checks.reports === 'boolean' ? [['reports', 'Dashboard reports']] : []), ...(typeof checks.payments === 'boolean' ? [['payments', 'Payment maintenance']] : [])];
+  const rows = [...services, ...(typeof checks.reports === 'boolean' ? [['reports', 'Dashboard reports']] : [])];
   return <section id="service-readiness" className={adminPanel + ' scroll-mt-4 overflow-hidden'} aria-label="Operational readiness">
     <header className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 pt-5"><div><h2 className="flex items-center gap-2 text-base font-semibold"><Server size={17} className="text-blue-500" aria-hidden="true" />Service readiness</h2><p className={'mt-1 text-xs ' + muted}>{operations ? `Last checked ${adminDate(operations.checkedAt)} (Asia/Manila)` : 'No operational check confirmed yet.'}</p></div><StatusPill tone={tone}>{text}</StatusPill></header>
     <ul className="grid gap-px border-y border-slate-100 bg-slate-100 lg:auto-cols-fr lg:grid-flow-col dark:border-slate-700 dark:bg-slate-700">{rows.map(([key, label]) => { const available = !failed && typeof checks[key] === 'boolean', okay = available && checks[key], Icon = okay ? CheckCircle2 : available ? AlertCircle : Clock3;

@@ -52,9 +52,9 @@ test('recovery read failures remain unavailable and do not claim all operations 
  expect(host.querySelector('[role="alert"]').textContent).toContain('Synthetic recovery unavailable');expect(host.textContent).not.toContain('No unfinished account operations.');
 });
 
-test('payment maintenance readiness is visible independently from the document worker',async()=>{
+test('payment maintenance is not part of the service checks',async()=>{
  mocks.operations.mockResolvedValue({readiness:{database:true,worker:true,uploadStorage:true,rateLimiter:true,payments:false},queue:{pending:0,olderThan60Seconds:0,expiredLeases:0,failedLast15Minutes:0}});
- await render(AdminDashboard);expect(host.textContent).toContain('Payment maintenance');expect(host.textContent).toContain('1 check needs attention');
+ await render(AdminDashboard);expect(host.textContent).not.toContain('Payment maintenance');expect(host.textContent).toContain('Reported checks passed');
 });
 
 test('partial queue failures preserve confirmed service checks without claiming all checks passed',async()=>{mocks.operations.mockResolvedValue({readiness:{database:true,worker:true,uploadStorage:true,rateLimiter:true},queue:{pending:0,olderThan60Seconds:null,expiredLeases:0,failedLast15Minutes:null},queueErrors:{olderThan60Seconds:'missing_index',failedLast15Minutes:'missing_index'}});await render(AdminDashboard);expect(host.textContent).toContain('Partial results');expect(host.textContent).toContain('Required Firestore indexes');expect(host.textContent).not.toContain('Reported checks passed');expect(host.textContent).not.toContain('Not confirmed');});

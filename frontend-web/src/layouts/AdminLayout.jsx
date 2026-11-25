@@ -40,7 +40,6 @@ export default function AdminLayout() {
       <aside className="portal-sidebar z-10 hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 lg:flex dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100">
         <div className="border-b border-slate-100 p-5 dark:border-slate-600">
           <BrandLogo className="w-full" />
-          <p className="mt-3 text-xs font-semibold text-slate-500 dark:text-slate-200">System administration</p>
         </div>
 
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
