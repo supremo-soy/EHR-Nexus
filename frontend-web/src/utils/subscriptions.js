@@ -7,6 +7,13 @@ export function dayText(value) {
   return value && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' }).format(date) : 'Not recorded';
 }
 export const intervalText = value => value === 'yearly' ? 'Yearly' : value === 'monthly' ? 'Monthly' : '';
+const planOrder = ['trial', 'basic', 'pro'];
+/** What paying for a plan means from the clinic's current plan. A trial or no plan is a first choice. */
+export function planAction(plan, current) {
+  if (plan === current) return 'Renew';
+  if (!['basic', 'pro'].includes(current)) return 'Choose';
+  return planOrder.indexOf(plan) > planOrder.indexOf(current) ? 'Upgrade' : 'Downgrade';
+}
 /** Plain sentence for the clinic administrator about where the subscription stands. */
 export function subscriptionSentence(row) {
   if (row.status === 'trial') return `Your free trial ends on ${dayText(row.periodEnd)}.`;

@@ -4564,19 +4564,19 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 63,
+      "line": 62,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 67,
+      "line": 66,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 73,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
@@ -11132,7 +11132,7 @@
     "frontend-web/src/pages/clinic/ClinicDetails.jsx": "0dfd1da1a985cae1b2389d9b0e8a700fd0097056f28c4db347b0e27b638952ad",
     "frontend-web/src/pages/clinic/ClinicHome.jsx": "74b2592170df7dc73ab3b9b27f156e1fff71b6cf28840eaac89a8445ef6dff31",
     "frontend-web/src/pages/clinic/ClinicStaff.jsx": "34879c5c0fcc758dc4175aba2a243b33f03ddca55205127f9ccd5059f02f39d4",
-    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "b3d8b411384c88e1d39086881877f97f9c127b84f8e6b9c0d82649aff9489adb",
+    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "25e40b3487e88852d3292d35c2848be8a3501a8d97c7c3e30dc27b41b1a7af32",
     "frontend-web/src/pages/doctor/DocumentApprovals.jsx": "8f117d2b66bd38508156aff5f7cddcf129c0c1e05555843a9de07c042a973d75",
     "frontend-web/src/pages/doctor/FeedbackReview.jsx": "a8edb06d356a62cdfe73396cac539b06480d27c413e38a6b8268aa99ce809a6f",
     "frontend-web/src/pages/doctor/StaffManagement.jsx": "93cbf71d8bf601476e1ba447e9741a2be6471fc2784aa49413e70e2359c48fc5",
@@ -11228,7 +11228,7 @@
     "frontend-web/src/utils/sanitize.js": "267adf20ca1d7d76f35ca9c6df35cacff69b0bbf2a57514aba39a20936f51002",
     "frontend-web/src/utils/setupChecklist.js": "48931d223e2d25962ca5c49445b480f52d7964178356e53ab90fe0658931d625",
     "frontend-web/src/utils/sourceRecords.js": "8b0873482875a4e384fc5f18eee65d496818bf1ff276ded96ac92cc7315dadf7",
-    "frontend-web/src/utils/subscriptions.js": "becc16e7d38ca982271b7dde0a608592897172e0d215f02af658f72756105b33",
+    "frontend-web/src/utils/subscriptions.js": "b6dc93fe0acbbdf4f1d3004d5e818d5ef69bc9f4a47a42508de80fc17f74ac06",
     "frontend-web/src/utils/workspaceFlow.js": "75cfab27da57438c9b9db59ad03acefa5e771d4d385a4c865e205b35ce5b0ad1",
     "frontend-web/vite.config.js": "50216e8bf7873201de1328d609a42ab4ed29aeeaf817d88d25a11756a86103af",
     "security-tests/adminPortal.test.mjs": "70dbbfb6b6a36533c8d4d11fad416746512d8f9a3d1a2aefd4ea9ac4a4234502",
@@ -11242,7 +11242,7 @@
     "security-tests/applicationSessions.test.mjs": "fdae486fa5453c2e3dec7fd54e4faeb223811d58fd10bde9146a1fa1ed8dad24",
     "security-tests/appointmentCheckout.test.mjs": "344fa6c0bc2f71087247fcec02d91e5425fa399b95e51b3b573364c9a763d5f2",
     "security-tests/bloodTypeAtSigning.test.mjs": "f53d4c572d1d66adcf5a12aac817508e95dd5e7b03c25c02dfaec7d300797662",
-    "security-tests/clinicAdmin.test.mjs": "91c5ca2c978b4c2bc91e69fb28fb8fc584966482054b7f654cd3a107c1f9c828",
+    "security-tests/clinicAdmin.test.mjs": "42127516c8b1bc20d176e5bee3a9971bdaba1c7a73e7d785f20877754b1bb815",
     "security-tests/clinicalDraft.test.mjs": "c71ab811df705230011bc52df5c3788f8929643c55b487742780aebe9a7d7801",
     "security-tests/clinicalOrders.test.mjs": "027381b0db41d154e1d5f434e3ec96c3a875801241c2b9880482dcde50cacba8",
     "security-tests/clinicalOverview.test.mjs": "490c9a252112f348ca07c49ab6bf1923538ca438798b8808920333f1e9afcaa7",

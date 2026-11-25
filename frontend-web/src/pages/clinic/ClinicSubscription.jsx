@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import useClinicLoad from '../../hooks/useClinicLoad';
 import StatusPill from '../../components/ui/StatusPill';
 import { adminButton, adminPanel } from '../../utils/adminPresentation';
-import { dayText, intervalText, peso, safeCheckout, subscriptionSentence, subscriptionStates } from '../../utils/subscriptions';
+import { dayText, intervalText, peso, planAction, safeCheckout, subscriptionSentence, subscriptionStates } from '../../utils/subscriptions';
 import { Notices } from './ClinicStaff';
 
 const primary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
@@ -24,7 +24,7 @@ function Subscription() {
   const request = useRef(null), checked = useRef(false);
   const returned = params.get('checkout');
 
-  const check = () => perform(() => FrontendAPI.checkSubscriptionPayment(), result => result?.paymentFound ? 'Test payment confirmed. Your plan is updated.' : 'No confirmed payment yet. If you paid, wait a minute and check again.');
+  const check = () => perform(() => FrontendAPI.checkSubscriptionPayment(), result => result?.paymentFound ? 'Payment confirmed. Your plan is updated.' : 'No confirmed payment yet. If you paid, wait a minute and check again.');
   useEffect(() => {
     if (returned !== 'returned' || !data || checked.current) return;
     // The page address never proves a payment: ask the server, which asks PayMongo.
@@ -42,7 +42,7 @@ function Subscription() {
       const result = await FrontendAPI.startSubscriptionCheckout({ plan: plan.id, interval, idempotencyKey: request.current.key });
       url = safeCheckout(result?.checkoutUrl);
       if (!url) throw new Error('The checkout page could not be confirmed. Nothing was charged.');
-    }, 'Opening the PayMongo test page…');
+    }, 'Opening the payment page…');
     if (ok && url) window.location.assign(url); else request.current = null;
   };
 
@@ -50,7 +50,6 @@ function Subscription() {
   return <div className="mx-auto max-w-5xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Subscription</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Choose and renew the plan of your clinic.</p></div>
       <button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button></header>
-    <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100"><strong>Test mode.</strong> No real money is charged. Use only PayMongo test cards and test wallets.</p>
     <Notices error={error} notice={notice} />
     {returned === 'cancelled' && <p role="status" className="text-sm">Checkout was cancelled. Your plan did not change.</p>}
     {loading && !data && <p role="status" className="text-sm">Loading the subscription…</p>}
@@ -70,7 +69,7 @@ function Subscription() {
         <h3 className="flex items-center justify-between gap-2 text-base font-bold">{plan.label}{current && <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">Current</span>}</h3>
         <p className="mt-2 text-2xl font-bold">{paid ? peso(plan[interval + 'Minor']) : 'Free'}<span className="text-sm font-normal text-slate-500 dark:text-slate-400">{paid ? (interval === 'yearly' ? ' / year' : ' / month') : ` for ${data.trialDays} days`}</span></p>
         <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm">{[`${plan.doctors} doctors`, `${plan.secretaries} ${plan.secretaries === 1 ? 'secretary' : 'secretaries'}`, `${plan.aiUses} AI diagnosis uses${paid ? ' a month' : ' in total'}`, `${plan.labReads} lab reports read${paid ? ' a month' : ' in total'}`, 'Records, appointments, prescriptions and patient portal', 'Allergy and drug interaction warnings'].map(text => <li key={text} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />{text}</li>)}</ul>
-        {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy ? 'Working…' : current ? 'Renew (test payment)' : 'Choose (test payment)'}</button>}
+        {paid && <button type="button" className={primary} disabled={busy || !data.checkoutAvailable} onClick={() => choose(plan)}>{busy ? 'Working…' : planAction(plan.id, data.plan)}</button>}
       </article>; })}</div>
       {!data.checkoutAvailable && <p className="text-sm text-slate-600 dark:text-slate-300">Test checkout is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
       <p className="text-xs text-slate-500 dark:text-slate-400">Renewing adds time to what is left. Changing plan takes effect at once and converts the remaining paid days by price. If a subscription ends, everything works for {data.graceDays} more days, then the clinic becomes read-only. Records are never deleted or hidden.</p>

@@ -18,7 +18,7 @@ import ClinicHome from '../frontend-web/src/pages/clinic/ClinicHome';
 import ClinicSubscription from '../frontend-web/src/pages/clinic/ClinicSubscription';
 import Subscriptions from '../frontend-web/src/pages/admin/Subscriptions';
 import SubscriptionNotice from '../frontend-web/src/components/ui/SubscriptionNotice';
-import { peso, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
+import { peso, planAction, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
 import ClinicDetails from '../frontend-web/src/pages/clinic/ClinicDetails';
 import SecretaryInvitations from '../frontend-web/src/components/settings/SecretaryInvitations';
 import { activateSecretary } from '../frontend-web/src/services/secretaryActivation';
@@ -216,16 +216,23 @@ test('only the PayMongo checkout page can be opened and prices are written in pe
   expect(subscriptionSentence({ status: 'read-only' })).toContain('Records can still be viewed');
 });
 
-test('the subscription page says test mode, shows use and sends only the plan choice', async () => {
+test('the subscription page shows use and sends only the plan choice', async () => {
   api.getClinicSubscription.mockResolvedValue(subscription()); api.startSubscriptionCheckout.mockResolvedValue({ checkoutUrl: 'https://evil.test/' });
   await renderAt(ClinicSubscription, '/clinic/subscription');
-  expect(host.textContent).toContain('No real money is charged'); expect(host.textContent).toContain('30 of 30');
+  expect(host.textContent).not.toMatch(/test mode|test payment/i); expect(host.querySelector('[aria-label="Basic"] button').textContent).toBe('Choose'); expect(host.textContent).toContain('30 of 30');
   await click('Yearly'); expect(host.querySelector('[aria-label="Basic"]').textContent).toContain('/ year');
   await act(async () => host.querySelector('[aria-label="Basic"] button').click()); await act(async () => {});
   const sent = api.startSubscriptionCheckout.mock.calls[0][0];
   expect(Object.keys(sent).sort()).toEqual(['idempotencyKey', 'interval', 'plan']); expect(sent).toMatchObject({ plan: 'basic', interval: 'yearly' });
   expect(host.querySelector('[role="alert"]').textContent).toContain('Nothing was charged');
   expect(host.querySelector('[aria-label="Free trial"] button')).toBeNull();
+});
+
+test('after buying Basic, Pro offers an upgrade', async () => {
+  api.getClinicSubscription.mockResolvedValue(subscription({ status: 'active', plan: 'basic', planLabel: 'Basic', interval: 'monthly' }));
+  await renderAt(ClinicSubscription, '/clinic/subscription');
+  expect(host.querySelector('[aria-label="Basic"] button').textContent).toBe('Renew'); expect(host.querySelector('[aria-label="Pro"] button').textContent).toBe('Upgrade');
+  expect(planAction('basic', 'pro')).toBe('Downgrade'); expect(planAction('pro', null)).toBe('Choose');
 });
 
 test('returning from checkout asks the server once and never assumes a payment', async () => {
