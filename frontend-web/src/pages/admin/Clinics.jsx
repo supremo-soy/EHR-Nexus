@@ -100,7 +100,7 @@ function ClinicList() {
         <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={busy || row.sameClinicName} className={primary + ' min-h-10 text-xs'} onClick={() => review(row, 'approve')}>Approve verified clinic</button><button type="button" disabled={busy} className={danger} onClick={() => setRefusing(row)}>Refuse</button><span className="text-xs text-slate-500 dark:text-slate-400">Confirm the permit with the issuing office first.</span></div>
       </li>}</PagedList>}
 
-    {open === 'clinics' && data && <PagedList key="clinics" label="Registered clinics" rows={data.clinics} empty="No clinics yet. Add the first one or approve a registration." placeholder="Search clinic or administrator" filters={clinicFilters}
+    {open === 'clinics' && data && <PagedList key="clinics" columns={['Clinic', 'Administrator', 'Status', 'Actions']} label="Registered clinics" rows={data.clinics} empty="No clinics yet. Add the first one or approve a registration." placeholder="Search clinic or administrator" filters={clinicFilters}
       searchText={row => [row.name, row.address, row.clinicAdmin?.name, row.clinicAdmin?.email]}>{row => { const admin = row.clinicAdmin || { state: 'none' }; const [label, tone] = clinicAdminStates[admin.state] || clinicAdminStates.none; const pending = admin.state !== 'active' && admin.invitation && !['revoked', 'blocked', 'active'].includes(admin.invitation.state) ? admin.invitation : null;
         return <RecordRow key={row.id} title={row.name} detail={[row.address, row.contact].filter(Boolean).join(' · ')} label={label} tone={tone}
           middle={(admin.name || admin.email) && <><p className="font-medium">{admin.name || admin.email}</p><p className={muted}>{[admin.name && admin.email, pending && (invitationStates[pending.state] || invitationStates['needs-review'])[0], pending && (deliveryStates[pending.deliveryState] || 'Email status unavailable')].filter(Boolean).join(' · ')}</p></>}>
@@ -109,11 +109,11 @@ function ClinicList() {
           {pending?.canRevoke && <button type="button" disabled={busy} className={danger} onClick={() => manage(pending, 'revoke')}>Cancel invitation</button>}
         </RecordRow>; }}</PagedList>}
 
-    {open === 'reviewed' && data && <PagedList key="reviewed" label="Reviewed registrations" rows={reviewed} empty="No registration has been reviewed yet." placeholder="Search clinic or reference" filters={reviewFilters}
+    {open === 'reviewed' && data && <PagedList key="reviewed" columns={['Clinic', 'Reason', 'Result', '']} label="Reviewed registrations" rows={reviewed} empty="No registration has been reviewed yet." placeholder="Search clinic or reference" filters={reviewFilters}
       searchText={row => [row.clinic.name, row.reference, row.adminEmail]}>{row => { const [label, tone] = registrationStates[row.state] || [row.state, 'neutral'];
         return <RecordRow key={row.id} title={row.clinic.name} detail={`${row.reference} · ${adminDate(row.submittedAt)}`} label={label} tone={tone} middle={row.reason && <p className={muted}>{row.reason}</p>} />; }}</PagedList>}
 
-    {open === 'earlier' && <PagedList key="earlier" label="Earlier doctor invitations" note="Sent before clinics managed their own doctors. Finish or cancel them here." rows={data.earlier} placeholder="Search doctor or clinic"
+    {open === 'earlier' && <PagedList key="earlier" columns={['Doctor', 'Clinic', 'Status', 'Actions']} label="Earlier doctor invitations" note="Sent before clinics managed their own doctors. Finish or cancel them here." rows={data.earlier} placeholder="Search doctor or clinic"
       searchText={row => [row.name, row.email, row.clinic, row.prcNumber]}>{row => { const [label, tone] = invitationStates[row.state] || invitationStates['needs-review'];
         return <RecordRow key={row.id} title={row.name} detail={row.email} label={label} tone={tone}
           middle={<><p className="font-medium">{row.clinic}</p>{row.state === 'awaiting-approval' && <p className={muted}>{[row.specialty, row.prcNumber && `PRC ${row.prcNumber}`, row.practiceAddress, row.practiceContact].filter(Boolean).join(' · ')}</p>}</>}>

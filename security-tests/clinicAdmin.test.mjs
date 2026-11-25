@@ -145,7 +145,7 @@ test('clinic records are tabs of searchable pages that open on the work to do', 
     clinics: Array.from({ length: 23 }, (_, n) => ({ id: 'c' + n, name: `Clinic ${n}`, clinicAdmin: { state: n === 22 ? 'none' : 'active' } })), earlier: [earlier] });
   await render(Clinics); expect(tabs()).toEqual(['To verify1', 'Clinics23', 'Reviewed12', 'Earlier invitations1']);
   expect(host.querySelector('[aria-label="Registrations to verify"]')).toBeTruthy(); expect(host.querySelectorAll('section')).toHaveLength(1);
-  await click('Clinics23'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 23');
+  await click('Clinics23'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 23'); expect(host.querySelector('section').textContent).toContain('ClinicAdministratorStatusActions');
   await click('Next'); await click('Next'); expect(host.querySelectorAll('section li')).toHaveLength(3); expect(button('Next').disabled).toBe(true);
   await set('input[type="search"]', 'clinic 7'); expect(host.textContent).toContain('1–1 of 1');
   await set('input[type="search"]', ''); await set('section select', 'none'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(button('Invite administrator')).toBeTruthy();
@@ -356,7 +356,7 @@ test('subscriptions are paged, filtered by status card, and payments have their 
   mocks.role = 'Administrator';
   api.getSubscriptions.mockResolvedValue({ clinics: Array.from({ length: 25 }, (_, n) => ({ clinicId: 'c' + n, clinicName: `Clinic ${n}`, status: n ? 'not-started' : 'active', plan: n ? null : 'pro', planLabel: 'Pro', interval: 'yearly', periodEnd: '2028-06-15T02:00:00Z', revision: 0 })),
     payments: Array.from({ length: 11 }, (_, n) => ({ id: 'p' + n, clinicName: 'Clinic 0', plan: n ? 'basic' : 'pro', interval: 'monthly', amountMinor: 99900, paidAt: '2026-11-25T02:00:00Z', periodEnd: '2026-12-25T02:00:00Z' })) });
-  await render(Subscriptions); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 25'); expect(host.textContent).not.toMatch(/\btest\b/i);
+  await render(Subscriptions); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 25'); expect(host.textContent).toContain('StatusActions'); expect(host.textContent).not.toMatch(/\btest\b/i);
   await click('Active1'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(host.textContent).toContain('Until June 15, 2028');
   await click('Read-only0'); expect(host.textContent).toContain('No clinic has this status.');
   await click('Payments11'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('₱999'); expect(host.textContent).not.toMatch(/\btest\b/i);
