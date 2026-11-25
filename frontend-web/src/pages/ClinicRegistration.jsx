@@ -56,7 +56,7 @@ export default function ClinicRegistration() {
       {reference ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900" aria-live="polite">
         <p className="flex items-center gap-2 text-lg font-bold"><CheckCircle2 size={22} className="text-emerald-600" aria-hidden="true" />Registration sent</p>
         <p className="text-sm">Your reference is <strong className="font-mono">{reference}</strong>. Keep it in case you contact EHR Nexus.</p>
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300"><li>EHR Nexus checks your clinic and permit.</li><li>If approved, a private setup link is sent to the clinic administrator’s email. It expires in 48 hours.</li><li>The clinic administrator signs in and invites the doctors and secretaries.</li></ol>
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300"><li>EHR Nexus checks your clinic and permit.</li><li>If approved, a private setup link is sent to the clinic administrator’s email. It expires in 48 hours.</li><li>The clinic administrator signs in and invites the doctors and secretaries. A 30-day free trial starts then.</li></ol>
         <Link to="/" className="flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">Back to sign in</Link>
       </section> : <>
         <div><h1 className="text-3xl font-bold tracking-tight">Register your clinic</h1><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">EHR Nexus reviews every clinic before it can be used. No account is created until your clinic is approved.</p></div>

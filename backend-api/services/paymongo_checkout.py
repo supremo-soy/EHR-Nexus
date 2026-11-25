@@ -52,15 +52,20 @@ def provider_request(method, path, body=None, idempotency_key=None):
 
 
 def create_checkout(attempt_id, quote):
+    return create_session(attempt_id, 'EHR Nexus consultation fee. Test payment only; no real charges.', 'EHR Nexus - Consultation',
+                          quote['amountMinor'], quote['currency'], '/patient/appointments')
+
+
+def create_session(attempt_id, description, item, amount_minor, currency, return_path):
     origin = os.getenv('PAYMENTS_RETURN_ORIGIN', '').rstrip('/')
     return provider_request('POST', '/v2/checkout_sessions', {'data': {'attributes': {
         'reference_number': attempt_id,
-        'description': 'EHR Nexus consultation fee. Test payment only; no real charges.',
+        'description': description,
         'show_description': True,
-        'line_items': [{'name': 'EHR Nexus - Consultation', 'amount': quote['amountMinor'], 'currency': quote['currency'], 'quantity': 1}],
+        'line_items': [{'name': item, 'amount': amount_minor, 'currency': currency, 'quantity': 1}],
         'payment_method_types': ['gcash', 'paymaya', 'card'],
-        'success_url': origin + '/patient/appointments?checkout=returned',
-        'cancel_url': origin + '/patient/appointments?checkout=cancelled',
+        'success_url': origin + return_path + '?checkout=returned',
+        'cancel_url': origin + return_path + '?checkout=cancelled',
         'send_email_receipt': False, 'pass_on_fees': False,
     }}})
 

@@ -73,6 +73,14 @@ def save_clinic_details(key):
     update_doctor_clinic(db, request.user, key, request.get_json(silent=True))
     return jsonify(data=doctor_clinic_details(db, request.user))
 
+@profile_bp.route('/clinic-subscriptions', methods=['GET'])
+@requires_auth
+@requires_role(['Doctor', 'Secretary'])
+@clinical_errors
+def get_clinic_subscriptions():
+    from services.subscriptions import staff_notices
+    return jsonify(data=staff_notices(firestore.client(), request.user))
+
 @profile_bp.route('', methods=['POST'])
 @profile_bp.route('/', methods=['POST'])
 @requires_auth

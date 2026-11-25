@@ -45,6 +45,33 @@ def details():
     return jsonify(data=update_details(db, request.user, request.get_json(silent=True)))
 
 
+@clinic_bp.get('/subscription')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def subscription():
+    from services.subscription_payments import overview
+    return jsonify(data=overview(db, request.user))
+
+
+@clinic_bp.post('/subscription/checkout')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def subscription_checkout():
+    from services.subscription_payments import start_checkout
+    return jsonify(data=start_checkout(db, request.user, request.get_json(silent=True)))
+
+
+@clinic_bp.post('/subscription/check-payment')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def subscription_check_payment():
+    from services.subscription_payments import check_payment
+    return jsonify(data=check_payment(db, request.user, request.get_json(silent=True)))
+
+
 @clinic_bp.get('/team')
 @requires_auth
 @requires_role([CLINIC_ADMIN])
@@ -69,6 +96,11 @@ def update_staff_access(uid):
         raise ClinicalError('Refresh the team list before changing access')
     authorize = access_authorization(db, request.user, uid, data['isActive'])
     key = authorize(None)
+    if data['isActive']:
+        from services.clinic_registration import admin_clinic
+        from services.subscriptions import require_seat
+        role = (db.collection('users').document(uid).get().to_dict() or {}).get('role')
+        require_seat(db, key, admin_clinic(db, request.user)[1]['name'], role)
     return apply_access_change(uid, {'isActive': data['isActive'], 'accessDisabledByClinic': None if data['isActive'] else key},
                                data['expectedRevision'], authorize)
 

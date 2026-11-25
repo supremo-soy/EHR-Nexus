@@ -202,6 +202,8 @@ def answer_request(db, actor, request_id, payload):
         if data['action'] == 'accept':
             clinic_snap = read(registration.clinic_ref(db, row['clinicId']), tx)
             clinic = registration.clinic_view(clinic_snap)
+            from services.subscriptions import require_seat
+            require_seat(db, clinic['id'], clinic['name'], 'Doctor')
             if not clinic_snap.to_dict().get('clinicAdminId'):
                 raise ClinicalError('This clinic no longer has an administrator.', 409)
             tx.update(user_ref, registration.joined(db, doctor, clinic, tx))

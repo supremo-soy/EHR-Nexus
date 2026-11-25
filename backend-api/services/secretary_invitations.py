@@ -118,6 +118,10 @@ def create_invitation(db, actor, payload, role='Secretary'):
     key = data.get('idempotencyKey')
     if not isinstance(key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', key):
         raise ClinicalError('An invitation request key is required')
+    if by_clinic and not is_admin:
+        from services.subscriptions import require_seat
+        # A repeated click is the same invitation and is not a second seat.
+        require_seat(db, own_key, own_clinic['name'], role, exclude=fingerprint([actor['uid'], role, key] if is_doctor else [actor['uid'], key]))
     config = invitation_mail.configuration()  # Refuse before any account mutation.
     with_clinic_id = is_doctor or is_admin
     identity = fingerprint([actor['uid'], role, key] if with_clinic_id else [actor['uid'], key]); uid = 'invite-'+identity[:48]
@@ -311,6 +315,10 @@ def manage(db, actor, key, payload, role='Secretary'):
         row = snapshot.to_dict(); owned(db, actor, row, role=role)
         if row['revision'] != data['expectedRevision']:
             raise ClinicalError('Invitation changed. Refresh before resending.', 409)
+        if actor['role'] == 'ClinicAdmin' and role != 'ClinicAdmin':
+            from services.subscriptions import require_seat
+            clinic_key, clinic = registration.admin_clinic(db, actor)
+            require_seat(db, clinic_key, clinic['name'], role, exclude=key)
         # Preparation is idempotent; a prior lost account-create response does
         # not create a second account. Delivery claim rechecks all permissions.
         prepare_account(db, actor, key, role)
@@ -451,6 +459,11 @@ def activate(db, decoded, payload, role='Secretary'):
             clinic_snap = read(clinic_ref, tx)
             clinic = registration.clinic_view(clinic_snap)
             require_no_clinic_admin(db, clinic_snap.to_dict(), tx)
+            from services.subscriptions import subscription_ref, trial_record
+            plan_ref = subscription_ref(db, clinic['id'])
+            # The free trial starts when the clinic can first use the system.
+            starts_trial = clinic_snap.to_dict().get('subscriptionEligible') is True and not read(plan_ref, tx).exists
+            if starts_trial: tx.create(plan_ref, trial_record(at))
             tx.update(ref, {'state': 'active', 'phone': phone, 'activationProofHash': row['tokenHash'], 'tokenHash': None,
                             'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})
             tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key, 'phone': phone,

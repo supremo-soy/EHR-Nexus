@@ -9,7 +9,7 @@ from services.clinical_contract import atomic, read, ClinicalError, clinical_err
 
 drafts_bp = Blueprint('drafts', __name__)
 
-from services.draft_identity import draft_key
+from services.draft_identity import draft_key, draft_open
 
 
 def draft_ref(patient_id):
@@ -87,6 +87,16 @@ def clinical_draft(patient_id):
         revision = current.get('revision', 0)
         if expected != revision:
             raise ClinicalError('This draft changed in another tab or device. Reload the server draft before saving or discarding.', 409)
+        if not deleting and not draft_open(current, now):
+            # A new consultation starts with its first saved draft; one already open can always continue.
+            from services.clinical_contract import canonical_patient_id
+            from services.subscriptions import patient_clinic_id, require_writable
+            try:
+                _, patient = canonical_patient_id(firestore.client(), patient_id, transaction, allow_archived=True)
+            except ClinicalError as error:
+                if error.status != 404: raise
+                patient = {}
+            require_writable(firestore.client(), patient_clinic_id(patient), transaction)
         # Keep the revision when clearing to prevent a stale save resurrecting a deleted note.
         transaction.set(ref, {
             'ownerId': owner, 'patientId': current.get('patientId') or patient_id,

@@ -174,6 +174,9 @@ def create_patient():
                     clinic_id = profile.get('clinicId')
                     if clinic_id and clinic_id in clinics:
                         row['clinicId'] = clinic_id
+            if clinics is not None:
+                from services.subscriptions import patient_clinic_id, require_writable
+                require_writable(db, patient_clinic_id(row), tx)
             if read(ref, tx).exists:
                 raise ClinicalError('Patient ID already exists', 409)
             name = ' '.join(row['name'].casefold().split())

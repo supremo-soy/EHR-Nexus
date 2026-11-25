@@ -204,6 +204,10 @@ def process_webhook(db, raw, header):
         raise ClinicalError('Invalid sandbox payment event') from None
     # Re-fetch with this merchant's test key; signed dashboard examples cannot fabricate money.
     session = provider.get_checkout(checkout_id)
+    from services.subscription_payments import apply_session
+    subscription = apply_session(db, session, hashlib.sha256(raw).hexdigest())
+    if subscription is not None:
+        return subscription
     result = apply_provider_session(db, session, hashlib.sha256(raw).hexdigest())
     if result.get('ignored'):
         from services.payment_reconciliation import issue

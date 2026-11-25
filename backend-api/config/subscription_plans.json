@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "demo": true,
+  "currency": "PHP",
+  "trialDays": 30,
+  "graceDays": 7,
+  "reminderDays": [7, 3, 1],
+  "plans": [
+    {"id": "trial", "label": "Free trial", "doctors": 2, "secretaries": 1, "labReads": 30, "aiUses": 30},
+    {"id": "basic", "label": "Basic", "doctors": 2, "secretaries": 2, "labReads": 100, "aiUses": 50, "monthlyMinor": 99900, "yearlyMinor": 999000},
+    {"id": "pro", "label": "Pro", "doctors": 10, "secretaries": 10, "labReads": 1000, "aiUses": 500, "monthlyMinor": 249900, "yearlyMinor": 2499000}
+  ]
+}

@@ -171,8 +171,16 @@ def submit_result(db, user, payload, order_id=None, standalone=False):
         notifications = notification_plan(db, tx, row, ref.id, 'submitted', user['uid']) if filename else []
         if filename and not biomarkers and not payload.get('ocrProvenance') and payload.get('documentCategory', 'laboratory') == 'laboratory':
             from services.document_processing import create_read_job
-            row.update(processingGeneration=1, processingState='queued')
-            row['processingTaskId'] = create_read_job(tx, db, row, ref.id)
+            from services.subscriptions import patient_clinic_id, reserve_use
+            try:
+                count_read = reserve_use(db, tx, patient_clinic_id(patient), 'labReads')
+            except ClinicalError as limit:
+                # The upload itself is never refused: the report is stored, and values can be entered by hand.
+                row.update(processingState='not-started', processingMessage=str(limit))
+            else:
+                row.update(processingGeneration=1, processingState='queued')
+                row['processingTaskId'] = create_read_job(tx, db, row, ref.id)
+                count_read()
         tx.create(ref, row)
         if order_ref:
             if order_data.get('status') in ('completed', 'cancelled') or (order_data.get('resultId') and order_data.get('resultId') != payload.get('replacesId')):

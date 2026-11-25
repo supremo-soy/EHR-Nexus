@@ -13,6 +13,7 @@ SENSITIVE = {
     'admin.review_clinic_registration': ADMIN, 'admin.invite_clinic_admin': ADMIN,
     'admin.manage_clinic_admin_invitation': ADMIN,
     'clinic.manage_doctor_invitation': CLINIC, 'clinic.manage_secretary_invitation': CLINIC,
+    'clinic.subscription_checkout': CLINIC, 'admin.change_subscription': ADMIN,
     'clinic.update_staff_access': CLINIC, 'clinic.remove_doctor': CLINIC,
     'admin.reconcile_account': ADMIN, 'admin.export_audit_logs': ADMIN,
     'payments.reconcile': FINANCE, 'payments.check_saved_checkout': FINANCE, 'payments.retry_refund': FINANCE,

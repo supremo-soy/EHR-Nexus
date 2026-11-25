@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, createMemoryRouter, RouterProvider } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({ uid: 'clinic-admin', role: 'ClinicAdmin', api: new Proxy({}, { get: (target, key) => target[key] ||= vi.fn() }) }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.uid ? { uid: mocks.uid } : null, userRole: mocks.uid ? mocks.role : null, userProfile: { clinic: 'General Clinic' }, login: vi.fn() }) }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: mocks.api }));
@@ -14,6 +14,10 @@ import SecretaryActivation from '../frontend-web/src/pages/SecretaryActivation';
 import Clinics from '../frontend-web/src/pages/admin/Clinics';
 import ClinicStaff from '../frontend-web/src/pages/clinic/ClinicStaff';
 import ClinicHome from '../frontend-web/src/pages/clinic/ClinicHome';
+import ClinicSubscription from '../frontend-web/src/pages/clinic/ClinicSubscription';
+import Subscriptions from '../frontend-web/src/pages/admin/Subscriptions';
+import SubscriptionNotice from '../frontend-web/src/components/ui/SubscriptionNotice';
+import { peso, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
 import ClinicDetails from '../frontend-web/src/pages/clinic/ClinicDetails';
 import SecretaryInvitations from '../frontend-web/src/components/settings/SecretaryInvitations';
 import { activateSecretary } from '../frontend-web/src/services/secretaryActivation';
@@ -170,8 +174,8 @@ test('unconfigured email blocks the invitation form and secretaries never appear
 });
 
 test('the overview points to approvals and first steps', async () => {
-  clinicReads({ doctors: [{ id: 'i', state: 'awaiting-approval' }] }); api.getClinicOverview.mockResolvedValue({ name: 'Synthetic Clinic', address: 'Street' });
-  await render(ClinicHome); expect(host.textContent).toContain('1 doctor is waiting for your approval'); expect(host.textContent).toContain('Invite a secretary, who registers the patients');
+  clinicReads({ doctors: [{ id: 'i', state: 'awaiting-approval' }] }); api.getClinicOverview.mockResolvedValue({ name: 'Synthetic Clinic', address: 'Street' }); api.getClinicSubscription.mockResolvedValue({ status: 'trial', periodEnd: '2026-12-25T02:00:00Z' });
+  await render(ClinicHome); expect(host.textContent).toContain('1 doctor is waiting for your approval'); expect(host.textContent).toContain('Invite a secretary, who registers the patients'); expect(host.textContent).toContain('Your free trial ends on December 25, 2026');
 });
 
 test('clinic details save only address and contact with the current revision', async () => {
@@ -188,4 +192,58 @@ test('a doctor whose clinic has an administrator sees the team, not the invitati
   await render(SecretaryInvitations);
   expect(button('Send invitation')).toBeUndefined(); expect(host.textContent).toContain('Your clinic administrator registers the secretaries.');
   await click('Accept'); expect(api.answerClinicRequest).toHaveBeenCalledWith('q1', { action: 'accept', expectedRevision: 1 });
+});
+
+const planRows = [{ id: 'trial', label: 'Free trial', doctors: 2, secretaries: 1, labReads: 30, aiUses: 30 }, { id: 'basic', label: 'Basic', doctors: 2, secretaries: 2, labReads: 100, aiUses: 50, monthlyMinor: 99900, yearlyMinor: 999000 }, { id: 'pro', label: 'Pro', doctors: 10, secretaries: 10, labReads: 1000, aiUses: 500, monthlyMinor: 249900, yearlyMinor: 2499000 }];
+const subscription = (over = {}) => ({ status: 'trial', plan: 'trial', planLabel: 'Free trial', periodEnd: '2026-12-25T02:00:00Z', readOnlyOn: '2027-01-01T02:00:00Z', limits: planRows[0], usage: { aiUses: 30, labReads: 3 }, seats: { doctors: 1, secretaries: 1 }, plans: planRows, trialDays: 30, graceDays: 7, payments: [], paymentWaiting: false, checkoutAvailable: true, ...over });
+const renderAt = async (component, path) => { const router = createMemoryRouter([{ path: '/clinic/subscription', element: h(component) }], { initialEntries: [path] }); await act(async () => root.render(h(RouterProvider, { router }))); await act(async () => {}); await act(async () => {}); return router; };
+
+test('only the PayMongo checkout page can be opened and prices are written in pesos', () => {
+  expect(safeCheckout('https://checkout.paymongo.com/cs_1')).toContain('cs_1');
+  for (const value of ['http://checkout.paymongo.com/x', 'https://checkout.paymongo.com.evil.test/x', 'https://a@checkout.paymongo.com/x', 'https://checkout.paymongo.com:8443/x', 'javascript:alert(1)', '', null]) expect(safeCheckout(value)).toBe('');
+  expect(peso(99900).replace(/\s/g, '')).toBe('\u20b1999'); expect(peso(undefined)).toBe('Price unavailable');
+  expect(subscriptionSentence({ status: 'read-only' })).toContain('Records can still be viewed');
+});
+
+test('the subscription page says test mode, shows use and sends only the plan choice', async () => {
+  api.getClinicSubscription.mockResolvedValue(subscription()); api.startSubscriptionCheckout.mockResolvedValue({ checkoutUrl: 'https://evil.test/' });
+  await renderAt(ClinicSubscription, '/clinic/subscription');
+  expect(host.textContent).toContain('No real money is charged'); expect(host.textContent).toContain('30 of 30');
+  await click('Yearly'); expect(host.querySelector('[aria-label="Basic"]').textContent).toContain('/ year');
+  await act(async () => host.querySelector('[aria-label="Basic"] button').click()); await act(async () => {});
+  const sent = api.startSubscriptionCheckout.mock.calls[0][0];
+  expect(Object.keys(sent).sort()).toEqual(['idempotencyKey', 'interval', 'plan']); expect(sent).toMatchObject({ plan: 'basic', interval: 'yearly' });
+  expect(host.querySelector('[role="alert"]').textContent).toContain('Nothing was charged');
+  expect(host.querySelector('[aria-label="Free trial"] button')).toBeNull();
+});
+
+test('returning from checkout asks the server once and never assumes a payment', async () => {
+  api.getClinicSubscription.mockResolvedValue(subscription()); api.checkSubscriptionPayment.mockResolvedValue({ paymentFound: false });
+  const router = await renderAt(ClinicSubscription, '/clinic/subscription?checkout=returned');
+  expect(api.checkSubscriptionPayment).toHaveBeenCalledTimes(1); expect(router.state.location.search).toBe('');
+  expect(host.querySelector('[role="status"]').textContent).toContain('No confirmed payment yet'); expect(host.textContent).not.toContain('payment confirmed');
+});
+
+test('checkout is disabled until the server is set up', async () => {
+  api.getClinicSubscription.mockResolvedValue(subscription({ checkoutAvailable: false, status: 'not-started', plan: null, limits: null, usage: null }));
+  await renderAt(ClinicSubscription, '/clinic/subscription');
+  expect(host.querySelector('[aria-label="Pro"] button').disabled).toBe(true); expect(host.textContent).toContain('no limits apply');
+});
+
+test('the administrator adds days with a reason and the current revision', async () => {
+  mocks.role = 'Administrator';
+  api.getSubscriptions.mockResolvedValue({ clinics: [{ clinicId: 'c1', clinicName: 'Late Clinic', status: 'read-only', plan: 'basic', planLabel: 'Basic', periodEnd: '2026-11-01T00:00:00Z', revision: 5 }, { clinicId: 'c2', clinicName: 'Old Clinic', status: 'not-started', plan: null, revision: 0 }], payments: [] });
+  api.changeSubscription.mockResolvedValue({});
+  await render(Subscriptions); await click('Add days'); await set('input[name="days"]', '14'); await set('input[name="reason"]', 'Panel demo'); await submit('form[aria-label="Add days"]');
+  expect(api.changeSubscription).toHaveBeenCalledWith('c1', { action: 'extend', days: 14, reason: 'Panel demo', expectedRevision: 5 });
+  vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  await click('Start trial'); expect(api.changeSubscription).toHaveBeenCalledTimes(1);
+  await click('Start trial'); expect(api.changeSubscription).toHaveBeenLastCalledWith('c2', { action: 'start-trial', expectedRevision: 0 });
+});
+
+test('staff see when their clinic is read-only, and a failed check stays silent', async () => {
+  mocks.role = 'Doctor'; api.getClinicSubscriptionNotices.mockRejectedValueOnce(new Error('Offline'));
+  await render(SubscriptionNotice); expect(host.textContent).toBe('');
+  mocks.uid = 'doctor-b'; api.getClinicSubscriptionNotices.mockResolvedValue([{ clinicName: 'Late Clinic', status: 'read-only', readOnlyOn: '2026-11-20T00:00:00Z' }]);
+  await render(SubscriptionNotice); expect(host.textContent).toContain('finish open consultations');
 });

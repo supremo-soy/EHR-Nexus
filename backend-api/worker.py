@@ -110,6 +110,7 @@ def payment_loop(db, worker_id, stop=None, base=60, ceiling=300):
     stop = stop or threading.Event()
     last_failures = {}
     completed_reconciliation_day = None
+    subscription_day, subscription_failed = None, False
     delay = base
     from services.clinical_contract import CLINIC_TZ
     from services.appointment_payments import expire_due_reservations
@@ -146,6 +147,17 @@ def payment_loop(db, worker_id, stop=None, base=60, ceiling=300):
                         logging.error('payment_cycle_failed stage=%s error_type=%s cause=%s next_retry_seconds=60 instruction=%s',
                                       stage, type(error).__name__, cause, instruction)
                     last_failures[stage] = signature
+            # Subscription reminders once a day, after a healthy cycle. A failure here never slows payment maintenance.
+            today = datetime.now(CLINIC_TZ).date()
+            if healthy and subscription_day != today:
+                try:
+                    from services.subscriptions import daily_maintenance
+                    daily_maintenance(db)
+                    subscription_day, subscription_failed = today, False
+                except Exception as error:
+                    if not subscription_failed:
+                        logging.error('subscription_maintenance_failed error_type=%s', type(error).__name__)
+                    subscription_failed = True
             if healthy:
                 try: db.collection('payment_worker_heartbeats').document(worker_id).set({'at': datetime.now(timezone.utc)})
                 except Exception: logging.warning('payment_heartbeat_failed')

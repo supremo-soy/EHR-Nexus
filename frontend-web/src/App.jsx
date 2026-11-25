@@ -11,6 +11,7 @@ const ClinicRegistration = lazy(() => import('./pages/ClinicRegistration'));
 const ClinicLayout = lazy(() => import('./layouts/ClinicLayout'));
 const ClinicHome = lazy(() => import('./pages/clinic/ClinicHome'));
 const ClinicStaff = lazy(() => import('./pages/clinic/ClinicStaff'));
+const ClinicSubscription = lazy(() => import('./pages/clinic/ClinicSubscription'));
 const ClinicDetails = lazy(() => import('./pages/clinic/ClinicDetails'));
 
 // Main Doctor Dashboard Pages (Lazy Loaded)
@@ -55,6 +56,7 @@ const SecretaryPayments = lazy(() => import('./pages/secretary/SecretaryPayments
 // Admin Module (Lazy Loaded)
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const Subscriptions = lazy(() => import('./pages/admin/Subscriptions'));
 const Clinics = lazy(() => import('./pages/admin/Clinics'));
 const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
 const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
@@ -150,6 +152,7 @@ const router = createBrowserRouter(createRoutesFromElements(
           }>
             <Route index element={<AdminDashboard />} />
             <Route path="clinics" element={<Clinics />} />
+            <Route path="subscriptions" element={<Subscriptions />} />
             <Route path="users" element={<UserManagement />} />
             <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
@@ -165,6 +168,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="doctors" element={<ClinicStaff role="Doctor" />} />
             <Route path="secretaries" element={<ClinicStaff role="Secretary" />} />
             <Route path="details" element={<ClinicDetails />} />
+            <Route path="subscription" element={<ClinicSubscription />} />
             <Route path="*" element={<Navigate to="/clinic" replace />} />
           </Route>
   </Route>

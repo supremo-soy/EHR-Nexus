@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Building2, ClipboardList, LayoutDashboard, LogOut, Settings, ShieldCheck, Stethoscope } from 'lucide-react';
+import { Building2, ClipboardList, CreditCard, LayoutDashboard, LogOut, Settings, ShieldCheck, Stethoscope } from 'lucide-react';
 import { reportClientFailure } from '../services/clientDiagnostics';
 import AccountAvatar from '../components/ui/AccountAvatar';
 import BrandLogo from '../components/ui/BrandLogo';
@@ -14,6 +14,7 @@ const navItems = [
   { path: '/clinic', label: 'Overview', icon: LayoutDashboard },
   { path: '/clinic/doctors', label: 'Doctors', icon: Stethoscope },
   { path: '/clinic/secretaries', label: 'Secretaries', icon: ClipboardList },
+  { path: '/clinic/subscription', label: 'Subscription', icon: CreditCard },
   { path: '/clinic/details', label: 'Clinic details', icon: Building2 },
 ];
 

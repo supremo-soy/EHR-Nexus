@@ -186,6 +186,8 @@ def create_consultation():
         pid, patient = canonical_patient_id(db, data.get('patientId'), tx)
         from services.clinic_registration import require_patient_clinic
         require_patient_clinic(db, request.user, patient, tx)
+        from services.subscriptions import patient_clinic_id, require_writable
+        require_writable(db, patient_clinic_id(patient), tx)
         if row['appointmentId']:
             from services.clinical_contract import document_id
             document_id(row['appointmentId'], 'appointmentId')

@@ -129,7 +129,7 @@ def review(db, actor, key, payload):
             if read(clinic_ref, tx).exists:
                 raise ClinicalError('A clinic with this name is already registered. Refuse this registration, or invite an administrator for the existing clinic.', 409)
             changes.update(state='approved', clinicId=clinic_id)
-            tx.create(clinic_ref, {**row['clinic'], **{field: row.get(field) or '' for field in PERMITS}, 'registrationId': key,
+            tx.create(clinic_ref, {**row['clinic'], **{field: row.get(field) or '' for field in PERMITS}, 'registrationId': key, 'subscriptionEligible': True,
                                    'verifiedBy': actor['uid'], 'verifiedAt': changes['reviewedAt']})
         tx.update(ref, changes)
         tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_REGISTRATION_' + action.upper(), [ref.path], changes['state']))

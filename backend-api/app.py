@@ -270,7 +270,13 @@ def ai_correlate():
 
     try:
         from services.clinical_context import assemble_context
+        requested = patient['id']
         patient, history, current = assemble_context(db, patient['id'], current)
+        from services.subscriptions import count_use, patient_clinic_id
+        from services.clinical_contract import canonical_patient_id
+        request_key = data.get('analysisRequestId')
+        count_use(db, patient_clinic_id(canonical_patient_id(db, requested, allow_archived=True)[1]), 'aiUses',
+                  [request.user['uid'], requested, request_key] if isinstance(request_key, str) else None)
 
         from ai_engine import AIEngine
         from utils.async_runner import AsyncTaskRunner
@@ -357,7 +363,11 @@ def generate_suggestion():
     
     try:
         from services.clinical_context import assemble_context
+        requested = patient['id']
         patient, _, soap_data = assemble_context(db, patient['id'], soap_data)
+        from services.subscriptions import patient_clinic_id, require_writable
+        from services.clinical_contract import canonical_patient_id
+        require_writable(db, patient_clinic_id(canonical_patient_id(db, requested, allow_archived=True)[1]))
 
         from ai_engine import AIEngine
         from utils.async_runner import AsyncTaskRunner

@@ -74,6 +74,14 @@ def send_invitation(recipient, link, activation_url, account_kind='secretary', s
     deliver_message(message, config)
 
 
+def send_subscription_notice(recipient, clinic, text_message, config):
+    message = EmailMessage()
+    message['From'], message['To'] = config['sender'], recipient
+    message['Subject'] = 'Your EHR Nexus clinic subscription'
+    message.set_content(f"{clinic}\n\n{text_message}\n\nOpen the subscription page: {config['origin']}/clinic/subscription")
+    deliver_message(message, config)
+
+
 def send_registration_refusal(recipient, clinic, reason, config):
     message = EmailMessage()
     message['From'], message['To'] = config['sender'], recipient

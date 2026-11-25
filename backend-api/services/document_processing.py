@@ -139,7 +139,17 @@ def retry_read(db, user, report_id, data):
         if row.get('processingState', 'not-started') not in ('failed', 'not-started', 'partially-extracted', 'extracted'):
             raise ClinicalError('This report is already being read or has completed extraction', 409)
         generation = row.get('processingGeneration', 0) + 1
+        from services.clinical_contract import canonical_patient_id
+        from services.subscriptions import patient_clinic_id, require_writable, reserve_use
+        _, patient = canonical_patient_id(db, row['patientId'], tx, allow_archived=True)
+        clinic_id = patient_clinic_id(patient)
+        if row.get('processingTaskId'):
+            require_writable(db, clinic_id, tx)  # already counted: reading again is free
+            count_read = lambda: None
+        else:
+            count_read = reserve_use(db, tx, clinic_id, 'labReads')
         key = create_read_job(tx, db, row, report_id, generation)
+        count_read()
         tx.update(ref, {'processingGeneration': generation, 'processingState': 'queued', 'processingMessage': None,
                         'processingTaskId': key, 'revision': expected + 1})
     atomic(db, retry)

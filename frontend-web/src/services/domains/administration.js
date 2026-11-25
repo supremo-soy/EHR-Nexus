@@ -12,7 +12,14 @@ export const administrationAPI = {
   reviewClinicRegistration: async (id,data) => (await write('POST', `/admin/clinic-registrations/${at(id)}/review`, data)).data,
   inviteClinicAdministrator: async (id,data) => (await write('POST', `/admin/clinics/${at(id)}/administrator`, data)).data,
   manageClinicAdministratorInvitation: async (id,data) => (await write('POST', `/admin/clinic-admin-invitations/${at(id)}/actions`, data)).data,
+  getSubscriptions: async () => (await read('/admin/subscriptions')).data,
+  changeSubscription: async (id,data) => (await write('POST', `/admin/subscriptions/${at(id)}/actions`, data)).data,
+  // Doctor and secretary
+  getClinicSubscriptionNotices: async () => (await read('/profile/clinic-subscriptions')).data,
   // Clinic administrator
+  getClinicSubscription: async () => (await read('/clinic/subscription')).data,
+  startSubscriptionCheckout: async data => (await write('POST', '/clinic/subscription/checkout', data)).data,
+  checkSubscriptionPayment: async () => (await write('POST', '/clinic/subscription/check-payment')).data,
   getClinicOverview: async () => (await read('/clinic/details')).data,
   saveClinicOverview: async data => (await write('PUT', '/clinic/details', data)).data,
   getClinicTeam: async () => read('/clinic/team'),

@@ -57,6 +57,22 @@ def manage_clinic_admin_invitation(key):
     from services.secretary_invitations import manage
     return jsonify(data=manage(db, request.user, key, request.get_json(silent=True), role=CLINIC_ADMIN))
 
+@admin_bp.get('/subscriptions')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def subscriptions():
+    from services.subscriptions import admin_list
+    return jsonify(data=admin_list(db, request.user))
+
+@admin_bp.post('/subscriptions/<clinic_id>/actions')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def change_subscription(clinic_id):
+    from services.subscriptions import admin_action
+    return jsonify(data=admin_action(db, request.user, clinic_id, request.get_json(silent=True)))
+
 @admin_bp.post('/doctors/<uid>/clinics')
 @requires_auth
 @requires_role(['Administrator'])

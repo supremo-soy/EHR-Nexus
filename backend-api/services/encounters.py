@@ -81,6 +81,18 @@ def complete_encounter(db, user, payload, consultation_id=None):
         pid, patient = canonical_patient_id(db, requested_pid, tx)
         from services.clinic_registration import require_patient_clinic
         require_patient_clinic(db, user, patient, tx)
+        if not old:
+            from services.subscriptions import blocked, patient_clinic_id
+            reason = blocked(db, patient_clinic_id(patient), tx)
+            if reason:
+                # Read-only: only a consultation that was already open can be finished.
+                from services.draft_identity import draft_key, draft_open
+                from services.patient_identity import record_ids
+                from services.appointment_billing import now
+                drafts = [read(db.collection('clinical_drafts').document(draft_key(user['uid'], alias)), tx).to_dict() or {}
+                          for alias in sorted({pid, requested_pid, *record_ids(db, pid, tx)})]
+                if not any(draft_open(draft, now()) for draft in drafts):
+                    raise ClinicalError(reason, 403)
         if old and canonical_patient_id(db, old.get('patientId'), tx)[0] != pid:
             raise ClinicalError('Encounter patient cannot be changed')
         soap = soap_input(payload.get('soap', old.get('soap', {})), complete=True)
