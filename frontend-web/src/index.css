@@ -74,6 +74,9 @@ html[data-density="compact"] :where(.portal-sidebar nav a) { padding-top: .45rem
 /* Status pills: fixed colors with one meaning each (see components/ui/StatusPill.jsx). */
 .status-pill { background-color: var(--pill-bg); color: var(--pill-fg); }
 .status-pill > i { background-color: var(--pill-dot); }
+/* Green check of a service that is ready; the theme turns the green text utilities neutral. */
+.icon-ready { color: #059669; }
+:root.dark .icon-ready { color: #34d399; }
 .status-pill-done { --pill-bg: #ecfdf5; --pill-fg: #047857; --pill-dot: #10b981; }
 .status-pill-waiting { --pill-bg: #eff6ff; --pill-fg: #1d4ed8; --pill-dot: #3b82f6; }
 .status-pill-review { --pill-bg: #eef2ff; --pill-fg: #4338ca; --pill-dot: #6366f1; }
