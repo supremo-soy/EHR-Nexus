@@ -2899,6 +2899,30 @@
       "staticName": null
     },
     {
+      "source": "frontend-web/src/components/ui/PagedList.jsx",
+      "line": 17,
+      "tag": "select",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/ui/PagedList.jsx",
+      "line": 18,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/ui/PagedList.jsx",
+      "line": 22,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/ui/PagedList.jsx",
+      "line": 22,
+      "tag": "button",
+      "staticName": null
+    },
+    {
       "source": "frontend-web/src/components/ui/PdfPreview.jsx",
       "line": 15,
       "tag": "button",
@@ -4142,18 +4166,6 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 85,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 85,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Clinics.jsx",
       "line": 95,
       "tag": "button",
       "staticName": null
@@ -4166,19 +4178,7 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 100,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 105,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 106,
+      "line": 99,
       "tag": "button",
       "staticName": null
     },
@@ -4190,13 +4190,7 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 109,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 109,
+      "line": 107,
       "tag": "button",
       "staticName": null
     },
@@ -4208,55 +4202,73 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 114,
+      "line": 115,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 114,
+      "line": 116,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 118,
+      "line": 127,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/Clinics.jsx",
+      "line": 128,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/Clinics.jsx",
+      "line": 129,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/Clinics.jsx",
+      "line": 132,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 122,
+      "line": 136,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 122,
+      "line": 136,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 124,
+      "line": 138,
       "tag": "form",
       "staticName": "Refuse registration"
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 125,
+      "line": 139,
       "tag": "textarea",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 126,
+      "line": 140,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 126,
+      "line": 140,
       "tag": "button",
       "staticName": null
     },
@@ -11118,6 +11130,7 @@
     "frontend-web/src/components/ui/Modal.jsx": "f968ae2db4aba2c6886edb71364bdd93fb720906622cf292a181c5efb6074843",
     "frontend-web/src/components/ui/OperationalAlerts.jsx": "614bbbcf2bd451c2618b33078a8c5ebc899c5f1b7b258d68ef17eccec1481ab9",
     "frontend-web/src/components/ui/PageRecovery.jsx": "eb3bb7a3be467f98f688f4aa2f9f8c5c204966d56c74d834c7912ff0427ab304",
+    "frontend-web/src/components/ui/PagedList.jsx": "bf15de0339a8fb5d66775c0eef8c42132b564bb0e234aacfbefa8900063076c7",
     "frontend-web/src/components/ui/PasswordRules.jsx": "92296086cb1980867d9c6f41692e88069a29c8b46dee7fec44305a081fcdfbae",
     "frontend-web/src/components/ui/PatientTimeline.jsx": "f92ca2ed9d191fb43f74c0f27084fdbf6a65a0902be52baa22d620b8062cbed3",
     "frontend-web/src/components/ui/PdfPreview.jsx": "8a2e0bb43ac887e3774ed989217ddf252d410edb0872d2adb956f9c12e7dca80",
@@ -11170,7 +11183,7 @@
     "frontend-web/src/pages/SecretaryActivation.jsx": "707d5a78f40c077edf32dd133f688488beedf3da70a60f754e92c66519761169",
     "frontend-web/src/pages/admin/AdminDashboard.jsx": "fd2878b3acf7ac45eb05cfef5f32f8bbcbca895acd4f0ffa71d2db2d971f1b11",
     "frontend-web/src/pages/admin/AuditLogs.jsx": "a9135e6f4fd83a4ae9bcacc8556bf7304698741cdc58db2558c8d796e9f3387a",
-    "frontend-web/src/pages/admin/Clinics.jsx": "53f5063ce884b994866bd3559accf4657b984bf9d8ab9d321c68583950e41587",
+    "frontend-web/src/pages/admin/Clinics.jsx": "5de117b95bca584df3c30d945e5a714915f2b3072c221a15172bcf3fc42a8f15",
     "frontend-web/src/pages/admin/Subscriptions.jsx": "9d50002a6c73096082a06b324828fcceedbe243e66820feacec035ed6972e0de",
     "frontend-web/src/pages/admin/UserManagement.jsx": "1e081eae6d65f75be91f1a02a1d33a8b431e2c70fe5fa43c6fe14cbae1420718",
     "frontend-web/src/pages/clinic/ClinicDetails.jsx": "0dfd1da1a985cae1b2389d9b0e8a700fd0097056f28c4db347b0e27b638952ad",
@@ -11287,7 +11300,7 @@
     "security-tests/applicationSessions.test.mjs": "fdae486fa5453c2e3dec7fd54e4faeb223811d58fd10bde9146a1fa1ed8dad24",
     "security-tests/appointmentCheckout.test.mjs": "344fa6c0bc2f71087247fcec02d91e5425fa399b95e51b3b573364c9a763d5f2",
     "security-tests/bloodTypeAtSigning.test.mjs": "f53d4c572d1d66adcf5a12aac817508e95dd5e7b03c25c02dfaec7d300797662",
-    "security-tests/clinicAdmin.test.mjs": "a60131fd068ca7c385d529615c4540332c9f3210cebac3bbcc5114bd2e6b5560",
+    "security-tests/clinicAdmin.test.mjs": "20ce3b788ebb461082a2e08619fc0c50112d8a29bea2b16b421369bc917b9ab7",
     "security-tests/clinicalDraft.test.mjs": "c71ab811df705230011bc52df5c3788f8929643c55b487742780aebe9a7d7801",
     "security-tests/clinicalOrders.test.mjs": "027381b0db41d154e1d5f434e3ec96c3a875801241c2b9880482dcde50cacba8",
     "security-tests/clinicalOverview.test.mjs": "490c9a252112f348ca07c49ab6bf1923538ca438798b8808920333f1e9afcaa7",

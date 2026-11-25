@@ -138,6 +138,25 @@ test('each clinic shows its administrator and only the actions that apply', asyn
   expect(button('Invite a doctor')).toBeUndefined(); expect(host.querySelector('[aria-label="Earlier doctor invitations"]')).toBeNull();
 });
 
+test('clinic records are tabs of searchable pages that open on the work to do', async () => {
+  const tabs = () => [...host.querySelectorAll('[aria-label="Clinic records"] button')].map(node => node.textContent);
+  const earlier = { id: 'e1', name: 'George', email: 'g@x.test', clinic: 'Toledo', state: 'pending', revision: 3, canResend: true, canRevoke: true };
+  adminReads({ registrations: [registration, ...Array.from({ length: 12 }, (_, n) => ({ ...registration, id: 'd' + n, reference: 'DONE' + n, state: n ? 'approved' : 'rejected', reason: n ? '' : 'No permit', clinic: { ...registration.clinic, name: 'Done ' + n } }))],
+    clinics: Array.from({ length: 23 }, (_, n) => ({ id: 'c' + n, name: `Clinic ${n}`, clinicAdmin: { state: n === 22 ? 'none' : 'active' } })), earlier: [earlier] });
+  await render(Clinics); expect(tabs()).toEqual(['To verify1', 'Clinics23', 'Reviewed12', 'Earlier invitations1']);
+  expect(host.querySelector('[aria-label="Registrations to verify"]')).toBeTruthy(); expect(host.querySelectorAll('section')).toHaveLength(1);
+  await click('Clinics23'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 23');
+  await click('Next'); await click('Next'); expect(host.querySelectorAll('section li')).toHaveLength(3); expect(button('Next').disabled).toBe(true);
+  await set('input[type="search"]', 'clinic 7'); expect(host.textContent).toContain('1–1 of 1');
+  await set('input[type="search"]', ''); await set('section select', 'none'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(button('Invite administrator')).toBeTruthy();
+  await set('input[type="search"]', 'zzz'); expect(host.textContent).toContain('Nothing matches your search.');
+  await click('Reviewed12'); expect(host.querySelector('input[type="search"]').value).toBe(''); await set('section select', 'rejected'); expect(host.textContent).toContain('No permit');
+  api.manageDoctorInvitation.mockImplementation(async () => { adminReads(); return { state: 'revoked' }; });
+  await click('Earlier invitations1'); await click('Cancel invitation'); expect(api.manageDoctorInvitation).toHaveBeenCalledWith('e1', { action: 'revoke', expectedRevision: 3 });
+  // The tab disappears with its last record.
+  expect(tabs()).toEqual(['To verify0', 'Clinics0', 'Reviewed0']); expect(host.querySelector('[aria-label="Registered clinics"]')).toBeTruthy();
+});
+
 test('a failed clinic list is an error, never an empty list', async () => {
   adminReads(); api.getClinicRegistrations.mockRejectedValue(new Error('Offline'));
   await render(Clinics); expect(host.querySelector('[role="alert"]').textContent).toContain('Offline'); expect(host.textContent).not.toContain('No clinic is waiting');
