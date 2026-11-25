@@ -32,7 +32,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT)]
 from findings_vocabulary import FINDINGS as BASE_FINDINGS  # noqa: E402
 from findings_outpatient import READING, NEW, MORE_WORDING, MEASURED_WORDS, IMPLIES, SAME_FACT, CORRELATED, all_findings  # noqa: E402
-from condition_profiles import EXISTING, PREVALENCE_EXISTING  # noqa: E402
+from condition_profiles import EXISTING, PREVALENCE_EXISTING, EMERGENCY_WARNINGS  # noqa: E402
 from added_conditions import ADDED, ADDED_TESTS, ADDED_TEST_CATALOG, NO_ROUTINE_TESTS_ADDED  # noqa: E402
 from guideline_profiles import PROFILES, OUT_OF_SCOPE, TESTS, RECOMMENDED_TESTS, NO_ROUTINE_TESTS  # noqa: E402
 from clinical_core.measured_findings import THRESHOLDS, MEASURED_FINDINGS_VERSION  # noqa: E402
@@ -43,7 +43,7 @@ COUNTS = HERE / 'derived' / 'ddxplus_findings.json'
 TARGET = ROOT / 'clinical_core' / 'knowledge' / 'knowledge_base.json'
 REVIEW = HERE / 'derived' / 'knowledge_review.csv'
 
-KB_VERSION = '5.0.0-draft'
+KB_VERSION = '5.0.1-draft'
 PREVALENCE_WEIGHT = {'common': 1.0, 'occasional': .6, 'uncommon': .3, 'rare': .12}
 PRIOR_LOG = {'common': 0.0, 'occasional': -.35, 'uncommon': -.8, 'rare': -1.4}
 WEIGHT = {'present_max': 2.6, 'present_min': -1.1, 'present_scale': .85,
@@ -142,6 +142,10 @@ def assemble():
         if name in profiles:
             raise SystemExit(f'Condition defined twice: {name}')
         profiles[name] = {**profile, 'origin': 'guideline', 'warning_signs': profile.get('warning_signs') or [], 'warning_note': profile.get('warning_note'), 'note': profile.get('note')}
+    for name, (signs, note) in EMERGENCY_WARNINGS.items():
+        if name not in profiles or profiles[name]['warning_signs']:
+            raise SystemExit(f'EMERGENCY_WARNINGS: {name!r} is unknown or already has warning signs')
+        profiles[name].update(warning_signs=signs, warning_note=note)
     # 1. Rates per condition.
     rates, basis = {}, {}
     for name, profile in profiles.items():

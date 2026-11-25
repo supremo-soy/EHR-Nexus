@@ -5,7 +5,7 @@ import WorkspacePatientHeader from '../frontend-web/src/components/workspace/Wor
 import {analyzeDiagnostics,hasDiagnosticFindings} from '../frontend-web/src/utils/diagnosticAnalysis.js';
 import {formatClinicalAge} from '../frontend-web/src/utils/clinicalFormatters.js';
 import {diagnosticInputIssues} from '../frontend-web/src/utils/diagnosticInputs.js';
-import {isExtraSuggestion,suggestionNote} from '../frontend-web/src/utils/diagnosticSuggestions.js';
+import {isExtraSuggestion,NOT_LISTED_REMINDER,suggestionNote} from '../frontend-web/src/utils/diagnosticSuggestions.js';
 const mocks=vi.hoisted(()=>({context:null,addToast:vi.fn(),navigate:vi.fn(),getCDSHookCards:vi.fn(),correlateDiagnostics:vi.fn(),getTaskStatus:vi.fn(),submitAIFeedback:vi.fn(),correctDiagnosticFinding:vi.fn(),setAiData:vi.fn()}));
 vi.mock('react-router-dom',()=>({useOutletContext:()=>mocks.context,useParams:()=>({patientId:'synthetic-record'}),useNavigate:()=>mocks.navigate,useLocation:()=>({search:'?appointmentId=synthetic-booking'})}));
 vi.mock('../frontend-web/src/components/ui/ToastProvider',()=>({useToast:()=>({addToast:mocks.addToast})}));
@@ -54,6 +54,13 @@ test('successful finding rank is displayed and S/O inputs reach the analysis API
  expect(host.textContent).toContain('Consider: Synthetic condition');
  // Suggestions are ordered for review and shown without scores or percentages.
  expect(host.textContent).not.toContain('Ranking score');expect(host.textContent).not.toMatch(/d+(.d+)?%/);
+});
+test('every list of suggestions carries the reminder that an unlisted disease is not ruled out',async()=>{
+ mocks.correlateDiagnostics.mockResolvedValue({correlations:[{condition:'Consider: Synthetic',predictionId:'prediction',rankingScore:2,summary:'Synthetic summary',evidence:null}]});
+ await renderAnalysis({subjective:'Synthetic finding'});
+ const note=[...host.querySelectorAll('[role="note"]')].find(element=>element.textContent.includes(NOT_LISTED_REMINDER));
+ expect(note).toBeTruthy();
+ expect(note.compareDocumentPosition(host.querySelector('article')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 test('only the best three are numbered; dangerous and result-established conditions follow as Also review',async()=>{
  const row=(condition,extra={})=>({condition:`Consider: ${condition}`,rankingScore:2,summary:`Matched ${condition}`,matches:['cough'],beyondTop:false,cantMiss:false,resultEstablished:false,...extra});

@@ -1,8 +1,8 @@
 {
  "engineVersion": "5.0.0",
  "nlpVersion": "3.0.0",
- "knowledgeVersion": "5.0.0-draft",
- "knowledgeHash": "713630e255346ca096a447ae0e024eba357c26c13d511ace1699f3742505a1d7",
+ "knowledgeVersion": "5.0.1-draft",
+ "knowledgeHash": "2007c51c7893b2ff29981d1001865cd973a7ff674db5f0edaa26059fa6985021",
  "libraryConditions": 258,
  "parts": {
   "development": "read while building the engine; optimistic",

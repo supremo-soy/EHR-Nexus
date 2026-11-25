@@ -220,6 +220,25 @@ class KnowledgeTests(unittest.TestCase):
                 self.assertIn(condition['prevalence'], knowledge['parameters']['priorLog'])
                 self.assertTrue(set(condition['weights']) <= set(knowledge['findings']))
                 self.assertTrue(set(condition.get('warning_signs', [])) <= set(knowledge['findings']))
+                self.assertEqual(bool(condition.get('warning_signs')), bool(condition.get('warning_note')))
+                if condition['severity'] == 1:
+                    self.assertTrue(condition.get('warning_signs'), 'the most dangerous conditions need warning signs')
+
+    def test_emergency_warning_signs_are_reported(self):
+        for condition, subjective, sign in (
+                ('Stroke', 'Sudden weakness of the right side of the body with slurred speech since this morning.', 'speaking'),
+                ('Possible NSTEMI / STEMI', 'Crushing chest pain radiating to the left arm with sweating for 1 hour.', 'left arm'),
+                ('Anaphylaxis', 'Hives and swelling of the lips minutes after eating shrimp, with wheezing.', 'swelling')):
+            with self.subTest(condition=condition):
+                row = next(s for s in rank(PATIENT, {'subjective': subjective}, [], today=TODAY)['suggestions'] if s['name'] == condition)
+                self.assertTrue(any(sign in label.lower() for label in row['warningSigns']), row['warningSigns'])
+                self.assertTrue(row['warningNote'])
+
+    def test_a_warning_needs_its_sign(self):
+        result = rank(PATIENT, {'subjective': 'Muscle pain after extreme exertion at the gym yesterday.'}, [], today=TODAY)
+        row = next(s for s in result['suggestions'] if s['name'] == 'Rhabdomyolysis')
+        self.assertEqual(row['warningSigns'], [])
+        self.assertIsNone(row['warningNote'])
 
 
 if __name__ == '__main__':

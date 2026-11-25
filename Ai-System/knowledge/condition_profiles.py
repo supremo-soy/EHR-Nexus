@@ -168,3 +168,36 @@ PREVALENCE_EXISTING = {
     'uncommon': ['Pericarditis', 'Cluster headache', 'Whooping cough', 'Spontaneous pneumothorax', 'Anaphylaxis', 'HIV (initial infection)', 'PSVT', 'Myocarditis', 'SLE', 'Localized edema', 'Pancreatic neoplasm'],
     'rare': ['Boerhaave', 'Epiglottitis', 'Guillain-Barré syndrome', 'Myasthenia gravis', 'Sarcoidosis', 'Scombroid food poisoning', 'Larygospasm', 'Spontaneous rib fracture', 'Acute dystonic reactions'],
 }
+
+# Warning signs of the most dangerous conditions (severity 1) that had none. They are shown as an alert
+# when the condition is suggested and the sign is present; they never change a score or the ranking.
+# STATUS: drafted 25 November 2026, pending physician review.
+EMERGENCY_WARNINGS = {
+    'Abdominal Aortic Aneurysm': (['pulsatile abdominal mass', 'low blood pressure', 'fainting'],
+                                  'Possible ruptured aortic aneurysm: emergency surgical referral.'),
+    'Acute Leukemia': (['blasts in blood', 'bleeding', 'low platelets', 'fever', 'measured fever'],
+                       'Possible acute leukemia: same-day blood count with smear and hospital referral.'),
+    'Acute Pancreatitis': (['low blood pressure', 'fast heart rate', 'shortness of breath', 'rebound tenderness'],
+                           'Possible severe pancreatitis: emergency hospital assessment.'),
+    'Acute pulmonary edema': (['low oxygen saturation', 'breathing effort', 'fast breathing', 'low blood pressure', 'confusion', 'reduced consciousness'],
+                              'Possible acute pulmonary edema: emergency care.'),
+    'Anaphylaxis': (['lip or throat swelling', 'stridor', 'wheezing', 'shortness of breath', 'low oxygen saturation', 'low blood pressure', 'fainting'],
+                    'Possible anaphylaxis: emergency; give intramuscular epinephrine without delay.'),
+    'Heart Block or Slow Rhythm': (['heart block on ecg', 'fainting', 'low blood pressure', 'confusion', 'chest pain', 'shortness of breath'],
+                                   'Slow heart rate with any of these: ECG now and emergency cardiac assessment.'),
+    'Infective Endocarditis': (['splinter or janeway lesions', 'one-sided weakness', 'confusion', 'shortness of breath', 'low blood pressure'],
+                               'Possible infective endocarditis: hospital referral; take blood cultures before antibiotics.'),
+    'Labor or Preterm Labor': (['contractions or tense uterus', 'vaginal bleeding', 'urine leakage', 'fever', 'measured fever'],
+                               'Possible labor: obstetric assessment now; before 37 weeks treat as preterm labor.'),
+    'Larygospasm': (['stridor', 'low oxygen or cyanosis', 'low oxygen saturation', 'reduced consciousness'],
+                    'Possible airway obstruction: emergency airway care.'),
+    'Pericardial Effusion or Tamponade': (['low blood pressure', 'neck vein distension', 'muffled heart sounds', 'fainting'],
+                                          'Possible cardiac tamponade: emergency referral and urgent echocardiography.'),
+    'Possible NSTEMI / STEMI': (['st elevation on ecg', 'st depression or t inversion on ecg', 'raised troponin', 'heavy chest pain', 'chest pain at rest',
+                                 'pain radiating to left arm or jaw', 'low blood pressure', 'fainting'],
+                                'Possible heart attack: ECG now and emergency referral.'),
+    'Rhabdomyolysis': (['dark urine', 'decreased urine output', 'raised creatinine', 'high potassium', 'confusion'],
+                       'Possible rhabdomyolysis with kidney injury: same-day hospital assessment; check potassium and creatinine.'),
+    'Stroke': (['one-sided weakness', 'slurred speech', 'vision loss', 'double vision', 'unsteady walking', 'reduced consciousness', 'seizure'],
+               'Possible stroke: record the time last known well and refer as an emergency now.'),
+}

@@ -1,15 +1,15 @@
 {
- "version": "5.0.0-draft",
+ "version": "5.0.1-draft",
  "status": "draft-pending-physician-review",
  "measuredFindingsVersion": "2.0.0",
  "sourceHashes": {
   "ddxplus_findings.json": "9e6a84d1eb01ce1825393969b4cb9f05c694283cc6af027be499dfbe1fe43070",
   "findings_vocabulary.py": "c4036448b9b00dc17e654ff98e8b5baff3462c4ed87065b4248916cc9458114a",
   "findings_outpatient.py": "2e8f312db5e296b4b67a3f97cb1ac6e87ee9c96e4cc4b16fffe2a79e142bc876",
-  "condition_profiles.py": "fbb3fbdb564395b072b5fbff3b75076c63118a3ebe7d61979e3977f91e71e5bb",
+  "condition_profiles.py": "f3b3135637b546891c91c0d152b568c8d1c6c5f188974edc56bf04595f18362a",
   "added_conditions.py": "1929685bcb8fcc2040619a6c07580b7ba57f115e71ccaaa3cbe4e392e98f953e",
   "guideline_profiles.py": "b65be0cd39be7f279d14c12605e14c1b18601eddf82cac475420cac7187eca32",
-  "build_knowledge_base.py": "86e5f84c68dcd9322043a9a33708968c8ff2de2f1834ff6c94e7cbeecbda2b47"
+  "build_knowledge_base.py": "f854c170e52008bd7a32fc15c673b195ad140821db0789db097adcb3528aeae4"
  },
  "parameters": {
   "weights": {
@@ -10078,6 +10078,12 @@
      "rate": 0.35
     }
    },
+   "warning_signs": [
+    "pulsatile abdominal mass",
+    "low blood pressure",
+    "fainting"
+   ],
+   "warning_note": "Possible ruptured aortic aneurysm: emergency surgical referral.",
    "recommendedTests": [
     "abdominal imaging"
    ],
@@ -12069,6 +12075,14 @@
      "rate": 0.1
     }
    },
+   "warning_signs": [
+    "blasts in blood",
+    "bleeding",
+    "low platelets",
+    "fever",
+    "measured fever"
+   ],
+   "warning_note": "Possible acute leukemia: same-day blood count with smear and hospital referral.",
    "recommendedTests": [
     "cbc"
    ],
@@ -12280,6 +12294,13 @@
      "rate": 0.01
     }
    },
+   "warning_signs": [
+    "low blood pressure",
+    "fast heart rate",
+    "shortness of breath",
+    "rebound tenderness"
+   ],
+   "warning_note": "Possible severe pancreatitis: emergency hospital assessment.",
    "recommendedTests": [
     "lipase",
     "gallbladder ultrasound",
@@ -13114,6 +13135,15 @@
      "rate": 0.02
     }
    },
+   "warning_signs": [
+    "low oxygen saturation",
+    "breathing effort",
+    "fast breathing",
+    "low blood pressure",
+    "confusion",
+    "reduced consciousness"
+   ],
+   "warning_note": "Possible acute pulmonary edema: emergency care.",
    "recommendedTests": [
     "chest x-ray",
     "natriuretic peptide",
@@ -14004,6 +14034,16 @@
      "rate": 0.01
     }
    },
+   "warning_signs": [
+    "lip or throat swelling",
+    "stridor",
+    "wheezing",
+    "shortness of breath",
+    "low oxygen saturation",
+    "low blood pressure",
+    "fainting"
+   ],
+   "warning_note": "Possible anaphylaxis: emergency; give intramuscular epinephrine without delay.",
    "treatmentReference": {
     "source": "WAO 2020 anaphylaxis guidance",
     "note": "Emergency.",
@@ -26257,6 +26297,15 @@
      "rate": 0.25
     }
    },
+   "warning_signs": [
+    "heart block on ecg",
+    "fainting",
+    "low blood pressure",
+    "confusion",
+    "chest pain",
+    "shortness of breath"
+   ],
+   "warning_note": "Slow heart rate with any of these: ECG now and emergency cardiac assessment.",
    "recommendedTests": [
     "ecg",
     "electrolytes",
@@ -28677,6 +28726,14 @@
      "rate": 0.08
     }
    },
+   "warning_signs": [
+    "splinter or janeway lesions",
+    "one-sided weakness",
+    "confusion",
+    "shortness of breath",
+    "low blood pressure"
+   ],
+   "warning_note": "Possible infective endocarditis: hospital referral; take blood cultures before antibiotics.",
    "recommendedTests": [
     "blood culture",
     "echocardiogram",
@@ -30307,6 +30364,14 @@
      "rate": 0.01
     }
    },
+   "warning_signs": [
+    "contractions or tense uterus",
+    "vaginal bleeding",
+    "urine leakage",
+    "fever",
+    "measured fever"
+   ],
+   "warning_note": "Possible labor: obstetric assessment now; before 37 weeks treat as preterm labor.",
    "recommendedTests": [
     "pelvic ultrasound",
     "urinalysis"
@@ -30527,7 +30592,14 @@
      "basis": "usual course",
      "rate": 0.2
     }
-   }
+   },
+   "warning_signs": [
+    "stridor",
+    "low oxygen or cyanosis",
+    "low oxygen saturation",
+    "reduced consciousness"
+   ],
+   "warning_note": "Possible airway obstruction: emergency airway care."
   },
   "Leprosy": {
    "icd10": "A30.9",
@@ -37089,6 +37161,13 @@
      "rate": 0.05
     }
    },
+   "warning_signs": [
+    "low blood pressure",
+    "neck vein distension",
+    "muffled heart sounds",
+    "fainting"
+   ],
+   "warning_note": "Possible cardiac tamponade: emergency referral and urgent echocardiography.",
    "recommendedTests": [
     "echocardiogram",
     "ecg"
@@ -39376,6 +39455,17 @@
      "rate": 0.01
     }
    },
+   "warning_signs": [
+    "st elevation on ecg",
+    "st depression or t inversion on ecg",
+    "raised troponin",
+    "heavy chest pain",
+    "chest pain at rest",
+    "pain radiating to left arm or jaw",
+    "low blood pressure",
+    "fainting"
+   ],
+   "warning_note": "Possible heart attack: ECG now and emergency referral.",
    "recommendedTests": [
     "ecg",
     "troponin"
@@ -41528,6 +41618,14 @@
      "rate": 0.01
     }
    },
+   "warning_signs": [
+    "dark urine",
+    "decreased urine output",
+    "raised creatinine",
+    "high potassium",
+    "confusion"
+   ],
+   "warning_note": "Possible rhabdomyolysis with kidney injury: same-day hospital assessment; check potassium and creatinine.",
    "recommendedTests": [
     "ck",
     "creatinine",
@@ -44340,6 +44438,16 @@
      "rate": 0.01
     }
    },
+   "warning_signs": [
+    "one-sided weakness",
+    "slurred speech",
+    "vision loss",
+    "double vision",
+    "unsteady walking",
+    "reduced consciousness",
+    "seizure"
+   ],
+   "warning_note": "Possible stroke: record the time last known well and refer as an emergency now.",
    "recommendedTests": [
     "brain imaging",
     "capillary glucose",
