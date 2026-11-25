@@ -292,18 +292,51 @@ def report_date(lab):
 
 
 _COUNTS = ('k/ul', 'x10^9/l', '10^9/l', 'x10^3/ul', '10^3/ul')
+# Thousands groups ("150,000") are accepted; a decimal comma is not, because it cannot be told apart safely.
+_BOUND = r'(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?|\.\d+)'
+_TWO_SIDED = re.compile(_BOUND + r'\s*(?:[-–—−~]|to)\s*' + _BOUND)
+_ONE_SIDED = re.compile(r'(<=|>=|<|>|≤|≥|up\s+to|less\s+than|greater\s+than)\s*' + _BOUND)
 
 
 def _range_status(marker, value):
-    """high / low / normal from the laboratory's own flag or printed range, or None."""
+    """high / low / normal / not high / not low from the laboratory's own flag or printed range, or None.
+
+    A range with one limit ("<41", "Up to 41", ">60") says nothing about the other side, so a value
+    inside it is "not high" or "not low" rather than normal.
+    """
     status = str(marker.get('status') or '').lower()
     if status in ('high', 'low', 'normal'):
         return status
-    bounds = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*', str(marker.get('referenceRange') or '').replace('–', '-'))
-    if bounds and value is not None:
-        low, up = float(bounds[1]), float(bounds[2])
+    if value is None:
+        return None
+    printed = ' '.join(str(marker.get('referenceRange') or '').split()).casefold()
+    number = lambda text: float(text.replace(',', ''))
+    bounds = _TWO_SIDED.fullmatch(printed)
+    if bounds:
+        low, up = number(bounds[1]), number(bounds[2])
         return 'high' if value > up else 'low' if value < low else 'normal'
+    limit = _ONE_SIDED.fullmatch(printed)
+    if limit:
+        bound = number(limit[2])
+        if limit[1] in ('<', 'less than'):
+            return 'high' if value >= bound else 'not high'
+        if limit[1] in ('<=', '≤', 'up to'):
+            return 'high' if value > bound else 'not high'
+        if limit[1] in ('>', 'greater than'):
+            return 'low' if value <= bound else 'not low'
+        return 'low' if value < bound else 'not low'
     return None
+
+
+def _thousands(value, unit):
+    """A cell count in thousands per microlitre, or None when the unit does not say.
+
+    A whole count below 1,000 may be a misprinted thousands unit, so it is left to the printed range.
+    """
+    from .ocr import WHOLE_COUNT_UNITS
+    if unit in _COUNTS:
+        return value
+    return value / 1000 if unit in WHOLE_COUNT_UNITS and value >= 1000 else None
 
 
 def interpret_result(name, marker, sex=None):
@@ -321,7 +354,7 @@ def interpret_result(name, marker, sex=None):
         if status is None:
             return None
         return ([high] if status == 'high' and high else [low] if status == 'low' and low else [],
-                [c for c in (high, low) if c and not (status == 'high' and c == high) and not (status == 'low' and c == low)])
+                [c for c, ruled_out in ((high, status in ('normal', 'low', 'not high')), (low, status in ('normal', 'high', 'not low'))) if c and ruled_out])
     if name == 'Hemoglobin (Hgb)':
         grams = value / 10 if unit == 'g/l' else value if unit == 'g/dl' else None
         if grams is not None:
@@ -330,13 +363,15 @@ def interpret_result(name, marker, sex=None):
     if name == 'Mean Corpuscular Volume (MCV)':
         return ((['low mcv'] if value < 80 else ['high mcv'] if value > 100 else []), [c for c, bad in (('low mcv', value < 80), ('high mcv', value > 100)) if not bad]) if 40 <= value <= 160 else None
     if name == 'Platelets (PLT)':
-        if unit in _COUNTS:
-            return (['low platelets'], []) if value < 150 else ([], ['low platelets'])
+        count = _thousands(value, unit)
+        if count is not None:
+            return (['low platelets'], []) if count < 150 else ([], ['low platelets'])
         return flagged(low='low platelets')
     if name == 'White Blood Cell (WBC)':
-        if unit in _COUNTS:
-            return (['high white cell count'] if value > 11 else ['low white cell count'] if value < 4 else [],
-                    [c for c, bad in (('high white cell count', value > 11), ('low white cell count', value < 4)) if not bad])
+        count = _thousands(value, unit)
+        if count is not None:
+            return (['high white cell count'] if count > 11 else ['low white cell count'] if count < 4 else [],
+                    [c for c, bad in (('high white cell count', count > 11), ('low white cell count', count < 4)) if not bad])
         return flagged('high white cell count', 'low white cell count')
     if name == 'Blasts':
         return (['blasts in blood'], []) if value > 0 else ([], ['blasts in blood'])
@@ -359,7 +394,7 @@ def interpret_result(name, marker, sex=None):
         mg = value / CREATININE_UMOL if unit == 'umol/l' else value if unit == 'mg/dl' else None
         if status == 'high' or (mg is not None and mg > 1.3):
             return ['raised creatinine'], []
-        return ([], ['raised creatinine']) if mg is not None or status == 'normal' else None
+        return ([], ['raised creatinine']) if mg is not None or status in ('normal', 'not high') else None
     if name == 'Uric Acid':
         mg = value / 59.48 if unit == 'umol/l' else value if unit == 'mg/dl' else None
         if mg is not None:
@@ -375,7 +410,7 @@ def interpret_result(name, marker, sex=None):
         mg = value * CALCIUM_MMOL if unit == 'mmol/l' else value if unit == 'mg/dl' else None
         if status == 'high' or (mg is not None and mg > 10.5):
             return ['high calcium'], []
-        return ([], ['high calcium']) if mg is not None or status == 'normal' else None
+        return ([], ['high calcium']) if mg is not None or status in ('normal', 'not high') else None
     if name == 'Thyroid Stimulating Hormone (TSH)':
         return flagged('high tsh', 'low tsh')
     if name in ('Alanine Aminotransferase (ALT)', 'Aspartate Aminotransferase (AST)'):

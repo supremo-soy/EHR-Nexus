@@ -106,6 +106,57 @@ class PrintedResultTests(unittest.TestCase):
         self.assertEqual(accept_readings([a, a], ['tesseract', 'rapidocr'])[0], [])
 
 
+class ResultsReachTheEngineTests(unittest.TestCase):
+    """A printed line, read by the reader, as the finding the diagnosis engine receives."""
+    def found(self, line):
+        from clinical_core.measured_findings import lab_findings, lab_absences
+        labs = [{'id': 'R', 'biomarkers': parse('--- Page 1 ---\n' + line)['biomarkers']}]
+        return [f['concept'] for f in lab_findings(labs, 'female')], [f['concept'] for f in lab_absences(labs, 'female')]
+
+    def test_ranges_with_one_limit(self):
+        for line, concept in (('SGPT (ALT)\t180\tU/L\t<41', 'raised liver enzymes'), ('ALT\t180\tIU/L\tUp to 41', 'raised liver enzymes'),
+                              ('SGOT\t90\tU/L\tless than 40', 'raised liver enzymes'), ('CRP\t88\tmg/L\t< 5', 'raised crp'),
+                              ('Troponin I\t2.4\tng/mL\t<=0.04', 'raised troponin')):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line)[0], [concept])
+                value = line.split('\t')[1]
+                abnormal, normal = self.found(line.replace(f'\t{value}\t', '\t0.01\t'))
+                self.assertEqual((abnormal, normal), ([], [concept]))
+
+    def test_one_limit_says_nothing_about_the_other_side(self):
+        self.assertEqual(self.found('TSH\t0.01\tuIU/mL\t<4.2'), ([], ['high tsh']))
+        self.assertEqual(self.found('TSH\t9.0\tuIU/mL\t<4.2'), (['high tsh'], ['low tsh']))
+        self.assertEqual(self.found('TSH\t0.1\tuIU/mL\t>0.4'), (['low tsh'], ['high tsh']))
+        self.assertEqual(self.found('TSH\t2.0\tuIU/mL\t>0.4'), ([], ['low tsh']))
+
+    def test_the_limit_itself(self):
+        from clinical_core.measured_findings import _range_status
+        for printed, value, status in (('<41', 41, 'high'), ('Up to 41', 41, 'not high'), ('≤ 41', 41.1, 'high'), ('>60', 60, 'low'), ('≥60', 60, 'not low'),
+                                       ('150,000-400,000', 85000, 'low'), ('4.5 – 11', 12, 'high'), ('1,5-3,5', 9, None), ('see note', 9, None), ('', 9, None)):
+            with self.subTest(printed=printed):
+                self.assertEqual(_range_status({'referenceRange': printed}, value), status)
+        self.assertEqual(_range_status({'referenceRange': '<41', 'status': 'normal'}, 90), 'normal')
+
+    def test_whole_cell_counts(self):
+        for line, concept in (('Platelets\t85,000\t/uL\t150,000-400,000', 'low platelets'), ('Platelet Count\t85000\t/µL\t150000-400000', 'low platelets'),
+                              ('Platelet Count\t85,000\t150,000-400,000\t/uL', 'low platelets'), ('WBC\t17200\t/uL\t4500-11000', 'high white cell count'),
+                              ('WBC\t2,100\tcells/cumm\t4,500-11,000', 'low white cell count'), ('WBC\t600\t/uL\t4500-11000', 'low white cell count')):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line)[0], [concept])
+        self.assertEqual(self.found('Platelets\t250,000\t/uL\t150,000-400,000'), ([], ['low platelets']))
+        self.assertEqual(accept_single_reading(parse('--- Page 1 ---\nPlatelets\t250,000\t/uL\t150,000-400,000'))[0][0]['value'], 250000)
+
+    def test_a_count_unit_that_lost_its_thousands_is_held(self):
+        for line in ('WBC\t8.2\t/uL\t4.5-11.0', 'Platelet Count\t250\t/uL\t150-400', 'Platelets\t85,000\tx10^9/L\t150-400', 'Platelets\t85,000\t/uL\t150-400'):
+            with self.subTest(line=line):
+                self.assertEqual(accept_single_reading(parse('--- Page 1 ---\n' + line))[0], [])
+        self.assertEqual(self.found('Platelet Count\t250\t/uL\t150-400')[0], [])
+
+    def test_urine_counts_never_take_the_blood_unit(self):
+        for row in parse('--- Page 1 ---\nURINALYSIS\nRBC\t12\t/uL\t0-17')['biomarkers']:
+            self.assertNotEqual(unit_key(row['unit']), '/ul')
+
+
 class PrintedPatientTests(unittest.TestCase):
     def several(self, *pages, second=None):
         from clinical_core.document_identity import source_identity

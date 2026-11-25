@@ -7,15 +7,15 @@ from .lab_specimens import (SEROLOGY_PANELS, SECTION_ALIASES, SPECIMEN_NAMES, QU
                             conversion_agrees, dated_columns, alias_key)
 from .lab_catalog import MORE_PANELS, UNITLESS, NUMBER_ONLY, SHORT_NAMES
 
-PARSER_VERSION = '3.0.0'
-AGREEMENT_VERSION = '1.2.0'
+PARSER_VERSION = '3.0.1'
+AGREEMENT_VERSION = '1.2.1'
 # Canonical spelling for units OCR commonly reads with the wrong letter case
 # (for example "Pg" for picograms). Only exact case-insensitive matches change.
 KNOWN_UNIT_SPELLINGS = ('g/dL', 'g/L', 'mg/dL', 'mg/L', 'mmol/L', 'umol/L', 'mEq/L', 'U/L', 'IU/L', 'mIU/L',
                         'ng/mL', 'pg/mL', 'ng/dL', 'pg', 'fL', '%', 'K/uL', 'M/uL', 'x10^9/L', 'x10^12/L',
                         'mL/min/1.73m2', 'seconds', 'sec', 'L/L', '/hpf', '/lpf', 'mL/min', '10^9/L', '10^12/L', 'x10^3/uL', '10^3/uL', 'x10^6/uL', '10^6/uL',
                         'cells/uL', 'ug/dL', 'ug/L', 'ug/mL', 'mcg/dL', 'mcg/L', 'nmol/L', 'pmol/L', 'uIU/mL', 'mIU/mL', 'IU/mL', 'U/mL', 'kU/L', 'mU/L', 'pg/dL', 'ng/L',
-                        'mmHg', 'mm/hr', 'mm/h', 'secs', 'minutes', 'min', 'mg/g', 'mg/mmol', 'mg/24h', 'g/24h', 'mg%', 'g%', 'vol%', 'g/mL', 'mOsm/kg', 'cumm', '/cumm', '/mm3',
+                        '/uL', 'mmHg', 'mm/hr', 'mm/h', 'secs', 'minutes', 'min', 'mg/g', 'mg/mmol', 'mg/24h', 'g/24h', 'mg%', 'g%', 'vol%', 'g/mL', 'mOsm/kg', 'cumm', '/cumm', '/mm3',
                         'x10^3/mm3', 'x10^6/mm3', 'cells/cumm', 'cells/mm3', 'S/CO', 'COI', 'Second(s)')
 def unit_key(unit):
     """Comparison key: ignores spacing, letter case and micro-sign variants."""
@@ -146,6 +146,11 @@ VALUE = re.compile(r'^\s*(?P<value>(?:' + COMPARATOR + r')?' + NUMBER + r'|negat
 UNIT_END = r'(?:(?!\w)|(?<=[A-Za-z%])(?=\d+(?:\.\d+)?\s*[-–—−~]\s*\d))'
 UNIT_PATTERN = re.compile(UNIT + UNIT_END, re.I)
 RANGE = re.compile(r'(?P<range>' + NUMBER + r'\s*' + RANGE_SEPARATOR + r'\s*' + NUMBER + r'|' + COMPARATOR + NUMBER + r'|(?:less than|greater than|up to)\s+' + NUMBER + r')', re.I)
+# Blood counts may print whole cells per microlitre ("85,000 /uL"). Only these tests take that unit: urine counts use it
+# with different limits.
+WHOLE_COUNT_TESTS = ('White Blood Cell (WBC)', 'Platelets (PLT)')
+WHOLE_COUNT_UNITS = ('/ul', 'cells/ul', 'cell/ul', '/cumm', 'cumm', 'cells/cumm', 'cell/cumm', '/mm3', 'cells/mm3', 'cell/mm3')
+_PER_MICROLITRE = re.compile(r'^\s*[|,]?\s*(/\s*[uµμ]L)' + UNIT_END, re.I)
 RANGE_TAIL = re.compile(r'^\s*' + RANGE_SEPARATOR + r'\s*\d')
 EXTRA_NUMBER = re.compile(r'^[\s|,)]*(?:' + COMPARATOR + r')?' + NUMBER + r'(?![\w.]|,\d)')
 REFERENCE_LABEL = r'ref(?:erence)?(?:\s+(?:range|interval))?\b\s*[:=]?\s*'
@@ -425,6 +430,8 @@ def parse_and_extract_lab_document(text_content):
                 else:
                     issues.append('High/low flags printed before and after the result are unclear.')
             unit_match = re.match(r'^\s*[|,]?\s*(' + UNIT + r')' + UNIT_END, remaining, re.I)
+            if not unit_match and canonical in WHOLE_COUNT_TESTS:
+                unit_match = _PER_MICROLITRE.match(remaining)
             unit = canonical_unit(unit_match[1] if unit_match else prefix_unit)
             if unit_match:
                 remaining = remaining[unit_match.end():]
@@ -445,6 +452,8 @@ def parse_and_extract_lab_document(text_content):
                 remaining = range_source[range_match.end():]
                 if unit is None:
                     after_range = re.match(r'^\s*[|,)]?\s*(' + UNIT + r')' + UNIT_END, remaining, re.I)
+                    if not after_range and canonical in WHOLE_COUNT_TESTS:
+                        after_range = _PER_MICROLITRE.match(remaining)
                     if after_range:
                         unit = canonical_unit(after_range[1])
                         remaining = remaining[after_range.end():]
@@ -472,6 +481,11 @@ def parse_and_extract_lab_document(text_content):
                 unresolved.append({'line':index+1, 'page':page, 'name':canonical,
                                    'sourceText':source, 'reason':'Additional number after the result; check the source columns.'})
                 continue
+            # "85,000 /uL" with a range in the same thousands is a whole count; any other comma stays unclear.
+            if (canonical in WHOLE_COUNT_TESTS and unit_key(unit) in WHOLE_COUNT_UNITS and re.fullmatch(r'\d{1,3},\d{3}', raw)
+                    and _whole_count_range(reference)):
+                value = float(raw.replace(',', ''))
+                issues = [issue for issue in issues if not issue.startswith('Comma-formatted')]
             if unit is None and canonical not in UNITLESS: issues.append('Unit not recognized in source; confirm manually.')
             if reference is None: issues.append('Reference interval not recognized in source.')
             biomarkers.append({'name': canonical, 'value': value, 'unit': unit,
@@ -512,6 +526,13 @@ def _same_value(a, b):
     return isinstance(a, str) and isinstance(b, str) and ' '.join(a.split()).casefold() == ' '.join(b.split()).casefold()
 
 
+def _whole_count_range(reference):
+    """The printed range is in whole cells (thousands), as a whole-cell unit requires."""
+    bounds = _SIMPLE_RANGE.match(str(reference or ''))
+    high = _number(bounds[2]) if bounds and re.fullmatch(r'\d+|\d{1,3},\d{3}', bounds[2]) else None
+    return high is not None and high >= 1000
+
+
 def _range_key(text):
     return re.sub(r'\s+', '', str(text)).replace('–', '-').replace('—', '-').replace('−', '-').replace('~', '-').casefold().replace('to', '-').replace('up-', 'upto')
 
@@ -549,6 +570,9 @@ def _final_check(row):
         return 'Reference range was not read clearly.'
     if any(_BLOCKING_ISSUE.search(issue) for issue in row.get('reviewIssues') or []):
         return 'The source row is ambiguous.'
+    # "8.2 /uL" with the range 4.5-11 lost the thousands of its unit ("x10^3/uL").
+    if name in WHOLE_COUNT_TESTS and unit_key(row.get('unit')) in WHOLE_COUNT_UNITS and not _whole_count_range(row['referenceRange']):
+        return 'The unit does not fit the reference range; check the original.'
     bounds = _SIMPLE_RANGE.match(str(row['referenceRange']))
     number = value if isinstance(value, (int, float)) else None
     if bounds and number is not None:
