@@ -1,7 +1,7 @@
 import {reportClientFailure} from '../services/clientDiagnostics';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, Eye, EyeOff, ShieldCheck, LoaderCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Building2, Mail, Lock, ArrowRight, Eye, EyeOff, ShieldCheck, LoaderCircle } from 'lucide-react';
 import './Login.css';
 import BrandLogo from '../components/ui/BrandLogo';
 import { useToast } from '../components/ui/ToastProvider';
@@ -132,6 +132,11 @@ export default function Login() {
                 : <>Sign in <ArrowRight size={19} aria-hidden="true" /></>}
             </button>
           </form>
+
+          <div className="login-register">
+            <p>Own or manage a clinic?</p>
+            <Link to="/clinic/register"><Building2 size={18} aria-hidden="true" /> Register your clinic</Link>
+          </div>
 
           <div className="login-session-note">
             <ShieldCheck size={18} aria-hidden="true" />

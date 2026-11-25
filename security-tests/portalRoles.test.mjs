@@ -19,12 +19,13 @@ const enter=()=>act(async()=>root.render(h(MemoryRouter,{initialEntries:['/prote
  h(Route,{path:'/patient',element:h('p',null,'Patient portal')}),
  h(Route,{path:'/secretary',element:h('p',null,'Secretary portal')})
 ))));
-test.each([['Doctor','/dashboard'],['Administrator','/admin'],['Secretary','/secretary'],['Patient','/patient']])('%s keeps its supported portal', (role,path)=>expect(portalForRole(role)).toBe(path));
+test.each([['Doctor','/dashboard'],['Administrator','/admin'],['Secretary','/secretary'],['Patient','/patient'],['ClinicAdmin','/clinic']])('%s keeps its supported portal', (role,path)=>expect(portalForRole(role)).toBe(path));
 test.each(['Healthcare Worker','Unknown','toString'])('retired or unsupported role %s cannot enter clinical routes',async role=>{mocks.role=role;await enter();expect(host.textContent).toBe('Sign in');});
 test.each([['Patient','Patient portal'],['Secretary','Secretary portal']])('%s is redirected to its own portal',async(role,label)=>{mocks.role=role;await enter();expect(host.textContent).toBe(label);});
-test('administrator user page offers no account or secretary creation and points doctors to clinic registration', async () => {
+test('administrator user page offers no account or secretary creation and points to the clinic list', async () => {
   await act(async () => root.render(h(MemoryRouter, null, h(UserManagement))));
   expect([...host.querySelectorAll('button')].some(node => node.textContent.includes('Create account'))).toBe(false);
   expect(host.querySelector('select[name="role"]')).toBeNull();
-  expect([...host.querySelectorAll('[role="tab"]')].map(node => node.textContent.replace(/\d+$/, ''))).toEqual(['Accounts', 'Doctors and clinics', 'Account recovery']);
+  expect([...host.querySelectorAll('[role="tab"]')].map(node => node.textContent.replace(/\d+$/, ''))).toEqual(['Accounts', 'Account recovery']);
+  expect(host.querySelector('a[href="/admin/clinics"]')).not.toBeNull();
 });

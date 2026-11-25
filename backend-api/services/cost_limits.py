@@ -11,7 +11,7 @@ from flask import request, jsonify
 from services.clinical_contract import ClinicalError
 
 # 'upload' allows one batch of 10 files and a second attempt within the same minute.
-POLICIES = {'upload': (20, 60), 'extract': (10, 60), 'scan-retry': (5, 30), 'join': (6, 30)}
+POLICIES = {'upload': (20, 60), 'extract': (10, 60), 'scan-retry': (5, 30), 'join': (6, 30), 'clinic-registration': (5, 30)}
 
 
 def consume(db, uid, operation, at=None):

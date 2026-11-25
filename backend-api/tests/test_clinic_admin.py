@@ -1,0 +1,444 @@
+"""EHR Nexus admin -> clinic administrator -> doctors and secretaries. Synthetic accounts, captured mail, no provider IO."""
+import time
+import unittest
+from datetime import timedelta
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+import test_phase1_access as fixtures
+import test_security_hardening_phase23 as base
+from services import clinic_applications, secretary_invitations as invitations
+from services.clinic_registration import clinic_key
+from utils.auth import clinic_admin_allowed
+
+APPLICATION = {'clinicName': 'Synthetic Family Clinic', 'address': '1 Sample Street', 'phone': '032 000 0000', 'email': 'front@clinic.test',
+               'f_name': 'Casey', 'm_name': '', 'l_name': 'Manager', 'adminEmail': 'Manager@Clinic.test', 'adminPhone': '0917 000 1111',
+               'businessPermitNumber': 'BP-2026-0001', 'dohLicenseNumber': '', 'confirmed': True, 'idempotencyKey': 'registration-key-000001'}
+PERSON = {'f_name': 'Alex', 'm_name': '', 'l_name': 'Rivera', 'email': 'alex@example.test', 'idempotencyKey': 'invitation-key-000001'}
+
+
+# Endpoints that work without signing in; each checks its own proof and none reads by account role.
+PUBLIC = {'password_reset_email', 'health_check', 'ready_check', 'doctors.activate_secretary_invitation', 'doctors.activate_doctor_invitation',
+          'doctors.check_doctor_invitation_setup', 'doctors.check_secretary_invitation_setup', 'patients.activate_patient_invitation',
+          'patients.check_patient_invitation_setup', 'payments.webhook'}
+
+
+class ClinicAdminCase(unittest.TestCase):
+    def setUp(self):
+        self.base = base.SecurityPhase23Tests(); self.base.setUp(); self.addCleanup(self.base.doCleanups)
+        self.db, self.call, self.links = self.base.db, self.base.fixture.call, self.base.links
+        for target in ('services.clinic_registration.atomic', 'services.clinic_applications.atomic', 'services.clinic_portal.atomic',
+                       'services.clinical_contract.atomic'):
+            item = patch(target, side_effect=fixtures.memory_atomic); item.start(); self.addCleanup(item.stop)
+
+    def public(self, path, body):
+        return self.base.fixture.client.post('/api/v1' + path, json=body)
+
+    def register(self, **changes):
+        return self.public('/clinic/registrations', {**APPLICATION, **changes})
+
+    def waiting(self):
+        return self.call('admin', 'get', '/admin/clinic-registrations').json['data']
+
+    def proof(self, collection):
+        params = parse_qs(urlsplit(self.links[-1][1]).fragment)
+        key = params['invitation'][0]
+        row = self.db.data[collection][key]
+        decoded = {'uid': row['uid'], 'email': row['email'], 'auth_time': int(time.time()), 'firebase': {'sign_in_provider': 'password'}}
+        return {'invitationId': key, 'token': params['token'][0]}, decoded
+
+    def activate(self, path, collection, **profile):
+        proof, decoded = self.proof(collection)
+        with patch('firebase_config.verify_token', return_value=decoded):
+            result = self.base.fixture.client.post('/api/v1' + path, headers={'Authorization': 'Bearer synthetic'}, json={**proof, 'phone': '0917 000 2222', **profile})
+        return result, decoded['uid']
+
+    def clinic(self, name='Synthetic Family Clinic', email='manager@clinic.test', key='registration-key-000001'):
+        """A verified clinic with an active clinic administrator; returns (clinic id, administrator uid)."""
+        self.assertEqual(self.register(clinicName=name, adminEmail=email, idempotencyKey=key).status_code, 201)
+        row = next(row for row in self.waiting() if row['clinic']['name'] == name)
+        done = self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review", json={'action': 'approve', 'expectedRevision': 0})
+        self.assertEqual(done.status_code, 200, done.json)
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.base.fixture.seed_session(uid, force=True)
+        return clinic_key({'name': name}), uid
+
+    def doctor(self, admin, **changes):
+        """A doctor invited, set up and approved by the clinic administrator."""
+        created = self.call(admin, 'post', '/clinic/doctor-invitations', json={**PERSON, **changes})
+        self.assertEqual(created.status_code, 201, created.json)
+        result, uid = self.activate('/doctors/doctor-invitations/activate', 'doctor_invitations', specialty='Internal Medicine', prcNumber='SYN-1',
+                                    ptrNumber='SYN-PTR-1', signatureUrl=base.SIGNATURE)
+        self.assertEqual(result.json['data']['state'], 'awaiting-approval', result.json)
+        row = next(row for row in self.call(admin, 'get', '/clinic/doctor-invitations').json['data'] if row['id'] == created.json['data']['id'])
+        approved = self.call(admin, 'post', f"/clinic/doctor-invitations/{row['id']}/actions", json={'action': 'approve', 'expectedRevision': row['revision']})
+        self.assertEqual(approved.status_code, 200, approved.json)
+        self.base.fixture.seed_session(uid, force=True)
+        return uid, row['id']
+
+
+class RegistrationTests(ClinicAdminCase):
+    def test_a_public_registration_creates_no_account_and_sends_no_mail(self):
+        users = dict(self.db.data['users'])
+        result = self.register()
+        self.assertEqual(result.status_code, 201, result.json)
+        self.assertEqual(set(result.json['data']), {'reference'})
+        self.assertEqual((self.db.data['users'], self.db.data.get('clinics', {}), self.links), (users, {}, []))
+        self.assertEqual(self.register().json, result.json)  # a repeated click is the same registration
+        self.assertEqual(self.register(address='Another address').status_code, 409)
+        self.assertEqual(len(self.db.data['clinic_registrations']), 1)
+
+    def test_incomplete_or_unconfirmed_registrations_are_refused(self):
+        for changes in ({'clinicName': ''}, {'address': ' '}, {'phone': '', 'email': ''}, {'f_name': ''}, {'l_name': ''}, {'adminEmail': 'no'}, {'adminPhone': '12'},
+                        {'businessPermitNumber': '', 'dohLicenseNumber': ''}, {'businessPermitNumber': '<b>'}, {'confirmed': False}, {'confirmed': 'yes'},
+                        {'idempotencyKey': 'short'}, {'role': 'Administrator'}, {'clinicName': 5}):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.register(**changes).status_code, 400)
+        self.assertEqual(self.public('/clinic/registrations', ['x']).status_code, 400)
+        self.assertFalse(self.db.data.get('clinic_registrations'))
+
+    def test_registrations_are_limited_per_address_and_in_total(self):
+        statuses = [self.register(idempotencyKey=f'registration-key-{n:06d}').status_code for n in range(7)]
+        self.assertEqual(statuses, [201] * 5 + [429] * 2)
+        self.db.data['operation_budgets'] = {}
+        with patch.object(clinic_applications, 'MAX_WAITING', 5):
+            self.assertEqual(self.register(idempotencyKey='registration-key-999999').status_code, 429)
+
+    def test_public_answers_do_not_reveal_known_clinics_or_emails(self):
+        self.clinic()
+        again = self.register(idempotencyKey='registration-key-000002')
+        self.assertEqual((again.status_code, set(again.json['data'])), (201, {'reference'}))
+        row = self.waiting()[0]
+        self.assertTrue(row['sameClinicName'])  # only the reviewer is told
+        refused = self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review", json={'action': 'approve', 'expectedRevision': 0})
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(len(self.db.data['clinics']), 1)
+
+    def test_only_the_administrator_reviews(self):
+        self.register()
+        key = next(iter(self.db.data['clinic_registrations']))
+        for actor in ('doctor-a', 'secretary', 'patient-a'):
+            self.assertEqual(self.call(actor, 'get', '/admin/clinic-registrations').status_code, 403)
+            self.assertEqual(self.call(actor, 'post', f'/admin/clinic-registrations/{key}/review', json={'action': 'approve', 'expectedRevision': 0}).status_code, 403)
+        self.assertEqual(self.public(f'/admin/clinic-registrations/{key}/review', {}).status_code, 401)
+
+    def test_refusal_needs_a_reason_and_creates_nothing(self):
+        self.register()
+        row = self.waiting()[0]
+        path = f"/admin/clinic-registrations/{row['id']}/review"
+        self.assertEqual(self.call('admin', 'post', path, json={'action': 'reject', 'expectedRevision': 0, 'reason': ''}).status_code, 400)
+        self.assertEqual(self.call('admin', 'post', path, json={'action': 'reject', 'expectedRevision': 3, 'reason': 'Permit not found'}).status_code, 409)
+        with patch.object(invitations.invitation_mail, 'send_registration_refusal') as mail:
+            done = self.call('admin', 'post', path, json={'action': 'reject', 'expectedRevision': 0, 'reason': 'Permit not found'})
+        self.assertEqual((done.status_code, done.json['data']['state'], done.json['data']['emailSent']), (200, 'rejected', True))
+        self.assertEqual(mail.call_args.args[:3], ('manager@clinic.test', 'Synthetic Family Clinic', 'Permit not found'))
+        self.assertFalse(self.db.data.get('clinics'))
+        self.assertEqual(self.call('admin', 'post', path, json={'action': 'approve', 'expectedRevision': 1}).status_code, 409)
+
+    def test_approval_creates_the_clinic_and_the_emailed_person_becomes_its_administrator(self):
+        key, uid = self.clinic()
+        clinic, user = self.db.data['clinics'][key], self.db.data['users'][uid]
+        self.assertEqual((clinic['clinicAdminId'], clinic['businessPermitNumber'], clinic['verifiedBy']), (uid, 'BP-2026-0001', 'admin'))
+        self.assertEqual((user['role'], user['isActive'], user['clinicAdminOf'], user['email']), ('ClinicAdmin', True, key, 'manager@clinic.test'))
+        self.assertIn('/clinic/activate#', self.links[-1][1])
+        listed = self.call('admin', 'get', '/admin/clinics').json['data'][0]
+        self.assertEqual((listed['clinicAdmin']['state'], listed['clinicAdmin']['email']), ('active', 'manager@clinic.test'))
+        self.assertEqual(self.call(uid, 'get', '/clinic/details').json['data']['name'], 'Synthetic Family Clinic')
+
+    def test_approval_survives_an_email_already_in_use(self):
+        self.register()
+        self.base.records['other'] = type('R', (), {'uid': 'other', 'email': 'manager@clinic.test', 'disabled': False})()
+        row = self.waiting()[0]
+        done = self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review", json={'action': 'approve', 'expectedRevision': 0})
+        self.assertEqual((done.status_code, done.json['data']['state'], done.json['data']['invitation']), (200, 'approved', None))
+        self.assertIn('already uses this email', done.json['data']['invitationProblem'])
+        key = next(iter(self.db.data['clinics']))
+        self.assertEqual(self.call('admin', 'get', '/admin/clinics').json['data'][0]['clinicAdmin']['state'], 'none')
+        invited = self.call('admin', 'post', f'/admin/clinics/{key}/administrator', json={**PERSON, 'email': 'second@clinic.test'})
+        self.assertEqual(invited.status_code, 201, invited.json)
+
+
+class ClinicAdministratorInvitationTests(ClinicAdminCase):
+    def add_clinic(self):
+        return self.call('admin', 'post', '/admin/clinics', json={'name': 'Added Clinic', 'address': 'Address', 'phone': '032 1', 'email': ''}).json['data']['id']
+
+    def test_one_open_invitation_and_one_active_administrator_per_clinic(self):
+        key = self.add_clinic()
+        path = f'/admin/clinics/{key}/administrator'
+        first = self.call('admin', 'post', path, json=PERSON).json['data']
+        other = {**PERSON, 'email': 'other@example.test', 'idempotencyKey': 'invitation-key-000002'}
+        self.assertEqual(self.call('admin', 'post', path, json=other).status_code, 409)
+        actions = f"/admin/clinic-admin-invitations/{first['id']}/actions"
+        self.assertEqual(self.call('admin', 'post', actions, json={'action': 'revoke', 'expectedRevision': first['revision']}).status_code, 200)
+        self.assertIsNone(self.db.data['clinics'][key]['pendingClinicAdminInvitation'])
+        self.assertEqual(self.call('admin', 'post', path, json=other).status_code, 201)
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(self.call('admin', 'post', path, json={**PERSON, 'email': 'third@example.test', 'idempotencyKey': 'invitation-key-000003'}).status_code, 409)
+        # A deactivated administrator can be replaced; the old account loses the clinic.
+        self.db.data['users'][uid]['isActive'] = False
+        self.assertEqual(self.call('admin', 'post', path, json={**PERSON, 'email': 'third@example.test', 'idempotencyKey': 'invitation-key-000003'}).status_code, 201)
+        result, replacement = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(self.db.data['clinics'][key]['clinicAdminId'], replacement)
+        self.db.data['users'][uid]['isActive'] = True
+        self.base.fixture.seed_session(uid, force=True)
+        self.assertEqual(self.call(uid, 'get', '/clinic/team').status_code, 403)
+
+    def test_an_expired_or_wrong_link_cannot_activate(self):
+        key = self.add_clinic()
+        self.call('admin', 'post', f'/admin/clinics/{key}/administrator', json=PERSON)
+        proof, decoded = self.proof('clinic_admin_invitations')
+        self.assertEqual(self.public('/clinic/administrator/check-setup', proof).status_code, 200)
+        self.assertEqual(self.public('/clinic/administrator/check-setup', {**proof, 'token': 'z' * 43}).status_code, 403)
+        # A proof for one kind of account cannot open another.
+        self.assertEqual(self.public('/doctors/doctor-invitations/check-setup', proof).status_code, 403)
+        self.db.data['clinic_admin_invitations'][proof['invitationId']]['expiresAt'] = invitations.now() - timedelta(seconds=1)
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        self.assertEqual(result.status_code, 403)
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+
+    def test_only_administrators_invite_and_the_role_cannot_be_assigned_directly(self):
+        key, uid = self.clinic()
+        other = self.add_clinic()
+        for actor in (uid, 'doctor-a', 'secretary'):
+            self.assertEqual(self.call(actor, 'post', f'/admin/clinics/{other}/administrator', json=PERSON).status_code, 403)
+        self.assertEqual(self.call('admin', 'post', '/admin/users', json={'email': 'x@example.test', 'password': 'Synthetic123', 'role': 'ClinicAdmin', 'f_name': 'A', 'l_name': 'B'}).status_code, 400)
+        for target, role in (('secretary', 'ClinicAdmin'), (uid, 'Administrator'), (uid, 'Doctor')):
+            changed = self.call('admin', 'patch', f'/admin/users/{target}', json={'role': role, 'expectedRevision': self.db.data['users'][target].get('accessRevision', 0)})
+            self.assertEqual(changed.status_code, 409, (target, role))
+
+
+class AccessBoundaryTests(ClinicAdminCase):
+    def test_every_other_endpoint_refuses_a_clinic_administrator(self):
+        _, uid = self.clinic()
+        app = fixtures.server.app
+        checked = 0
+        for rule in app.url_map.iter_rules():
+            if not rule.rule.startswith('/api/v1/') or clinic_admin_allowed(rule.endpoint):
+                continue
+            path = rule.rule[len('/api/v1'):]
+            for argument in rule.arguments:
+                path = path.replace(f'<{argument}>', 'record-a').replace(f'<path:{argument}>', 'record-a')
+            if rule.endpoint in PUBLIC:
+                continue
+            for method in rule.methods & {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'}:
+                response = self.call(uid, method.lower(), path, json={})
+                checked += 1
+                self.assertEqual(response.status_code, 403, (method, rule.rule, response.json))
+        self.assertGreater(checked, 120)
+
+    def test_allowed_endpoints_are_the_portal_and_the_persons_own_account(self):
+        allowed = {rule.endpoint for rule in fixtures.server.app.url_map.iter_rules() if clinic_admin_allowed(rule.endpoint)}
+        self.assertEqual({name.split('.')[0] for name in allowed}, {'clinic', 'account', 'notifications', 'profile'})
+        self.assertEqual({name for name in allowed if name.startswith('profile.')}, {'profile.get_profile'})
+        _, uid = self.clinic()
+        for path in ('/account', '/profile', '/clinic/details', '/clinic/team', '/clinic/doctor-invitations', '/clinic/secretary-invitations', '/clinic/doctor-requests'):
+            self.assertEqual(self.call(uid, 'get', path).status_code, 200, path)
+        self.assertEqual(self.call(uid, 'get', '/account/issues').status_code, 403)
+
+    def test_other_roles_cannot_use_the_clinic_portal(self):
+        self.clinic()
+        for actor in ('admin', 'doctor-a', 'secretary', 'patient-a'):
+            for path in ('/clinic/details', '/clinic/team', '/clinic/doctor-invitations', '/clinic/secretary-invitations'):
+                self.assertEqual(self.call(actor, 'get', path).status_code, 403, (actor, path))
+
+    def test_the_patient_filter_gives_a_clinic_administrator_nothing(self):
+        from services.clinic_registration import patient_clinics, patient_in_clinics
+        _, uid = self.clinic()
+        clinics = patient_clinics(self.db, {'uid': uid, 'role': 'ClinicAdmin'})
+        for patient in ({}, {'clinic': 'Synthetic Family Clinic'}, {'clinic': 'General Clinic'}):
+            self.assertFalse(patient_in_clinics(patient, clinics))
+
+
+class ClinicTeamTests(ClinicAdminCase):
+    def test_clinic_invites_and_approves_its_doctor(self):
+        key, admin = self.clinic()
+        uid, invitation = self.doctor(admin)
+        doctor = self.db.data['users'][uid]
+        self.assertEqual((doctor['isActive'], doctor['managedClinicIds'], doctor['clinic'], doctor['prcNumber']), (True, [key], 'Synthetic Family Clinic', 'SYN-1'))
+        # The clinic has its own administrator, so no doctor becomes one.
+        self.assertNotIn('administratorDoctorId', self.db.data['clinics'][key])
+        self.assertFalse(self.call(uid, 'get', '/profile/clinic-details').json['data'][0]['canEdit'])
+        team = self.call(admin, 'get', '/clinic/team').json['data']
+        self.assertEqual([(row['id'], row['role'], row['isActive']) for row in team], [(uid, 'Doctor', True)])
+        # The EHR Nexus administrator neither lists nor manages the clinic's invitations.
+        self.assertEqual(self.call('admin', 'get', '/admin/doctor-invitations').json['data'], [])
+        self.assertEqual(self.call('admin', 'post', f'/admin/doctor-invitations/{invitation}/actions', json={'action': 'revoke', 'expectedRevision': 9}).status_code, 403)
+
+    def test_a_doctor_waits_for_approval_and_a_cancelled_invitation_can_be_replaced(self):
+        _, admin = self.clinic()
+        first = self.call(admin, 'post', '/clinic/doctor-invitations', json=PERSON).json['data']
+        accounts = len(self.base.records)
+        path = f"/clinic/doctor-invitations/{first['id']}/actions"
+        self.assertEqual(self.call(admin, 'post', path, json={'action': 'approve', 'expectedRevision': first['revision']}).status_code, 409)
+        self.assertEqual(self.call(admin, 'post', path, json={'action': 'revoke', 'expectedRevision': first['revision']}).status_code, 200)
+        self.assertEqual(self.call(admin, 'post', '/clinic/doctor-invitations', json=PERSON).json['data']['state'], 'revoked')
+        second = self.call(admin, 'post', '/clinic/doctor-invitations', json={**PERSON, 'idempotencyKey': 'invitation-key-000009'})
+        self.assertEqual((second.status_code, second.json['data']['deliveryState'], len(self.base.records)), (201, 'sent', accounts))
+        self.assertEqual(self.call(admin, 'post', '/clinic/doctor-invitations', json={**PERSON, 'clinicId': 'a' * 64, 'idempotencyKey': 'invitation-key-000010'}).status_code, 400)
+
+    def test_clinic_invites_its_secretary_who_then_registers_patients_of_that_clinic(self):
+        _, admin = self.clinic()
+        body = {**PERSON, 'email': 'desk@example.test', 'position': 'receptionist'}
+        created = self.call(admin, 'post', '/clinic/secretary-invitations', json=body)
+        self.assertEqual((created.status_code, created.json['data']['position'], created.json['data']['clinic']), (201, 'receptionist', 'Synthetic Family Clinic'))
+        result, uid = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.base.fixture.seed_session(uid, force=True)
+        patient = self.call(uid, 'post', '/patients/', json={'f_name': 'New', 'l_name': 'Patient', 'dob': '1990-01-01', 'gender': 'Female', 'sexAtBirth': 'female',
+                                                            'address': 'Synthetic address', 'phone': '0917 000 3333'})
+        self.assertIn(patient.status_code, (200, 201), patient.json)
+        saved = [row for row in self.db.data['patients'].values() if row.get('l_name') == 'Patient'][0]
+        self.assertEqual(saved.get('clinic') or saved.get('clinicName'), 'Synthetic Family Clinic')
+        # The clinic administrator still cannot open that patient.
+        self.assertEqual(self.call(admin, 'get', '/patients/').status_code, 403)
+
+    def test_clinics_cannot_see_or_manage_each_other(self):
+        _, first = self.clinic()
+        _, second = self.clinic('Other Clinic', 'other@clinic.test', 'registration-key-000002')
+        uid, invitation = self.doctor(first)
+        desk = self.call(first, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'}).json['data']
+        self.assertEqual(self.call(second, 'get', '/clinic/team').json['data'], [])
+        for path in ('/clinic/doctor-invitations', '/clinic/secretary-invitations'):
+            self.assertEqual(self.call(second, 'get', path).json['data'], [])
+        for path, key in (('doctor', invitation), ('secretary', desk['id'])):
+            self.assertEqual(self.call(second, 'post', f'/clinic/{path}-invitations/{key}/actions', json={'action': 'revoke', 'expectedRevision': 2}).status_code, 403)
+        revision = self.db.data['users'][uid]['accessRevision']
+        self.assertEqual(self.call(second, 'patch', f'/clinic/team/{uid}', json={'isActive': False, 'expectedRevision': revision}).status_code, 403)
+        self.assertEqual(self.call(second, 'post', f'/clinic/team/{uid}/remove', json={'expectedRevision': revision}).status_code, 403)
+
+    def test_clinic_details_belong_to_the_clinic_administrator(self):
+        key, admin = self.clinic()
+        self.db.data['clinics'][key]['administratorDoctorId'] = 'doctor-a'
+        self.db.data['users']['doctor-a'].update(managedClinicIds=[key], affiliations=[{'id': key, 'name': 'Synthetic Family Clinic'}])
+        body = {'address': 'New address', 'phone': '032 222 2222', 'email': '', 'expectedRevision': 0}
+        self.assertEqual(self.call('doctor-a', 'put', '/profile/clinic-details/' + key, json=body).status_code, 403)
+        saved = self.call(admin, 'put', '/clinic/details', json=body)
+        self.assertEqual((saved.status_code, saved.json['data']['address'], saved.json['data']['revision']), (200, 'New address', 1))
+        self.assertEqual(self.call(admin, 'put', '/clinic/details', json=body).status_code, 409)
+        self.assertEqual(self.call(admin, 'put', '/clinic/details', json={**body, 'expectedRevision': 1, 'name': 'Renamed'}).status_code, 400)
+
+    def test_doctors_invite_secretaries_only_until_the_clinic_has_an_administrator(self):
+        key = self.call('admin', 'post', '/admin/clinics', json={'name': 'General Clinic', 'address': 'Address', 'phone': '032 1', 'email': ''}).json['data']['id']
+        self.assertEqual(self.call('doctor-a', 'get', '/doctors/secretary-invitations').json['invitableClinics'], ['General Clinic'])
+        self.assertEqual(self.base.create().status_code, 201)
+        self.call('admin', 'post', f'/admin/clinics/{key}/administrator', json=PERSON)
+        result, _ = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        self.assertEqual(result.status_code, 200, result.json)
+        refused = self.base.create(email='late@example.test', idempotencyKey='synthetic-command-99999')
+        self.assertEqual(refused.status_code, 403)
+        self.assertIn('clinic administrator', refused.json['message'])
+        self.assertEqual(self.call('doctor-a', 'get', '/doctors/secretary-invitations').json['invitableClinics'], [])
+
+    def test_an_invitation_stops_when_its_clinic_administrator_is_removed(self):
+        key, admin = self.clinic()
+        self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'})
+        self.db.data['clinics'][key]['clinicAdminId'] = 'someone-else'
+        result, uid = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations')
+        self.assertEqual(result.status_code, 403)
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+
+
+class StaffAccessTests(ClinicAdminCase):
+    def change(self, admin, uid, active, revision=None):
+        revision = self.db.data['users'][uid].get('accessRevision', 0) if revision is None else revision
+        with patch('routes.admin.firebase_auth.update_user') as update, patch('routes.admin.firebase_auth.revoke_refresh_tokens') as revoke, \
+                patch('services.account_recovery.transact', side_effect=fixtures.memory_atomic):
+            response = self.call(admin, 'patch', f'/clinic/team/{uid}', json={'isActive': active, 'expectedRevision': revision})
+        return response, update, revoke
+
+    def test_clinic_deactivates_and_restores_its_own_doctor(self):
+        key, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        response, update, revoke = self.change(admin, uid, False)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual((self.db.data['users'][uid]['isActive'], self.db.data['users'][uid]['accessDisabledByClinic']), (False, key))
+        self.assertTrue(revoke.called and update.call_args.kwargs['disabled'])
+        self.assertEqual(self.call(uid, 'get', '/account').status_code, 403)
+        self.assertTrue(self.call(admin, 'get', '/clinic/team').json['data'][0]['canReactivate'])
+        self.assertEqual(self.change(admin, uid, True)[0].status_code, 200)
+        self.assertTrue(self.db.data['users'][uid]['isActive'])
+
+    def test_clinic_cannot_restore_an_account_the_administrator_disabled(self):
+        _, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        self.db.data['users'][uid].update(isActive=False)
+        self.assertEqual(self.change(admin, uid, True)[0].status_code, 403)
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+
+    def test_clinic_cannot_touch_administrators_patients_itself_or_stale_rows(self):
+        _, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        for target in ('admin', 'patient-a', admin, 'doctor-b', 'missing'):
+            self.assertEqual(self.change(admin, target, False, 0)[0].status_code if target in self.db.data['users'] or target == 'missing' and
+                             self.db.data['users'].setdefault('missing', {}) is not None else 403, 403, target)
+        self.assertEqual(self.change(admin, uid, False, 99)[0].status_code, 409)
+        for body in ({'isActive': 'no', 'expectedRevision': 1}, {'isActive': False}, {'isActive': False, 'expectedRevision': 1, 'role': 'Administrator'}):
+            self.assertEqual(self.call(admin, 'patch', f'/clinic/team/{uid}', json=body).status_code, 400)
+
+    def test_a_doctor_of_two_clinics_is_removed_not_deactivated(self):
+        key, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        doctor = self.db.data['users'][uid]
+        self.assertEqual(self.call(admin, 'post', f'/clinic/team/{uid}/remove', json={'expectedRevision': doctor['accessRevision']}).status_code, 409)
+        doctor['managedClinicIds'].append('b' * 64); doctor['affiliations'].append({'id': 'b' * 64, 'name': 'Second Clinic'})
+        self.assertEqual(self.change(admin, uid, False)[0].status_code, 409)
+        self.db.data['appointments']['soon'] = {'doctorId': uid, 'clinicName': 'Synthetic Family Clinic', 'date': '2999-01-01', 'status': 'confirmed'}
+        self.assertEqual(self.call(admin, 'post', f'/clinic/team/{uid}/remove', json={'expectedRevision': doctor['accessRevision']}).status_code, 409)
+        self.db.data['appointments']['soon']['status'] = 'cancelled'
+        self.assertEqual(self.call(admin, 'post', f'/clinic/team/{uid}/remove', json={'expectedRevision': doctor['accessRevision']}).status_code, 200)
+        doctor = self.db.data['users'][uid]
+        self.assertEqual((doctor['managedClinicIds'], [a['name'] for a in doctor['affiliations']], doctor['clinic'], doctor['isActive']),
+                         (['b' * 64], ['Second Clinic'], 'Second Clinic', True))
+        from services.clinic_registration import patient_clinics
+        self.assertNotIn('Synthetic Family Clinic', patient_clinics(self.db, {'uid': uid, 'role': 'Doctor'}))
+
+
+class ExistingDoctorTests(ClinicAdminCase):
+    def two_clinics(self):
+        first, admin = self.clinic()
+        uid, _ = self.doctor(admin)
+        second, other = self.clinic('Other Clinic', 'other@clinic.test', 'registration-key-000002')
+        return first, second, other, uid
+
+    def test_a_doctor_joins_a_second_clinic_only_by_accepting(self):
+        first, second, other, uid = self.two_clinics()
+        asked = self.call(other, 'post', '/clinic/doctor-requests', json={'email': ' ALEX@example.test '})
+        self.assertEqual(asked.status_code, 201, asked.json)
+        self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first])
+        self.assertTrue(any(row.get('recipientId') == uid and row.get('kind') == 'clinic-request' for row in self.db.data['notifications'].values()))
+        request = self.call(uid, 'get', '/doctors/clinic-requests').json['data'][0]
+        path = f"/doctors/clinic-requests/{request['id']}"
+        self.assertEqual(self.call('doctor-a', 'post', path, json={'action': 'accept', 'expectedRevision': 0}).status_code, 403)
+        self.assertEqual(self.call(uid, 'post', path, json={'action': 'accept', 'expectedRevision': 4}).status_code, 409)
+        done = self.call(uid, 'post', path, json={'action': 'accept', 'expectedRevision': 0})
+        self.assertEqual((done.status_code, done.json['data']['state']), (200, 'accepted'))
+        self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first, second])
+        self.assertEqual([row['id'] for row in self.call(other, 'get', '/clinic/team').json['data']], [uid])
+        self.assertEqual(self.call(other, 'post', '/clinic/doctor-requests', json={'email': 'alex@example.test'}).status_code, 409)
+
+    def test_declined_or_cancelled_requests_change_nothing(self):
+        first, _, other, uid = self.two_clinics()
+        request = self.call(other, 'post', '/clinic/doctor-requests', json={'email': 'alex@example.test'}).json['data']
+        self.assertEqual(self.call(other, 'post', f"/clinic/doctor-requests/{request['id']}/cancel", json={}).json['data']['state'], 'cancelled')
+        self.assertEqual(self.call(uid, 'post', f"/doctors/clinic-requests/{request['id']}", json={'action': 'accept', 'expectedRevision': 1}).status_code, 409)
+        self.assertEqual(self.db.data['users'][uid]['managedClinicIds'], [first])
+        self.assertEqual(self.call(other, 'post', '/clinic/doctor-requests', json={'email': 'alex@example.test'}).status_code, 429)
+        for email in ('nobody@example.test', '', None, 5):
+            self.assertIn(self.call(other, 'post', '/clinic/doctor-requests', json={'email': email}).status_code, (400, 404))
+
+    def test_an_older_doctor_keeps_the_current_clinic_when_joining(self):
+        _, other = self.clinic('Other Clinic', 'other@clinic.test', 'registration-key-000002')
+        self.db.data['users']['doctor-b'].update(email='older@example.test', clinic='Older Clinic')
+        request = self.call(other, 'post', '/clinic/doctor-requests', json={'email': 'older@example.test'}).json['data']
+        path = f"/doctors/clinic-requests/{request['id']}"
+        self.assertEqual(self.call('doctor-b', 'post', path, json={'action': 'accept', 'expectedRevision': 0}).status_code, 409)
+        older = self.call('admin', 'post', '/admin/clinics', json={'name': 'Older Clinic', 'address': 'Address', 'phone': '032 1', 'email': ''}).json['data']['id']
+        self.assertEqual(self.call('doctor-b', 'post', path, json={'action': 'accept', 'expectedRevision': 0}).status_code, 200)
+        doctor = self.db.data['users']['doctor-b']
+        self.assertEqual((doctor['managedClinicIds'], [row['name'] for row in doctor['affiliations']]), ([older, clinic_key({'name': 'Other Clinic'})], ['Older Clinic', 'Other Clinic']))
+
+
+if __name__ == '__main__':
+    unittest.main()

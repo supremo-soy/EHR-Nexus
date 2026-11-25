@@ -19,43 +19,14 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 const render=Component=>act(async()=>root.render(h(MemoryRouter,null,h(Component))));
 const button=label=>[...document.querySelectorAll('button')].find(node=>node.textContent.trim()===label||node.getAttribute('aria-label')===label);
 const click=label=>act(async()=>button(label).click());
-test('administrator registration shows the clinic and password-free doctor invitation form',async()=>{
-  await render(UserManagement);
-  await click('Doctors and clinics');
-  expect(host.querySelector('[role="dialog"]')).toBeNull();
-  const panel=host.querySelector('section[aria-label="Clinic and doctor registration"]');
-  expect(panel.textContent).toContain('Synthetic Clinic');
-  expect(panel.querySelector('input[type="password"]')).toBeNull();
-  expect(button('Send doctor invitation')).toBeDefined();
-});
 async function change(selector,value){await act(async()=>{const node=document.querySelector(selector);Object.getOwnPropertyDescriptor(node.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));});}
-test('a cancelled doctor invitation is never shown as sent and can be submitted with a fresh key',async()=>{
-  mocks.inviteDoctor.mockResolvedValueOnce({state:'revoked',deliveryState:'sent'}).mockResolvedValueOnce({state:'pending',deliveryState:'sent'});
-  await render(UserManagement);
-  await click('Doctors and clinics');
-  const panel=host.querySelector('section[aria-label="Clinic and doctor registration"]');
-  mocks.clinicInvitations.mockRejectedValueOnce(new Error('Status unavailable'));
-  await change('select[name="clinicId"]','registered');
-  for (const [field, value] of [['f_name','Alex'],['l_name','Rivera'],['email','synthetic@example.test']]) {
-    await change('[aria-label="Clinic and doctor registration"] input[name="'+field+'"]',value);
-  }
-  await act(async()=>panel.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
-  expect(panel.textContent).toContain('That invitation was cancelled');
-  expect(panel.textContent).not.toContain('Doctor invitation sent.');
-  expect(panel.textContent).toContain('Invitation status could not be refreshed');
-  mocks.clinicInvitations.mockRejectedValueOnce(new Error('Status unavailable'));
-  await act(async()=>panel.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
-  expect(panel.textContent).toContain('Doctor invitation sent.');
-  expect(panel.textContent).toContain('Invitation status could not be refreshed');
-  expect(mocks.inviteDoctor.mock.calls[0][0].idempotencyKey).not.toBe(mocks.inviteDoctor.mock.calls[1][0].idempotencyKey);
-});
-test('dashboard uses readiness instead of claiming every service is healthy and links to users',async()=>{await act(async()=>root.render(h(MemoryRouter,{initialEntries:['/admin']},h(Routes,null,h(Route,{path:'/admin',element:h(AdminDashboard)}),h(Route,{path:'/admin/users',element:h(UserManagement)})))));expect(host.textContent).toContain('1 checks need attention');expect(host.textContent).not.toContain('Online & Stable');await act(async()=>host.querySelector('a[href="/admin/users"]').click());expect(host.querySelector('h1').textContent).toBe('Users and clinics');});
+test('dashboard uses readiness instead of claiming every service is healthy and links to users',async()=>{await act(async()=>root.render(h(MemoryRouter,{initialEntries:['/admin']},h(Routes,null,h(Route,{path:'/admin',element:h(AdminDashboard)}),h(Route,{path:'/admin/users',element:h(UserManagement)})))));expect(host.textContent).toContain('1 checks need attention');expect(host.textContent).not.toContain('Online & Stable');await act(async()=>host.querySelector('a[href="/admin/users"]').click());expect(host.querySelector('h1').textContent).toBe('User accounts');});
 test('failed account and telemetry reads are unavailable, never empty success or healthy badges',async()=>{mocks.users.mockRejectedValue(new Error('offline'));mocks.operations.mockRejectedValue(new Error('offline'));await render(AdminDashboard);expect(host.querySelectorAll('[role="alert"]')).toHaveLength(2);expect(host.textContent).toContain('Not confirmed');expect(host.textContent).not.toContain('Reported checks passed');});
 test('filters work and retired accounts are not treated as active portal users',async()=>{await render(UserManagement);await change('[aria-label="Filter account status"]','active');expect(host.textContent).toContain('Jamie Clinician');expect(host.textContent).not.toContain('Retired Account');await change('[aria-label="Filter account status"]','');await change('[aria-label="Filter user role"]','retired');expect(host.textContent).toContain('Portal unavailable');expect(host.textContent).not.toContain('Jamie Clinician');});
 test('self deactivation is blocked and other access changes require confirmation with current revision',async()=>{await render(UserManagement);expect(button('Your account')).toBeUndefined();expect(host.textContent).toContain('Your account');await click('Deactivate');expect(mocks.update).not.toHaveBeenCalled();await click('Confirm deactivation');expect(mocks.update).toHaveBeenCalledWith('sample-doctor',{isActive:false,expectedRevision:4});expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('deactivated'),'success');});
 test('duplicate access clicks submit once and closing cannot interrupt the pending change',async()=>{let finish;mocks.update.mockImplementation(()=>new Promise(resolve=>finish=resolve));await render(UserManagement);await click('Deactivate');await act(async()=>{button('Confirm deactivation').click();button('Confirm deactivation').click();document.querySelector('[aria-label="Close dialog"]').click();});expect(mocks.update).toHaveBeenCalledOnce();expect(document.querySelector('[role="dialog"]')).not.toBeNull();await act(async()=>finish({data:{...accounts[1],isActive:false,accessRevision:5}}));});
 test('user failures offer retry instead of pretending there are no accounts',async()=>{mocks.users.mockRejectedValueOnce(new Error('Unavailable'));await render(UserManagement);expect(host.querySelector('[role="alert"]')).not.toBeNull();expect(host.textContent).not.toContain('No user accounts found');await click('Retry');expect(host.textContent).toContain('Jamie Clinician');});
-test('administrators cannot create accounts or secretaries; doctors join through clinic invitations',async()=>{await render(UserManagement);expect(button('Create account')).toBeUndefined();expect(host.querySelector('select[name="role"]')).toBeNull();expect(host.textContent).not.toContain('Secretary invitations');expect(host.textContent).toContain('Each doctor invites their own medical secretary');expect(mocks.create).not.toHaveBeenCalled();});
+test('administrators cannot create accounts or secretaries; clinics register their own people',async()=>{await render(UserManagement);expect(button('Create account')).toBeUndefined();expect(host.querySelector('select[name="role"]')).toBeNull();expect(host.textContent).not.toContain('Secretary invitations');expect(host.textContent).toContain('Each clinic registers its doctors and secretaries');expect(mocks.create).not.toHaveBeenCalled();});
 test('late previous-account reads cannot overwrite the next account',async()=>{let finish;mocks.users.mockImplementationOnce(()=>new Promise(resolve=>finish=resolve));await render(UserManagement);mocks.uid='next-admin';mocks.users.mockResolvedValue([{id:'new-user',name:'Next account only',role:'Patient'}]);await render(UserManagement);await act(async()=>finish(accounts));expect(host.textContent).toContain('Next account only');expect(host.textContent).not.toContain('Jamie Clinician');});
 test('legacy audit entry without action or timestamp renders and failures cannot export stale logs',async()=>{mocks.logs.mockResolvedValueOnce([{id:'legacy'}]);await render(AuditLogs);expect(host.textContent).toContain('Action not recorded');expect(host.textContent).toContain('Not recorded');mocks.logs.mockRejectedValueOnce(new Error('offline'));await click('Refresh logs');expect(host.querySelector('[role="alert"]')).not.toBeNull();expect(button('Export CSV').disabled).toBe(true);});
 test('audit action filter reaches the API and CSV keeps formula cells inert',async()=>{await render(AuditLogs);await change('[aria-label="Filter audit action"]','PATCH:admin.update_user');expect(mocks.logs).toHaveBeenLastCalledWith({limit:100,action:'PATCH:admin.update_user'});expect(auditCsv([['=SUM(A1)','normal','"quoted"']])).toContain("'=SUM(A1)");expect(adminDate('not a date')).toBe('Not recorded');});

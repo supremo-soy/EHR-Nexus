@@ -53,6 +53,15 @@ class SecurityPhase23Tests(unittest.TestCase):
     def create(self,actor='doctor-a',**overrides):
         return self.fixture.call(actor,'post','/doctors/create-secretary',json={**self.body,**overrides})
 
+    def earlier_solo_invitation(self):
+        """A solo-practice invitation sent by the administrator before clinics administered themselves."""
+        admin={'uid':'admin','role':'Administrator'};key='5'*64;at=invitations.now()
+        self.db.data['doctor_invitations']={key:{'f_name':'Sample','m_name':'','l_name':'Doctor','name':'Sample Doctor','email':'staff@example.test',
+            'soloPractice':True,'clinic':'Solo practice details pending','uid':'invite-'+key[:48],'inviterId':'admin','requestHash':'x','state':'preparing',
+            'deliveryState':'not-sent','revision':0,'deliveryCount':0,'createdAt':at,'expiresAt':at+timedelta(hours=48)}}
+        invitations.prepare_account(self.db,admin,key,'Doctor')
+        return invitations.deliver(self.db,admin,key,0,role='Doctor')
+
     def proof(self):
         params=parse_qs(urlsplit(self.links[-1][1]).fragment)
         key=params['invitation'][0];row=self.db.data['secretary_invitations'][key]
@@ -201,12 +210,9 @@ class SecurityPhase23Tests(unittest.TestCase):
         self.assertNotIn('secretary_invitations',{k for k,v in self.db.data.items() if v})
 
     def test_solo_practice_activation_takes_separate_phone_and_email(self):
-        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
         call = self.fixture.call
         with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
-            result = call('admin', 'post', '/admin/doctor-invitations', json=body)
-            self.assertEqual(result.status_code, 201, result.json)
-            key = result.json['data']['id']
+            key = self.earlier_solo_invitation()['id']
             row = self.db.data['doctor_invitations'][key]
             params = parse_qs(urlsplit(self.links[-1][1]).fragment)
             decoded = {'uid': row['uid'], 'email': row['email'], 'auth_time': int(time.time()), 'firebase': {'sign_in_provider': 'password'}}
@@ -241,16 +247,13 @@ class SecurityPhase23Tests(unittest.TestCase):
 
     def test_doctor_solo_registration_requires_review_and_supports_a_second_clinic(self):
         clinic = {'name': 'Synthetic Solo Clinic', 'address': 'Synthetic address', 'contact': 'synthetic@example.test'}
-        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
         call = self.fixture.call
-        self.assertEqual(call('doctor-a', 'post', '/admin/doctor-invitations', json=body).status_code, 403)
         with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
-            result = call('admin', 'post', '/admin/doctor-invitations', json=body)
-            self.assertEqual(result.status_code, 201, result.json)
-            key = result.json['data']['id']
+            sent = self.earlier_solo_invitation()
+            key = sent['id']
             self.assertEqual(call('admin', 'get', '/admin/clinics').json['data'], [])
             action_path = f'/admin/doctor-invitations/{key}/actions'
-            approve = {'action': 'approve', 'expectedRevision': result.json['data']['revision']}
+            approve = {'action': 'approve', 'expectedRevision': sent['revision']}
             self.assertEqual(call('admin', 'post', action_path, json=approve).status_code, 409)
             row = self.db.data['doctor_invitations'][key]
             uid = row['uid']
@@ -288,23 +291,16 @@ class SecurityPhase23Tests(unittest.TestCase):
             self.assertEqual(call('admin', 'post', '/admin/clinics', json={'name': 'No Contact Clinic', 'address': 'Address', 'phone': '', 'email': ''}).status_code, 400)
             self.assertEqual(call('admin', 'post', '/admin/clinics', json={'name': 'Bad Email Clinic', 'address': 'Address', 'email': 'not-an-email'}).status_code, 400)
 
-    def test_first_invitation_is_reserved_for_new_clinic_admin(self):
-        call = self.fixture.call
+    def test_administrators_and_doctors_cannot_invite_doctors(self):
         with patch('services.clinic_registration.atomic', side_effect=fixtures.memory_atomic):
-            created = call('admin', 'post', '/admin/clinics', json={'name': 'New Clinic', 'address': 'Address', 'contact': 'Contact'})
-            self.assertEqual(created.status_code, 201, created.json)
-            key = created.json['data']['id']
-            body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'clinicId': key}
-            first = call('admin', 'post', '/admin/doctor-invitations', json=body)
-            self.assertEqual(first.status_code, 201, first.json)
-            second = call('admin', 'post', '/admin/doctor-invitations', json={**body, 'email': 'second@example.test', 'idempotencyKey': 'second-invitation-12345'})
-            self.assertEqual(second.status_code, 201, second.json)
-            self.assertEqual(self.db.data['clinics'][key]['firstDoctorInvitationId'], first.json['data']['id'])
+            key = self.fixture.call('admin', 'post', '/admin/clinics', json={'name': 'New Clinic', 'address': 'Address', 'contact': 'Contact'}).json['data']['id']
+        body = {k: v for k, v in self.body.items() if k != 'clinic'}
+        for actor, extra in (('admin', {}), ('admin', {'clinicId': key}), ('admin', {'soloPractice': True}), ('doctor-a', {})):
+            self.assertIn(self.fixture.call(actor, 'post', '/admin/doctor-invitations', json={**body, **extra}).status_code, (400, 403), (actor, extra))
+        self.assertFalse(self.db.data.get('doctor_invitations'))
 
     def test_doctor_setup_link_checks_invitation_before_password_setup(self):
-        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
-        result = self.fixture.call('admin', 'post', '/admin/doctor-invitations', json=body)
-        self.assertEqual(result.status_code, 201, result.json)
+        self.earlier_solo_invitation()
         args, kwargs = self.mocks[-1].call_args
         self.assertEqual(kwargs['account_kind'], 'doctor')
         params = parse_qs(urlsplit(args[2]).fragment)
@@ -335,26 +331,6 @@ class SecurityPhase23Tests(unittest.TestCase):
         row['expiresAt'] = invitations.now() + timedelta(days=1)
         row['state'] = 'revoked'
         self.assertEqual(check(proof).status_code, 403)
-
-    def test_cancelled_doctor_invitation_can_be_replaced_without_creating_another_auth_account(self):
-        body = {k: v for k, v in self.body.items() if k != 'clinic'} | {'soloPractice': True}
-        call = self.fixture.call
-        path = '/admin/doctor-invitations'
-        first = call('admin', 'post', path, json=body).json['data']
-        key = first['id']
-        cancelled = call('admin', 'post', f'{path}/{key}/actions',
-                         json={'action': 'revoke', 'expectedRevision': first['revision']})
-        self.assertEqual(cancelled.status_code, 200, cancelled.json)
-        self.assertEqual(call('admin', 'post', path, json=body).json['data']['state'], 'revoked')
-        replacement = call('admin', 'post', path, json={**body, 'idempotencyKey': 'replacement-command-12345'})
-        self.assertEqual(replacement.status_code, 201, replacement.json)
-        second = replacement.json['data']
-        self.assertNotEqual(second['id'], key)
-        self.assertEqual(second['deliveryState'], 'sent')
-        self.assertEqual(len(self.records), 1)
-        uid = next(iter(self.records))
-        self.assertEqual(self.db.data['users'][uid]['pendingInvitationId'], second['id'])
-        self.assertFalse(self.db.data['users'][uid]['isActive'])
 
     def test_secretary_cannot_read_or_mutate_another_clinics_appointments(self):
         self.db.data['users']['secretary']['clinic'] = 'Synthetic Clinic A'

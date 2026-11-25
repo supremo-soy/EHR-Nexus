@@ -1,19 +1,18 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {useSearchParams} from 'react-router-dom';
-import {Search,RefreshCw,ChevronLeft,ChevronRight,Users,Building2,LifeBuoy} from 'lucide-react';
+import {Link,Navigate,useSearchParams} from 'react-router-dom';
+import {Search,RefreshCw,ChevronLeft,ChevronRight,Users,LifeBuoy} from 'lucide-react';
 import {FrontendAPI} from '../../services/api';
 import {useAuth} from '../../context/AuthContext';
 import {useToast} from '../../components/ui/ToastProvider';
 import Modal from '../../components/ui/Modal';
 import StatusPill from '../../components/ui/StatusPill';
 import AccountRecovery from '../../components/settings/AccountRecovery';
-import ClinicOnboarding from './ClinicOnboarding';
 import {adminRoles,adminDate,adminPanel,adminInput,adminButton} from '../../utils/adminPresentation';
 
-// Administrators manage accounts, doctors and clinics. Medical secretaries are invited by
-// their own doctor from the doctor's Staff page, and patients by the clinic secretary.
+// Administrators manage account access. Clinics register their own doctors and secretaries,
+// and secretaries register the patients.
 const primary='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
-const TABS=[['accounts','Accounts',Users],['clinics','Doctors and clinics',Building2],['recovery','Account recovery',LifeBuoy]];
+const TABS=[['accounts','Accounts',Users],['recovery','Account recovery',LifeBuoy]];
 const PAGE=20;
 const supported=row=>Object.hasOwn(adminRoles,row.role);
 const accessOf=row=>!supported(row)?['Portal unavailable','neutral']:row.invitationPending?['Setup pending','waiting']:row.isActive===false?['Inactive','neutral']:['Active','done'];
@@ -47,9 +46,10 @@ export default function UserManagement(){
   return <button type="button" disabled={busy} onClick={()=>setSelected(row)} className={adminButton+' '+(row.isActive===false?'':'text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40')}>{row.isActive===false?'Activate':'Deactivate'}</button>;
  };
 
+ if(params.get('tab')==='clinics')return <Navigate to="/admin/clinics" replace/>;
  return <div className="space-y-5">
   <header className="flex flex-wrap items-end justify-between gap-3">
-   <div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Users and clinics</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage account access, invite doctors and register clinics.</p></div>
+   <div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">User accounts</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage account access. Clinics register their own doctors and secretaries.</p></div>
    {tab==='accounts'&&<button type="button" className={adminButton} disabled={loading||busy} onClick={load}><RefreshCw size={15} className={loading?'animate-spin':''}/>Refresh</button>}
   </header>
 
@@ -57,7 +57,6 @@ export default function UserManagement(){
    {TABS.map(([key,label,Icon])=><button key={key} type="button" role="tab" aria-selected={tab===key} onClick={()=>openTab(key)} className={'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition '+(tab===key?'bg-blue-600 text-white':'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700')}><Icon size={16} aria-hidden="true"/>{label}{key==='accounts'&&users&&<span className={'rounded-full px-1.5 text-[11px] '+(tab===key?'bg-white/20':'bg-slate-100 dark:bg-slate-700')}>{users.length}</span>}</button>)}
   </nav>
 
-  {tab==='clinics'&&<div role="tabpanel" aria-label="Doctors and clinics"><ClinicOnboarding key={uid} users={users} onChanged={load}/></div>}
   {tab==='recovery'&&<div role="tabpanel" aria-label="Account recovery"><AccountRecovery key={uid} onRecovered={load}/></div>}
 
   {tab==='accounts'&&<div role="tabpanel" aria-label="Accounts" className="space-y-4">
@@ -82,7 +81,7 @@ export default function UserManagement(){
     </ul>
     <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"><p>{users?`Showing ${filtered.length?index*PAGE+1:0}–${Math.min((index+1)*PAGE,filtered.length)} of ${filtered.length}`:'Accounts unavailable'}</p><div className="flex gap-2"><button type="button" className={adminButton} aria-label="Previous user page" disabled={!index} onClick={()=>setPage(index-1)}><ChevronLeft size={15}/></button><button type="button" className={adminButton} aria-label="Next user page" disabled={index>=pages-1} onClick={()=>setPage(index+1)}><ChevronRight size={15}/></button></div></footer>
    </section>
-   <p className="text-xs text-slate-500 dark:text-slate-400">Doctors join through <button type="button" className="font-semibold text-blue-700 underline dark:text-blue-300" onClick={()=>openTab('clinics')}>Doctors and clinics</button>. Each doctor invites their own medical secretary, and secretaries invite patients.</p>
+   <p className="text-xs text-slate-500 dark:text-slate-400">Add and verify clinics in <Link className="font-semibold text-blue-700 underline dark:text-blue-300" to="/admin/clinics">Clinics</Link>. Each clinic registers its doctors and secretaries, and secretaries register patients.</p>
   </div>}
 
   <Modal isOpen={Boolean(selected)} onClose={()=>{if(!lock.current)setSelected(null);}} title={selected?.isActive===false?'Activate account':'Deactivate account'} width="max-w-lg"><div className="space-y-4 p-5"><p className="text-sm">{selected?.isActive===false?'Restore access for':'Remove portal access for'} <strong>{selected?.name||selected?.email||'this account'}</strong>?</p><p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Historical records are kept. Access changes are recorded in the audit log.{selected?.isActive!==false&&' Existing sessions will be signed out.'}</p><div className="flex justify-end gap-2"><button type="button" className={adminButton} disabled={busy} onClick={()=>setSelected(null)}>Keep current access</button><button type="button" className={primary} disabled={busy} onClick={changeAccess}>{busy?'Updating…':selected?.isActive===false?'Confirm activation':'Confirm deactivation'}</button></div></div></Modal>

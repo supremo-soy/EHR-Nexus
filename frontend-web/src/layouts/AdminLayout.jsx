@@ -8,10 +8,11 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import NotificationCenter from '../components/notifications/NotificationCenter';
-import { LayoutDashboard, Settings, LogOut, ShieldCheck, Users, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, Settings, LogOut, ShieldCheck, Users, ShieldAlert, Building2 } from 'lucide-react';
 
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/admin/clinics', label: 'Clinics', icon: Building2 },
   { path: '/admin/users', label: 'User Management', icon: Users },
   { path: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
 ];

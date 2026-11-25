@@ -90,7 +90,7 @@ function SettingsContent({ onClose, initialTab = 'appearance' }) {
   const administrator = userRole === 'Administrator';
   const tools = ['Doctor', 'Administrator'].includes(userRole) ? [
     ...(!administrator ? [{ title: 'AI Feedback Review', description: 'Review AI suggestions and clinician feedback.', path: '/dashboard/feedback', icon: MessageSquare, tone: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300' }] : []),
-    { title: administrator ? 'User Management' : 'Staff Management', description: administrator ? 'Invite staff and manage portal access.' : 'Add front-desk staff and manage your team.', path: administrator ? '/admin/users' : '/dashboard/staff', icon: Users, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300' },
+    { title: administrator ? 'User Management' : 'Staff Management', description: administrator ? 'Manage portal access.' : 'See your clinic team and clinic requests.', path: administrator ? '/admin/users' : '/dashboard/staff', icon: Users, tone: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300' },
   ] : [];
   const tabs = [['appearance', 'Appearance', Palette], ['profile', 'Profile', UserCircle], ...(userRole === 'Doctor' ? [['clinic', 'Clinic', Building2]] : []), ['notifications', 'Notifications', Bell], ['security', 'Security', ShieldCheck], ...(tools.length ? [['tools', 'Workspace tools', Users]] : [])];
   const dirty = account && JSON.stringify(normalizePreferences(account.preferences)) !== JSON.stringify(preferences);

@@ -238,7 +238,11 @@ def secretary_invitations():
     try: configuration(); configured = True
     except ClinicalError: configured = False
     from services.secretary_invitations import actor_profile,clinics
-    return jsonify(status='success', data=list_invitations(db, request.user), emailConfigured=configured,clinics=clinics(actor_profile(db,request.user)))
+    from services.clinic_registration import has_clinic_admin
+    names=clinics(actor_profile(db,request.user))
+    # A clinic with its own administrator registers its staff; the doctor then only sees the list.
+    return jsonify(status='success', data=list_invitations(db, request.user), emailConfigured=configured,clinics=names,
+                   invitableClinics=[name for name in names if not has_clinic_admin(db,name)] if request.user['role']=='Doctor' else [])
 
 @doctors_bp.get('/secretary-invitations/<invitation_id>')
 @requires_auth
@@ -258,6 +262,22 @@ def secretary_invitation_detail(invitation_id):
 def manage_secretary_invitation(invitation_id):
     from services.secretary_invitations import manage
     return jsonify(status='success', data=manage(db, request.user, invitation_id, request.get_json(silent=True)))
+
+@doctors_bp.get('/clinic-requests')
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def clinic_requests():
+    from services.clinic_portal import doctor_requests
+    return jsonify(status='success', data=doctor_requests(db, request.user))
+
+@doctors_bp.post('/clinic-requests/<key>')
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def answer_clinic_request(key):
+    from services.clinic_portal import answer_request
+    return jsonify(status='success', data=answer_request(db, request.user, key, request.get_json(silent=True)))
 
 @doctors_bp.post('/secretary-invitations/activate')
 @clinical_errors

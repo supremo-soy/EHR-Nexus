@@ -11,7 +11,16 @@ CLINICAL_READ_ROLES = ['Doctor', 'Administrator']
 CLINICAL_ROLES = CLINICAL_READ_ROLES  # Compatibility alias for oversight reads only.
 DOCTOR_ROLES = ['Doctor']
 STAFF_ROLES = CLINICAL_READ_ROLES + ['Secretary']
-KNOWN_ROLES = STAFF_ROLES + ['Patient']
+# A clinic administrator manages one clinic's accounts and details and never sees patient records.
+CLINIC_ADMIN = 'ClinicAdmin'
+KNOWN_ROLES = STAFF_ROLES + ['Patient', CLINIC_ADMIN]
+# Fail closed: many endpoints are open to every signed-in role, so this role is limited to a list.
+CLINIC_ADMIN_BLUEPRINTS = ('clinic', 'account', 'notifications')
+CLINIC_ADMIN_ENDPOINTS = ('profile.get_profile',)
+
+
+def clinic_admin_allowed(endpoint):
+    return endpoint in CLINIC_ADMIN_ENDPOINTS or str(endpoint or '').split('.')[0] in CLINIC_ADMIN_BLUEPRINTS
 
 def patient_ids_for(user):
     uid = user.get('uid', user.get('user_id'))
@@ -93,6 +102,8 @@ def requires_auth(f):
         role = profile.get('role', 'Patient')
         if role not in KNOWN_ROLES:
             return deny('Account role is not authorized', 403, 'unsupported_role')
+        if role == CLINIC_ADMIN and not clinic_admin_allowed(request.endpoint):
+            return deny('Clinic administrators manage clinic accounts only.', 403, 'clinic_admin_scope', role)
         decoded_token['uid'] = uid
         decoded_token['role'] = role
         decoded_token.pop('patientId', None)

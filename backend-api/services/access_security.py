@@ -6,9 +6,14 @@ from flask import request, g, jsonify
 RECENT_SECONDS = 300
 ADMIN = ('Administrator',)
 FINANCE = ('Secretary', 'Administrator')
+CLINIC = ('ClinicAdmin',)
 SENSITIVE = {
     'admin.create_user': ADMIN, 'admin.update_user': ADMIN,
     'admin.manage_doctor_invitation': ADMIN, 'admin.assign_doctor_clinic': ADMIN,
+    'admin.review_clinic_registration': ADMIN, 'admin.invite_clinic_admin': ADMIN,
+    'admin.manage_clinic_admin_invitation': ADMIN,
+    'clinic.manage_doctor_invitation': CLINIC, 'clinic.manage_secretary_invitation': CLINIC,
+    'clinic.update_staff_access': CLINIC, 'clinic.remove_doctor': CLINIC,
     'admin.reconcile_account': ADMIN, 'admin.export_audit_logs': ADMIN,
     'payments.reconcile': FINANCE, 'payments.check_saved_checkout': FINANCE, 'payments.retry_refund': FINANCE,
     'payments.request_refund': FINANCE,
@@ -22,6 +27,8 @@ def sensitive_roles():
     roles = SENSITIVE.get(request.endpoint)
     if request.method == 'POST' and request.endpoint in ('admin.clinics', 'admin.doctor_invitations'):
         roles = ADMIN
+    if request.method == 'POST' and request.endpoint in ('clinic.doctor_invitations', 'clinic.secretary_invitations'):
+        roles = CLINIC
     data = request.get_json(silent=True)
     data = data if isinstance(data, dict) else {}
     if request.endpoint == 'payments.refresh_refund' and data.get('providerRefundId'):
@@ -47,7 +54,7 @@ def security_event(reason, status, role=None):
     # Never include request paths/queries, credentials, identifiers, bodies or PHI.
     g.security_denial_recorded=True
     logging.getLogger('security').warning('access_denied reason=%s status=%s endpoint=%s role=%s request_id=%s',
-        reason, status, request.endpoint or 'unmatched', role if role in ('Doctor','Secretary','Administrator','Patient') else 'unknown',
+        reason, status, request.endpoint or 'unmatched', role if role in ('Doctor','Secretary','Administrator','Patient','ClinicAdmin') else 'unknown',
         getattr(g, 'request_id', ''))
 
 def deny(message, status, reason, role=None):

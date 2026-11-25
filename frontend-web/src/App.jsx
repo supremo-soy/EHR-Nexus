@@ -5,6 +5,13 @@ const WorkspaceLayout = lazy(() => import('./layouts/WorkspaceLayout'));
 import WorkspaceIndexRedirect from './components/workspace/WorkspaceIndexRedirect';
 import Login from './pages/Login';
 const SecretaryActivation = lazy(() => import('./pages/SecretaryActivation'));
+const ClinicRegistration = lazy(() => import('./pages/ClinicRegistration'));
+
+// Clinic administrator (Lazy Loaded)
+const ClinicLayout = lazy(() => import('./layouts/ClinicLayout'));
+const ClinicHome = lazy(() => import('./pages/clinic/ClinicHome'));
+const ClinicStaff = lazy(() => import('./pages/clinic/ClinicStaff'));
+const ClinicDetails = lazy(() => import('./pages/clinic/ClinicDetails'));
 
 // Main Doctor Dashboard Pages (Lazy Loaded)
 const DoctorDashboard = lazy(() => import('./pages/DoctorDashboard'));
@@ -48,6 +55,7 @@ const SecretaryPayments = lazy(() => import('./pages/secretary/SecretaryPayments
 // Admin Module (Lazy Loaded)
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const Clinics = lazy(() => import('./pages/admin/Clinics'));
 const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
 const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
 
@@ -69,6 +77,8 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="/staff/activate" element={<SecretaryActivation />} />
             <Route path="/patient/activate" element={<SecretaryActivation accountKind="patient" />} />
             <Route path="/doctor/activate" element={<SecretaryActivation accountKind="doctor" />} />
+            <Route path="/clinic/activate" element={<SecretaryActivation accountKind="clinic" />} />
+            <Route path="/clinic/register" element={<ClinicRegistration />} />
 
             {/* Main Dashboard Layout */}
           <Route path="/dashboard" element={
@@ -139,9 +149,23 @@ const router = createBrowserRouter(createRoutesFromElements(
             </ProtectedRoute>
           }>
             <Route index element={<AdminDashboard />} />
+            <Route path="clinics" element={<Clinics />} />
             <Route path="users" element={<UserManagement />} />
             <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
+
+          {/* Clinic Administrator Portal */}
+          <Route path="/clinic" element={
+            <ProtectedRoute allowedRoles={['ClinicAdmin']}>
+              <ClinicLayout />
+            </ProtectedRoute>
+          }>
+            <Route index element={<ClinicHome />} />
+            <Route path="doctors" element={<ClinicStaff role="Doctor" />} />
+            <Route path="secretaries" element={<ClinicStaff role="Secretary" />} />
+            <Route path="details" element={<ClinicDetails />} />
+            <Route path="*" element={<Navigate to="/clinic" replace />} />
           </Route>
   </Route>
 ));

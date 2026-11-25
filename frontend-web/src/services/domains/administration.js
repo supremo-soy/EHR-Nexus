@@ -1,13 +1,39 @@
 import {reportClientFailure} from '../clientDiagnostics';
 // administration endpoints. Transport, session identity and response checks are shared.
 import {BASE_URL,getAuthHeaders,requestJson,checkedJson} from '../transport';
+const read = async path => checkedJson(await requestJson(`${BASE_URL}${path}`, {headers:await getAuthHeaders()}));
+const write = async (method, path, data) => checkedJson(await requestJson(`${BASE_URL}${path}`, {method, headers:await getAuthHeaders(), body:JSON.stringify(data ?? {})}));
+const at = value => encodeURIComponent(value);
 export const administrationAPI = {
+  // Public form: no account, no sign-in headers.
+  submitClinicRegistration: async data => (await checkedJson(await requestJson(`${BASE_URL}/clinic/registrations`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}))).data,
+  // EHR Nexus administrator
+  getClinicRegistrations: async () => (await read('/admin/clinic-registrations')).data,
+  reviewClinicRegistration: async (id,data) => (await write('POST', `/admin/clinic-registrations/${at(id)}/review`, data)).data,
+  inviteClinicAdministrator: async (id,data) => (await write('POST', `/admin/clinics/${at(id)}/administrator`, data)).data,
+  manageClinicAdministratorInvitation: async (id,data) => (await write('POST', `/admin/clinic-admin-invitations/${at(id)}/actions`, data)).data,
+  // Clinic administrator
+  getClinicOverview: async () => (await read('/clinic/details')).data,
+  saveClinicOverview: async data => (await write('PUT', '/clinic/details', data)).data,
+  getClinicTeam: async () => read('/clinic/team'),
+  updateClinicStaffAccess: async (id,data) => write('PATCH', `/clinic/team/${at(id)}`, data),
+  removeClinicDoctor: async (id,data) => write('POST', `/clinic/team/${at(id)}/remove`, data),
+  getClinicDoctorInvitations: async () => (await read('/clinic/doctor-invitations')).data,
+  inviteClinicDoctor: async data => (await write('POST', '/clinic/doctor-invitations', data)).data,
+  manageClinicDoctorInvitation: async (id,data) => (await write('POST', `/clinic/doctor-invitations/${at(id)}/actions`, data)).data,
+  getClinicSecretaryInvitations: async () => (await read('/clinic/secretary-invitations')).data,
+  inviteClinicSecretary: async data => (await write('POST', '/clinic/secretary-invitations', data)).data,
+  manageClinicSecretaryInvitation: async (id,data) => (await write('POST', `/clinic/secretary-invitations/${at(id)}/actions`, data)).data,
+  getClinicDoctorRequests: async () => (await read('/clinic/doctor-requests')).data,
+  askDoctorToJoin: async data => (await write('POST', '/clinic/doctor-requests', data)).data,
+  cancelDoctorRequest: async id => (await write('POST', `/clinic/doctor-requests/${at(id)}/cancel`)).data,
+  // Doctor: answer a clinic that asked them to join
+  getClinicRequests: async () => (await read('/doctors/clinic-requests')).data,
+  answerClinicRequest: async (id,data) => (await write('POST', `/doctors/clinic-requests/${at(id)}`, data)).data,
   getRegisteredClinics: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/clinics`, {headers:await getAuthHeaders()}))).data,
   registerClinic: async data => (await checkedJson(await requestJson(`${BASE_URL}/admin/clinics`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)}))).data,
   getDoctorInvitations: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/doctor-invitations`, {headers:await getAuthHeaders()}))).data,
-  inviteDoctor: async data => (await checkedJson(await requestJson(`${BASE_URL}/admin/doctor-invitations`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)}))).data,
   manageDoctorInvitation: async (id,data) => (await checkedJson(await requestJson(`${BASE_URL}/admin/doctor-invitations/${encodeURIComponent(id)}/actions`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)}))).data,
-  assignDoctorClinic: async (id,data) => checkedJson(await requestJson(`${BASE_URL}/admin/doctors/${encodeURIComponent(id)}/clinics`, {method:'POST', headers:await getAuthHeaders(), body:JSON.stringify(data)})),
   getSecretaryInvitations: async () => checkedJson(await requestJson(`${BASE_URL}/doctors/secretary-invitations`,{headers:await getAuthHeaders()})),
   manageSecretaryInvitation: async (id,data) => checkedJson(await requestJson(`${BASE_URL}/doctors/secretary-invitations/${encodeURIComponent(id)}/actions`,{method:'POST',headers:await getAuthHeaders(),body:JSON.stringify(data)})),
   adminGetOperationalAlerts: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/operations/alerts`,{headers:await getAuthHeaders()}))).data,

@@ -12,7 +12,7 @@ export function readActivationProof(kind) {
     const proof = {invitationId:params.get('invitation') || '',token:params.get('token') || '',expiresAt:Date.now()+lifetime};
     if (kind === 'doctor' && params.get('solo') === '1') proof.soloPractice = true;
     if (kind === 'patient' && params.get('clinicLink') === 'true') proof.clinicLink = true;
-    if (['doctor','secretary','patient'].includes(kind) && !proof.clinicLink && params.get('oobCode') && params.get('oobCode').length <= 2048) proof.passwordSetupCode = params.get('oobCode');
+    if (['doctor','secretary','patient','clinic'].includes(kind) && !proof.clinicLink && params.get('oobCode') && params.get('oobCode').length <= 2048) proof.passwordSetupCode = params.get('oobCode');
     clearActivationProof(kind);
     if (!valid(proof)) return {};
     try { sessionStorage.setItem(keyFor(kind),JSON.stringify(proof)); } catch { /* The email link still works for this page load. */ }

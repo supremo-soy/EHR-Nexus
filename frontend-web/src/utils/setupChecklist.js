@@ -5,7 +5,7 @@ export function setupChecklist(accountKind, { solo = false, clinicLink = false }
       'A way to sign on screen (finger or mouse); your signature is needed to sign prescriptions',
       ...(solo ? ['Your practice name and address', 'Your practice phone number or email address'] : [])];
   }
-  if (accountKind === 'secretary') return ['Your mobile number'];
+  if (accountKind === 'secretary' || accountKind === 'clinic') return ['Your mobile number'];
   if (clinicLink) return ['The password you already use for EHR Nexus'];
   return ['Your date of birth, as recorded by the clinic'];
 }

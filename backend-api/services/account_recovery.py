@@ -15,7 +15,7 @@ def transact(db, operation):
     return atomic(db, operation)
 
 
-def begin(db, uid, actor_id, kind, expected=None):
+def begin(db, uid, actor_id, kind, expected=None, authorize=None):
     op_id = uuid4().hex
     ref = db.collection('account_operations').document(op_id)
     lock = db.collection('account_operation_locks').document(uid)
@@ -23,7 +23,9 @@ def begin(db, uid, actor_id, kind, expected=None):
         actor = read(db.collection('users').document(actor_id), tx).to_dict() or {}
         current = read(db.collection('users').document(uid), tx)
         occupied = read(lock, tx)
-        if actor.get('role') != 'Administrator' or actor.get('isActive', True) is not True:
+        if authorize is not None:
+            authorize(tx)
+        elif actor.get('role') != 'Administrator' or actor.get('isActive', True) is not True:
             raise ClinicalError('Administrator access changed. Sign in again.', 403)
         if occupied.exists:
             raise ClinicalError('This account has an unfinished access operation. Reconcile it before retrying.', 409)

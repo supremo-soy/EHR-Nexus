@@ -1,4 +1,4 @@
-export const adminRoles = {Patient:'Patient', Doctor:'Doctor', Secretary:'Medical Secretary', Administrator:'Administrator'};
+export const adminRoles = {Patient:'Patient', Doctor:'Doctor', Secretary:'Medical Secretary', ClinicAdmin:'Clinic Administrator', Administrator:'Administrator'};
 export const adminPanel = 'rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 export const adminInput = 'min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
 export const adminButton = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-700';

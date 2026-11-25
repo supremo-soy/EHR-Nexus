@@ -1,4 +1,4 @@
-"""Administrator-managed clinics and doctor affiliations."""
+"""Clinics, their clinic administrator and doctor affiliations."""
 import hashlib
 import re
 from flask import has_request_context
@@ -16,6 +16,25 @@ def require_admin(db, actor, tx=None):
     row = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
     if actor.get('role') != 'Administrator' or row.get('role') != 'Administrator' or row.get('isActive', True) is not True:
         raise ClinicalError('Administrator access changed. Sign in again.', 403)
+
+
+def admin_clinic(db, actor, tx=None):
+    """(clinic key, clinic row) of the signed-in clinic administrator. Both sides of the link must agree."""
+    profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
+    key = profile.get('clinicAdminOf')
+    if (actor.get('role') != 'ClinicAdmin' or profile.get('role') != 'ClinicAdmin' or profile.get('isActive', True) is not True
+            or profile.get('pendingInvitationId') or not key):
+        raise ClinicalError('Clinic administrator access changed. Sign in again.', 403)
+    row = read(clinic_ref(db, key), tx).to_dict() or {}
+    if row.get('clinicAdminId') != actor['uid'] or row.get('pendingDoctorInvitation'):
+        raise ClinicalError('Clinic administrator access changed. Sign in again.', 403)
+    return key, row
+
+
+def has_clinic_admin(db, clinic_name, tx=None):
+    """True once the clinic's own administrator is in place; only then do doctors stop inviting staff."""
+    row = read(db.collection('clinics').document(clinic_key({'name': clinic_name})), tx).to_dict() or {}
+    return bool(row.get('clinicAdminId'))
 
 
 def clinic_input(payload):
@@ -62,7 +81,7 @@ def create_clinic(db, actor, payload):
             if clinic_view(previous) != {'id': key, **row}:
                 raise ClinicalError('A clinic with this name already exists. Select it from the clinic list.', 409)
             return
-        tx.create(ref, {**row, 'administratorAssignmentEligible': True})
+        tx.create(ref, dict(row))
         tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_REGISTER', ['clinics/'+key], 'success'))
     atomic(db, create)
     return {'id': key, **row}
@@ -70,9 +89,29 @@ def create_clinic(db, actor, payload):
 
 def list_clinics(db, actor):
     require_admin(db, actor)
-    return sorted((clinic_view(snap) for snap in bounded_rows(db.collection('clinics'))
-                   if not snap.to_dict().get('pendingDoctorInvitation')),
-                  key=lambda row: row['name'].casefold())
+    rows = []
+    for snap in bounded_rows(db.collection('clinics')):
+        data = snap.to_dict()
+        if data.get('pendingDoctorInvitation'):
+            continue
+        rows.append({**clinic_view(snap), 'clinicAdmin': clinic_admin_view(db, data),
+                     'businessPermitNumber': data.get('businessPermitNumber') or '', 'dohLicenseNumber': data.get('dohLicenseNumber') or ''})
+    return sorted(rows, key=lambda row: row['name'].casefold())
+
+
+def clinic_admin_view(db, clinic):
+    """Who administers the clinic: an active account, a pending invitation, or nobody yet."""
+    key, invitation = clinic.get('pendingClinicAdminInvitation'), None
+    if key:
+        from services.secretary_invitations import view
+        snap = db.collection('clinic_admin_invitations').document(key).get()
+        invitation = view(snap.to_dict(), snap.id) if snap.exists else None
+    if clinic.get('clinicAdminId'):
+        user = db.collection('users').document(clinic['clinicAdminId']).get().to_dict() or {}
+        active = user.get('isActive') is True and user.get('role') == 'ClinicAdmin'
+        return {'state': 'active' if active else 'inactive', 'name': user.get('name') or '', 'email': user.get('email') or '', 'invitation': invitation}
+    return {'state': 'invited' if invitation and invitation['state'] not in ('revoked', 'blocked') else 'none',
+            'name': (invitation or {}).get('name') or '', 'email': (invitation or {}).get('email') or '', 'invitation': invitation}
 
 def split_contact(row):
     """Phone and email for a clinic; older rows kept both in one 'contact' field."""
@@ -104,11 +143,12 @@ def doctor_clinic_details(db, actor):
         if row.get('pendingDoctorInvitation'): continue
         phone, email = split_contact(row)
         result.append({'id': key, 'name': row.get('name', ''), 'address': row.get('address', ''),
-                       'contact': row.get('contact', ''), 'phone': phone, 'email': email, 'canEdit': row.get('administratorDoctorId') == actor['uid'],
+                       'contact': row.get('contact', ''), 'phone': phone, 'email': email, 'canEdit': row.get('administratorDoctorId') == actor['uid'] and not row.get('clinicAdminId'),
                        'revision': row.get('detailsRevision', 0)})
     return result
 
-def update_doctor_clinic(db, actor, key, payload):
+def details_input(payload):
+    """Validated (address, contact, phone, email, expectedRevision) of a clinic details form."""
     data = object_payload(payload, {'address', 'contact', 'phone', 'email', 'expectedRevision'})
     address = bounded_text(data.get('address'), 'Clinic address', 250, True)
     if 'phone' in data or 'email' in data:
@@ -119,16 +159,26 @@ def update_doctor_clinic(db, actor, key, payload):
         phone, email = split_contact({'contact': bounded_text(data.get('contact'), 'Clinic contact', 100, True)})
     contact = ' / '.join(part for part in (phone, email) if part)
     if type(data.get('expectedRevision')) is not int: raise ClinicalError('Reload clinic details before saving.', 409)
+    return {'address': address, 'contact': contact, 'phone': phone, 'email': email}, data['expectedRevision']
+
+
+def write_details(db, tx, actor, ref, row, changes, expected):
+    revision = row.get('detailsRevision', 0)
+    if revision != expected: raise ClinicalError('Clinic details changed. Reload before saving.', 409)
+    tx.update(ref, {**changes, 'detailsRevision': revision + 1})
+    tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_DETAILS_UPDATE', [ref.path], 'success'))
+
+
+def update_doctor_clinic(db, actor, key, payload):
+    changes, expected = details_input(payload)
     ref = clinic_ref(db, key)
     def update(tx):
         profile = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
         snap = read(ref, tx); row = snap.to_dict() if snap.exists else {}
         if actor.get('role') != 'Doctor' or profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or profile.get('pendingInvitationId') or key not in (profile.get('managedClinicIds') or []) or row.get('administratorDoctorId') != actor['uid'] or row.get('pendingDoctorInvitation'):
             raise ClinicalError('Only the assigned clinic administrator can edit clinic details.', 403)
-        revision = row.get('detailsRevision', 0)
-        if revision != data['expectedRevision']: raise ClinicalError('Clinic details changed. Reload before saving.', 409)
-        tx.update(ref, {'address': address, 'contact': contact, 'phone': phone, 'email': email, 'detailsRevision': revision + 1})
-        tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_DETAILS_UPDATE', [ref.path], 'success'))
+        if row.get('clinicAdminId'): raise ClinicalError('The clinic administrator edits these details.', 403)
+        write_details(db, tx, actor, ref, row, changes, expected)
     atomic(db, update)
 
 
@@ -160,6 +210,8 @@ def clinic_patient_id(db, actor, patient_id, tx=None):
 
 
 def patient_clinics(db, actor, tx=None):
+    if actor.get('role') == 'ClinicAdmin':
+        return ()  # no patient records at all; endpoints already refuse this role
     if actor.get('role') not in ('Doctor', 'Secretary'):
         return None
     from services.scheduling import secretary_clinic
@@ -232,6 +284,32 @@ def scoped_patient_rows(db, actor):
     return clinics, visible
 
 
+def joined(db, doctor, clinic, tx):
+    """Profile changes that add the clinic to a doctor without losing the clinics the doctor already has."""
+    rows = doctor.get('affiliations') or []
+    managed = list(doctor.get('managedClinicIds') or [])
+    if not managed:
+        # Older accounts name their clinics only. Link those to the registry first: once any clinic is linked,
+        # only linked clinics give access to patients.
+        names = [row['name'] for row in rows if isinstance(row, dict) and row.get('name')] or ([doctor['clinic']] if doctor.get('clinic') else [])
+        for name in names:
+            snap = read(db.collection('clinics').document(clinic_key({'name': name})), tx)
+            if not snap.exists or snap.to_dict().get('name') != name:
+                raise ClinicalError('Your current clinic is not registered yet. Ask the EHR Nexus administrator to register it first.', 409)
+            managed.append(snap.id)
+            if not any(row.get('name') == name for row in rows):
+                rows = [*rows, affiliation({'id': snap.id, 'name': name})]
+            rows = [{**row, 'id': snap.id} if row.get('name') == name else row for row in rows]
+    if clinic['id'] in managed:
+        return {'affiliations': rows, 'managedClinicIds': managed}
+    match = next((row for row in rows if row.get('name', '').casefold() == clinic['name'].casefold()), None)
+    if not match and len(rows) >= 20:
+        raise ClinicalError('Doctor already has 20 affiliations', 409)
+    updated = {**affiliation(clinic), **{key: match[key] for key in ('startTime', 'endTime') if match and key in match}}
+    return {'affiliations': [updated if row is match else row for row in rows] if match else [*rows, updated],
+            'managedClinicIds': [*managed, clinic['id']]}
+
+
 def add_affiliation(db, actor, uid, payload):
     data = object_payload(payload, {'clinicId'})
     ref = clinic_ref(db, data.get('clinicId'))
@@ -242,15 +320,8 @@ def add_affiliation(db, actor, uid, payload):
         doctor = read(doctor_ref, tx).to_dict() or {}
         if doctor.get('role') != 'Doctor' or doctor.get('isActive', True) is not True or doctor.get('pendingInvitationId'):
             raise ClinicalError('Select an active doctor account', 409)
-        rows = doctor.get('affiliations') or []
-        managed = doctor.get('managedClinicIds') or []
-        if clinic['id'] in managed:
+        if clinic['id'] in (doctor.get('managedClinicIds') or []):
             return
-        match = next((row for row in rows if row.get('name', '').casefold() == clinic['name'].casefold()), None)
-        if not match and len(rows) >= 20:
-            raise ClinicalError('Doctor already has 20 affiliations', 409)
-        updated = {**affiliation(clinic), **{key: match[key] for key in ('startTime', 'endTime') if match and key in match}}
-        rows = [updated if row is match else row for row in rows] if match else [*rows, updated]
-        tx.update(doctor_ref, {'affiliations': rows, 'managedClinicIds': [*managed, clinic['id']]})
+        tx.update(doctor_ref, joined(db, doctor, clinic, tx))
         tx.create(db.collection('auditLogs').document(), event(actor, 'DOCTOR_CLINIC_ASSIGN', ['users/'+uid, 'clinics/'+clinic['id']], 'success'))
     atomic(db, add)

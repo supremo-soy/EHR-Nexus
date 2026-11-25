@@ -1,4 +1,4 @@
-"""Durable doctor-owned invitations. Raw setup links/tokens never enter storage."""
+"""Durable clinic invitations (clinic administrators, doctors, secretaries). Raw setup links/tokens never enter storage."""
 import hashlib
 import hmac
 import json
@@ -33,8 +33,10 @@ def phone_input(value):
 
 def fingerprint(value): return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
+COLLECTIONS = {'Doctor': 'doctor_invitations', 'ClinicAdmin': 'clinic_admin_invitations'}
+
 def collection(role):
-    return 'doctor_invitations' if role == 'Doctor' else 'secretary_invitations'
+    return COLLECTIONS.get(role, 'secretary_invitations')
 
 def audit(tx, db, actor, key, action, outcome, role='Secretary'):
     from services.audit_events import event
@@ -51,14 +53,21 @@ def clinics(profile):
 
 def actor_profile(db, actor, tx=None):
     row = read(db.collection('users').document(actor['uid']), tx).to_dict() or {}
-    if row.get('role') not in ('Doctor', 'Administrator') or row.get('role') != actor.get('role') or row.get('isActive', True) is not True:
+    if row.get('role') not in ('Doctor', 'Administrator', 'ClinicAdmin') or row.get('role') != actor.get('role') or row.get('isActive', True) is not True:
         raise ClinicalError('Staff invitation access changed. Sign in again.', 403)
     return row
 
 def owned(db, actor, row, tx=None, role='Secretary'):
-    if role == 'Doctor':
-        registration.require_admin(db, actor, tx)
     profile = actor_profile(db, actor, tx)
+    if actor['role'] == 'ClinicAdmin' and role != 'ClinicAdmin':
+        key, clinic = registration.admin_clinic(db, actor, tx)
+        if row.get('clinicId') != key if role == 'Doctor' else row.get('clinic') != clinic['name']:
+            raise ClinicalError('Invitation is unavailable to this account', 403)
+        return profile
+    if role in ('Doctor', 'ClinicAdmin'):
+        registration.require_admin(db, actor, tx)
+    if role == 'Doctor' and row.get('invitedByClinic'):
+        raise ClinicalError('The clinic administrator manages this invitation.', 403)
     if profile['role'] != 'Administrator' and row.get('inviterId') != actor['uid']:
         raise ClinicalError('Invitation is unavailable to this account', 403)
     return profile
@@ -71,18 +80,27 @@ def view(row, key):
             'id': key, 'state': status, 'expiresAt': row['expiresAt'].isoformat(),
             'canResend': status in ('pending', 'expired', 'preparing', 'needs-review') and row.get('deliveryCount', 0) < 5,
             'canRevoke': status not in ('active', 'revoked', 'blocked'),
+            **({'clinicId': row.get('clinicId'), 'phone': row.get('phone')} if row.get('accountKind') == 'ClinicAdmin' else {}),
             **({'specialty': row.get('specialty'), 'prcNumber': row.get('prcNumber'), 'ptrNumber': row.get('ptrNumber'),
                 'phone': row.get('phone'), 'signatureProvided': bool(row.get('signatureUrl')),
                 'practiceAddress': row.get('practiceAddress'), 'practiceContact': row.get('practiceContact')}
-               if row.get('clinicId') else {})}
+               if row.get('clinicId') and row.get('accountKind') != 'ClinicAdmin' else {})}
 
 def create_invitation(db, actor, payload, role='Secretary'):
-    is_doctor = role == 'Doctor'
+    is_doctor, is_admin = role == 'Doctor', role == 'ClinicAdmin'
+    by_clinic = actor.get('role') == 'ClinicAdmin'
     data = object_payload(payload, {'f_name', 'm_name', 'l_name', 'email', 'idempotencyKey'} |
-                          ({'clinicId', 'soloPractice'} if is_doctor else {'clinic', 'position'}))
+                          ({'clinicId'} if is_admin else set() if is_doctor else {'position'} if by_clinic else {'clinic', 'position'}))
     profile = actor_profile(db, actor)
-    if is_doctor:
+    own_key = None
+    if is_admin:
         registration.require_admin(db, actor)
+        clinic_ref = registration.clinic_ref(db, data.get('clinicId'))
+    elif by_clinic:
+        own_key, own_clinic = registration.admin_clinic(db, actor)
+        clinic_ref = registration.clinic_ref(db, own_key)
+    elif is_doctor or actor['role'] != 'Doctor':
+        raise ClinicalError('The clinic administrator registers the doctors and secretaries of the clinic.', 403)
     fields = {}
     for field in ('f_name', 'm_name', 'l_name'):
         fields[field] = text(data.get(field, ''), field, field != 'm_name')
@@ -91,22 +109,20 @@ def create_invitation(db, actor, payload, role='Secretary'):
     if not isinstance(email, str) or len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email.strip()):
         raise ClinicalError('Enter a valid invitation email address')
     email = email.strip().lower()
-    clinic = data.get('clinic') or clinics(profile)[0]
-    if not is_doctor and (not isinstance(clinic, str) or clinic not in clinics(profile)):
-        raise ClinicalError('Choose one of your existing clinics')
-    solo = data.get('soloPractice', False)
-    if is_doctor:
-        if type(solo) is not bool or ('clinicId' in data) == solo:
-            raise ClinicalError('Choose a registered clinic or invite the doctor to register a solo practice')
-        if not solo:
-            clinic_ref = registration.clinic_ref(db, data['clinicId'])
+    clinic = own_clinic['name'] if by_clinic else data.get('clinic') or clinics(profile)[0]
+    if not by_clinic and not is_admin:
+        if not isinstance(clinic, str) or clinic not in clinics(profile):
+            raise ClinicalError('Choose one of your existing clinics')
+        if registration.has_clinic_admin(db, clinic):
+            raise ClinicalError('Your clinic administrator registers the secretaries of this clinic.', 403)
     key = data.get('idempotencyKey')
     if not isinstance(key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', key):
         raise ClinicalError('An invitation request key is required')
     config = invitation_mail.configuration()  # Refuse before any account mutation.
-    identity = fingerprint([actor['uid'], role, key] if is_doctor else [actor['uid'], key]); uid = 'invite-'+identity[:48]
-    location = ({'soloPractice': True} if solo else {'clinicId': data['clinicId']}) if is_doctor else {'clinic': clinic}
-    content = {**fields, 'email': email, **location, **({} if is_doctor else {'position': position_input(data.get('position'))})}
+    with_clinic_id = is_doctor or is_admin
+    identity = fingerprint([actor['uid'], role, key] if with_clinic_id else [actor['uid'], key]); uid = 'invite-'+identity[:48]
+    location = {'clinicId': clinic_ref.id} if with_clinic_id else {'clinic': clinic}
+    content = {**fields, 'email': email, **location, **({} if with_clinic_id else {'position': position_input(data.get('position'))})}
     request_hash = fingerprint(content)
     ref = db.collection(collection(role)).document(identity)
     email_ref = db.collection('secretary_invitation_emails').document(fingerprint(email))
@@ -115,9 +131,12 @@ def create_invitation(db, actor, payload, role='Secretary'):
     def reserve(tx):
         current_actor = actor_profile(db, actor, tx)
         existing = read(ref, tx); reserved = read(email_ref, tx); budget = read(budget_ref, tx).to_dict() or {}
-        if is_doctor:
+        if is_admin:
             registration.require_admin(db, actor, tx)
-        elif clinic not in clinics(current_actor): raise ClinicalError('Clinic access changed', 403)
+        elif by_clinic:
+            if registration.admin_clinic(db, actor, tx)[0] != own_key: raise ClinicalError('Clinic access changed', 403)
+        elif clinic not in clinics(current_actor) or registration.has_clinic_admin(db, clinic, tx):
+            raise ClinicalError('Clinic access changed', 403)
         if existing.exists:
             old = existing.to_dict()
             if old.get('requestHash') != request_hash: raise ClinicalError('This request key was already used. Refresh before inviting different details.', 409)
@@ -125,7 +144,7 @@ def create_invitation(db, actor, payload, role='Secretary'):
         invite_uid = uid
         pending_profile = None
         if reserved.exists:
-            if not is_doctor:
+            if not with_clinic_id:
                 raise ClinicalError('This email has an invitation. Refresh invitations or contact the administrator.', 409)
             previous_key = reserved.to_dict().get('invitationId')
             previous = read(db.collection(collection(role)).document(reference(previous_key)), tx).to_dict() or {}
@@ -140,25 +159,27 @@ def create_invitation(db, actor, payload, role='Secretary'):
                     raise ClinicalError('The previous account needs administrator review.', 409)
         if budget.get('count', 0) >= 10: raise ClinicalError('Invitation limit reached. Try again next hour.', 429)
         selected_clinic = clinic
-        first_clinic_invitation = False
-        if is_doctor:
-            if solo:
-                selected_clinic = 'Solo practice details pending'
-            else:
-                clinic_snap = read(clinic_ref, tx)
-                selected_clinic = registration.clinic_view(clinic_snap)['name']
-                clinic_row = clinic_snap.to_dict() or {}
-                first_clinic_invitation = clinic_row.get('administratorAssignmentEligible') is True and not clinic_row.get('firstDoctorInvitationId') and not clinic_row.get('administratorDoctorId')
+        if with_clinic_id:
+            clinic_snap = read(clinic_ref, tx)
+            selected_clinic = registration.clinic_view(clinic_snap)['name']
+        if is_admin:
+            require_no_clinic_admin(db, clinic_snap.to_dict(), tx)
+            open_key = clinic_snap.to_dict().get('pendingClinicAdminInvitation')
+            opened = read(db.collection(collection(role)).document(open_key), tx).to_dict() or {} if open_key else {}
+            if opened.get('state') in ('preparing', 'pending', 'needs-review'):
+                raise ClinicalError('This clinic already has an open clinic administrator invitation. Resend or cancel it.', 409)
         row = {**content, 'clinic': selected_clinic, 'name': ' '.join(v for v in fields.values() if v), 'uid': invite_uid, 'inviterId': actor['uid'],
                'requestHash': request_hash, 'state': 'preparing', 'deliveryState': 'not-sent', 'revision': 0,
                'deliveryCount': 0, 'createdAt': at, 'expiresAt': at+timedelta(hours=48)}
+        if is_admin: row['accountKind'] = 'ClinicAdmin'
+        if by_clinic: row['invitedByClinic'] = True
         tx.create(ref, row)
-        if first_clinic_invitation:
-            tx.update(clinic_ref, {'firstDoctorInvitationId': identity})
+        if is_admin:
+            tx.update(clinic_ref, {'pendingClinicAdminInvitation': identity})
         tx.set(email_ref, {'invitationId': identity})
         if pending_profile is not None and pending_profile.exists:
             tx.update(user_ref, {**fields, 'name': row['name'], 'clinic': selected_clinic, 'pendingInvitationId': identity,
-                                 **({} if is_doctor else {'position': content['position']})})
+                                 **({} if with_clinic_id else {'position': content['position']})})
         tx.set(budget_ref, {'count': budget.get('count', 0)+1, 'expiresAt': at+timedelta(days=2)})
         audit(tx, db, actor, identity, 'CREATE', 'preparing', role)
         return row, True
@@ -170,6 +191,11 @@ def create_invitation(db, actor, payload, role='Secretary'):
     except ClinicalError: raise
     except Exception:
         raise ClinicalError('Invitation preparation is unconfirmed. Refresh invitations before retrying; use resend for the reserved invitation.', 503) from None
+
+def require_no_clinic_admin(db, clinic, tx):
+    current = clinic.get('clinicAdminId')
+    if current and (read(db.collection('users').document(current), tx).to_dict() or {}).get('isActive') is True:
+        raise ClinicalError('This clinic already has an active clinic administrator.', 409)
 
 def prepare_account(db, actor, key, role='Secretary'):
     ref = db.collection(collection(role)).document(key)
@@ -224,20 +250,24 @@ def deliver(db, actor, key, expected, config=None, role='Secretary'):
         changes = {'state': 'pending', 'deliveryState': 'sending', 'deliveryCount': row['deliveryCount']+1,
                    'revision': expected+1, 'tokenHash': fingerprint(token), 'tokenIssuedAt': int(at.timestamp()),
                    'lastDeliveryAt': at, 'expiresAt': at+timedelta(hours=48), 'deliveryLease': lease,
-                   'deliveryLeaseUntil': at+timedelta(minutes=2)}
+                   'deliveryLeaseUntil': at+timedelta(minutes=2),
+                   # After a change of clinic administrator, the one who resends is the inviter.
+                   **({'inviterId': actor['uid']} if actor['role'] == 'ClinicAdmin' else {})}
         tx.update(ref, changes)
         audit(tx, db, actor, key, 'DELIVERY_CLAIM', 'sending', role)
         return {**row, **changes}
     row = atomic(db, claim)
     outcome = 'unconfirmed'
     try:
-        path = '/doctor/activate#' if role == 'Doctor' else '/staff/activate#'
+        path = {'Doctor': '/doctor/activate#', 'ClinicAdmin': '/clinic/activate#'}.get(role, '/staff/activate#')
         continuation = config['origin']+path+urlencode({'invitation': key, 'token': token,
                                                        **({'solo': '1'} if row.get('soloPractice') else {})})
         link = auth.generate_password_reset_link(row['email'], auth.ActionCodeSettings(url=continuation))
         direct = invitation_mail.direct_setup_url(link, continuation)
         if role == 'Doctor':
             invitation_mail.send_invitation(row['email'], link, direct, account_kind='doctor', solo=bool(row.get('soloPractice')))
+        elif role == 'ClinicAdmin':
+            invitation_mail.send_invitation(row['email'], link, direct, account_kind='clinic')
         else:
             invitation_mail.send_invitation(row['email'], link, direct)
         outcome = 'sent'
@@ -290,7 +320,7 @@ def manage(db, actor, key, payload, role='Secretary'):
             snap = read(ref, tx)
             if not snap.exists: raise ClinicalError('Invitation not found', 404)
             row = snap.to_dict()
-            registration.require_admin(db, actor, tx)
+            owned(db, actor, row, tx, role)
             if row.get('state') == 'active':
                 return row
             if row['revision'] != data['expectedRevision'] or row.get('state') != 'awaiting-approval':
@@ -307,7 +337,8 @@ def manage(db, actor, key, payload, role='Secretary'):
             clinic_changes = {}
             if clinic_snap.to_dict().get('pendingDoctorInvitation') == key:
                 clinic_changes['pendingDoctorInvitation'] = None
-            if clinic_snap.to_dict().get('firstDoctorInvitationId') == key and not clinic_snap.to_dict().get('administratorDoctorId'):
+            if (clinic_snap.to_dict().get('firstDoctorInvitationId') == key and not clinic_snap.to_dict().get('administratorDoctorId')
+                    and not clinic_snap.to_dict().get('clinicAdminId')):
                 clinic_changes.update(administratorDoctorId=row['uid'], administratorAssignmentEligible=False)
             if clinic_changes: tx.update(clinic_ref, clinic_changes)
             tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
@@ -347,6 +378,10 @@ def manage(db, actor, key, payload, role='Secretary'):
             clinic = read(clinic_ref, tx).to_dict() or {}
             if clinic.get('pendingDoctorInvitation') == key:
                 tx.delete(clinic_ref)
+        if role == 'ClinicAdmin':
+            clinic_ref = registration.clinic_ref(db, row['clinicId'])
+            if (read(clinic_ref, tx).to_dict() or {}).get('pendingClinicAdminInvitation') == key:
+                tx.update(clinic_ref, {'pendingClinicAdminInvitation': None})
         changes = {'state': 'revoked', 'revision': row['revision']+1, 'tokenHash': None, 'activationProofHash': None, 'deliveryLease': None}
         tx.update(ref, changes)
         audit(tx, db, actor, key, 'REVOKE', 'revoked', role)
@@ -406,10 +441,28 @@ def activate(db, decoded, payload, role='Secretary'):
             or not hmac.compare_digest(row.get('tokenHash') or '', fingerprint(token))
             or stamp < row.get('tokenIssuedAt', stamp+20)-10
             or user.get('role') != role or user.get('isActive') is not False or user.get('pendingInvitationId') != key
-            or inviter.get('role') not in ('Doctor', 'Administrator') or inviter.get('isActive', True) is not True):
+            or inviter.get('role') not in ('Doctor', 'Administrator', 'ClinicAdmin') or inviter.get('isActive', True) is not True):
             raise ClinicalError('Invitation is expired, changed or unavailable. Ask the clinic for help.', 403)
-        if is_doctor:
+        by_clinic = inviter['role'] == 'ClinicAdmin'
+        inviting_clinic = registration.admin_clinic(db, {'uid': row['inviterId'], 'role': 'ClinicAdmin'}, tx) if by_clinic else None
+        if role == 'ClinicAdmin':
             registration.require_admin(db, {'uid': row['inviterId'], 'role': 'Administrator'}, tx)
+            clinic_ref = registration.clinic_ref(db, row['clinicId'])
+            clinic_snap = read(clinic_ref, tx)
+            clinic = registration.clinic_view(clinic_snap)
+            require_no_clinic_admin(db, clinic_snap.to_dict(), tx)
+            tx.update(ref, {'state': 'active', 'phone': phone, 'activationProofHash': row['tokenHash'], 'tokenHash': None,
+                            'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})
+            tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key, 'phone': phone,
+                                 'accessRevision': user.get('accessRevision', 0)+1, 'clinicAdminOf': clinic['id'], 'clinic': clinic['name']})
+            tx.update(clinic_ref, {'clinicAdminId': uid, 'pendingClinicAdminInvitation': None, 'administratorAssignmentEligible': False})
+            audit(tx, db, {'uid': uid, 'role': role}, key, 'ACTIVATE', 'active', role)
+            return 'active'
+        if is_doctor:
+            if by_clinic:
+                if inviting_clinic[0] != row.get('clinicId'): raise ClinicalError('The inviting clinic changed. Contact the clinic.', 403)
+            else:
+                registration.require_admin(db, {'uid': row['inviterId'], 'role': 'Administrator'}, tx)
             clinic_changes = {}
             if bool(new_clinic) != bool(row.get('soloPractice')):
                 raise ClinicalError('The clinic details must match the type of invitation.')
@@ -428,7 +481,7 @@ def activate(db, decoded, payload, role='Secretary'):
                             'tokenHash': None, 'revision': row['revision']+1, 'deliveryLease': None})
             audit(tx, db, {'uid': uid, 'role': role}, key, 'SUBMIT_PROFILE', 'awaiting-approval', role)
             return 'awaiting-approval'
-        if row['clinic'] not in clinics(inviter): raise ClinicalError('The inviting clinic changed. Contact the administrator.', 403)
+        if row['clinic'] != inviting_clinic[1]['name'] if by_clinic else row['clinic'] not in clinics(inviter): raise ClinicalError('The inviting clinic changed. Contact the administrator.', 403)
         tx.update(ref, {'state': 'active', 'activationProofHash': row['tokenHash'], 'tokenHash': None, 'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})
         tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
                             'accessRevision': user.get('accessRevision', 0)+1, 'phone': phone})
@@ -436,15 +489,23 @@ def activate(db, decoded, payload, role='Secretary'):
         return 'active'
     state = atomic(db, commit)
     if is_doctor:
-        return {'state': state, 'message': 'Profile submitted. A clinic administrator must approve access.'
+        return {'state': state, 'message': 'Profile submitted. The clinic administrator must approve access.'
                 if state == 'awaiting-approval' else 'Your doctor account is ready. Sign in to continue.'}
+    if role == 'ClinicAdmin':
+        return {'state': 'active', 'message': 'Your clinic administrator account is ready. Sign in through the main login page.'}
     return {'state': 'active', 'message': 'Your secretary account is ready. Sign in through the main login page.'}
 
 def list_invitations(db, actor, role='Secretary'):
     from services.operations import bounded_rows
     profile = actor_profile(db, actor)
+    if actor['role'] == 'ClinicAdmin':
+        key, clinic = registration.admin_clinic(db, actor)
+        field, value = ('clinicId', key) if role == 'Doctor' else ('clinic', clinic['name'])
+        return [view(s.to_dict(), s.id) for s in bounded_rows(db.collection(collection(role)).where(field, '==', value))]
     if role == 'Doctor':
         registration.require_admin(db, actor)
+        # Invitations sent before clinics administered themselves. Newer ones belong to the clinic.
+        return [view(s.to_dict(), s.id) for s in bounded_rows(db.collection(collection(role))) if not s.to_dict().get('invitedByClinic')]
     query = db.collection(collection(role))
     if profile['role'] != 'Administrator': query = query.where('inviterId', '==', actor['uid'])
     return [view(s.to_dict(), s.id) for s in bounded_rows(query)]
