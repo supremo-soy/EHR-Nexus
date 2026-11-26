@@ -80,7 +80,8 @@ def load_source(db, row, kind, key, tx=None):
         soap = source.get('soap') or {}
         letter = {'complaints': plain_notes(soap.get('subjective') or ''), 'diagnosis': source.get('finalDiagnosis') or soap.get('assessment') or '',
                   'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob'), 'civilStatus': patient.get('civilStatus')}
-    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name, 'letter': letter}
+    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name, 'letter': letter,
+            'observations': content.get('observations') or []}
 
 def source_kind(document_type):
     return 'lab' if document_type == 'Lab Report' else 'consultation'
@@ -187,6 +188,40 @@ def _signature_image(doctor, folder):
     except Exception:
         raise ClinicalError('Your saved signature cannot be rendered. Update it in your profile.', 409)
 
+def _flag(value, reference):
+    """H or L when a number lies outside a plain "low - high" range; blank when either cannot be read."""
+    try:
+        number = float(str(value).replace(',', '').strip())
+    except ValueError:
+        return ''
+    found = re.fullmatch(r'\s*(-?\d+(?:\.\d+)?)\s*[-–]\s*(-?\d+(?:\.\d+)?)\s*', str(reference or ''))
+    if not found: return ''
+    low, high = float(found.group(1)), float(found.group(2))
+    return 'H' if number > high else 'L' if number < low else ''
+
+def _lab_table(story, observations):
+    from reportlab.platypus import Table, TableStyle
+    from reportlab.lib import colors
+    styles = getSampleStyleSheet()
+    cell = styles['BodyText'].clone('labcell', fontSize=9, leading=11)
+    bold = cell.clone('labbold', fontName='Helvetica-Bold')
+    def p(value, style=cell): return Paragraph(escape(str(value if value not in (None, '') else '-')), style)
+    rows = [[p(head, bold) for head in ('Test', 'Result', 'Flag', 'Unit', 'Reference range')]]
+    flagged = []
+    for item in observations:
+        flag = _flag(item.get('value'), item.get('referenceRange'))
+        if flag: flagged.append(len(rows))
+        rows.append([p(plain_notes(item.get('name') or 'Observation')), p(item.get('value'), bold if flag else cell), Paragraph(flag, bold),
+                     p(item.get('unit')), p(item.get('referenceRange') or 'Not recorded')])
+    table = Table(rows, colWidths=[200, 70, 40, 80, 114], repeatRows=1)
+    style = [('LINEBELOW', (0, 0), (-1, 0), 1, colors.black), ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
+             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+             ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]
+    story.append(table)
+    table.setStyle(TableStyle(style))
+    story.append(Spacer(1, 8))
+    story.append(Paragraph('H = above the reference range, L = below it. Ranges are those printed on the source report.', cell))
+
 def render_pdf(row, source, statement='', doctor=None, referred=None):
     from services.document_layout import letterhead, patient_line, patient_details, section, signature_block, divider, safe, STYLES
     name = f'document_{uuid.uuid4().hex}.pdf'
@@ -247,7 +282,10 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
         paragraph(f"Patient: {source['patientName']}")
         paragraph(f"Source record date: {source['date']}")
         paragraph(f"Prepared: {datetime.now(CLINIC_TZ).strftime('%Y-%m-%d %H:%M')} (Asia/Manila)")
-        for line in source['lines']: paragraph(plain_notes(line))
+        if row['type'] == 'Lab Report' and source.get('observations'):
+            _lab_table(story, source['observations'])
+        else:
+            for line in source['lines']: paragraph(plain_notes(line))
     try:
         SimpleDocTemplate(str(folder / name), pagesize=letter_size, leftMargin=54, rightMargin=54, topMargin=48, bottomMargin=48).build(story)
     except Exception:
