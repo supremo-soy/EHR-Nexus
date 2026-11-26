@@ -16,8 +16,8 @@ STAFF = ('Secretary', 'Administrator')
 ACTIVE_REFUNDS = ('queued', 'creating', 'unconfirmed', 'pending', 'processing')
 
 
-def staff(actor):
-    if actor.get('role') not in STAFF:
+def staff(actor, roles=STAFF):
+    if actor.get('role') not in roles:
         raise ClinicalError('Secretary payment access required', 403)
 
 
@@ -162,8 +162,8 @@ def page_history(db, collection, appointment_ids):
     return grouped
 
 
-def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation'):
-    staff(actor)
+def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation', roles=STAFF):
+    staff(actor, roles)
     _, row = booking(db, appointment_id, actor=actor)
     if kind not in ('patient_cancellation', 'clinic_cancellation'):
         raise ClinicalError('Unsupported refund policy')
@@ -189,15 +189,15 @@ def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation')
             'revision': row.get('revision', 0), 'demo': True}
 
 
-def cancel_and_refund(db, actor, payload):
-    staff(actor)
+def cancel_and_refund(db, actor, payload, closed_status='cancelled', roles=STAFF):
+    staff(actor, roles)
     data = object_payload(payload, {'appointmentId', 'kind', 'expectedRevision', 'expectedRefundMinor', 'reason', 'idempotencyKey'})
     command_key(data.get('idempotencyKey')); reason = note(data.get('reason'))
     appointment_id = reference(data.get('appointmentId'), 'appointment')
     operation_id = hashlib.sha256(('cancel:' + appointment_id).encode()).hexdigest()
     op_ref = db.collection('appointment_financial_changes').document(operation_id)
     if not op_ref.get().exists:
-        preview = cancellation_preview(db, actor, appointment_id, data.get('kind'))
+        preview = cancellation_preview(db, actor, appointment_id, data.get('kind'), roles)
         if type(data.get('expectedRefundMinor')) is not int or data['expectedRefundMinor'] != preview['amountMinor']:
             raise ClinicalError('Refund amount changed. Review it again.', 409)
         close_pending_checkout(db, appointment_id, data.get('expectedRevision'), actor)
@@ -233,7 +233,7 @@ def cancel_and_refund(db, actor, payload):
             attempt = read(db.collection('appointment_payment_attempts').document(row['checkoutAttemptId']), tx).to_dict() or {}
             if attempt.get('state') != 'expired':
                 raise ClinicalError('Reconcile the open checkout before cancelling this booking', 409)
-        closed = {**row, 'status': 'cancelled', 'bookingStatus': 'cancelled', 'revision': row.get('revision', 0) + 1}
+        closed = {**row, 'status': closed_status, 'bookingStatus': closed_status, 'revision': row.get('revision', 0) + 1}
         locks = prepare_booking(db, tx, closed, appointment_id, row)
         prepared = reserve_refunds(db, funds, amount, operation_id, appointment_id, kind)
         operation = {'id': operation_id, 'appointmentId': appointment_id, 'kind': kind, 'amountMinor': amount,
@@ -246,6 +246,17 @@ def cancel_and_refund(db, actor, payload):
     for refund_id in result['refundIds']:
         dispatch_refund(db, refund_id)
     return result
+
+
+def decline_paid_request(db, actor, appointment_id, expected_revision):
+    """The clinic declines a request the patient already paid: the full amount is refunded."""
+    preview = cancellation_preview(db, actor, appointment_id, 'clinic_cancellation', STAFF + ('Doctor',))
+    import uuid
+    cancel_and_refund(db, actor, {'appointmentId': appointment_id, 'kind': 'clinic_cancellation', 'expectedRevision': expected_revision,
+                                  'expectedRefundMinor': preview['amountMinor'], 'reason': 'Declined by the clinic. Full refund.',
+                                  'idempotencyKey': str(uuid.uuid4())}, 'declined', STAFF + ('Doctor',))
+    _, row = booking(db, appointment_id)
+    return row
 
 
 def close_pending_checkout(db, appointment_id, expected_revision, actor):

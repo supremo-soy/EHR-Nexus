@@ -1,6 +1,13 @@
 // payments endpoints. Transport, session identity and response checks are shared.
 import {BASE_URL,getAuthHeaders,requestJson,checkedJson} from '../transport';
 export const paymentsAPI = {
+  downloadPaymentReceipt: async id => {
+    const response = await requestJson(`${BASE_URL}/payments/appointments/${encodeURIComponent(id)}/receipt`, { headers: await getAuthHeaders() });
+    if (!response.ok) await checkedJson(response);
+    const blob = await response.blob();
+    if (blob.type !== 'application/pdf') throw new Error('The receipt could not be read.');
+    return blob;
+  },
   checkSavedCheckout: async appointmentId => (await checkedJson(await requestJson(`${BASE_URL}/payments/reconciliation/check`, {method:'POST',headers:await getAuthHeaders(),body:JSON.stringify({appointmentId})}))).data,
   reconcileCheckout: async data => (await checkedJson(await requestJson(`${BASE_URL}/payments/reconcile`, {method:'POST',headers:await getAuthHeaders(),body:JSON.stringify(data)}))).data,
   getPaymentWorklist: async cursor => (await checkedJson(await requestJson(`${BASE_URL}/payments/worklist${cursor ? '?cursor=' + encodeURIComponent(cursor) : ''}`, { headers: await getAuthHeaders() }))).data,

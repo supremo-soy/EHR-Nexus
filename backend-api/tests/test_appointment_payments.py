@@ -25,6 +25,11 @@ class AppointmentPaymentsTests(unittest.TestCase):
                                      'PAYMENTS_RETURN_ORIGIN': 'http://localhost:5173'})
         env.start(); self.addCleanup(env.stop)
         self.db.data['appointments'] = {}
+        # These suites cover the approve-then-pay policy; test_pay_first covers paying at booking.
+        from services import payment_setup
+        policy = payment_setup.demo_policy
+        legacy = patch('services.payment_setup.demo_policy', side_effect=lambda: {**policy(), 'paymentDue': 'after_clinic_approval', 'cancellationNoticeDays': 3, 'policyVersion': 'consultation-demo-2026-10-15'})
+        legacy.start(); self.addCleanup(legacy.stop)
         self.session = None
         create = patch('services.paymongo_checkout.create_checkout', side_effect=self.create_provider)
         self.create = create.start(); self.addCleanup(create.stop)

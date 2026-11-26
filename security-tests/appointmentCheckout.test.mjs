@@ -1,8 +1,8 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
-const mocks = vi.hoisted(() => ({ status: vi.fn(), checkout: vi.fn(), close: vi.fn(), updated: vi.fn() }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAppointmentPayment: mocks.status, createAppointmentCheckout: mocks.checkout } }));
+const mocks = vi.hoisted(() => ({ status: vi.fn(), checkout: vi.fn(), close: vi.fn(), updated: vi.fn(), receipt: vi.fn() }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAppointmentPayment: mocks.status, createAppointmentCheckout: mocks.checkout, downloadPaymentReceipt: mocks.receipt } }));
 import AppointmentCheckoutModal from '../frontend-web/src/components/appointments/AppointmentCheckoutModal';
 import { validAppointmentQuote, safeCheckoutUrl } from '../frontend-web/src/utils/appointmentPayments';
 let host, root;
@@ -114,4 +114,18 @@ test('rescheduled surcharge requires acceptance and discloses replacement refund
 test('cancelled payment retains references and refund progress without checkout', async () => {
   mocks.status.mockResolvedValue(status({status:'cancelled',paymentStatus:'paid',paymentReferences:[{reference:'pay_synthetic',amountMinor:50000}],refunds:[{id:'refund',providerReference:'ref_synthetic',amountMinor:25000,state:'succeeded'}]}));
   await render();expect(document.body.textContent).toContain('pay_synthetic');expect(document.body.textContent).toContain('ref_synthetic');expect(document.body.textContent).toContain('Refund sent');expect(document.body.textContent).toContain('posting times may vary');expect(button('Continue to payment')).toBeUndefined();
+});
+
+test('pay-first holds show the time left, a reminder in the last 10 minutes, and paid requests offer a receipt', async () => {
+  mocks.status.mockResolvedValue(status({ payFirst: true, paymentDueAt: new Date(Date.now() + 14 * 60000).toISOString() }));
+  await render(); expect(document.body.textContent).toMatch(/1[34]:\d\d left to pay\. Your time is held until then\./);
+  mocks.status.mockResolvedValue(status({ payFirst: true, paymentDueAt: new Date(Date.now() + 5 * 60000).toISOString() }));
+  await act(async () => root.unmount()); root = createRoot(host); await render();
+  expect(document.querySelector('[role="alert"]').textContent).toContain('Finish soon or the time is released');
+  mocks.status.mockResolvedValue(status({ payFirst: true, status: 'pending', paymentStatus: 'paid' }));
+  mocks.receipt.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
+  URL.createObjectURL = vi.fn(() => 'blob:receipt'); URL.revokeObjectURL = vi.fn();
+  await act(async () => root.unmount()); root = createRoot(host); await render();
+  expect(document.body.textContent).toContain('The clinic will now confirm your visit');
+  await click('Download receipt'); expect(mocks.receipt).toHaveBeenCalledWith('synthetic-booking');
 });

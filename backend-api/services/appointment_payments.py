@@ -32,7 +32,7 @@ def payment_status(db, actor, appointment_id):
             'feeQuote': row.get('feeQuote'), 'paymentDueAt': row.get('paymentDueAt'),
             'checkoutAvailable': checkout_ready(), 'attemptStatus': (attempt or {}).get('state'),
             'checkoutRecoverable': bool((attempt or {}).get('state') == 'unconfirmed' and (attempt or {}).get('sessionId')),
-            'changeRequiresAcceptance': row.get('changeRequiresAcceptance', False),
+            'changeRequiresAcceptance': row.get('changeRequiresAcceptance', False), 'payFirst': bool(row.get('payFirst')),
             **settlement_view(db, appointment_id, row)}
 
 
@@ -266,7 +266,8 @@ def apply_provider_session(db, session, event_key, verification='signed_webhook_
         from services.patient_identity import retained_patient_context
         _, _, active_patient = retained_patient_context(db, booking.get('patientId'), tx)
         confirm = booking.get('status') == 'awaiting_payment' and on_time and active_patient
-        new_status = 'confirmed' if confirm else 'payment_review'
+        waiting = confirm and booking.get('payFirst') and not booking.get('clinicApprovedAt')
+        new_status = 'pending' if waiting else 'confirmed' if confirm else 'payment_review'
         deferred = None
         if confirm and booking.get('deferredCreditRefundMinor', 0):
             from services.payment_operations import records, reserve_refunds
@@ -280,7 +281,7 @@ def apply_provider_session(db, session, event_key, verification='signed_webhook_
                               'verification': verification, 'verifiedAt': now().isoformat(),
                               'sourceMethod': values.get('source', {}).get('type'), 'paidAt': (paid_at or now()).isoformat()})
         tx.update(attempt_ref, {'state': 'paid', 'sessionId': checkout_id})
-        tx.update(booking_ref, {'paymentStatus': 'paid', 'status': new_status, 'bookingStatus': new_status,
+        tx.update(booking_ref, {'paymentStatus': 'paid', 'status': new_status, 'bookingStatus': 'under_review' if waiting else new_status,
                                 'paymentVerifiedAt': now().isoformat(), 'revision': booking.get('revision', 0) + 1,
                                 'paymentDueMinor': 0, 'deferredCreditRefundMinor': 0})
         if deferred:

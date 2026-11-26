@@ -159,7 +159,7 @@ def create_appointment():
         if command_hash: row['creationCommandHash'] = command_hash
         locks = prepare_booking(db, tx, row, ref.id)
         require_appointment_clinic(row, clinic)
-        notifications = notification_plan(db, tx, row, ref.id, user['uid'])
+        notifications = [] if row.get('payFirst') else notification_plan(db, tx, row, ref.id, user['uid'])
         if quote_usage:
             tx.set(*quote_usage)
         tx.create(ref, row)
@@ -232,6 +232,14 @@ def update_appointment(appointment_id):
         data = {'status': 'cancelled', **({'expectedRevision': data['expectedRevision']} if 'expectedRevision' in data else {})}
     ref = db.collection('appointments').document(appointment_id)
     authorized_ids = patient_ids_for(user) if user['role'] == 'Patient' else set()
+    if user['role'] in ('Secretary', 'Doctor', 'Administrator') and str(data.get('status', '')).strip().lower() == 'declined' and not set(data) - {'status', 'expectedRevision'}:
+        current = ref.get().to_dict() or {}
+        if current.get('payFirst') and current.get('paymentStatus') == 'paid' and current.get('status') == 'pending':
+            if user['role'] == 'Doctor' and current.get('doctorId') != user['uid']:
+                raise ClinicalError('Access denied to another doctor booking', 403)
+            from services.payment_operations import decline_paid_request
+            row = decline_paid_request(db, user, appointment_id, data.get('expectedRevision'))
+            return jsonify(status='success', appointment={**{k: v for k, v in row.items() if k not in ('created_at', 'updated_at', 'creationCommandHash')}, 'id': appointment_id}), 200
     def update(tx):
         snap = read(ref, tx)
         if not snap.exists:

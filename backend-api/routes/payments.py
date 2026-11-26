@@ -137,3 +137,15 @@ def webhook():
     if request.content_length is None or request.content_length > 256 * 1024:
         return jsonify(status='error', message='Invalid webhook size'), 413
     return jsonify(status='success', **process_webhook(db, request.get_data(cache=False), request.headers.get('Paymongo-Signature', '')))
+
+
+@payments_bp.route('/appointments/<appointment_id>/receipt', methods=['GET'])
+@requires_auth
+@clinical_errors
+def payment_receipt(appointment_id):
+    """PDF receipt of the verified payments for one appointment."""
+    from io import BytesIO
+    from flask import send_file
+    from services.payment_receipts import receipt_pdf
+    data, name = receipt_pdf(db, request.user, appointment_id)
+    return send_file(BytesIO(data), mimetype='application/pdf', as_attachment=True, download_name=name, max_age=0)

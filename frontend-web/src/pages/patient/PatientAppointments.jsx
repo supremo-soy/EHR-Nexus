@@ -210,7 +210,7 @@ function Appointments() {
 
       {isModalOpen && <RequestAppointmentModal doctors={doctors} doctorError={doctorError} onRetryDoctors={fetchDoctors}
         patientId={userProfile?.patientId || currentUser?.uid} clinicRecords={userProfile?.clinicRecords} onClose={() => setIsModalOpen(false)}
-        onCreated={() => { setIsModalOpen(false); addToast('Appointment request submitted successfully!', 'success'); fetchAppointments(); }} />}
+        onCreated={appointment => { setIsModalOpen(false); fetchAppointments(); if (appointment.status === 'awaiting_payment') setPayApt(appointment); else addToast('Appointment request sent.', 'success'); }} />}
 
       {/* Reschedule Modal */}
       <Modal isOpen={rescheduleApt !== null} onClose={() => { if (!isSubmitting) setRescheduleApt(null); }} title="Reschedule Appointment" width="max-w-md">

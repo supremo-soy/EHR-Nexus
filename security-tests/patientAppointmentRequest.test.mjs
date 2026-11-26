@@ -46,10 +46,10 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.useRealTimers(); });
 
-test('server amount shows once, paid after approval, with no test wording', async () => {
+test('server amount shows once, paid when booking, with no test wording', async () => {
   await render(); expect(text()).not.toContain('500.00'); await selectDoctor();
   expect(text()).toContain('650.00'); expect(text()).not.toContain('Test mode');
-  expect(text()).toContain('Paid after the clinic approves'); expect(text().match(/Consultation fee/g)).toHaveLength(1);
+  expect(text()).toContain('Paid when you book'); expect(text().match(/Consultation fee/g)).toHaveLength(1);
   expect(document.querySelector('input[autocomplete="cc-number"]')).toBeNull();
 });
 test('review validates doctor, date and available time inline', async () => {
@@ -74,13 +74,13 @@ test('without a registered clinic the patient cannot pick a doctor', async () =>
 });
 test('time choices are sorted and review preserves details until submitted', async () => {
   await fill(); expect([...document.querySelectorAll('input[type="radio"]')].map(node => node.value)).toEqual(['09:00', '10:00']);
-  await click('Review request'); expect(button('Send request').disabled).toBe(true);
+  await click('Review request'); expect(button('Continue to payment').disabled).toBe(true);
   expect(text()).toContain('Synthetic follow-up'); await click('Edit details');
   expect(document.querySelector('#request-reason').value).toBe('Synthetic follow-up');
   expect(document.querySelector('input[value="09:00"]').checked).toBe(true);
 });
 test('request contains supported fields and never client fee or paid status', async () => {
-  await review(); await click('Send request');
+  await review(); await click('Continue to payment');
   expect(mocks.create).toHaveBeenCalledWith({ patientId: 'synthetic-patient', doctorId: 'doctor-a', date: '2099-11-03', time: '09:00', type: 'Consultation', reason: 'Synthetic follow-up', status: 'pending', quoteId:'synthetic-quote',acceptedPolicyVersion:'synthetic-policy-v1' });
   expect(mocks.created).toHaveBeenCalledWith({ id: 'synthetic-booking', status: 'pending' });
 });
@@ -103,20 +103,20 @@ test('late fee responses cannot overwrite the new doctor selection', async () =>
 });
 test('double submit and dismissal are locked during mutation', async () => {
   let resolve; mocks.create.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-  await review(); await act(async () => { button('Send request').click(); document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await review(); await act(async () => { button('Continue to payment').click(); document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   await act(async () => document.querySelector('button[aria-label="Close dialog"]').click());
   expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.close).not.toHaveBeenCalled();
   await act(async () => resolve({ appointment: { id: 'synthetic-booking', status: 'pending' } })); expect(mocks.created).toHaveBeenCalledOnce();
 });
 test('conflict returns to details with reason retained and fresh available times', async () => {
   mocks.create.mockRejectedValueOnce({ status: 409, message: 'Time reserved' });
-  await review(); await click('Send request');
+  await review(); await click('Continue to payment');
   expect(text()).toContain('Time reserved'); expect(document.querySelector('#request-reason').value).toBe('Synthetic follow-up');
   expect(document.querySelector('input[type="radio"]:checked')).toBeNull(); expect(mocks.slots.mock.calls.filter(call=>call[1]==='2099-11-03')).toHaveLength(2);
 });
 test('unconfirmed responses block blind retries and do not claim success', async () => {
-  mocks.create.mockResolvedValue({}); await review(); await click('Send request');
-  expect(text()).toContain('result is unconfirmed'); expect(button('Send request').disabled).toBe(true);
+  mocks.create.mockResolvedValue({}); await review(); await click('Continue to payment');
+  expect(text()).toContain('result is unconfirmed'); expect(button('Continue to payment').disabled).toBe(true);
   expect(mocks.created).not.toHaveBeenCalled();
 });
 test('awaiting payment is explicit server data and legacy confirmed visits stay confirmed', () => {
@@ -136,7 +136,7 @@ test('review uses the saved quote price even when the earlier estimate changed',
   await fill(); await click('Review request');
   expect(document.body.textContent).toContain('720.00');
   expect(document.body.textContent).not.toContain('650.00');
-  expect(button('Send request').disabled).toBe(true);
+  expect(button('Continue to payment').disabled).toBe(true);
 });
 
 test('quote creation failure keeps details and can be retried safely before booking', async () => {

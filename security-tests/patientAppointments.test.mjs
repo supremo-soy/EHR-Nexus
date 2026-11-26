@@ -49,7 +49,7 @@ async function fillRequest() {
   await act(async()=>document.querySelector('input[type="checkbox"]').click());
 }
 test('patient form submits supported booking fields, linked ID and reason', async () => {
-  await fillRequest(); await clickText('Send request');
+  await fillRequest(); await clickText('Continue to payment');
   expect(mocks.createAppointment).toHaveBeenCalledOnce();
   const payload=mocks.createAppointment.mock.calls[0][0];
   expect(payload).toMatchObject({patientId:'record-a',doctorId:'doctor-a',date:'2099-11-03',time:'9:00 AM',reason:'Synthetic follow-up reason',status:'pending'});
@@ -58,7 +58,7 @@ test('patient form submits supported booking fields, linked ID and reason', asyn
 });
 test('booking conflict stays in form with server message and entered reason intact', async () => {
   mocks.createAppointment.mockRejectedValue({status:409,message:'This interval is already reserved'});
-  await fillRequest(); await clickText('Send request');
+  await fillRequest(); await clickText('Continue to payment');
   expect(document.querySelector('[role="alert"]').textContent).toContain('This interval is already reserved');
   expect(document.querySelector('#request-reason').value).toBe('Synthetic follow-up reason');
   expect(mocks.addToast).not.toHaveBeenCalledWith(expect.stringContaining('successfully'), 'success');

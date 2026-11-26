@@ -16,8 +16,8 @@ const tones = {
   cancelled: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
   declined: 'bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300',
 };
-function Status({ status }) {
-  const labels = { confirmed: 'Confirmed', pending: 'Under review', awaiting_payment: 'Awaiting payment', expired: 'Expired', payment_review: 'Payment needs review', completed: 'Completed', cancelled: 'Cancelled', declined: 'Declined' };
+function Status({ status, paid }) {
+  const labels = { confirmed: 'Confirmed', pending: paid ? 'Paid · waiting for clinic' : 'Under review', awaiting_payment: 'Awaiting payment', expired: 'Expired', payment_review: 'Payment needs review', completed: 'Completed', cancelled: 'Cancelled', declined: 'Declined' };
   return <StatusPill tone={{ confirmed: 'done', completed: 'done', pending: 'waiting', awaiting_payment: 'waiting', payment_review: 'review', declined: 'problem', cancelled: 'neutral', expired: 'neutral' }[status] || 'neutral'} className="whitespace-nowrap">{labels[status] || 'Status not recorded'}</StatusPill>;
 }
 
@@ -75,8 +75,8 @@ export default function PatientAppointmentList({ appointments, today, loading, e
                   <div className="min-w-0"><h2 className="break-words text-sm font-semibold sm:text-base">{item.doctorLabel === 'Clinician not recorded' ? item.doctorLabel : item.doctorLabel.match(/^dr\.?\s/i) ? item.doctorLabel : 'Dr. ' + item.doctorLabel}</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.typeLabel}</p><p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300"><span>{displayAppointmentDate(item.dateKey, {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'})}</span><span className="flex items-center gap-1.5"><Clock size={13} aria-hidden="true" />{item.clock.label}</span>{item.dateKey === today && upcomingVisit && <span className="font-semibold text-blue-600 dark:text-blue-300">Today</span>}</p></div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 pl-[68px] sm:pl-[72px] xl:justify-end xl:pl-0">
-                  <Status status={item.statusKey} />
-                  {item.paymentVersion === 1 && <button type="button" disabled={busy} onClick={() => onPay(item)} className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">View payment</button>}
+                  <Status status={item.statusKey} paid={item.paymentStatus === 'paid'} />
+                  {item.paymentVersion === 1 && <button type="button" disabled={busy} onClick={() => onPay(item)} className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">{item.statusKey === 'awaiting_payment' ? 'Pay now' : 'View payment'}</button>}
                   {editable ? <div className="flex flex-wrap gap-2"><button type="button" disabled={busy || !item.doctorId} onClick={() => onReschedule(item)} className={secondary} title={!item.doctorId ? 'Contact the clinic to reschedule this booking.' : undefined}>Reschedule</button><button type="button" disabled={busy} onClick={() => onCancel(item)} className="min-h-10 rounded-xl px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/20">Cancel</button></div>
                     : upcomingVisit && !['awaiting_payment', 'payment_review'].includes(item.statusKey) ? <span className="flex max-w-56 items-start gap-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"><Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />{item.paymentStatus === 'paid' ? 'Contact the clinic for changes to a paid booking.' : 'Contact the clinic for changes within 3 days.'}</span> : null}
                 </div>

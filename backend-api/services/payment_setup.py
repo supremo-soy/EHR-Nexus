@@ -54,7 +54,7 @@ def demo_policy():
     policy = json.loads(POLICY_FILE.read_text(encoding='utf-8'))
     if (policy.get('schemaVersion') != 1 or policy.get('demo') is not True
             or policy.get('currency') != 'PHP' or not policy.get('policyVersion')
-            or policy.get('paymentDue') != 'after_clinic_approval'
+            or policy.get('paymentDue') not in ('at_booking', 'after_clinic_approval')
             or policy.get('pricing') != 'fixed_per_service'):
         raise ValueError('Invalid demo payment policy')
     services = policy.get('services', [])

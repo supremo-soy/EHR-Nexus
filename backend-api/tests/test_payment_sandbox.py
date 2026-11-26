@@ -53,7 +53,7 @@ class PaymentSetupTests(unittest.TestCase):
         preview = payment_preview('synthetic-doctor', 'Synthetic Clinic')
         self.assertFalse(preview['checkoutAvailable'])
         self.assertTrue(preview['estimateOnly'])
-        self.assertEqual(preview['paymentDue'], 'after_clinic_approval')
+        self.assertEqual(preview['paymentDue'], 'at_booking')
 
     def test_invalid_config_fails_closed(self):
         for field, value in [('demo', False), ('currency', 'USD'), ('refundPercent', 150), ('paymentDeadlineHours', 0)]:

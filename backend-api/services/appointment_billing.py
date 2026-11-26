@@ -6,6 +6,9 @@ from services.clinical_contract import ClinicalError, read, object_payload, cano
 from services.payment_setup import payment_preview
 
 
+PAY_FIRST_HOLD_MINUTES = 15
+
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -91,13 +94,17 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
     require_booking_record_clinic(db, actor, patient, quote['clinicName'], tx)
     if row['startsAt'] <= now():
         raise ClinicalError('Choose a future visit time', 409)
-    hold = min(now() + timedelta(hours=24), row['startsAt'])
+    pay_first = quote.get('paymentDue') == 'at_booking'
+    hold = min(now() + (timedelta(minutes=PAY_FIRST_HOLD_MINUTES) if pay_first else timedelta(hours=24)), row['startsAt'])
     row.update(paymentVersion=1, quoteId=quote_id, feeQuote={k: quote[k] for k in (
         'amountMinor', 'currency', 'policyVersion', 'clinicId', 'clinicName', 'doctorId', 'service',
         'paymentDeadlineHours', 'cancellationNoticeDays', 'refundPercent', 'noShowRefundPercent')},
         acceptedPolicyVersion=quote['policyVersion'], policyAcceptedAt=now().isoformat(),
         paymentStatus='unpaid', bookingStatus='under_review', paymentMode='sandbox',
         reservationExpiresAt=hold.isoformat(), expiryCheckAt=hold.isoformat(), paymentDueAt=None)
+    if pay_first:
+        # Pay first: the time is held while the patient pays; the clinic sees the request once it is paid.
+        row.update(status='awaiting_payment', bookingStatus='awaiting_payment', payFirst=True, paymentDueAt=hold.isoformat())
     return ref, {**quote, 'usedBy': appointment_id}
 
 
@@ -114,6 +121,10 @@ def apply_payment_transition(row, old, data):
     if any(key in data and data[key] != old.get(key) for key in ('doctorId', 'type')):
         raise ClinicalError('Changing doctor or service requires a new accepted quote', 409)
     closing = row.get('status') in ('cancelled', 'declined')
+    if old.get('payFirst') and old.get('paymentStatus') == 'paid' and status == 'pending' and row.get('status') == 'confirmed' and not changing:
+        # The patient already paid; the clinic's confirmation completes the booking.
+        row.update(bookingStatus='confirmed', clinicApprovedAt=now().isoformat())
+        return
     if financial and (changing or closing):
         raise ClinicalError('A checkout or payment is attached. Payment-aware cancellation and rescheduling are not enabled yet.', 409)
     expiry = instant(old.get('reservationExpiresAt'))
