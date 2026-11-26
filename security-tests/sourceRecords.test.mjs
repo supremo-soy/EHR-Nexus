@@ -7,11 +7,13 @@ const rows = [
   { id: 'd', type: 'lab', date: '2024-02-02', tests: [], label: 'Laboratory report', requested: true },
 ];
 test('titles and details tell similar records apart', () => {
-  expect(sourceTitle(rows[0])).toBe('Hemoglobin, WBC');
-  expect(sourceTitle({ ...rows[0], moreTests: 3 })).toBe('Hemoglobin, WBC +3 more');
+  expect(sourceTitle(rows[0])).toBe('Complete blood count (CBC)');
+  expect(sourceTitle({ ...rows[0], moreTests: 3 })).toBe('Complete blood count (CBC) and 1 more');
+  expect(sourceTitle({ ...rows[0], tests: ['WBC', 'Neutrophils', 'Uric Acid', 'Creatinine', 'Total cholesterol', 'HDL'] })).toBe('Complete blood count (CBC), Uric Acid and 2 more');
+  expect(sourceTitle(rows[1])).toBe('Lipid profile');
   expect(sourceTitle(rows[2])).toBe('Consultation with Dr. Synthetic');
   expect(sourceTitle(rows[3])).toBe('Laboratory report');
-  expect(sourceDetails(rows[0])).toEqual(['Nov 18, 2026', 'Uploaded by the patient', 'Verified by Dr. Synthetic on Nov 19, 2026']);
+  expect(sourceDetails(rows[0])).toEqual(['Nov 18, 2026', '2 results', 'Uploaded by the patient', 'Verified by Dr. Synthetic on Nov 19, 2026']);
   expect(sourceDay('Date not recorded')).toBe('Date not recorded');
 });
 test('search matches tests, doctors, file names and dates; the patient choice stays visible', () => {

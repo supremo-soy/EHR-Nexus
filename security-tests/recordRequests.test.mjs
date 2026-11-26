@@ -224,8 +224,8 @@ test('patient can name the exact lab result; records are told apart by test name
   mocks.options.mockResolvedValue({ sources: labs.map(({ fileUrl, fileName, uploadedBy, ...rest }) => rest) });
   const created = vi.fn(); await render(RecordRequestModal, { initialType: 'Lab Report', onClose: vi.fn(), onCreated: created });
   expect(mocks.options).toHaveBeenCalledWith('Lab Report', undefined);
-  expect(document.body.textContent).toContain('Hemoglobin, WBC');
-  expect(document.body.textContent).toContain('Total cholesterol, HDL');
+  expect(document.body.textContent).toContain('Complete blood count (CBC)');
+  expect(document.body.textContent).toContain('Lipid profile');
   expect(document.querySelector('input[name="source-record"][value=""]').checked).toBe(true);
   await pick('lab-new'); await fill('Reason for request', 'Synthetic copy'); await submit();
   expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ type: 'Lab Report', sourceId: 'lab-new' }));
@@ -246,7 +246,7 @@ test('front desk sees the patient-chosen record first and selected, and can open
   expect(dialog.textContent).toContain('Uploaded by the patient');
   expect(dialog.textContent).toContain('Verified by Synthetic Doctor on Nov 19, 2026');
   expect(dialog.querySelector('input[value="lab-old"]').checked).toBe(true);
-  await click(dialog.querySelector('[aria-label="View original: Hemoglobin, WBC"]'));
+  await click(dialog.querySelector('[aria-label="View original: Complete blood count (CBC)"]'));
   expect(mocks.document).toHaveBeenCalledWith('/api/v1/upload/cbc.pdf');
   expect(dialog.querySelector('input[value="lab-old"]').checked).toBe(true);
   await submit();

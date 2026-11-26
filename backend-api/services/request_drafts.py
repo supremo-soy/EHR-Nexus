@@ -76,11 +76,13 @@ def load_source(db, row, kind, key, tx=None):
         raise ClinicalError('Record the patient name before generating a clinical letter')
     content['patientName'] = patient_name
     letter = {}
+    if kind == 'lab':
+        letter = {'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob'), 'civilStatus': patient.get('civilStatus')}
     if kind == 'consultation':
         soap = source.get('soap') or {}
         letter = {'complaints': plain_notes(soap.get('subjective') or ''), 'diagnosis': source.get('finalDiagnosis') or soap.get('assessment') or '',
                   'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob'), 'civilStatus': patient.get('civilStatus')}
-    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId'), 'lines': lines, 'patientName': patient_name, 'letter': letter,
+    return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId') or (source.get('reviewedBy') if kind == 'lab' else None), 'lines': lines, 'patientName': patient_name, 'letter': letter,
             'observations': content.get('observations') or []}
 
 def source_kind(document_type):
@@ -108,7 +110,7 @@ def source_card(db, kind, key, source, data, names):
                 tests.append(name)
         attachment = source.get('attachment') if isinstance(source.get('attachment'), dict) else {}
         reviewed = source.get('reviewedAt')
-        card.update(label=source.get('test') or 'Verified lab report', tests=tests[:8], moreTests=max(0, len(tests) - 8),
+        card.update(label=source.get('test') or 'Verified lab report', tests=tests[:40], moreTests=max(0, len(tests) - 40),
                     uploadedBy={'Patient': 'Patient', 'Secretary': 'Clinic', 'Doctor': 'Clinic', 'Administrator': 'Clinic'}.get(source.get('uploaderRole')),
                     verifiedBy=_person(db, source.get('reviewedBy'), names),
                     verifiedAt=(reviewed.date().isoformat() if hasattr(reviewed, 'date') and callable(reviewed.date) else str(reviewed or '')[:10]) or None,
@@ -189,11 +191,17 @@ def _signature_image(doctor, folder):
         raise ClinicalError('Your saved signature cannot be rendered. Update it in your profile.', 409)
 
 def _flag(value, reference):
-    """H or L when a number lies outside a plain "low - high" range; blank when either cannot be read."""
+    """H or L when a number lies outside a "low - high", "<x" or ">x" range; blank when either cannot be read."""
     try:
         number = float(str(value).replace(',', '').strip())
     except ValueError:
         return ''
+    limit = re.fullmatch(r'\s*([<>]=?|≤|≥)\s*(\d+(?:\.\d+)?)\s*', str(reference or ''))
+    if limit:
+        sign, bound = limit.group(1), float(limit.group(2))
+        if sign in ('<', '<=', '≤'):
+            return 'H' if number > bound or (sign == '<' and number == bound) else ''
+        return 'L' if number < bound or (sign == '>' and number == bound) else ''
     found = re.fullmatch(r'\s*(-?\d+(?:\.\d+)?)\s*[-–]\s*(-?\d+(?:\.\d+)?)\s*', str(reference or ''))
     if not found: return ''
     low, high = float(found.group(1)), float(found.group(2))
@@ -213,7 +221,7 @@ def _lab_table(story, observations):
         if flag: flagged.append(len(rows))
         rows.append([p(plain_notes(item.get('name') or 'Observation')), p(item.get('value'), bold if flag else cell), Paragraph(flag, bold),
                      p(item.get('unit')), p(item.get('referenceRange') or 'Not recorded')])
-    table = Table(rows, colWidths=[200, 70, 40, 80, 114], repeatRows=1)
+    table = Table(rows, colWidths=[196, 64, 36, 84, 88], repeatRows=1)
     style = [('LINEBELOW', (0, 0), (-1, 0), 1, colors.black), ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
              ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
              ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]
@@ -228,7 +236,7 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
     folder = Path(current_app.config['UPLOAD_FOLDER']).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     clinic = current_app.config.get('CLINIC_DOCUMENT_INFO', {}) or {}
-    clinical = row.get('type') in ('Medical Certificate', 'Referral Letter')
+    clinical = row.get('type') in ('Medical Certificate', 'Referral Letter', 'Lab Report') and (row.get('type') != 'Lab Report' or bool(source.get('observations')))
     story = []
     today = datetime.now(CLINIC_TZ).strftime('%B %d, %Y').replace(' 0', ' ')
     if clinical:
@@ -244,6 +252,16 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
             story.append(Paragraph("DRAFT — for the doctor's review. Not valid until signed.", STYLES['note'])); story.append(Spacer(1, 6))
         referral = row['type'] == 'Referral Letter'
         details = patient_details(letter.get('sex'), _age(letter), letter.get('civilStatus'))
+        if row['type'] == 'Lab Report':
+            story.append(Paragraph('LABORATORY RESULTS', STYLES['title'])); story.append(Spacer(1, 8))
+            patient_line(story, source['patientName'], details, today, (f"Date of test: {source['date']}",))
+            story.append(Spacer(1, 10))
+            _lab_table(story, source['observations'])
+            if doctor and statement:
+                story.append(Spacer(1, 6)); section(story, 'Remarks', statement)
+            if doctor:
+                signature_block(story, _signature_image(doctor, folder), doctor)
+            return _build(story, folder, name)
         if not referral:
             story.append(Paragraph('MEDICAL CERTIFICATE', STYLES['title'])); story.append(Spacer(1, 8))
         patient_line(story, source['patientName'], details, today)
@@ -286,6 +304,10 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
             _lab_table(story, source['observations'])
         else:
             for line in source['lines']: paragraph(plain_notes(line))
+    return _build(story, folder, name)
+
+
+def _build(story, folder, name):
     try:
         SimpleDocTemplate(str(folder / name), pagesize=letter_size, leftMargin=54, rightMargin=54, topMargin=48, bottomMargin=48).build(story)
     except Exception:
