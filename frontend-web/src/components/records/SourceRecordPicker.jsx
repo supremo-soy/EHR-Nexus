@@ -1,3 +1,4 @@
+import LoadingRows from '../ui/LoadingRows';
 import { useState } from 'react';
 import { Search, FileText, Stethoscope, ExternalLink } from 'lucide-react';
 import { clinicToday } from '../../utils/appointmentPresentation';
@@ -12,7 +13,7 @@ export default function SourceRecordPicker({ rows, value, onChange, loading = fa
   const list = rows || [];
   const shown = filterSources(list, { search, range, today: clinicToday() });
   const choose = id => () => onChange(id);
-  if (loading) return <p className="text-sm text-slate-500" role="status">Loading records…</p>;
+  if (loading) return <><p className="text-sm text-slate-500" role="status">Loading records…</p><LoadingRows /></>;
   if (error) return <p className="text-sm text-slate-600 dark:text-slate-300" role="status">{error}</p>;
   return <div className="space-y-3">
     {list.length > 5 && <div className="flex flex-col gap-2 sm:flex-row">

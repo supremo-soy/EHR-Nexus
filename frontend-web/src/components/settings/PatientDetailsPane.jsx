@@ -1,3 +1,4 @@
+import LoadingRows from '../ui/LoadingRows';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, HeartPulse, LoaderCircle, Phone, RefreshCw, Save, ShieldCheck, UserRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -41,7 +42,7 @@ export default function PatientDetailsPane({ busy, run, onReload }) {
     finally { if (active.current && sequence.current === generation) setLoading(false); }
   }, []);
   useEffect(() => { const pending = sequence; active.current = true; load(); return () => { active.current = false; pending.current++; }; }, [load, currentUser?.uid]);
-  if (loading) return <p role="status" className="flex items-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />Loading patient details...</p>;
+  if (loading) return <><p role="status" className="flex items-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />Loading patient details...</p><LoadingRows /></>;
   if (error) return <div role="alert" className="rounded-xl bg-slate-100 p-4 text-sm text-slate-800 dark:bg-slate-800 dark:text-slate-200"><p className="flex items-start gap-2"><AlertCircle size={17} className="shrink-0" aria-hidden="true" />{error}</p><button type="button" onClick={() => { onReload?.(); load(); }} className="mt-3 font-semibold underline">Reload patient details</button></div>;
   if (!details || !draft) return null;
   const baseline = initialDraft(details);

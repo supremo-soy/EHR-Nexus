@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
@@ -46,7 +47,7 @@ function SubscriptionList() {
     <Notices error={error} notice={notice} />
     {data && <RecordTabs label="Subscription records" tabs={[['clinics', 'Clinics', data.clinics.length], ['payments', 'Payments', data.payments.length]]} open={tab} onOpen={setTab} />}
     {tab === 'clinics' && <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">{Object.entries(subscriptionStates).map(([value, [label]]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(status === value ? '' : value)} className={adminPanel + ' p-4 text-left hover:border-blue-300 aria-pressed:border-blue-500'}><p className="text-xs text-slate-500 dark:text-slate-400">{label}</p><p className="mt-2 text-2xl font-bold">{count(value)}</p></button>)}</div>}
-    {loading && !data && <p role="status" className="text-sm">Loading subscriptions…</p>}
+    {loading && !data && <><p role="status" className="text-sm">Loading subscriptions…</p><LoadingRows /></>}
     {data && tab === 'clinics' && <PagedList key={'clinics' + status} columns={['Clinic and plan', 'Paid or trial period', 'Status', 'Actions']} label="Clinic subscriptions" rows={rows} empty={data.clinics.length ? 'No clinic has this status.' : 'No clinics yet.'} placeholder="Search clinic" searchText={row => [row.clinicName, row.planLabel]}>{row => { const [label, tone] = subscriptionStates[row.status] || subscriptionStates['not-started'];
       return <RecordRow key={row.clinicId} title={row.clinicName} detail={row.plan ? [row.planLabel, intervalText(row.interval)].filter(Boolean).join(' · ') : 'No limits apply'} label={label} tone={tone}
         middle={row.plan && `${row.status === 'grace' || row.status === 'read-only' ? 'Ended' : 'Until'} ${dayText(row.periodEnd)}`}>

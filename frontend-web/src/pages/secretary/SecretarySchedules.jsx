@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarOff, Clock, LoaderCircle, Pencil, RefreshCw, X } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
@@ -53,7 +54,7 @@ function Schedules() {
     </header>
     {data && <p className={'flex items-start gap-2 text-sm ' + muted}><Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{hours ? `Clinic hours: ${clock(hours.startTime)} to ${clock(hours.endTime)}. Doctor hours stay inside them.` : 'The clinic has no opening hours set. A doctor without a schedule can be booked 9:00 AM to 5:00 PM, Monday to Friday.'}</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error} <button type="button" className="font-semibold underline" onClick={load}>Retry</button></p>}
-    {loading && !data ? <p role="status" className={'flex items-center gap-2 text-sm ' + muted}><LoaderCircle size={16} className="animate-spin" aria-hidden="true" />Loading schedules…</p>
+    {loading && !data ? <><p role="status" className={'flex items-center gap-2 text-sm ' + muted}><LoaderCircle size={16} className="animate-spin" aria-hidden="true" />Loading schedules…</p><LoadingRows /></>
       : data && !data.doctors.length ? <p className={box + ' p-6 text-sm ' + muted}>No doctors work at this clinic yet.</p>
       : data && <ul className="space-y-3">{data.doctors.map(row => <li key={row.doctorId} className={box + ' p-5'}>
         <div className="flex flex-wrap items-start justify-between gap-3">

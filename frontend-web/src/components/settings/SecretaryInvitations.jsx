@@ -1,3 +1,4 @@
+import LoadingRows from '../ui/LoadingRows';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Mail,RefreshCw,Users} from 'lucide-react';
 import {FrontendAPI} from '../../services/api';
@@ -69,7 +70,7 @@ function InvitationsSession({listOnly=false}){
   <button className={button+' border-blue-600 bg-blue-600 text-white hover:bg-blue-700'}><Mail size={15} aria-hidden="true"/>{busy?'Preparing invitation...':'Send invitation'}</button></div></fieldset>
  </form>}
  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700"><h2 className="flex items-center gap-2 text-base font-semibold">{listOnly?'Invitations':'Team'}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">{team.length}</span></h2><button disabled={busy||loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300" onClick={()=>{setError('');load();}}><RefreshCw size={14}/>Refresh invitations</button></div>
- {loading&&<p role="status" className="p-5 text-sm">Loading staff and invitations...</p>}
+ {loading&&<><p role="status" className="p-5 text-sm">Loading staff and invitations...</p><LoadingRows /></>}
  {!loading&&!error&&!team.length&&<p className="p-5 text-sm text-slate-500">No secretary invitations yet.</p>}
  <ul className="divide-y divide-slate-100 dark:divide-slate-700">{team.map(row=>{const state=status(row);return <li key={row.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-700/20">
   <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">{initials(row.name)}</span>

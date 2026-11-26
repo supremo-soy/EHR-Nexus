@@ -1,3 +1,4 @@
+import LoadingRows from '../ui/LoadingRows';
 import { useEffect, useState } from 'react';
 import { Building2, Mail, MapPin, Phone } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
@@ -24,7 +25,7 @@ export default function ClinicDetailsPane() {
     catch (error) { setMessage(error.message || 'Unable to save clinic details. Reload and try again.'); }
     finally { setBusy(false); }
   };
-  if (!clinics) return <p role="status">Loading clinic details…</p>;
+  if (!clinics) return <><p role="status">Loading clinic details…</p><LoadingRows /></>;
   return <div className="space-y-4"><div><h4 className="flex items-center gap-2 text-sm font-semibold"><Building2 size={17} className="text-blue-600 dark:text-blue-300" aria-hidden="true" />Clinic details</h4><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Shown on the letterhead of new prescriptions and clinic documents.</p></div>
     {message && <p role="status" className="text-sm">{message}</p>}
     {!clinics.length ? <p className="text-sm text-slate-500">No registered clinic is linked to your account.</p> : <>

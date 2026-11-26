@@ -1,3 +1,4 @@
+import LoadingRows from '../ui/LoadingRows';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Building2, CheckCircle2, FileBadge, LoaderCircle, PenLine, Plus, RefreshCw, Save, Stethoscope, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -43,7 +44,7 @@ export default function DoctorDetailsPane({ busy, run, section = 'all', refreshK
     finally { if (active.current && request === sequence.current) setLoading(false); }
   }, []);
   useEffect(() => { const pending = sequence; active.current = true; load(); return () => { active.current = false; pending.current++; }; }, [load, currentUser?.uid, refreshKey]);
-  if (loading) return <p role="status" className="flex items-center gap-2 py-6 text-xs text-slate-500"><LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />Loading professional profile...</p>;
+  if (loading) return <><p role="status" className="flex items-center gap-2 py-6 text-xs text-slate-500"><LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />Loading professional profile...</p><LoadingRows /></>;
   if (error) return <div role="alert" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-800 dark:bg-slate-900/20 dark:text-slate-200"><p>{error}</p><button type="button" className="mt-3 font-semibold underline" onClick={load}>Reload professional details</button></div>;
   if (!draft || !details) return null;
   const baseline = initial(details);

@@ -11,6 +11,13 @@ import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import PatientDocuments from '../../components/labs/PatientDocuments';
 import StatusPill from '../../components/ui/StatusPill';
+import LoadingRows from '../../components/ui/LoadingRows';
+
+const HISTORY_PAGE = 6;
+const HISTORY_TABS = [['active', 'In progress'], ['released', 'Released'], ['closed', 'Closed']];
+const HISTORY_EMPTY = { active: 'No requests in progress.', released: 'No released documents yet.', closed: 'No declined or cancelled requests.' };
+/** In progress until the clinic releases or closes a request. */
+const historyGroup = req => req.status === 'Released' ? 'released' : ['Declined', 'Cancelled', 'Rejected'].includes(req.status) ? 'closed' : 'active';
 
 export default function PatientRecords() {
   const { addToast } = useToast();
@@ -20,6 +27,9 @@ export default function PatientRecords() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [historyTab, setHistoryTab] = useState('active');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [historyPage, setHistoryPage] = useState(0);
 
   const fetchRequests = useCallback(async () => {
     setLoading(true); setLoadError('');
@@ -42,6 +52,8 @@ export default function PatientRecords() {
   }, [currentUser, fetchRequests]);
 
 
+  const shown = requests.filter(req => historyGroup(req) === historyTab && (typeFilter === 'all' || req.type === typeFilter))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedType, setSelectedType] = useState('');
 
@@ -98,15 +110,20 @@ export default function PatientRecords() {
       <section aria-label="Document request history" className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Document Request History</h2>
-          {!loading && !loadError && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">{requests.length}</span>}
+          {!loading && !loadError && <label className="text-xs text-slate-500 dark:text-slate-400"><select aria-label="Document type" value={typeFilter} onChange={event => { setTypeFilter(event.target.value); setHistoryPage(0); }} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"><option value="all">All documents</option>{[...new Set(requests.map(req => req.type))].map(type => <option key={type} value={type}>{type}</option>)}</select></label>}
         </div>
+        {!loading && !loadError && requests.length > 0 && <div role="tablist" aria-label="Request status" className="flex gap-1 border-b border-slate-100 px-3 dark:border-slate-700">{HISTORY_TABS.map(([key, label]) => {
+          const count = requests.filter(req => historyGroup(req) === key && (typeFilter === 'all' || req.type === typeFilter)).length;
+          return <button key={key} type="button" role="tab" aria-selected={historyTab === key} onClick={() => { setHistoryTab(key); setHistoryPage(0); }} className={'-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ' + (historyTab === key ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200')}>{label}<span className="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-300">{count}</span></button>;
+        })}</div>}
         <div className="divide-y divide-slate-100 dark:divide-slate-700">
-          {loading && <p className="p-8 text-center text-sm text-slate-500">Loading document requests…</p>}
+          {loading && <><p className="p-8 pb-0 text-center text-sm text-slate-500">Loading document requests…</p><LoadingRows rows={3} /></>}
           {loadError && <div role="alert" className="p-6 text-sm text-slate-700 dark:text-slate-200"><p>{loadError}</p><button type="button" onClick={fetchRequests} className="mt-3 font-semibold underline">Retry request history</button></div>}
           {!loading && !loadError && requests.length === 0 && (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400">No requests submitted.</div>
           )}
-          {!loading && !loadError && requests.map((req) => {
+          {!loading && !loadError && requests.length > 0 && !shown.length && <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{HISTORY_EMPTY[historyTab]}</div>}
+          {!loading && !loadError && shown.slice(historyPage * HISTORY_PAGE, (historyPage + 1) * HISTORY_PAGE).map((req) => {
             const tone = req.status === 'Released' ? 'done' : req.status === 'Declined' ? 'problem' : ['Processing', 'Approved'].includes(req.status) ? 'review' : 'waiting';
             return <div key={req.id} className="flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 md:flex-row md:items-center dark:hover:bg-slate-700/20">
               <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -126,6 +143,10 @@ export default function PatientRecords() {
             </div>;
           })}
         </div>
+        {!loading && !loadError && shown.length > HISTORY_PAGE && <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <span>{historyPage * HISTORY_PAGE + 1}-{Math.min(shown.length, (historyPage + 1) * HISTORY_PAGE)} of {shown.length}</span>
+          <div className="flex gap-2"><button type="button" disabled={historyPage === 0} onClick={() => setHistoryPage(page => page - 1)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">Previous</button><button type="button" disabled={(historyPage + 1) * HISTORY_PAGE >= shown.length} onClick={() => setHistoryPage(page => page + 1)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">Next</button></div>
+        </div>}
       </section>
       </div>
 

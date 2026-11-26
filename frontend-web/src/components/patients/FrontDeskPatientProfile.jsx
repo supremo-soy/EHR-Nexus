@@ -1,3 +1,4 @@
+import LoadingRows from '../ui/LoadingRows';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Pencil, UserRound } from 'lucide-react';
 import Modal from '../ui/Modal';
@@ -19,7 +20,7 @@ function Profile({ patient, onClose, onEdit }) {
   }, [patient.id, attempt]);
   return <div className="space-y-5 p-5 sm:p-6">
     <p className="text-xs text-slate-500 dark:text-slate-400">Front-desk contact and registration information.</p>
-    {error ? <div role="alert" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-800 dark:bg-slate-900/20 dark:text-slate-200">{error}<button type="button" className="ml-2 font-semibold underline" onClick={() => { setError(''); setRecord(null); setAttempt(value => value + 1); }}>Retry</button></div> : !record ? <p role="status" className="flex items-center gap-2 py-5 text-sm text-slate-500"><LoaderCircle size={18} className="motion-safe:animate-spin" />Loading profile...</p> : <>
+    {error ? <div role="alert" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-800 dark:bg-slate-900/20 dark:text-slate-200">{error}<button type="button" className="ml-2 font-semibold underline" onClick={() => { setError(''); setRecord(null); setAttempt(value => value + 1); }}>Retry</button></div> : !record ? <><p role="status" className="flex items-center gap-2 py-5 text-sm text-slate-500"><LoaderCircle size={18} className="motion-safe:animate-spin" />Loading profile...</p><LoadingRows /></> : <>
       <div className="flex items-center gap-3 rounded-xl bg-teal-50/60 p-4 dark:bg-teal-900/15"><UserRound size={24} className="shrink-0 text-teal-600 dark:text-teal-300" aria-hidden="true" /><div><h3 className="font-semibold">{patientName(record)}</h3>{medicalRecordNumber(record) && <p className="mt-1 text-xs text-slate-500">MRN: {medicalRecordNumber(record)}</p>}</div></div>
       <dl className="grid gap-5 sm:grid-cols-2">{[['Email', field(record.email)], ['Phone', field(record.contactNumber || record.phone)], ['Date of birth', patientDate(record.dob)], ['Last visit', patientVisit(record.lastVisit)], ['Status', ['active','inactive','archived'].includes(String(record.status).toLowerCase()) ? record.status : 'Not recorded'], ['Address', field(record.address)]].map(([label,value]) => <div key={label}><dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-1 break-words text-sm font-medium">{value}</dd></div>)}</dl>
       <PatientPortalInvitation key={record.id} patient={record}/>

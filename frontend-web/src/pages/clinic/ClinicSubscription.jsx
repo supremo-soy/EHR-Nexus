@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, RefreshCw } from 'lucide-react';
@@ -58,7 +59,7 @@ function Subscription() {
       <button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button></header>
     <Notices error={error} notice={notice} />
     {returned === 'cancelled' && <p role="status" className="text-sm">Checkout was cancelled. Your plan did not change.</p>}
-    {loading && !data && <p role="status" className="text-sm">Loading the subscription…</p>}
+    {loading && !data && <><p role="status" className="text-sm">Loading the subscription…</p><LoadingRows /></>}
 
     {data && <section className={adminPanel + ' space-y-4 p-5'} aria-label="Current subscription">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{data.planLabel || 'No plan'}{intervalText(data.interval) && <span className="font-normal text-slate-500 dark:text-slate-400"> · {intervalText(data.interval)}</span>}</h2><p className="mt-1 text-sm">{subscriptionSentence(data)}</p></div><StatusPill tone={tone}>{label}</StatusPill></div>

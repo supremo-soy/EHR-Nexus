@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useState } from 'react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -27,7 +28,7 @@ function Details() {
   return <div className="mx-auto max-w-2xl space-y-5">
     <header><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Clinic details</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">The address and contact are printed on prescriptions and clinic documents.</p></header>
     <Notices error={problem || error} notice={notice} />
-    {loading && !clinic && <p role="status" className="text-sm">Loading clinic details…</p>}
+    {loading && !clinic && <><p role="status" className="text-sm">Loading clinic details…</p><LoadingRows /></>}
     {form && <form onSubmit={save} className={adminPanel + ' space-y-4 p-5'} aria-label="Clinic details"><fieldset disabled={busy} className="space-y-4">
       <div><p className="text-sm font-semibold">{clinic.name}</p><p className="text-xs text-slate-500 dark:text-slate-400">The clinic name and permit numbers were verified. Ask EHR Nexus to change them.</p>
         {[['Business permit', clinic.businessPermitNumber], ['DOH license', clinic.dohLicenseNumber]].filter(([, value]) => value).map(([label, value]) => <p key={label} className="mt-1 text-xs">{label}: <span className="font-mono">{value}</span></p>)}</div>

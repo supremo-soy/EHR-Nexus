@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useDashboardRefresh from '../../hooks/useDashboardRefresh';
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileCheck2, History, LoaderCircle, Pill, RefreshCw, Stethoscope, UserRound, AlertCircle, CalendarPlus, CalendarClock } from 'lucide-react';
@@ -11,7 +12,7 @@ import StatusPill from '../../components/ui/StatusPill';
 const box='overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const link='inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-300';
 function Dataset({source,empty,description,onRetry,children}) {
- if(source.state==='loading')return <p role="status" className="flex min-h-44 items-center justify-center gap-2 p-5 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true"/>Loading your records...</p>;
+ if(source.state==='loading')return <><p role="status" className="flex min-h-44 items-center justify-center gap-2 p-5 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true"/>Loading your records...</p><LoadingRows /></>;
  if(source.state==='error')return <div role="alert" className="m-4 rounded-xl bg-slate-50 p-4 text-xs text-slate-800 dark:bg-slate-900/20 dark:text-slate-200"><p className="flex items-start gap-2"><AlertCircle size={16} className="shrink-0" aria-hidden="true"/>{source.error}</p><button type="button" onClick={onRetry} className="mt-3 font-semibold underline">Retry loading</button></div>;
  if(empty)return <div className="flex min-h-48 flex-col items-center justify-center px-5 py-7 text-center"><span className="mb-3 rounded-2xl bg-blue-50 p-3 text-blue-500 dark:bg-blue-900/20 dark:text-blue-300"><CheckCircle2 size={24} aria-hidden="true"/></span><h3 className="text-sm font-semibold">{empty}</h3><p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p></div>;
  return children;

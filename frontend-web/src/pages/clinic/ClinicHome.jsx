@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Bell, CalendarDays, Check, Circle, ClipboardList, RefreshCw, Stethoscope, UserPlus, Users } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
@@ -40,7 +41,7 @@ function Home() {
       <div className="flex flex-wrap gap-2"><Link to="/clinic/doctors" className={primary}><UserPlus size={15} aria-hidden="true" />Invite doctor</Link><Link to="/clinic/secretaries" className={adminButton}><UserPlus size={15} aria-hidden="true" />Invite secretary</Link>
         <button type="button" className={adminButton} disabled={loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button></div></header>
     <Notices error={error} />
-    {loading && !data && <p role="status" className="text-sm">Loading the overview…</p>}
+    {loading && !data && <><p role="status" className="text-sm">Loading the overview…</p><LoadingRows /></>}
 
     {attention.length > 0 && <section aria-label="Needs your attention" className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
       <h2 className="flex items-center gap-2 text-sm font-bold"><Bell size={16} aria-hidden="true" />Needs your attention</h2>

@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useRef, useState } from 'react';
 import { Mail, RefreshCw, UserPlus } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
@@ -108,7 +109,7 @@ function Staff({ role }) {
     </section>}
 
     <section className={adminPanel + ' overflow-hidden'} aria-label="Team"><h2 className="flex items-center gap-2 border-b border-slate-100 px-5 py-4 text-base font-semibold dark:border-slate-700">Team<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-700">{people.length}</span></h2>
-      {loading && !data && <p role="status" className="p-5 text-sm">Loading the team…</p>}
+      {loading && !data && <><p role="status" className="p-5 text-sm">Loading the team…</p><LoadingRows /></>}
       {data && !people.length && <p className="p-5 text-sm text-slate-500 dark:text-slate-400">No {doctors ? 'doctors' : 'secretaries'} yet. Send the first invitation above.</p>}
       <ul className="divide-y divide-slate-100 dark:divide-slate-700">{people.map(row => <li key={row.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
         <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">{initials(row.name)}</span>

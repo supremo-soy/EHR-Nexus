@@ -1,3 +1,4 @@
+import LoadingRows from '../../components/ui/LoadingRows';
 import { useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
@@ -88,7 +89,7 @@ function ClinicList() {
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Clinics</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Verify registrations and add clinics. Each clinic registers its own doctors and secretaries.</p></div>
       <div className="flex gap-2"><button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button><button type="button" className={primary} disabled={busy} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add clinic</button></div></header>
     <Notices error={error} notice={notice} />
-    {loading && !data && <p role="status" className="text-sm">Loading clinics…</p>}
+    {loading && !data && <><p role="status" className="text-sm">Loading clinics…</p><LoadingRows /></>}
 
     {data && <RecordTabs label="Clinic records" tabs={tabs} open={open} onOpen={setTab} />}
 

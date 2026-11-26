@@ -278,3 +278,18 @@ test('a record list that fails to load says so instead of claiming there are non
   expect(dialog.textContent).toContain('Records could not load');
   expect(dialog.textContent).not.toContain('No eligible records yet');
 });
+
+test('patient request history is split into in progress, released and closed, with a type filter and pages', async () => {
+  const rows = [
+    ...Array.from({ length: 8 }, (_, i) => ({ ...row, id: 'r' + i, type: i % 2 ? 'Lab Report' : 'Medical Certificate', status: 'Released', fileUrl: '/api/v1/upload/x.pdf', date: `2026-11-${String(10 + i).padStart(2, '0')}` })),
+    { ...row, id: 'p1', type: 'Lab Report', status: 'Pending Review', date: '2026-11-26' },
+    { ...row, id: 'd1', type: 'Referral Letter', status: 'Declined', date: '2026-11-01' }];
+  mocks.load.mockResolvedValue(rows);
+  await render(PatientRecords);
+  const tab = label => [...document.querySelectorAll('[role="tab"]')].find(node => node.textContent.startsWith(label));
+  expect(tab('In progress').textContent).toBe('In progress1'); expect(tab('Released').textContent).toBe('Released8'); expect(tab('Closed').textContent).toBe('Closed1');
+  await act(async () => tab('Released').click());
+  expect(host.textContent).toContain('1-6 of 8');
+  await act(async () => button('Next').click()); expect(host.textContent).toContain('7-8 of 8');
+  await fill('Document type', 'Lab Report'); expect(tab('Released').textContent).toBe('Released4'); expect(host.textContent).not.toContain('of 4');
+});

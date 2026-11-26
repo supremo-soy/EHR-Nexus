@@ -278,22 +278,22 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 40,
+      "line": 41,
       "path": "/clinic/doctors"
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 40,
+      "line": 41,
       "path": "/clinic/secretaries"
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 67,
+      "line": 68,
       "path": "/clinic/doctors"
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 103,
+      "line": 104,
       "path": "/clinic/subscription"
     }
   ],
@@ -444,61 +444,55 @@
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 44,
+      "line": 45,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 44,
+      "line": 45,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 59,
+      "line": 60,
       "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 62,
-      "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
       "line": 63,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
+      "line": 64,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 66,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
       "line": 67,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 67,
+      "line": 68,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 79,
+      "line": 68,
       "tag": "button",
       "staticName": null
     },
@@ -510,25 +504,31 @@
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 80,
+      "line": 81,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 85,
+      "line": 81,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
+      "line": 86,
       "tag": "button",
       "staticName": "Previous appointment page"
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 85,
+      "line": 86,
       "tag": "button",
       "staticName": "Next appointment page"
     },
     {
       "source": "frontend-web/src/components/appointments/PatientAppointmentList.jsx",
-      "line": 87,
+      "line": 88,
       "tag": "button",
       "staticName": null
     },
@@ -1434,56 +1434,32 @@
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 30,
+      "line": 31,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 30,
+      "line": 31,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 46,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 48,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 48,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 48,
+      "line": 47,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
       "line": 49,
-      "tag": "input",
-      "staticName": "Search laboratory reports"
+      "tag": "button",
+      "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
       "line": 49,
       "tag": "button",
-      "staticName": "Clear laboratory search"
-    },
-    {
-      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 49,
-      "tag": "select",
       "staticName": null
     },
     {
@@ -1495,24 +1471,48 @@
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
       "line": 50,
+      "tag": "input",
+      "staticName": "Search laboratory reports"
+    },
+    {
+      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
+      "line": 50,
+      "tag": "button",
+      "staticName": "Clear laboratory search"
+    },
+    {
+      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
+      "line": 50,
+      "tag": "select",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
+      "line": 50,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 52,
+      "line": 51,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 56,
+      "line": 53,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
+      "line": 57,
       "tag": "button",
       "staticName": "Previous report page"
     },
     {
       "source": "frontend-web/src/components/labs/LaboratoryQueue.jsx",
-      "line": 56,
+      "line": 57,
       "tag": "button",
       "staticName": "Next report page"
     },
@@ -1590,43 +1590,31 @@
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 51,
+      "line": 52,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "input",
       "staticName": "Search my documents"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "select",
       "staticName": "Document review status"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "button",
       "staticName": "Refresh my documents"
     },
     {
       "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 53,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 57,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
-      "line": 57,
+      "line": 54,
       "tag": "button",
       "staticName": null
     },
@@ -1639,6 +1627,18 @@
     {
       "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
       "line": 58,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
+      "line": 59,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/labs/PatientDocuments.jsx",
+      "line": 59,
       "tag": "button",
       "staticName": null
     },
@@ -1848,31 +1848,25 @@
     },
     {
       "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 27,
+      "line": 28,
       "tag": "button",
       "staticName": "Close notifications"
     },
     {
       "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 29,
+      "line": 30,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 29,
+      "line": 30,
       "tag": "button",
       "staticName": "Refresh notifications"
     },
     {
       "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 31,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 35,
+      "line": 32,
       "tag": "button",
       "staticName": null
     },
@@ -1884,13 +1878,19 @@
     },
     {
       "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 39,
+      "line": 37,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
-      "line": 41,
+      "line": 40,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/notifications/NotificationPanel.jsx",
+      "line": 42,
       "tag": "button",
       "staticName": null
     },
@@ -1956,19 +1956,19 @@
     },
     {
       "source": "frontend-web/src/components/patients/FrontDeskPatientProfile.jsx",
-      "line": 22,
+      "line": 23,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/patients/FrontDeskPatientProfile.jsx",
-      "line": 27,
+      "line": 28,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/patients/FrontDeskPatientProfile.jsx",
-      "line": 27,
+      "line": 28,
       "tag": "button",
       "staticName": null
     },
@@ -2160,12 +2160,6 @@
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 114,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
       "line": 115,
       "tag": "button",
       "staticName": null
@@ -2178,21 +2172,21 @@
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 123,
+      "line": 117,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
+      "line": 124,
       "tag": "input",
       "staticName": "Search record requests"
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 124,
+      "line": 125,
       "tag": "select",
       "staticName": "Filter request status"
-    },
-    {
-      "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 125,
-      "tag": "button",
-      "staticName": null
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
@@ -2202,19 +2196,25 @@
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 128,
+      "line": 127,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 130,
+      "line": 129,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
-      "line": 142,
+      "line": 131,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/records/RecordRequestQueue.jsx",
+      "line": 143,
       "tag": "button",
       "staticName": null
     },
@@ -2340,31 +2340,31 @@
     },
     {
       "source": "frontend-web/src/components/records/SourceRecordPicker.jsx",
-      "line": 21,
+      "line": 22,
       "tag": "input",
       "staticName": "Search records"
     },
     {
       "source": "frontend-web/src/components/records/SourceRecordPicker.jsx",
-      "line": 24,
+      "line": 25,
       "tag": "select",
       "staticName": "Record dates"
     },
     {
       "source": "frontend-web/src/components/records/SourceRecordPicker.jsx",
-      "line": 31,
+      "line": 32,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/records/SourceRecordPicker.jsx",
-      "line": 37,
+      "line": 38,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/records/SourceRecordPicker.jsx",
-      "line": 47,
+      "line": 48,
       "tag": "button",
       "staticName": null
     },
@@ -2406,20 +2406,14 @@
     },
     {
       "source": "frontend-web/src/components/settings/ClinicDetailsPane.jsx",
-      "line": 31,
+      "line": 32,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/ClinicDetailsPane.jsx",
-      "line": 32,
-      "tag": "form",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/ClinicDetailsPane.jsx",
       "line": 33,
-      "tag": "input",
+      "tag": "form",
       "staticName": null
     },
     {
@@ -2436,7 +2430,13 @@
     },
     {
       "source": "frontend-web/src/components/settings/ClinicDetailsPane.jsx",
-      "line": 37,
+      "line": 36,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/ClinicDetailsPane.jsx",
+      "line": 38,
       "tag": "button",
       "staticName": null
     },
@@ -2449,140 +2449,134 @@
     {
       "source": "frontend-web/src/components/settings/ClinicRequests.jsx",
       "line": 19,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 20,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
       "line": 21,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
+      "line": 22,
       "tag": "select",
       "staticName": "Text size"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 21,
+      "line": 22,
       "tag": "select",
       "staticName": "Layout density"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 27,
+      "line": 28,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 42,
+      "line": 43,
       "tag": "input",
       "staticName": "Profile photo"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 42,
+      "line": 43,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 44,
+      "line": 45,
       "tag": "form",
       "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 46,
-      "tag": "input",
-      "staticName": "Display name"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
       "line": 47,
       "tag": "input",
+      "staticName": "Display name"
+    },
+    {
+      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
+      "line": 48,
+      "tag": "input",
       "staticName": "Contact number"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 49,
+      "line": 50,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "input",
       "staticName": "Current password"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "input",
       "staticName": "New password"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "input",
       "staticName": "Confirm new password"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 77,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
       "line": 78,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
+      "line": 79,
       "tag": "button",
       "staticName": "Refresh browser sessions"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 78,
+      "line": 79,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 104,
+      "line": 105,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 104,
+      "line": 105,
       "tag": "select",
       "staticName": "Problem category"
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 104,
+      "line": 105,
       "tag": "textarea",
       "staticName": "Problem description"
-    },
-    {
-      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
-      "line": 104,
-      "tag": "button",
-      "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
@@ -2591,164 +2585,170 @@
       "staticName": null
     },
     {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 47,
+      "source": "frontend-web/src/components/settings/CommonSettingsPanes.jsx",
+      "line": 106,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 75,
-      "tag": "form",
+      "line": 48,
+      "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
       "line": 76,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 80,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 83,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 87,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 88,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 88,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 88,
-      "tag": "select",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 88,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 88,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
-      "line": 91,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 45,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 66,
-      "tag": "button",
-      "staticName": "Reload patient details"
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 68,
       "tag": "form",
       "staticName": null
     },
     {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 71,
-      "tag": "input",
-      "staticName": "Date of birth"
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 77,
+      "tag": "button",
+      "staticName": null
     },
     {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 72,
-      "tag": "select",
-      "staticName": "Sex assigned at birth"
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 73,
-      "tag": "select",
-      "staticName": "Civil status"
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 74,
-      "tag": "input",
-      "staticName": "Occupation"
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 75,
-      "tag": "textarea",
-      "staticName": "Address"
-    },
-    {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
-      "line": 80,
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 81,
       "tag": "input",
       "staticName": null
     },
     {
-      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
       "line": 84,
       "tag": "button",
       "staticName": null
     },
     {
-      "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
-      "line": 108,
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 88,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 89,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 89,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 89,
+      "tag": "select",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 89,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 89,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/DoctorDetailsPane.jsx",
+      "line": 92,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 46,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 67,
+      "tag": "button",
+      "staticName": "Reload patient details"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 69,
+      "tag": "form",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 72,
+      "tag": "input",
+      "staticName": "Date of birth"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 73,
+      "tag": "select",
+      "staticName": "Sex assigned at birth"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 74,
+      "tag": "select",
+      "staticName": "Civil status"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 75,
+      "tag": "input",
+      "staticName": "Occupation"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 76,
+      "tag": "textarea",
+      "staticName": "Address"
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 81,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/PatientDetailsPane.jsx",
+      "line": 85,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
-      "line": 110,
+      "line": 109,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
-      "line": 119,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
-      "line": 124,
+      "line": 120,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
-      "line": 124,
+      "line": 125,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/settings/PortalSettingsModal.jsx",
+      "line": 125,
       "tag": "button",
       "staticName": null
     },
@@ -2760,14 +2760,8 @@
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
-      "line": 63,
+      "line": 64,
       "tag": "form",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
-      "line": 65,
-      "tag": "input",
       "staticName": null
     },
     {
@@ -2779,42 +2773,48 @@
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
       "line": 67,
-      "tag": "select",
+      "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
       "line": 68,
       "tag": "select",
-      "staticName": "Position"
+      "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
       "line": 69,
+      "tag": "select",
+      "staticName": "Position"
+    },
+    {
+      "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
+      "line": 70,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
-      "line": 71,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
-      "line": 78,
+      "line": 79,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
-      "line": 79,
+      "line": 80,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/settings/SecretaryInvitations.jsx",
-      "line": 79,
+      "line": 80,
       "tag": "button",
       "staticName": null
     },
@@ -3504,19 +3504,13 @@
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 86,
+      "line": 87,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 86,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 86,
+      "line": 87,
       "tag": "button",
       "staticName": null
     },
@@ -3534,49 +3528,43 @@
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 92,
+      "line": 89,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/Consultation.jsx",
+      "line": 93,
       "tag": "input",
       "staticName": "Search consultation queue"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 92,
+      "line": 93,
       "tag": "select",
       "staticName": "Queue booking status"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 92,
+      "line": 93,
       "tag": "select",
       "staticName": "Sort consultation queue"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 92,
+      "line": 93,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 96,
+      "line": 97,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 96,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 96,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 96,
+      "line": 97,
       "tag": "button",
       "staticName": null
     },
@@ -3596,19 +3584,25 @@
       "source": "frontend-web/src/pages/Consultation.jsx",
       "line": 98,
       "tag": "button",
-      "staticName": "Previous queue page"
+      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
       "line": 98,
       "tag": "button",
-      "staticName": "Next queue page"
+      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
       "line": 99,
       "tag": "button",
-      "staticName": null
+      "staticName": "Previous queue page"
+    },
+    {
+      "source": "frontend-web/src/pages/Consultation.jsx",
+      "line": 99,
+      "tag": "button",
+      "staticName": "Next queue page"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
@@ -3618,54 +3612,48 @@
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 100,
+      "line": 101,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
+      "line": 101,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/Consultation.jsx",
+      "line": 103,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
+      "line": 103,
       "tag": "input",
       "staticName": "Search consultation history"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
+      "line": 103,
       "tag": "input",
       "staticName": "history-start"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
+      "line": 103,
       "tag": "input",
       "staticName": "history-end"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
+      "line": 103,
       "tag": "select",
       "staticName": "History note status"
     },
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Consultation.jsx",
-      "line": 102,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Consultation.jsx",
       "line": 103,
       "tag": "button",
       "staticName": null
@@ -3673,6 +3661,18 @@
     {
       "source": "frontend-web/src/pages/Consultation.jsx",
       "line": 103,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/Consultation.jsx",
+      "line": 104,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/Consultation.jsx",
+      "line": 104,
       "tag": "button",
       "staticName": null
     },
@@ -3804,12 +3804,6 @@
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 91,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Orders.jsx",
       "line": 92,
       "tag": "button",
       "staticName": null
@@ -3822,7 +3816,7 @@
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 93,
+      "line": 94,
       "tag": "button",
       "staticName": null
     },
@@ -3846,19 +3840,19 @@
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 96,
+      "line": 97,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 99,
+      "line": 97,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 99,
+      "line": 100,
       "tag": "button",
       "staticName": null
     },
@@ -3876,26 +3870,26 @@
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 103,
+      "line": 102,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 103,
+      "line": 104,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/Orders.jsx",
+      "line": 104,
       "tag": "input",
       "staticName": "Search clinical orders"
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 103,
+      "line": 104,
       "tag": "select",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 103,
-      "tag": "button",
       "staticName": null
     },
     {
@@ -3908,137 +3902,143 @@
       "source": "frontend-web/src/pages/Orders.jsx",
       "line": 105,
       "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/Orders.jsx",
+      "line": 106,
+      "tag": "button",
       "staticName": "Previous order page"
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 105,
+      "line": 106,
       "tag": "button",
       "staticName": "Next order page"
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 110,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 110,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 110,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 110,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 110,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/Orders.jsx",
-      "line": 110,
+      "line": 111,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 44,
+      "line": 45,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 47,
+      "line": 48,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 74,
+      "line": 75,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 130,
+      "line": 131,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 130,
+      "line": 131,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 133,
+      "line": 134,
       "tag": "input",
       "staticName": "Search patient name prefix"
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 133,
+      "line": 134,
       "tag": "button",
       "staticName": "Clear patient search"
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 134,
+      "line": 135,
       "tag": "select",
       "staticName": "Patient status"
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 135,
+      "line": 136,
       "tag": "select",
       "staticName": "Patient gender"
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 136,
+      "line": 137,
       "tag": "select",
       "staticName": "Patients per page"
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 137,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/PatientRecord.jsx",
       "line": 138,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 138,
+      "line": 139,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 142,
+      "line": 139,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/PatientRecord.jsx",
+      "line": 143,
       "tag": "button",
       "staticName": "Previous patient page"
     },
     {
       "source": "frontend-web/src/pages/PatientRecord.jsx",
-      "line": 142,
+      "line": 143,
       "tag": "button",
       "staticName": "Next patient page"
     },
@@ -4206,37 +4206,31 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 23,
+      "line": 24,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 89,
+      "line": 90,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 89,
+      "line": 90,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 100,
+      "line": 101,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 100,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 107,
+      "line": 101,
       "tag": "button",
       "staticName": null
     },
@@ -4254,7 +4248,7 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 120,
+      "line": 110,
       "tag": "button",
       "staticName": null
     },
@@ -4272,61 +4266,61 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 125,
+      "line": 123,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/Clinics.jsx",
+      "line": 126,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 129,
+      "line": 130,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 129,
+      "line": 130,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 131,
+      "line": 132,
       "tag": "form",
       "staticName": "Refuse registration"
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 132,
+      "line": 133,
       "tag": "textarea",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 133,
+      "line": 134,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Clinics.jsx",
-      "line": 133,
+      "line": 134,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
-      "line": 45,
+      "line": 46,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
-      "line": 48,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
-      "line": 53,
+      "line": 49,
       "tag": "button",
       "staticName": null
     },
@@ -4338,15 +4332,15 @@
     },
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
-      "line": 58,
-      "tag": "form",
-      "staticName": "Add days"
+      "line": 55,
+      "tag": "button",
+      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
       "line": 59,
-      "tag": "input",
-      "staticName": null
+      "tag": "form",
+      "staticName": "Add days"
     },
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
@@ -4357,12 +4351,18 @@
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
       "line": 61,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
+      "line": 62,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/admin/Subscriptions.jsx",
-      "line": 61,
+      "line": 62,
       "tag": "button",
       "staticName": null
     },
@@ -4446,15 +4446,9 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicDetails.jsx",
-      "line": 31,
+      "line": 32,
       "tag": "form",
       "staticName": "Clinic details"
-    },
-    {
-      "source": "frontend-web/src/pages/clinic/ClinicDetails.jsx",
-      "line": 34,
-      "tag": "input",
-      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicDetails.jsx",
@@ -4470,80 +4464,80 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicDetails.jsx",
-      "line": 38,
+      "line": 37,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicDetails.jsx",
-      "line": 40,
-      "tag": "button",
+      "line": 39,
+      "tag": "input",
       "staticName": null
     },
     {
-      "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 40,
-      "tag": "Link",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 40,
-      "tag": "Link",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
+      "source": "frontend-web/src/pages/clinic/ClinicDetails.jsx",
       "line": 41,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 48,
+      "line": 41,
       "tag": "Link",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 67,
+      "line": 41,
       "tag": "Link",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 78,
+      "line": 42,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
+      "line": 49,
       "tag": "Link",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 103,
+      "line": 68,
       "tag": "Link",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
-      "line": 121,
+      "line": 79,
+      "tag": "Link",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
+      "line": 104,
+      "tag": "Link",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicHome.jsx",
+      "line": 122,
       "tag": "Link",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 74,
+      "line": 75,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 78,
+      "line": 79,
       "tag": "form",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 83,
-      "tag": "input",
       "staticName": null
     },
     {
@@ -4567,12 +4561,12 @@
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
       "line": 87,
-      "tag": "button",
+      "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 98,
+      "line": 88,
       "tag": "button",
       "staticName": null
     },
@@ -4590,21 +4584,21 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 105,
+      "line": 101,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
+      "line": 106,
       "tag": "form",
       "staticName": "Ask a doctor to join"
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 106,
+      "line": 107,
       "tag": "input",
       "staticName": "Email of the doctor"
-    },
-    {
-      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 106,
-      "tag": "button",
-      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
@@ -4614,7 +4608,7 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 118,
+      "line": 108,
       "tag": "button",
       "staticName": null
     },
@@ -4632,37 +4626,43 @@
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 129,
+      "line": 121,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
-      "line": 129,
+      "line": 130,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/clinic/ClinicStaff.jsx",
+      "line": 130,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 58,
+      "line": 59,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 67,
+      "line": 68,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 71,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/clinic/ClinicSubscription.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "button",
       "staticName": null
     },
@@ -4788,19 +4788,7 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 15,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 53,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 53,
+      "line": 16,
       "tag": "button",
       "staticName": null
     },
@@ -4812,7 +4800,13 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 56,
+      "line": 54,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
+      "line": 55,
       "tag": "button",
       "staticName": null
     },
@@ -4824,19 +4818,19 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 57,
+      "line": 58,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 59,
+      "line": 58,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
-      "line": 63,
+      "line": 60,
       "tag": "button",
       "staticName": null
     },
@@ -4847,68 +4841,68 @@
       "staticName": null
     },
     {
-      "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 80,
+      "source": "frontend-web/src/pages/patient/PatientDashboard.jsx",
+      "line": 65,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 80,
+      "line": 81,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 82,
+      "line": 81,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 85,
+      "line": 83,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 93,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 93,
-      "tag": "select",
+      "line": 86,
+      "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
       "line": 94,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
+      "line": 94,
+      "tag": "select",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
+      "line": 95,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 96,
+      "line": 97,
       "tag": "button",
       "staticName": "Previous diagnosis page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientDiagnosis.jsx",
-      "line": 96,
+      "line": 97,
       "tag": "button",
       "staticName": "Next diagnosis page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
-      "line": 84,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
-      "line": 84,
+      "line": 85,
       "tag": "button",
       "staticName": null
     },
@@ -4932,49 +4926,49 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
-      "line": 89,
+      "line": 88,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
+      "line": 90,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
-      "line": 89,
-      "tag": "select",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
-      "line": 89,
+      "line": 90,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
       "line": 90,
-      "tag": "button",
+      "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
       "line": 91,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
+      "line": 92,
       "tag": "button",
       "staticName": "Previous visit page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientHistory.jsx",
-      "line": 91,
+      "line": 92,
       "tag": "button",
       "staticName": "Next visit page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
-      "line": 72,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
-      "line": 72,
+      "line": 73,
       "tag": "button",
       "staticName": null
     },
@@ -4986,45 +4980,45 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
-      "line": 75,
+      "line": 74,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
-      "line": 78,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
-      "line": 78,
-      "tag": "select",
+      "line": 76,
+      "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
       "line": 79,
-      "tag": "button",
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
+      "line": 79,
+      "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
       "line": 80,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
+      "line": 81,
       "tag": "button",
       "staticName": "Previous medication page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientMedications.jsx",
-      "line": 80,
+      "line": 81,
       "tag": "button",
       "staticName": "Next medication page"
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 32,
-      "tag": "button",
-      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
@@ -5046,13 +5040,7 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 49,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 49,
+      "line": 36,
       "tag": "button",
       "staticName": null
     },
@@ -5070,19 +5058,19 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 62,
+      "line": 51,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 125,
+      "line": 51,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 125,
+      "line": 63,
       "tag": "button",
       "staticName": null
     },
@@ -5094,7 +5082,13 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 129,
+      "line": 126,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
+      "line": 127,
       "tag": "button",
       "staticName": null
     },
@@ -5107,42 +5101,54 @@
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
       "line": 131,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 131,
-      "tag": "select",
+      "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
       "line": 132,
-      "tag": "button",
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
+      "line": 132,
+      "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
       "line": 133,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
+      "line": 134,
       "tag": "button",
       "staticName": "Previous order page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientOrders.jsx",
-      "line": 133,
+      "line": 134,
       "tag": "button",
       "staticName": "Next order page"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 80,
+      "line": 92,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 105,
+      "line": 113,
+      "tag": "select",
+      "staticName": "Document type"
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 117,
       "tag": "button",
       "staticName": null
     },
@@ -5154,127 +5160,145 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 123,
+      "line": 138,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 191,
+      "line": 140,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 207,
+      "line": 148,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 148,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 212,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 228,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 24,
+      "line": 25,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 24,
+      "line": 25,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 34,
+      "line": 35,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 34,
+      "line": 35,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 34,
+      "line": 35,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 34,
+      "line": 35,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 34,
+      "line": 35,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 69,
+      "line": 70,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 69,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 71,
+      "line": 70,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
       "line": 72,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
+      "line": 73,
       "tag": "input",
       "staticName": "Search appointments"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 72,
+      "line": 73,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 72,
+      "line": 73,
       "tag": "select",
       "staticName": "Appointment status"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "select",
       "staticName": "Appointment date range"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryAppointments.jsx",
-      "line": 77,
+      "line": 78,
       "tag": "button",
       "staticName": null
     },
@@ -5322,27 +5346,9 @@
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 42,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
       "line": 43,
       "tag": "button",
       "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 44,
-      "tag": "input",
-      "staticName": "Search intake documents"
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 44,
-      "tag": "select",
-      "staticName": "Intake filter"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
@@ -5353,12 +5359,24 @@
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
       "line": 45,
+      "tag": "input",
+      "staticName": "Search intake documents"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
+      "line": 45,
+      "tag": "select",
+      "staticName": "Intake filter"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
+      "line": 45,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 48,
+      "line": 46,
       "tag": "button",
       "staticName": null
     },
@@ -5370,258 +5388,252 @@
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 49,
+      "line": 50,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 61,
+      "line": 50,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
+      "line": 62,
       "tag": "input",
       "staticName": "Find intake patient"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 61,
+      "line": 62,
       "tag": "select",
       "staticName": "Patient directory status"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 61,
+      "line": 62,
       "tag": "select",
       "staticName": "Intake upload patient"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 61,
+      "line": 62,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 61,
+      "line": 62,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 61,
+      "line": 62,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "input",
       "staticName": "Confirm intake patient"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "input",
       "staticName": "Confirm intake readability"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "textarea",
       "staticName": "Intake replacement reason"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryDocuments.jsx",
-      "line": 75,
+      "line": 76,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 22,
+      "line": 23,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 22,
+      "line": 23,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 49,
+      "line": 50,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 49,
+      "line": 50,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "input",
       "staticName": "Search patient names"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "button",
       "staticName": "Clear patient search"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "select",
       "staticName": "Patient status"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "select",
       "staticName": "Patients per page"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 53,
+      "line": 54,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 53,
+      "line": 54,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 57,
+      "line": 58,
       "tag": "button",
       "staticName": "Previous patient page"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 57,
+      "line": 58,
       "tag": "button",
       "staticName": "Next patient page"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 64,
+      "line": 65,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 67,
+      "line": 68,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 72,
+      "line": 73,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 76,
+      "line": 77,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 81,
+      "line": 82,
       "tag": "select",
       "staticName": "Civil status"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 84,
+      "line": 85,
       "tag": "input",
       "staticName": "Occupation"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 89,
+      "line": 90,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 93,
+      "line": 94,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 99,
+      "line": 100,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPatients.jsx",
-      "line": 102,
+      "line": 103,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 58,
+      "line": 59,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 62,
+      "line": 63,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 62,
+      "line": 63,
       "tag": "select",
       "staticName": "Payment worklist filter"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 63,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 63,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
       "line": 64,
       "tag": "button",
       "staticName": null
@@ -5634,91 +5646,97 @@
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 67,
+      "line": 65,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 65,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 68,
       "tag": "input",
       "staticName": "Provider refund ID"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 67,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 67,
+      "line": 68,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
       "line": 68,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 69,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 68,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
       "line": 69,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 69,
+      "line": 70,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 72,
+      "line": 70,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 72,
+      "line": 73,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 73,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 52,
+      "line": 53,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 55,
+      "line": 56,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 63,
+      "line": 64,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 93,
+      "line": 94,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 95,
-      "tag": "input",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 97,
+      "line": 96,
       "tag": "input",
       "staticName": null
     },
@@ -5731,20 +5749,20 @@
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
       "line": 99,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 100,
       "tag": "select",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 102,
+      "line": 103,
       "tag": "input",
       "staticName": "Day off"
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 102,
-      "tag": "button",
-      "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
@@ -5754,13 +5772,19 @@
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 105,
+      "line": 104,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
-      "line": 105,
+      "line": 106,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 106,
       "tag": "button",
       "staticName": null
     },
@@ -6126,19 +6150,19 @@
     },
     {
       "source": "frontend-web/src/pages/workspace/WorkspaceOverview.jsx",
-      "line": 30,
+      "line": 31,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/workspace/WorkspaceOverview.jsx",
-      "line": 32,
+      "line": 33,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/workspace/WorkspaceOverview.jsx",
-      "line": 34,
+      "line": 35,
       "tag": "button",
       "staticName": null
     },
@@ -11257,7 +11281,7 @@
     "frontend-web/src/components/SignaturePad.jsx": "8a6b2c5623c24994ea20e439311d31bb4be9cc78a94186f12d2e31dd308b6f58",
     "frontend-web/src/components/appointments/AppointmentCheckoutModal.jsx": "abf27431ce4d01cc0eb673cbe348a11958a220d2d8f04ca3fab065bd763b12e2",
     "frontend-web/src/components/appointments/NewAppointmentModal.jsx": "ee3805a8f66b2384a4c1071c0718fbd260932b76f5ee9a67073870234208ef0d",
-    "frontend-web/src/components/appointments/PatientAppointmentList.jsx": "a2275d733c244308aec55e21df4f402199a45b9c78a50d9e7d8376ae1d28791e",
+    "frontend-web/src/components/appointments/PatientAppointmentList.jsx": "dd6072345ba93ec402efb5c49fb72fce6e3927b6e1c11bb25cd701df9f180df7",
     "frontend-web/src/components/appointments/PaymentHistory.jsx": "cc471488f3af93d062a7a5995df9c063d991f48593932e9f49d51f358b0479ea",
     "frontend-web/src/components/appointments/PaymentOperationModal.jsx": "13e016808cc9bdf6b88b2dedadfa92093a040e2bb368a2b30262e4fa51cc5e12",
     "frontend-web/src/components/appointments/RequestAppointmentModal.jsx": "5574c7ce3f43fb02a83589ea4306d06c4be7bc9cef45eb1925f2444a8d91b131",
@@ -11281,36 +11305,36 @@
     "frontend-web/src/components/labs/DocumentNotification.jsx": "bbe9a7ebd61e75d238335fddbc311c7b364f1bfd058c2bb2e7aa85dd1bdc5155",
     "frontend-web/src/components/labs/LabDetailsModal.jsx": "ddaf0eb4de45482a51a46b24fb8fde341fef91befa558632bc9233d1ab6fbad4",
     "frontend-web/src/components/labs/LabReportReview.jsx": "2d5216bc5c4893d44614765ef30ceaeac58ad6f015fb3d35e7a05784ee1d2ca6",
-    "frontend-web/src/components/labs/LaboratoryQueue.jsx": "4d085e9e9bef5072a950c26cb445ecaafbc82e0a7424af4c11b3c2bbbba0b459",
+    "frontend-web/src/components/labs/LaboratoryQueue.jsx": "1a9e78b37e6d7bded62f0aae37273c7b7b4ddf835b735a5fc47822f1311ac9fe",
     "frontend-web/src/components/labs/PatientDocumentUpload.jsx": "5864cd469d9fa16d13124bf3f6e9e0abb9e451909754a72ad17c3aa3e448c5ea",
-    "frontend-web/src/components/labs/PatientDocuments.jsx": "d3215f20d8c807d5f177fc9ccbcb2d8a1346668c5f2e925e1059d24a406b01ba",
+    "frontend-web/src/components/labs/PatientDocuments.jsx": "66b0cbd8dbafc38c85c7c0fcba83e604adfd005bb6b309360717a7e983255cf3",
     "frontend-web/src/components/labs/PhotoQualityWarning.jsx": "00c8ef64f169467ca685aae53b4f46519f914e44f09d62fd8edd7e62668faff4",
     "frontend-web/src/components/labs/SmartLabParserModal.jsx": "c678ac2c8efab0dd6d22249af6d7fced531a6142d61b31bca1e069532f26c6af",
     "frontend-web/src/components/labs/UploadLabModal.jsx": "d99b985dca72579b2068517846c6124848a09085ffc509ab1253fa3d893216db",
     "frontend-web/src/components/labs/UploadSecurityQueue.jsx": "5a80bf4a960719f5462f0edd8b1535ef4cd47dabbcbf72d4ac428ba2801d1803",
     "frontend-web/src/components/notifications/NotificationCenter.jsx": "bab0500444c22c993e57bbfc77b1511cfa92967a3ec35fed67eeb26270c9eb86",
-    "frontend-web/src/components/notifications/NotificationPanel.jsx": "8a89f82db7885b311a519d7fb45b0e42f9ee3ceac2fea0159191c513bdb5a3f8",
+    "frontend-web/src/components/notifications/NotificationPanel.jsx": "b38ba47c91ce0bf6012bb37bfc34bd7af92d4fba7f7ce449603fa7ff022d65db",
     "frontend-web/src/components/orders/NewOrderModal.jsx": "3625f55996e89881a9f8951ee599c77a1da6a834b6a804071c1a6fdd970d8f4d",
-    "frontend-web/src/components/patients/FrontDeskPatientProfile.jsx": "66a49bb3d8f82330df53c41762d4c239164f4743261bb5ff4e231a10d54eb714",
+    "frontend-web/src/components/patients/FrontDeskPatientProfile.jsx": "45bc6ab796ca07e251ff785ab24bbe6460f3b32743a51e0d5ad3eaf8db097336",
     "frontend-web/src/components/patients/MedicalRecordDrawer.jsx": "de3fd11bd3a0b42dce442f3aa9d8a5889592c2f7cdcfe1b136d13f2ca0d2d610",
     "frontend-web/src/components/patients/NewPatientModal.jsx": "55474b78a0a62e00d0b1558d2b82ff223b17eef8b3dc5f0c0d0cbc80c42cccc4",
     "frontend-web/src/components/patients/PatientCareNote.jsx": "32de5be5279018483c1786bd7865fee436ac22cf6ff136558396904d660170a0",
     "frontend-web/src/components/patients/PatientPortalInvitation.jsx": "dd92f9a2de74e2d0b2d699278bd027e6d694e6849ea0f61cefa5a117f1d4c443",
     "frontend-web/src/components/records/RecordRequestModal.jsx": "ab24cd26b43c0be1d677b0b7c48323fed1a2bb6ac2068a3956e1cd0c5cb5ea1c",
-    "frontend-web/src/components/records/RecordRequestQueue.jsx": "644c3f989cf7f944fcae213784b6d36f0e8749f2886b0d1c1158e8bcb6695acb",
+    "frontend-web/src/components/records/RecordRequestQueue.jsx": "44e1565bb2c87c0ea93ec797d899123d12475d71f35ed7c50f98fe1116b5471c",
     "frontend-web/src/components/records/RequestActionModal.jsx": "e2e7c5d8ff6a3b67a26546225dbdf962324e8efd34a7cdfdc78006afd3b0baed",
     "frontend-web/src/components/records/RequestHistory.jsx": "941760f13c7987dc7a622b8899468868e10b24a12799fd8d489fa3ca7db35315",
     "frontend-web/src/components/records/RequestRowActions.jsx": "0660162d68c5653b463ac1eddef651f5af0bff211658be18de146dc625608ef4",
-    "frontend-web/src/components/records/SourceRecordPicker.jsx": "737cf3ee9d399818d7611334bb66f630f1af86d7c7627b145098893f882de275",
+    "frontend-web/src/components/records/SourceRecordPicker.jsx": "bceafd31abc84638cccc69c3494335bc4d9d2f29fd32a7c609e940bc2be4863b",
     "frontend-web/src/components/settings/AccountRecovery.jsx": "defd7e4e079f8425d2ee109d3d724f3c68cb16281746809012715218b1925da9",
-    "frontend-web/src/components/settings/ClinicDetailsPane.jsx": "61dc47bc9e2c43c3ac50e99a81dd17b64b480d11a7694c9e176dceb23309df99",
+    "frontend-web/src/components/settings/ClinicDetailsPane.jsx": "2fb3a88fb1ffdd6052fee7cd078d9341f401cd450cae76674913370dc232457f",
     "frontend-web/src/components/settings/ClinicRequests.jsx": "fd0292bffaa8da750b09020f880000b9427b135da907d31b416193a73ec431c4",
-    "frontend-web/src/components/settings/CommonSettingsPanes.jsx": "31325b1761d232049628f41269206706bfe5bb1cfd6416f804df609b0dd7dee6",
-    "frontend-web/src/components/settings/DoctorDetailsPane.jsx": "06c4533579a481e36aeec587d2bd19a081f5830811bd40e1886351da7f95c38e",
-    "frontend-web/src/components/settings/PatientDetailsPane.jsx": "1124722019ac0aa5a801724ed73f67a316eadac3b5b9947b08aee2d44b8f431c",
-    "frontend-web/src/components/settings/PortalSettingsModal.jsx": "af0585661a84d5932042b3afc1dba980c806ec48301169f30134619fabe5e4cb",
+    "frontend-web/src/components/settings/CommonSettingsPanes.jsx": "e67f9065d11d87d044a0e3bbfc8f44c929200cc0625a3e08f09f27879e1622e3",
+    "frontend-web/src/components/settings/DoctorDetailsPane.jsx": "e8a15012f5a448b4e4d73a65cac0218b153b94614c5c562d654367789f029746",
+    "frontend-web/src/components/settings/PatientDetailsPane.jsx": "9e52148fd4f2b4fa1ae663864d873e55379b4a91953ae4e0e44a0105ed183547",
+    "frontend-web/src/components/settings/PortalSettingsModal.jsx": "f50520f33d121bd8943fd2bdec720f853ee1b78156c8dba86d35c3beb2979f00",
     "frontend-web/src/components/settings/ScreenTimeoutSetting.jsx": "074488aaf4188e3fb97bb7a4209031d8be806618d2d79d498cccd1234ba77fd7",
-    "frontend-web/src/components/settings/SecretaryInvitations.jsx": "76d6144df18fe890e46cf8b026d35a8e5a22efd276b9bbf3c54d4b5cbd94ad20",
+    "frontend-web/src/components/settings/SecretaryInvitations.jsx": "cc0d83cef35c6341788f75540443719ddce4046b2534ea089fff1b9d5cb6e15d",
     "frontend-web/src/components/ui/AccountAvatar.jsx": "86632eb692e69a93d0987596d6c749a407feaebc194af811a4635b8b930d7fca",
     "frontend-web/src/components/ui/AiNotice.jsx": "19fec566320b50eb25f5fed9b152e2e60ba340db3c9281a6c7665e06918437bb",
     "frontend-web/src/components/ui/AppErrorBoundary.jsx": "e19048657ad7bfba663f6d05905b7b798c03199402636d1b675b235bdfec6323",
@@ -11318,6 +11342,7 @@
     "frontend-web/src/components/ui/BrandLogo.jsx": "8b3dc57c0e0063d9c4164b2282ddd3a1b6486ed69a5004a16116075877c83a5e",
     "frontend-web/src/components/ui/Breadcrumbs.jsx": "98ee90e55b7c16c051a0bfff7d6cb1fd13c640094b6ded4f5c0fa32ac27f7cfe",
     "frontend-web/src/components/ui/EmptyState.jsx": "765b4ba0cd8912f370b3ecc474967dd5695b598431808acfab032788763785d1",
+    "frontend-web/src/components/ui/LoadingRows.jsx": "5136e4b11d1fd3756ccf832bbb16b42bd4fcd3f96b9d75ac990944bd81607c51",
     "frontend-web/src/components/ui/MobileNavigation.jsx": "fccb274ca38d0203e624cefec11035639ecdb4798e643d2b338886b3d8d2eed5",
     "frontend-web/src/components/ui/Modal.jsx": "f968ae2db4aba2c6886edb71364bdd93fb720906622cf292a181c5efb6074843",
     "frontend-web/src/components/ui/OperationalAlerts.jsx": "614bbbcf2bd451c2618b33078a8c5ebc899c5f1b7b258d68ef17eccec1481ab9",
@@ -11330,7 +11355,7 @@
     "frontend-web/src/components/ui/ReauthenticationDialog.jsx": "836bf0872f983e65a2185d09352c72104994c493301ebeb5812d46092660023c",
     "frontend-web/src/components/ui/RecordRow.jsx": "e1efd738b400547afc9fbdbcdc510693a296a6dec7c764d87f52286a65f84d4f",
     "frontend-web/src/components/ui/RecordTabs.jsx": "f7bf5ff96962efa3cbaf11f2737450d27bdf1f17bbac34a05ea0132432d40cf5",
-    "frontend-web/src/components/ui/RequestState.jsx": "89412142cc3a061627167f08857dd73febec999bb36b4996d3c308c676aed989",
+    "frontend-web/src/components/ui/RequestState.jsx": "448138af1b55a95410c9ae55709fc5b35e2f8f25a98fe85ec9b07423a51e2f5f",
     "frontend-web/src/components/ui/ResourceBoundary.jsx": "c4e6a26cda1c44f0c30c4f2b01591cee7368b870398e8a4be628345deabcdb77",
     "frontend-web/src/components/ui/RichTextEditor.jsx": "7df9e30beb092ace507d6a70fd49a08a6a6a3bfe32ce286a49b71311417682bd",
     "frontend-web/src/components/ui/RouteAccessibility.jsx": "ed22a9b4ff0a4615726eba2ea5642296d458b266c80fd10cf2d026e47caa510a",
@@ -11367,46 +11392,46 @@
     "frontend-web/src/main.jsx": "270ca8551b4df34d15092804b0d68815e34ea48cb60eaa364594244604e9b0ba",
     "frontend-web/src/pages/Appointments.jsx": "8637c713deb07f6a6b9621b39e263e720f6bdcc5cad42a795ace2afe9cbb00d3",
     "frontend-web/src/pages/ClinicRegistration.jsx": "7c69b5b88461dee35fefc29b3ff9a513245c770ba1374ba6e1873cbf46af1964",
-    "frontend-web/src/pages/Consultation.jsx": "cfd626ff796418fe0a9af29654b829464db654fdb6ecffa9ca4a984caaf2a115",
+    "frontend-web/src/pages/Consultation.jsx": "c0637f451e7839c3af402380b1e90f0adb0b29edcae97a7049aa03d9ae6dc055",
     "frontend-web/src/pages/DoctorDashboard.jsx": "e76b63480361a6c39c662d36ff46bc10dbf1e6a01115b7cc906c9c164f4b9907",
     "frontend-web/src/pages/Laboratory.jsx": "75a6e86a74bc052de7fc16a42fa03b97c357399dd95f03eaebe2fb429b042e43",
     "frontend-web/src/pages/Login.css": "67eaf9bbe20a042485f56c48da48833f3e506ee968dc6434bc65d7dd843bcc9b",
     "frontend-web/src/pages/Login.jsx": "99b4acbb153988e081d43dfbbd479cf3764d55840cededc407a766639f7cc880",
-    "frontend-web/src/pages/Orders.jsx": "b1bf04303289c92f819613d14e82f7a2b841947771ea977b2db9134273ed6c8d",
-    "frontend-web/src/pages/PatientRecord.jsx": "ae01012f9cc7c74ccc74f3751adc1493cc4e6698ebee0facf001b320e8f743d6",
+    "frontend-web/src/pages/Orders.jsx": "57b5d531fa4b50800d92392275a6beccfef17121bf94b0e624b95361b3daddb3",
+    "frontend-web/src/pages/PatientRecord.jsx": "9e8373fe232a86898a5720b6470effb768ab62853bed418e0c7fdc434ee86ced",
     "frontend-web/src/pages/SecretaryActivation.jsx": "ac1b4386d37e8e47cd2f5ccf59513f9eb0db816c98f9429c424b5a7121aa9692",
     "frontend-web/src/pages/admin/AdminDashboard.jsx": "8acbfa8b8acdd221927b5d3c15fca3ee19b118828c47ba1574e96fe0099ce993",
     "frontend-web/src/pages/admin/AuditLogs.jsx": "a9135e6f4fd83a4ae9bcacc8556bf7304698741cdc58db2558c8d796e9f3387a",
-    "frontend-web/src/pages/admin/Clinics.jsx": "3f824bd233f3e0ede838a55c52c39a496b9c22f6b0386a5bc1713cdbb72df4d6",
-    "frontend-web/src/pages/admin/Subscriptions.jsx": "4b0b16a29197c5c7a404f83efb002098655c06e273c6055cb0953b2531e40e88",
+    "frontend-web/src/pages/admin/Clinics.jsx": "fb5b5dea84e430eb79589071e1bc8e2934c467195ec770fe7b9d11f06a7fd004",
+    "frontend-web/src/pages/admin/Subscriptions.jsx": "89dbd35069254db7f6e66b2afb435005d8e1e0ea9f7fb78b2db2fd2672bd1df0",
     "frontend-web/src/pages/admin/UserManagement.jsx": "1e081eae6d65f75be91f1a02a1d33a8b431e2c70fe5fa43c6fe14cbae1420718",
-    "frontend-web/src/pages/clinic/ClinicDetails.jsx": "807ddc5a06131cddcc50f01e7c4e85fd861eea07d6c5b4eda8a284cb75f9ceed",
-    "frontend-web/src/pages/clinic/ClinicHome.jsx": "fa10834f09db0f90158681c4cabe710c368ef5a448f6cfffba5cac844435aa78",
-    "frontend-web/src/pages/clinic/ClinicStaff.jsx": "47872f48f270e1747402a75413f0140914ae2b7fb39699578dee1f2e95199de1",
-    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "8f66cc425c41e87e92af907fb0218c5296d9809d7ef50530295a5515f5e85089",
+    "frontend-web/src/pages/clinic/ClinicDetails.jsx": "631b1fac96ee568a03cb749f3b17ca689bdc630f196793af3bd6111b5f97ea5a",
+    "frontend-web/src/pages/clinic/ClinicHome.jsx": "af203f31f215479e883bd045f160333a7355b6da33a6592cbf6d968bba04b137",
+    "frontend-web/src/pages/clinic/ClinicStaff.jsx": "b894d9cbb17f4ec34ef8364893bc44f11f46633effffdce2480527cfd9d5bb84",
+    "frontend-web/src/pages/clinic/ClinicSubscription.jsx": "11823433cb3ec1dcc43a857e8548fb5f49515dee00cba34634f898dadc3aae4f",
     "frontend-web/src/pages/doctor/DocumentApprovals.jsx": "8f117d2b66bd38508156aff5f7cddcf129c0c1e05555843a9de07c042a973d75",
     "frontend-web/src/pages/doctor/FeedbackReview.jsx": "a8edb06d356a62cdfe73396cac539b06480d27c413e38a6b8268aa99ce809a6f",
     "frontend-web/src/pages/doctor/StaffManagement.jsx": "93cbf71d8bf601476e1ba447e9741a2be6471fc2784aa49413e70e2359c48fc5",
     "frontend-web/src/pages/patient/PatientAppointments.jsx": "7c24d91248c340f9bef54820e898ca0ffb3e2c705533f458cece4e960ca107e4",
-    "frontend-web/src/pages/patient/PatientDashboard.jsx": "4966c7d2580cf0c1f4e434053376d28353611c528fb8f97e1a5a32092a01e9fc",
-    "frontend-web/src/pages/patient/PatientDiagnosis.jsx": "dc07a2e3195d1ef28b55adfc35497e95de589633dccb3484fa6abeec1ec19419",
-    "frontend-web/src/pages/patient/PatientHistory.jsx": "6038eb3e82bce69e4f57a4c3c4b1e7a316803ce0275ef1e973386354ffb91722",
-    "frontend-web/src/pages/patient/PatientMedications.jsx": "4fbb5448dd43fc0134e66a8ba60cd9662b4dbd08d2cf8eeec2838882821ae76b",
-    "frontend-web/src/pages/patient/PatientOrders.jsx": "64bc61b33270a839d4d9324177d84a2d7d02151b223cd48d15aae26e6012969b",
-    "frontend-web/src/pages/patient/PatientRecords.jsx": "8b4480baa569405b38c56a006bde81257b769ee66c209e744e50d18cbab14ac6",
-    "frontend-web/src/pages/secretary/SecretaryAppointments.jsx": "873fa42c1c5b4a350222f00ddebc400b223ec5053ab98a8100e4fabb2afa8d2f",
+    "frontend-web/src/pages/patient/PatientDashboard.jsx": "5940301a199cb6587ab9e9c63b723cd5d978ff4baafbe9dd9bff6dff0f37b5d5",
+    "frontend-web/src/pages/patient/PatientDiagnosis.jsx": "649ad0b0e2a16514cf486518e00e9a760777e856d42fcd64ecafef049ad734b4",
+    "frontend-web/src/pages/patient/PatientHistory.jsx": "6062257c6121443c931ae11b3ef6d8d48ae6449db094394fca2fd613a823243f",
+    "frontend-web/src/pages/patient/PatientMedications.jsx": "9b466c9c1348d1cbd5578754ac8622b729bd8ebffddc0a42da50ea94383d5031",
+    "frontend-web/src/pages/patient/PatientOrders.jsx": "465e371675690e612274cae3f0bcfa42495258328221dd42614a07b0b964f990",
+    "frontend-web/src/pages/patient/PatientRecords.jsx": "ea736ae2ce44c89b7e17a430a37f326725a0f1d2014495f939637b57f9c22e57",
+    "frontend-web/src/pages/secretary/SecretaryAppointments.jsx": "c444808cfcb2f325616f03351d984d7aa2713772d05563a31c2f320307814b9b",
     "frontend-web/src/pages/secretary/SecretaryDashboard.jsx": "6420e9810f5dbc6170d39837ca6d9601690304c504824345537143495e8959f9",
-    "frontend-web/src/pages/secretary/SecretaryDocuments.jsx": "42be1ace7163523cba22bbccdb1805532e457dddaf6dc6ba341f4ab94071fe7f",
-    "frontend-web/src/pages/secretary/SecretaryPatients.jsx": "0d49e28dd21a671ffe8500fb7b10bccf96ef133029395dcd547604747d59e424",
-    "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "d280b7b9c3947d7f6184eecd78987be8dbc04e90119c730a64016a3ddf26175e",
+    "frontend-web/src/pages/secretary/SecretaryDocuments.jsx": "25df68b8af6c72e2dcf61506460d7b0b6495b1624fa9c662a437f8d15280902b",
+    "frontend-web/src/pages/secretary/SecretaryPatients.jsx": "8c97830be98e21885a6b1465686b2f893e46fa70ef1eb85889978fd2dc482d5b",
+    "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "4872fbbc619e3627b477b6b23bf526e9b38534f4843090ed8dca53d7546660f3",
     "frontend-web/src/pages/secretary/SecretaryRequests.jsx": "1b10988d66ff6ddc417e2db18ca7f0af0cac8096357c4b4b1ca4b776881c5b18",
-    "frontend-web/src/pages/secretary/SecretarySchedules.jsx": "13d426a00ca7c1310cf37ca9ea1443b4b646608ed3134ff4775662db348258de",
+    "frontend-web/src/pages/secretary/SecretarySchedules.jsx": "d583cd2799605db212f4ac18492031ac143cac68933c5102db29155a68a462bd",
     "frontend-web/src/pages/workspace/DiagnosticEngine.jsx": "ae3724b167a6034515e7641a3d4fbde2dda18e73bc7fb84da07324b8fc458eb0",
     "frontend-web/src/pages/workspace/WorkspaceAssessment.jsx": "6057761e02012354ec12552b12c01b1583c745e806e78ea32d6df2a142128800",
     "frontend-web/src/pages/workspace/WorkspaceConsultation.jsx": "f146bc720c2295aaad00364d4b62933900eec9bab1c5a4c7e995d5a7970c8e65",
     "frontend-web/src/pages/workspace/WorkspaceFollowUp.jsx": "97d960912e91549582b2a272f2f7a66f56a4dca349daac7667e7d6d5fcb6d634",
     "frontend-web/src/pages/workspace/WorkspaceOrders.jsx": "51066eec45f0fa8ca8ed5fc64125671c6a0ccf0c2a9523c35a22f0e66d736acc",
-    "frontend-web/src/pages/workspace/WorkspaceOverview.jsx": "fb2bc5162aaa013365e48c6337ff52a8b5ca1354789e5ce9c492eacc0c3c1bd0",
+    "frontend-web/src/pages/workspace/WorkspaceOverview.jsx": "7732d7dc86accbea3d7c504a5d8733494d936f6eaf8d3886a4aa05117995ba4a",
     "frontend-web/src/pages/workspace/WorkspaceSummary.jsx": "257f508daa31711fc175c2d00c45183420097488e8a6c30fc8545560ff1f7896",
     "frontend-web/src/services/activationProof.js": "166d79dbcee64c33d891101f93bbbca8f66bd5f3cf50f594efb1646ebba8bdb0",
     "frontend-web/src/services/api.js": "9e9b0673102ad2696309f6c427190c33330e688ef18326157b6d99036494bcfb",
@@ -11580,7 +11605,7 @@
     "security-tests/quality/vite.config.mjs": "b2f4fa66915f2a34e5bf9a5bcaadede07ba529aaf4684186da5f5a4f3ede8c2a",
     "security-tests/quality/watcher.test.mjs": "ccb76acbd566ec4eac4d5689828836eff6d5c0deecda74295363a33e808cf47c",
     "security-tests/recordPresentation.test.mjs": "8550a7ec8abb5b8c0c01b8d85a20116964557a5e968843da5fe1b08adb298325",
-    "security-tests/recordRequests.test.mjs": "0223bb5b7af990d84d42223cc7da572ce136903a9a0acba0145df05fa62c1acf",
+    "security-tests/recordRequests.test.mjs": "17f11ef34f533037c432fe14368383dca1180047be2c9df36ffe6c82a29c290c",
     "security-tests/requestNotifications.test.mjs": "f96a251abde28d0603d8fdd316ddae7115672954ed7bbb70072fd47309f74986",
     "security-tests/run-phase2.mjs": "87e896674512f3eeee6497657af9f7cd7ab58a1eb42b1631aad5d05abd31258f",
     "security-tests/run-phase7.mjs": "9aded1e5749f80b3459dd9308b1ef61c163bcb91f580405b59d466da3966a066",
