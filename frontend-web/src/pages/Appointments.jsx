@@ -41,7 +41,7 @@ function SchedulingSession() {
   const { currentUser } = useAuth(), { addToast } = useToast(), navigate = useNavigate();
   const [records, setRecords] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [day, setDay] = useState(clinicToday), [view, setView] = useState('daily'), [search, setSearch] = useState(''), [status, setStatus] = useState('all');
-  const [page, setPage] = useState(0), [requestPage, setRequestPage] = useState(0), [requestSearch, setRequestSearch] = useState(''), [undated, setUndated] = useState(false);
+  const [page, setPage] = useState(0), [undated, setUndated] = useState(false);
   const [book, setBook] = useState(false), [selected, setSelected] = useState(null), [edit, setEdit] = useState(null), [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false), [actionError, setActionError] = useState(''), [uncertain, setUncertain] = useState(false);
   const live = useRef(false), generation = useRef(0), fetching = useRef(0), locked = useRef(false), lastRead = useRef(0);
@@ -69,8 +69,8 @@ function SchedulingSession() {
   const days = periodDays(day, view), periodRows = rows.filter(row => days.includes(row.dateKey));
   const filtered = rows.filter(row => row.search.includes(search.trim().toLowerCase()) && (status === 'all' || row.statusKey === status));
   const visible = filtered.filter(row => undated ? !row.dateKey : days.includes(row.dateKey));
-  const pending = rows.filter(row => row.statusKey === 'pending'), requests = pending.filter(row => row.search.includes(requestSearch.trim().toLowerCase()));
-  const agendaPage = Math.min(page, Math.max(0, Math.ceil(visible.length / 6) - 1)), inboxPage = Math.min(requestPage, Math.max(0, Math.ceil(requests.length / 6) - 1));
+  const pending = rows.filter(row => row.statusKey === 'pending');
+  const agendaPage = Math.min(page, Math.max(0, Math.ceil(visible.length / 6) - 1));
   const current = rows.find(row => row.id === selected);
   const setDate = value => { if (appointmentDate(value)) { setDay(value); setPage(0); setUndated(false); } };
   const chooseDay = value => { setDate(value); setView('daily'); };
@@ -116,7 +116,7 @@ function SchedulingSession() {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Selected period summary">
       {[[CalendarDays, 'Appointments', periodRows.length, 'text-blue-600'], [CalendarCheck2, 'Confirmed', periodRows.filter(row => row.statusKey === 'confirmed').length, 'text-emerald-600'], [Clock3, 'Pending', periodRows.filter(row => row.statusKey === 'pending').length, 'text-slate-600'], [Check, 'Completed', periodRows.filter(row => row.statusKey === 'completed').length, 'text-violet-600']].map(([Icon, label, count]) => <div key={label} className={`${panel} p-3 sm:p-4`}><div className="flex items-center justify-between gap-2"><p className={`text-xs ${muted}`}>{label}</p><span className="hidden rounded-xl p-2 bg-blue-50 text-blue-600 sm:inline-flex dark:bg-blue-900/30 dark:text-blue-300"><Icon size={18} aria-hidden="true" /></span></div><p className="mt-1 text-xl font-bold sm:mt-3 sm:text-2xl">{records === null ? '—' : count}</p><p className={`mt-1 hidden text-[11px] sm:block ${muted}`}>In the selected {view === 'daily' ? 'day' : view === 'weekly' ? 'week' : 'month'}</p></div>)}
     </div>
-    <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid min-w-0 items-start gap-5">
       <section className={`${panel} min-w-0 overflow-hidden`} aria-label="Appointment calendar">
         <div className="space-y-4 border-b border-slate-100 p-4 sm:p-5 dark:border-slate-700">
           <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900" aria-label="Calendar view">{['daily', 'weekly', 'monthly'].map(value => <button key={value} aria-pressed={view === value && !undated} onClick={() => { setView(value); setUndated(false); setPage(0); }} className={`min-h-10 rounded-lg px-4 text-xs font-semibold ${view === value && !undated ? 'bg-blue-600 text-white shadow-xs' : muted}`}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><div className="flex items-center gap-1"><button className={quiet} aria-label={`Previous ${view === 'daily' ? 'day' : view === 'weekly' ? 'week' : 'month'}`} onClick={() => setDate(movePeriod(day, view, -1))}><ChevronLeft size={16} /></button><button className={quiet} onClick={() => setDate(today)}>Today</button><button className={quiet} aria-label={`Next ${view === 'daily' ? 'day' : view === 'weekly' ? 'week' : 'month'}`} onClick={() => setDate(movePeriod(day, view, 1))}><ChevronRight size={16} /></button></div></div>
@@ -136,11 +136,6 @@ function SchedulingSession() {
           })}
         </div></div>)}
       </section>
-      <aside className={`${panel} min-w-0 overflow-hidden`} aria-label="Pending appointment requests">
-        <div className="border-b border-slate-100 p-4 dark:border-slate-700"><div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={18} className="text-slate-600" />Pending requests</h2><span className="rounded-full bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-800 dark:bg-slate-900/30 dark:text-slate-200">{records === null ? '—' : pending.length}</span></div><p className={`mt-2 text-xs ${muted}`}>Across all loaded dates</p>{pending.length > 0 && <input className={`${input} mt-3 w-full`} type="search" aria-label="Search pending requests" placeholder="Find a request…" value={requestSearch} onChange={event => { setRequestSearch(event.target.value); setRequestPage(0); }} />}</div>
-        {records === null ? <p className={`p-5 text-sm ${muted}`}>{error ? 'Requests are unavailable. Retry loading appointments.' : 'Loading requests…'}</p> : requests.length ? <><ul className="divide-y divide-slate-100 dark:divide-slate-700">{requests.slice(inboxPage * 6, inboxPage * 6 + 6).map(row => <li key={row.id} className="p-4"><p className="break-words text-sm font-semibold">{row.patientLabel}</p><p className={`mt-2 text-xs ${muted}`}>{displayAppointmentDate(row.dateKey)} · {row.clock.label}</p><p className={`mt-1 text-xs ${muted}`}>{row.typeLabel}</p>{(row.unassigned || !row.dateKey || row.dateKey < today) && <p className="mt-2 text-[11px] font-medium text-slate-700 dark:text-slate-300">{row.unassigned ? 'Doctor assignment needed' : !row.dateKey ? 'Date needs review' : 'Requested date has passed'}</p>}{requestActions(row)}</li>)}</ul><Pager page={inboxPage} count={requests.length} onChange={setRequestPage} label="requests" /></> : <div className="p-6"><CalendarCheck2 size={28} className="text-emerald-600" /><h3 className="mt-3 text-sm font-semibold">{requestSearch ? 'No matching requests' : 'No pending requests'}</h3><p className={`mt-2 text-xs leading-relaxed ${muted}`}>{requestSearch ? 'Try another patient name.' : 'New appointment requests will appear here for review.'}</p></div>}
-        <div className="border-t border-slate-100 p-4 dark:border-slate-700"><button className={`${blue} w-full`} onClick={() => navigate('/dashboard/consultations')}><Stethoscope size={15} />Open consultations<ArrowRight size={14} /></button></div>
-      </aside>
     </div>
     {current && !edit && !confirmation && <Modal isOpen onClose={() => setSelected(null)} title="Appointment details" width="max-w-2xl"><div className="space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-xl font-semibold">{current.patientLabel}</p><p className={`mt-1 text-sm ${muted}`}>{current.typeLabel}</p></div><Status row={current} /></div>
