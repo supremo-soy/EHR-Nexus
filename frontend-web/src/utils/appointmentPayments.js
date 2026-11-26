@@ -8,7 +8,7 @@ export function validPaymentPreview(value, doctorId, clinicName) {
   return value?.mode === 'sandbox' && value.demo === true && value.estimateOnly === true
     && typeof value.checkoutAvailable === 'boolean' && value.doctorId === doctorId && value.clinicName === clinicName
     && value.currency === 'PHP' && typeof value.policyVersion === 'string' && Boolean(value.policyVersion)
-    && value.paymentDue === 'after_clinic_approval' && value.service?.id === 'consultation'
+    && ['at_booking', 'after_clinic_approval'].includes(value.paymentDue) && value.service?.id === 'consultation'
     && value.service.appointmentType === 'Consultation' && Number.isSafeInteger(value.service.amountMinor)
     && value.service.amountMinor >= 2000 && value.service.amountMinor <= 10000000
     && Array.isArray(value.methods) && value.methods.map(method => method.id).join(',') === 'gcash,paymaya,card'

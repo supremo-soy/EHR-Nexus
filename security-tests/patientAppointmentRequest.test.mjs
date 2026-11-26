@@ -10,7 +10,7 @@ import { patientAppointment, isUpcomingAppointment } from '../frontend-web/src/u
 import { validPaymentPreview } from '../frontend-web/src/utils/appointmentPayments';
 const setup = (doctorId = 'doctor-a', clinicName = 'Synthetic Clinic') => ({
   mode: 'sandbox', demo: true, estimateOnly: true, checkoutAvailable: false, doctorId, clinicName,
-  currency: 'PHP', policyVersion: 'synthetic-policy-v1', paymentDue: 'after_clinic_approval',
+  currency: 'PHP', policyVersion: 'synthetic-policy-v1', paymentDue: 'at_booking',
   service: { id: 'consultation', appointmentType: 'Consultation', amountMinor: 65000 },
   methods: [{ id: 'gcash', label: 'GCash', kind: 'ewallet' }, { id: 'paymaya', label: 'Maya', kind: 'ewallet' }, { id: 'card', label: 'Card', kind: 'card' }],
   paymentDeadlineHours: 24, cancellationNoticeDays: 3, refundPercent: 50, noShowRefundPercent: 0,
