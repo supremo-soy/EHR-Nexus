@@ -184,17 +184,15 @@ test('inviting never asks for a password, role or clinic and keeps its key on re
   expect(host.querySelector('[role="status"]').textContent).toContain('Invitation sent'); expect(host.textContent).not.toContain('Ask a doctor');
 });
 
-test('a checked PRC number is sent only with its confirmation, and a different number asks for review', async () => {
+test('the PRC number and its confirmation are required for doctors, and a different number asks for review', async () => {
   clinicReads({ doctors: [{ id: 'm', name: 'Sam', email: 's@x.test', state: 'awaiting-approval', revision: 1, checkedPrcNumber: '0012345', prcNumber: '0099999' }, { id: 'p', name: 'Pat', email: 'p@x.test', state: 'pending', revision: 1, checkedPrcNumber: '0055555' }] });
   api.inviteClinicDoctor.mockResolvedValue({ deliveryState: 'sent' });
   await render(ClinicStaff, { role: 'Doctor' });
   expect(host.textContent).toContain('you checked PRC 0012345, but the doctor entered 0099999'); expect(host.textContent).toContain('PRC 0055555 checked');
-  expect(host.querySelector('input[name="prcChecked"]')).toBeNull();
+  expect(host.querySelector('input[name="prcNumber"]').required).toBe(true); expect(host.textContent).not.toContain('PRC number (optional)');
   for (const [name, value] of [['f_name', 'Alex'], ['l_name', 'Rivera'], ['email', 'a@x.test'], ['prcNumber', '0012345']]) await set(`input[name="${name}"]`, value);
   expect(host.querySelector('input[name="prcChecked"]').required).toBe(true); await act(async () => host.querySelector('input[name="prcChecked"]').click());
   await submit('form[aria-label="Invite a doctor"]'); expect(api.inviteClinicDoctor.mock.calls[0][0]).toMatchObject({ prcNumber: '0012345', prcChecked: true });
-  for (const [name, value] of [['f_name', 'Bo'], ['l_name', 'Cruz'], ['email', 'b@x.test']]) await set(`input[name="${name}"]`, value);
-  await submit('form[aria-label="Invite a doctor"]'); expect('prcNumber' in api.inviteClinicDoctor.mock.calls[1][0]).toBe(false);
   await render(ClinicStaff, { role: 'Secretary' }); expect(host.querySelector('input[name="prcNumber"]')).toBeNull();
 });
 

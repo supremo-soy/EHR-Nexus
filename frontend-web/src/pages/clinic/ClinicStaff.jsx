@@ -41,7 +41,7 @@ function Staff({ role }) {
 
   const invite = event => {
     event.preventDefault();
-    const payload = { f_name: form.f_name, m_name: form.m_name, l_name: form.l_name, email: form.email, ...(doctors && form.prcNumber.trim() ? { prcNumber: form.prcNumber.trim(), prcChecked: form.prcChecked } : {}) };
+    const payload = { f_name: form.f_name, m_name: form.m_name, l_name: form.l_name, email: form.email, ...(doctors ? { prcNumber: form.prcNumber.trim(), prcChecked: form.prcChecked } : {}) };
     const fingerprint = JSON.stringify(payload);
     if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, key: crypto.randomUUID() };
     const body = { ...payload, idempotencyKey: command.current.key };
@@ -70,7 +70,7 @@ function Staff({ role }) {
   return <div className="mx-auto max-w-5xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic team</p>
       <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{doctors ? 'Doctors' : 'Secretaries'}</h1>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{doctors ? 'Invite doctors after checking their PRC number, or approve them when they finish setup.' : 'Secretaries register the patients and handle the front desk.'}</p></div>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{doctors ? 'Check the doctor’s PRC number on the PRC website, then invite them.' : 'Secretaries register the patients and handle the front desk.'}</p></div>
       <button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button></header>
     <Notices error={error} notice={notice} />
     {data && !data.emailConfigured && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900">Invitation email is not set up on the server yet. Ask the EHR Nexus administrator.</p>}
@@ -82,9 +82,8 @@ function Staff({ role }) {
         {[['f_name', 'First name', true, 'text'], ['m_name', 'Middle name (optional)', false, 'text'], ['l_name', 'Last name', true, 'text']].map(([key, label, required, type]) =>
           <label key={key} className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">{label}<input name={key} type={type} required={required} maxLength={150} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}
         <label className={'text-xs font-semibold text-slate-600 sm:col-span-4 dark:text-slate-300'}>Email<input name="email" type="email" required maxLength={254} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
-        {doctors && <><label className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">PRC number (optional)<input name="prcNumber" inputMode="numeric" maxLength={20} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.prcNumber} onChange={event => setForm({ ...form, prcNumber: event.target.value, prcChecked: false })} /></label>
-          {form.prcNumber.trim() ? <label className="flex items-start gap-2 text-sm sm:col-span-4"><input name="prcChecked" type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" checked={form.prcChecked} onChange={event => setForm({ ...form, prcChecked: event.target.checked })} /><span>I checked this number on the PRC website and it belongs to this doctor. The account opens by itself when the doctor enters the same number.</span></label>
-            : <p className="self-center text-xs text-slate-500 sm:col-span-4 dark:text-slate-400">Leave it empty to check and approve the doctor after setup.</p>}</>}
+        {doctors && <><label className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">PRC number<input name="prcNumber" required inputMode="numeric" maxLength={20} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.prcNumber} onChange={event => setForm({ ...form, prcNumber: event.target.value, prcChecked: false })} /></label>
+          <label className="flex items-start gap-2 text-sm sm:col-span-4"><input name="prcChecked" type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" checked={form.prcChecked} onChange={event => setForm({ ...form, prcChecked: event.target.checked })} /><span>I checked this number on the PRC website and it belongs to this doctor. The account opens by itself when the doctor enters the same number.</span></label></>}
         <button className={primary + ' sm:col-span-2'}><Mail size={15} aria-hidden="true" />{busy ? 'Working…' : 'Send invitation'}</button>
       </fieldset>
     </form>
