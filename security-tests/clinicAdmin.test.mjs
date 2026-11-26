@@ -21,6 +21,7 @@ import SubscriptionNotice from '../frontend-web/src/components/ui/SubscriptionNo
 import { peso, planAction, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
 import { attentionItems, daysLeft } from '../frontend-web/src/utils/clinicOverview';
 import ClinicDetails from '../frontend-web/src/pages/clinic/ClinicDetails';
+import SecretarySchedules from '../frontend-web/src/pages/secretary/SecretarySchedules';
 import SecretaryInvitations from '../frontend-web/src/components/settings/SecretaryInvitations';
 import { activateSecretary } from '../frontend-web/src/services/secretaryActivation';
 import { registrationProblem } from '../frontend-web/src/utils/clinicRegistration';
@@ -382,4 +383,20 @@ test('staff see when their clinic is read-only, and a failed check stays silent'
   await render(SubscriptionNotice); expect(host.textContent).toBe('');
   mocks.uid = 'doctor-b'; api.getClinicSubscriptionNotices.mockResolvedValue([{ clinicName: 'Late Clinic', status: 'read-only', readOnlyOn: '2026-11-20T00:00:00Z' }]);
   await render(SubscriptionNotice); expect(host.textContent).toContain('finish open consultations');
+});
+
+test('a secretary sets a doctor schedule inside the clinic hours', async () => {
+  mocks.role = 'Secretary';
+  api.getDoctorSchedules.mockResolvedValue({ clinic: 'General Clinic', clinicHours: { startTime: '08:00', endTime: '17:00' }, doctors: [{ doctorId: 'd1', name: 'Sam Reyes', specialty: 'Pediatrics', schedule: null }] });
+  api.saveDoctorSchedule.mockImplementation(async (id, body) => ({ doctorId: id, name: 'Sam Reyes', specialty: 'Pediatrics', schedule: { ...body, revision: 1 } }));
+  await render(SecretarySchedules);
+  expect(host.textContent).toContain('Clinic hours: 8:00 AM to 5:00 PM'); expect(host.textContent).toContain('Not set');
+  await click('Set schedule');
+  await act(async () => host.querySelector('input[value="Friday"]').click());
+  await act(async () => host.querySelector('input[value="Saturday"]').click());
+  await set('input[name="startTime"]', '07:00'); await submit('form[aria-label^="Schedule for"]');
+  expect(host.textContent).toContain('Keep the hours inside the clinic hours'); expect(api.saveDoctorSchedule).not.toHaveBeenCalled();
+  await set('input[name="startTime"]', '13:00'); await submit('form[aria-label^="Schedule for"]');
+  expect(api.saveDoctorSchedule).toHaveBeenCalledWith('d1', { workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday'], startTime: '13:00', endTime: '17:00', slotMinutes: 30, blockedDates: [], expectedRevision: 0 });
+  expect(host.textContent).toContain('Mon, Tue, Wed, Thu, Sat · 1:00 PM to 5:00 PM · every 30 minutes');
 });

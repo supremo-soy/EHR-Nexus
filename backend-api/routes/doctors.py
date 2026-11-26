@@ -59,7 +59,7 @@ def get_doctor_availability(doctor_id):
         date_str = request.args.get('date') # Format: YYYY-MM-DD
         if not date_str:
             return jsonify({"status": "error", "message": "Missing date query parameter"}), 400
-        from services.clinical_contract import date_value
+        from services.clinical_contract import date_value, CLINIC_TZ
         from services.scheduling import OCCUPIED, actor_clinic, clinic_hours, minutes, require_appointment_clinic, working_window
         from utils.auth import patient_ids_for
         date_value(date_str)
@@ -102,19 +102,29 @@ def get_doctor_availability(doctor_id):
             if clinic and clinic != secretary_scope:
                 raise ClinicalError('Availability is outside your assigned clinic', 403)
             clinic = secretary_scope
-        start_minute, end_minute, _ = working_window(doc_data, clinic, clinic_hours(db, doc_data, clinic))
+        start_minute, end_minute, chosen = working_window(doc_data, clinic, clinic_hours(db, doc_data, clinic))
+        from services.doctor_schedules import doctor_schedule, narrow
+        schedule = doctor_schedule(db, doctor_id, chosen)
+        if schedule:
+            # The clinic secretary's schedule for this doctor replaces the doctor's own days and spacing.
+            start_minute, end_minute = narrow(schedule, start_minute, end_minute)
+            working_days = schedule['workingDays']
+            if start_minute >= end_minute:
+                return jsonify(status='success', slots=[]), 200
         start_time_str = f'{start_minute // 60:02}:{start_minute % 60:02}'
         end_time_str = f'{end_minute // 60:02}:{end_minute % 60:02}'
         slot_duration = int(avail.get('slotDuration', 30))
         if not 5 <= slot_duration <= 240:
             return jsonify(status='error', message='Doctor availability configuration requires review'), 409
+        visit_length = slot_duration
+        if schedule: slot_duration = schedule['slotMinutes']
         try:
-            requested_duration = int(request.args.get('durationMinutes', slot_duration))
+            requested_duration = int(request.args.get('durationMinutes', visit_length))
             if not 5 <= requested_duration <= 240:
                 raise ValueError()
         except (TypeError, ValueError):
             raise ClinicalError('durationMinutes must be between 5 and 240')
-        blocked_dates = avail.get('blockedDates', [])
+        blocked_dates = avail.get('blockedDates', []) + (schedule['blockedDates'] if schedule else [])
 
         # Check if date is blocked or is not a working day
         if date_str in blocked_dates:
@@ -166,6 +176,10 @@ def get_doctor_availability(doctor_id):
             except (ClinicalError, TypeError):
                 return jsonify(status='error', message='Historical bookings require scheduling review'), 409
         available_slots = [slot for slot in slots if not any(minutes(slot) < end and start < minutes(slot) + requested_duration for start, end in intervals)]
+        now = datetime.datetime.now(CLINIC_TZ)
+        if date_str == now.date().isoformat():
+            # Times that already passed today cannot be booked.
+            available_slots = [slot for slot in available_slots if minutes(slot) > now.hour * 60 + now.minute]
 
         return jsonify({
             "status": "success",
@@ -313,3 +327,22 @@ def activate_staff_invitation(role):
     if not isinstance(decoded, dict): return jsonify(status='error', message='Sign in with your new password.'), 401
     request.user = {'uid': decoded.get('uid') or decoded.get('user_id'), 'role': role}
     return jsonify(status='success', data=activate(db, decoded, request.get_json(silent=True), role=role))
+
+
+@doctors_bp.route('/schedules', methods=['GET'])
+@requires_auth
+@requires_role(['Secretary'])
+@clinical_errors
+def doctor_schedules():
+    """Doctors at the secretary's clinic with the days and hours they see patients there."""
+    from services.doctor_schedules import listing
+    return jsonify(status='success', data=listing(db, request.user)), 200
+
+
+@doctors_bp.route('/schedules/<doctor_id>', methods=['PUT'])
+@requires_auth
+@requires_role(['Secretary'])
+@clinical_errors
+def save_doctor_schedule(doctor_id):
+    from services.doctor_schedules import save
+    return jsonify(status='success', data=save(db, request.user, doctor_id, request.get_json(silent=True))), 200

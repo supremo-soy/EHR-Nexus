@@ -146,12 +146,21 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
                 row['doctorName'] = clinician_name(doctor.to_dict(), doctor_id)
             avail = doctor.to_dict().get('availability') or {}
             working = avail.get('workingDays', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
-            if row['date'] in avail.get('blockedDates', []) or date_value(row['date']).strftime('%A') not in working:
+            if row['date'] in avail.get('blockedDates', []):
                 raise ClinicalError('Doctor is unavailable on this date', 409)
             wanted = (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName')
             start, end, clinic = working_window(doctor.to_dict(), wanted, clinic_hours(db, doctor.to_dict(), wanted, tx))
             # Changed clinic hours never block confirming or finishing a visit that keeps its booked time.
             kept = bool(old) and old.get('status') in OCCUPIED and old.get('clinicName') == clinic and all(old.get(key) == row.get(key) for key in ('doctorId', 'date', 'startMinute', 'endMinute'))
+            from services.doctor_schedules import doctor_schedule, narrow, open_on
+            schedule = doctor_schedule(db, doctor_id, clinic, tx)
+            if schedule:
+                # The clinic secretary's schedule for this doctor replaces the doctor's own working days.
+                if not kept and not open_on(schedule, row['date']):
+                    raise ClinicalError('Doctor is unavailable on this date', 409)
+                start, end = narrow(schedule, start, end)
+            elif date_value(row['date']).strftime('%A') not in working:
+                raise ClinicalError('Doctor is unavailable on this date', 409)
             if not kept and (row['startMinute'] < start or row['endMinute'] > end):
                 raise ClinicalError('Booking is outside doctor or clinic working hours', 409)
             row['clinicName'] = clinic

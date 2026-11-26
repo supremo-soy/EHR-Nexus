@@ -10,206 +10,210 @@
   "webRoutes": [
     {
       "path": "/",
-      "line": 78
-    },
-    {
-      "path": "/staff/activate",
       "line": 79
     },
     {
-      "path": "/patient/activate",
+      "path": "/staff/activate",
       "line": 80
     },
     {
-      "path": "/doctor/activate",
+      "path": "/patient/activate",
       "line": 81
     },
     {
-      "path": "/clinic/activate",
+      "path": "/doctor/activate",
       "line": 82
     },
     {
-      "path": "/clinic/register",
+      "path": "/clinic/activate",
       "line": 83
     },
     {
+      "path": "/clinic/register",
+      "line": 84
+    },
+    {
       "path": "/dashboard",
-      "line": 86
+      "line": 87
     },
     {
       "path": "patients",
-      "line": 92
-    },
-    {
-      "path": "consultations",
       "line": 93
     },
     {
-      "path": "orders",
+      "path": "consultations",
       "line": 94
     },
     {
-      "path": "laboratories",
+      "path": "orders",
       "line": 95
     },
     {
-      "path": "appointments",
+      "path": "laboratories",
       "line": 96
     },
     {
-      "path": "feedback",
+      "path": "appointments",
       "line": 97
     },
     {
-      "path": "requests",
+      "path": "feedback",
       "line": 98
     },
     {
-      "path": "staff",
+      "path": "requests",
       "line": 99
     },
     {
+      "path": "staff",
+      "line": 100
+    },
+    {
       "path": "/workspace/:patientId",
-      "line": 103
+      "line": 104
     },
     {
       "path": "overview",
-      "line": 109
-    },
-    {
-      "path": "consultation",
       "line": 110
     },
     {
-      "path": "diagnostic-engine",
+      "path": "consultation",
       "line": 111
     },
     {
-      "path": "assessment",
+      "path": "diagnostic-engine",
       "line": 112
     },
     {
-      "path": "orders",
+      "path": "assessment",
       "line": 113
     },
     {
-      "path": "summary",
+      "path": "orders",
       "line": 114
     },
     {
-      "path": "follow-up",
+      "path": "summary",
       "line": 115
     },
     {
+      "path": "follow-up",
+      "line": 116
+    },
+    {
       "path": "/patient",
-      "line": 119
+      "line": 120
     },
     {
       "path": "appointments",
-      "line": 125
-    },
-    {
-      "path": "records",
       "line": 126
     },
     {
-      "path": "diagnosis",
+      "path": "records",
       "line": 127
     },
     {
-      "path": "medications",
+      "path": "diagnosis",
       "line": 128
     },
     {
-      "path": "orders",
+      "path": "medications",
       "line": 129
     },
     {
-      "path": "history",
+      "path": "orders",
       "line": 130
     },
     {
+      "path": "history",
+      "line": 131
+    },
+    {
       "path": "/secretary",
-      "line": 134
+      "line": 135
     },
     {
       "path": "appointments",
-      "line": 140
-    },
-    {
-      "path": "requests",
       "line": 141
     },
     {
-      "path": "patients",
+      "path": "requests",
       "line": 142
     },
     {
-      "path": "documents",
+      "path": "patients",
       "line": 143
     },
     {
-      "path": "payments",
+      "path": "documents",
       "line": 144
     },
     {
+      "path": "payments",
+      "line": 145
+    },
+    {
+      "path": "schedules",
+      "line": 146
+    },
+    {
       "path": "/admin",
-      "line": 148
+      "line": 150
     },
     {
       "path": "clinics",
-      "line": 154
-    },
-    {
-      "path": "subscriptions",
-      "line": 155
-    },
-    {
-      "path": "users",
       "line": 156
     },
     {
-      "path": "audit-logs",
+      "path": "subscriptions",
       "line": 157
     },
     {
-      "path": "*",
+      "path": "users",
       "line": 158
     },
     {
-      "path": "/clinic",
-      "line": 162
-    },
-    {
-      "path": "doctors",
-      "line": 168
-    },
-    {
-      "path": "secretaries",
-      "line": 169
-    },
-    {
-      "path": "details",
-      "line": 170
-    },
-    {
-      "path": "subscription",
-      "line": 171
+      "path": "audit-logs",
+      "line": 159
     },
     {
       "path": "*",
+      "line": 160
+    },
+    {
+      "path": "/clinic",
+      "line": 164
+    },
+    {
+      "path": "doctors",
+      "line": 170
+    },
+    {
+      "path": "secretaries",
+      "line": 171
+    },
+    {
+      "path": "details",
       "line": 172
+    },
+    {
+      "path": "subscription",
+      "line": 173
+    },
+    {
+      "path": "*",
+      "line": 174
     }
   ],
   "staticNavigation": [
     {
       "source": "frontend-web/src/App.jsx",
-      "line": 158,
+      "line": 160,
       "path": "/admin"
     },
     {
       "source": "frontend-web/src/App.jsx",
-      "line": 172,
+      "line": 174,
       "path": "/clinic"
     },
     {
@@ -578,79 +582,85 @@
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 132,
+      "line": 140,
       "tag": "form",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 141,
+      "line": 149,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 144,
+      "line": 152,
       "tag": "select",
       "staticName": "request-doctor"
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 146,
+      "line": 154,
       "tag": "input",
       "staticName": "request-date"
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 148,
+      "line": 156,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 148,
+      "line": 156,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 151,
+      "line": 159,
       "tag": "textarea",
       "staticName": "request-reason"
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 160,
+      "line": 166,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 163,
+      "line": 167,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
+      "line": 170,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 163,
+      "line": 170,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 165,
+      "line": 172,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 165,
+      "line": 172,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/components/appointments/RequestAppointmentModal.jsx",
-      "line": 168,
+      "line": 175,
       "tag": "button",
       "staticName": null
     },
@@ -3170,31 +3180,31 @@
     },
     {
       "source": "frontend-web/src/layouts/SecretaryLayout.jsx",
-      "line": 53,
+      "line": 54,
       "tag": "NavLink",
       "staticName": null
     },
     {
       "source": "frontend-web/src/layouts/SecretaryLayout.jsx",
-      "line": 71,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/layouts/SecretaryLayout.jsx",
-      "line": 78,
+      "line": 79,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/layouts/SecretaryLayout.jsx",
-      "line": 93,
+      "line": 94,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/layouts/SecretaryLayout.jsx",
-      "line": 101,
+      "line": 102,
       "tag": "button",
       "staticName": "Open my profile"
     },
@@ -5671,6 +5681,84 @@
       "staticName": null
     },
     {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 52,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 55,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 63,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 93,
+      "tag": "form",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 95,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 97,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 98,
+      "tag": "input",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 99,
+      "tag": "select",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 102,
+      "tag": "input",
+      "staticName": "Day off"
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 102,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 103,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 105,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretarySchedules.jsx",
+      "line": 105,
+      "tag": "button",
+      "staticName": null
+    },
+    {
       "source": "frontend-web/src/pages/workspace/DiagnosticEngine.jsx",
       "line": 156,
       "tag": "button",
@@ -6280,6 +6368,8 @@
     "createAppointment",
     "updateAppointment",
     "deleteAppointment",
+    "getDoctorSchedules",
+    "saveDoctorSchedule",
     "getDoctors",
     "getDoctorAvailability"
   ],
@@ -7664,7 +7754,7 @@
       ],
       "handler": "get_secretaries",
       "source": "backend-api/routes/doctors.py",
-      "line": 183,
+      "line": 197,
       "authentication": "token",
       "roles": [
         "Doctor",
@@ -7683,7 +7773,7 @@
       ],
       "handler": "create_secretary",
       "source": "backend-api/routes/doctors.py",
-      "line": 227,
+      "line": 241,
       "authentication": "token",
       "roles": [
         "Doctor",
@@ -7703,7 +7793,7 @@
       ],
       "handler": "secretary_invitations",
       "source": "backend-api/routes/doctors.py",
-      "line": 235,
+      "line": 249,
       "authentication": "token",
       "roles": [
         "Doctor",
@@ -7723,7 +7813,7 @@
       ],
       "handler": "secretary_invitation_detail",
       "source": "backend-api/routes/doctors.py",
-      "line": 251,
+      "line": 265,
       "authentication": "token",
       "roles": [
         "Doctor",
@@ -7743,7 +7833,7 @@
       ],
       "handler": "manage_secretary_invitation",
       "source": "backend-api/routes/doctors.py",
-      "line": 262,
+      "line": 276,
       "authentication": "token",
       "roles": [
         "Doctor",
@@ -7763,7 +7853,7 @@
       ],
       "handler": "clinic_requests",
       "source": "backend-api/routes/doctors.py",
-      "line": 270,
+      "line": 284,
       "authentication": "token",
       "roles": [
         "Doctor"
@@ -7782,7 +7872,7 @@
       ],
       "handler": "answer_clinic_request",
       "source": "backend-api/routes/doctors.py",
-      "line": 278,
+      "line": 292,
       "authentication": "token",
       "roles": [
         "Doctor"
@@ -7801,7 +7891,7 @@
       ],
       "handler": "activate_secretary_invitation",
       "source": "backend-api/routes/doctors.py",
-      "line": 284,
+      "line": 298,
       "authentication": "route-specific/public",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -7816,7 +7906,7 @@
       ],
       "handler": "activate_doctor_invitation",
       "source": "backend-api/routes/doctors.py",
-      "line": 289,
+      "line": 303,
       "authentication": "route-specific/public",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -7831,7 +7921,7 @@
       ],
       "handler": "check_doctor_invitation_setup",
       "source": "backend-api/routes/doctors.py",
-      "line": 294,
+      "line": 308,
       "authentication": "route-specific/public",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
@@ -7846,11 +7936,49 @@
       ],
       "handler": "check_secretary_invitation_setup",
       "source": "backend-api/routes/doctors.py",
-      "line": 300,
+      "line": 314,
       "authentication": "route-specific/public",
       "roles": "resource/handler checks; review contract matrix",
       "decorators": [
         "doctors_bp.post('/secretary-invitations/check-setup')",
+        "clinical_errors"
+      ]
+    },
+    {
+      "path": "/api/v1/doctors/schedules",
+      "methods": [
+        "GET"
+      ],
+      "handler": "doctor_schedules",
+      "source": "backend-api/routes/doctors.py",
+      "line": 336,
+      "authentication": "token",
+      "roles": [
+        "Secretary"
+      ],
+      "decorators": [
+        "doctors_bp.route('/schedules', methods=['GET'])",
+        "requires_auth",
+        "requires_role(['Secretary'])",
+        "clinical_errors"
+      ]
+    },
+    {
+      "path": "/api/v1/doctors/schedules/<doctor_id>",
+      "methods": [
+        "PUT"
+      ],
+      "handler": "save_doctor_schedule",
+      "source": "backend-api/routes/doctors.py",
+      "line": 346,
+      "authentication": "token",
+      "roles": [
+        "Secretary"
+      ],
+      "decorators": [
+        "doctors_bp.route('/schedules/<doctor_id>', methods=['PUT'])",
+        "requires_auth",
+        "requires_role(['Secretary'])",
         "clinical_errors"
       ]
     },
@@ -9501,6 +9629,7 @@
     "clinics",
     "consultations",
     "dashboard_reports",
+    "doctor_schedules",
     "document_jobs",
     "document_recoveries",
     "encounter_commands",
@@ -10817,7 +10946,7 @@
     "backend-api/routes/clinic.py": "bf1608a4acaf6b20dc0c8c8ce5353158273e8aa4b677b97170c6a569c55fc83a",
     "backend-api/routes/consultations.py": "9014d7a6e4d4e643f87ba249aff68a8f0d27a2681b51f232aca6738ff7d36543",
     "backend-api/routes/dashboard.py": "c56f7d15cf5171aa13a8551ba7d74f11d7e39d7d7752dd1e24c98b95f69762b5",
-    "backend-api/routes/doctors.py": "4761a5b314a2e9db0defdb51919561ea421b6b37fba7b2ec8369e0421da45f4c",
+    "backend-api/routes/doctors.py": "61d5d1963f2f3079a5ca562c5ab971053778e4e103afd775641ee1c849692639",
     "backend-api/routes/drafts.py": "9eb98ac65079e44a87213fcd1c096af9fc4ae0d77de3833c5fdedb17df5a6c76",
     "backend-api/routes/finding_reviews.py": "ef6ed448d3a95b8abb0337deb4f6cda8cdebfb182c37a958da7e57e3e2187119",
     "backend-api/routes/laboratory.py": "f912fdb684f98acade49ce30caa5381ae5a1f83852b1a343922f01d46af2151c",
@@ -10891,6 +11020,7 @@
     "backend-api/services/dashboard_reports.py": "f53a2cdbafe8fca02a62652d900230397458910eea8203ebb01949a76245b5d3",
     "backend-api/services/diagnostic_currentness.py": "e933b98170c07f9913d90dede188382165cb5399623a175260c084828071716e",
     "backend-api/services/doctor_request_review.py": "4334ed177de519e0330942f39dabac86d52ba1fdd838191db3bd75c54d548974",
+    "backend-api/services/doctor_schedules.py": "aa6d9295b6d7a5118419197fdb6dd9e508d0b412a5e4f1a6d65345e977fab0fe",
     "backend-api/services/doctor_settings.py": "ba9873590aadaaceb5b0446d6786d8641b8bd585bf98dec19e8127d519a8625b",
     "backend-api/services/document_imaging.py": "910ca169d0b737615fe7f2af04af0d5ca0f762db8fdc153311a8b625ef164ae4",
     "backend-api/services/document_layout.py": "1005bfda211abceb1bdc92d05c097e62007cd457c97c5d11607f67494a4497cf",
@@ -10933,7 +11063,7 @@
     "backend-api/services/request_drafts.py": "4674a132c878aff4455770158a1e02c01c95fd15729ea9a6d8608cccbded971d",
     "backend-api/services/request_tracking.py": "4bc6500368873ff6a76c172da97b7aa7da2e0f4c2d8281efdc026b6a8d18b574",
     "backend-api/services/runtime.py": "bcd02c18654ae95d3406d08cc15b669806567f3254b1a986dd06e5d37baae7ba",
-    "backend-api/services/scheduling.py": "b5febc34586029e50bb7f865c24520838cec0549d6758a2b584fa3af8ff63c91",
+    "backend-api/services/scheduling.py": "2fce7aec14d2690ff8a32bccb7a4060983c90933a5ff4f3762248eace843a1c5",
     "backend-api/services/secretary_invitations.py": "3f0fad509cfb7bfe4be96e981bb1e4b1c8b99860f609ed1f1a3a58de9a838121",
     "backend-api/services/subscription_payments.py": "3cf369902197bf1acc5b7c5aefa7457cd84033052d6835e1315f73bacaa1200a",
     "backend-api/services/subscriptions.py": "588d0f4afc29086b6a3398fe53fc5738636db51bee593df2d60b9ffaf8f0d20b",
@@ -10973,6 +11103,7 @@
     "backend-api/tests/test_dashboard_cache.py": "58b48b41e62975c915869ae01daf7afcb54baed835bd12b1f6982cda1c0cd4bc",
     "backend-api/tests/test_dashboard_read_efficiency.py": "2ce57229b159e1542562168d6536b38c7000fb5306d1d79170e5cce0567bc7a8",
     "backend-api/tests/test_doctor_document_workflow.py": "bee7716f297fe8f4398a63e638e6270e9cf834ba5944e00b226f7426635441a1",
+    "backend-api/tests/test_doctor_schedules.py": "4b0794ccc80a6033ff3d3a1b3314dc9391a5473b0c95cf3d915f3bf7e9323a4b",
     "backend-api/tests/test_doctor_scheduling.py": "df127ed531bb42ea52928f15a7e218b5b5fae2d5610d0eacb4a45142a32dfcb7",
     "backend-api/tests/test_doctor_settings.py": "9e5a70bfc75ab59ee13e8b9236dab495ddc12cedfd51bb6a74fdf4d1e42d842b",
     "backend-api/tests/test_document_backup_boundaries.py": "55e84b9dfe16abd565c1480016af8dc23372e1f37bc3185e56aaf2e080ef3dc3",
@@ -11096,7 +11227,7 @@
     "frontend-web/package-lock.json": "0450a285cda52f8874b9fdd6c673062688e67da8806ba45ed08f0f81e275a0a1",
     "frontend-web/package.json": "54db6f5094493db3582fa6c52056c0a914394d0ebb2d4dc967fb48638cd001aa",
     "frontend-web/src/App.css": "d2aaccbaddab9f3060b4a4a5acb01faaff8eaa90acb0c597183e357114449a1d",
-    "frontend-web/src/App.jsx": "e6fde51a88ebd64079adf91f115536d71ecc6819c79e922ad1f56a8e99902661",
+    "frontend-web/src/App.jsx": "84a23150d2b14a212dae104db0ca35f1bce87d6c4d7d7c0da13f51d7649b7f8a",
     "frontend-web/src/components/ProtectedRoute.jsx": "5003707dfb982ac025402b0ece962af2e76dda2a359ba46b3819185f41ee1a25",
     "frontend-web/src/components/SignaturePad.jsx": "8a6b2c5623c24994ea20e439311d31bb4be9cc78a94186f12d2e31dd308b6f58",
     "frontend-web/src/components/appointments/AppointmentCheckoutModal.jsx": "f86a03e83e6a7d65fe036e6d83b872a2903f753f182d13cef6585f49a9e44d0b",
@@ -11104,7 +11235,7 @@
     "frontend-web/src/components/appointments/PatientAppointmentList.jsx": "674c38c1f74bfa1ee8a49b34448c4ceb86437e6ab968b1dd49efdeeadc87a423",
     "frontend-web/src/components/appointments/PaymentHistory.jsx": "cc471488f3af93d062a7a5995df9c063d991f48593932e9f49d51f358b0479ea",
     "frontend-web/src/components/appointments/PaymentOperationModal.jsx": "13e016808cc9bdf6b88b2dedadfa92093a040e2bb368a2b30262e4fa51cc5e12",
-    "frontend-web/src/components/appointments/RequestAppointmentModal.jsx": "db3d013eb1133962f7da43c3f02756966097f911e4553f4a371f5882480aef4e",
+    "frontend-web/src/components/appointments/RequestAppointmentModal.jsx": "16a6fd92777b7770881ed5b6313d650735082bf90bd5c08b2f95811ccf05a261",
     "frontend-web/src/components/appointments/ScheduleAppointmentModal.jsx": "dd849a4fe6138f8f154bc70e69d2e395256ccf31d105005cb1cbb9137c50057a",
     "frontend-web/src/components/consultations/AiAnalyzingAnimation.jsx": "d743f0be5dbd7bf6cc0313429722caac0128f4901e6b556a067d275752062d57",
     "frontend-web/src/components/consultations/ClinicalInputs.jsx": "ad6c3ef3e50dec2279f12868d7b42b52e32d26f24348c52f8f75c957798c7f87",
@@ -11202,7 +11333,7 @@
     "frontend-web/src/layouts/ClinicLayout.jsx": "70e7b6aa743be71be8c368424ed53a40a8254da7b74dc950aa7656c7dac83fa5",
     "frontend-web/src/layouts/DashboardLayout.jsx": "d2c0dffbb98643aaf5250b4d86be060be8bd5e745d33fe71424a7792be57d747",
     "frontend-web/src/layouts/PatientLayout.jsx": "46e748e2c226eb447195037b406eb97c7eac9a9b3f2f16299b97613bfc5fedb6",
-    "frontend-web/src/layouts/SecretaryLayout.jsx": "53ea0c5e39becfaaa410cddf3cdbf4038d5230a777a7b48665161d4cbd38a871",
+    "frontend-web/src/layouts/SecretaryLayout.jsx": "fa19e1064b26e1f36454a5a7e59b8f2cd9e4eba42b1f42a5bc0b72ba03d7c4b7",
     "frontend-web/src/layouts/WorkspaceLayout.jsx": "e6f16a47bc357fa259797c7c6d9375a70bf22edbd9c7bd2302ad9c97ca6148d0",
     "frontend-web/src/lib/api.js": "862ce56dc7072583a2b00c88223a1d7746981f715276bebff8736d4ec45b3238",
     "frontend-web/src/lib/firebase.js": "b917931be4d0a93e3e39c46a5787601e15633d8fe214794aff62714af8b69c5a",
@@ -11244,6 +11375,7 @@
     "frontend-web/src/pages/secretary/SecretaryPatients.jsx": "0d49e28dd21a671ffe8500fb7b10bccf96ef133029395dcd547604747d59e424",
     "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "d280b7b9c3947d7f6184eecd78987be8dbc04e90119c730a64016a3ddf26175e",
     "frontend-web/src/pages/secretary/SecretaryRequests.jsx": "1b10988d66ff6ddc417e2db18ca7f0af0cac8096357c4b4b1ca4b776881c5b18",
+    "frontend-web/src/pages/secretary/SecretarySchedules.jsx": "13d426a00ca7c1310cf37ca9ea1443b4b646608ed3134ff4775662db348258de",
     "frontend-web/src/pages/workspace/DiagnosticEngine.jsx": "ae3724b167a6034515e7641a3d4fbde2dda18e73bc7fb84da07324b8fc458eb0",
     "frontend-web/src/pages/workspace/WorkspaceAssessment.jsx": "6057761e02012354ec12552b12c01b1583c745e806e78ea32d6df2a142128800",
     "frontend-web/src/pages/workspace/WorkspaceConsultation.jsx": "f146bc720c2295aaad00364d4b62933900eec9bab1c5a4c7e995d5a7970c8e65",
@@ -11263,7 +11395,7 @@
     "frontend-web/src/services/domains/documents.js": "36f37a59900c90cfaf28d9647d7c946ac922919204290a6b71114dfd1c5cc2bb",
     "frontend-web/src/services/domains/patients.js": "17ea31f4f85313c6c41c4b535ee821d84a65fbe1e294c149a96f23412bebbad8",
     "frontend-web/src/services/domains/payments.js": "3f8f19b3c854bf41d1e793a0bd8728abf8570dceaab67764a756430f71b9b790",
-    "frontend-web/src/services/domains/scheduling.js": "fbbf803d223ce5269aefaeaef4777218b6df000d8a7ff05cef4c4f1de89b4109",
+    "frontend-web/src/services/domains/scheduling.js": "94b499f3c46c0a60734df8f24f45a5da69e6b5c22080095c54a5ddbcae81b3c0",
     "frontend-web/src/services/recentAuth.js": "cf898a5b0e8042cef8ab6a07d82a06db5bcd21021bb581bb16dfd4dda5ec4774",
     "frontend-web/src/services/registry.js": "853f6bf5327b00ea6217745e935b33df2bef31626924f29496a57efcbf4e92d4",
     "frontend-web/src/services/screenTimeout.js": "2be24ff35125244d82eab0421481e9071c434ebabbdacaee9ed26379974d258b",
@@ -11339,7 +11471,7 @@
     "security-tests/applicationSessions.test.mjs": "fdae486fa5453c2e3dec7fd54e4faeb223811d58fd10bde9146a1fa1ed8dad24",
     "security-tests/appointmentCheckout.test.mjs": "44392b2bc939f08a9ba5674898026e237a3271797329e823ca9cdb74af040f62",
     "security-tests/bloodTypeAtSigning.test.mjs": "f53d4c572d1d66adcf5a12aac817508e95dd5e7b03c25c02dfaec7d300797662",
-    "security-tests/clinicAdmin.test.mjs": "9a1c98c81cbb394da694fc821b7c41d125e8978be85a9f236add0854106988a4",
+    "security-tests/clinicAdmin.test.mjs": "bc272155b5c4adb0e2ad72a6e7f37ca0cccae4b629f33905e135ff34f8f782a5",
     "security-tests/clinicalDraft.test.mjs": "c71ab811df705230011bc52df5c3788f8929643c55b487742780aebe9a7d7801",
     "security-tests/clinicalOrders.test.mjs": "027381b0db41d154e1d5f434e3ec96c3a875801241c2b9880482dcde50cacba8",
     "security-tests/clinicalOverview.test.mjs": "490c9a252112f348ca07c49ab6bf1923538ca438798b8808920333f1e9afcaa7",
@@ -11371,8 +11503,8 @@
     "security-tests/package.json": "6d15d5f7905acd1a39a9a3fb666581e115cda78a1fffc7cdd91781adf5c4ac52",
     "security-tests/pageRecovery.test.mjs": "9058a32af8b4251d30c5f8483d7f5cf8daeabaeadf36b86015afff26bfd4a60e",
     "security-tests/passwordRules.test.mjs": "b434e9b50e0ff714cda1c64cc7453be16953e142316d873e4e38ee5021433b93",
-    "security-tests/patientAppointmentRequest.test.mjs": "a52928d97d1c457ccdaf8155bce95efecc7c6bd16b734749d09fe6d8006eb873",
-    "security-tests/patientAppointments.test.mjs": "a64446b853f252f71e3fe5b933b1137f6699acd37e61666cb75d286ceb78e989",
+    "security-tests/patientAppointmentRequest.test.mjs": "19180b4887caadb7aaa82c3d37c4fc208c7220cdd9c15bab7a4fe0df54c56f8e",
+    "security-tests/patientAppointments.test.mjs": "ba535a7e9b02d10582b7cb133ed7f71651361e2ccdafa3929e6f22530d1c483b",
     "security-tests/patientDashboard.test.mjs": "9ca13f045b2b54e837dd203b8986f1fac1a88c715e36d873885dbd56da76b025",
     "security-tests/patientDiagnoses.test.mjs": "185b207a1cc61487d2ed2f27ecd90e891fed9b77183d65675f397e9374b6292a",
     "security-tests/patientDirectory.test.mjs": "7c746e53388fbcab1870602f65c2c45ffbcec37d7424ac0ae0a32a586a83babf",

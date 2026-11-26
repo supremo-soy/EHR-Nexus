@@ -53,6 +53,27 @@ export const schedulingAPI = {
       throw error;
     }
   },
+  getDoctorSchedules: async () => {
+    try {
+      const headers = await getAuthHeaders();
+      const json = await checkedJson(await requestJson(`${BASE_URL}/doctors/schedules`, { headers }));
+      if (!Array.isArray(json.data?.doctors)) throw new ApiError('Doctor schedules could not be read. Please retry.', 502);
+      return json.data;
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
+  saveDoctorSchedule: async (doctorId, schedule) => {
+    try {
+      const headers = await getAuthHeaders();
+      const json = await checkedJson(await requestJson(`${BASE_URL}/doctors/schedules/${encodeURIComponent(doctorId)}`, { method: 'PUT', headers, body: JSON.stringify(schedule) }));
+      return json.data;
+    } catch (error) {
+      reportClientFailure('scheduling',error);
+      throw error;
+    }
+  },
   getDoctors: async () => {
     try {
       const headers = await getAuthHeaders();

@@ -52,6 +52,7 @@ const SecretaryRequests = lazy(() => import('./pages/secretary/SecretaryRequests
 const SecretaryPatients = lazy(() => import('./pages/secretary/SecretaryPatients'));
 const SecretaryDocuments = lazy(() => import('./pages/secretary/SecretaryDocuments'));
 const SecretaryPayments = lazy(() => import('./pages/secretary/SecretaryPayments'));
+const SecretarySchedules = lazy(() => import('./pages/secretary/SecretarySchedules'));
 
 // Admin Module (Lazy Loaded)
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
@@ -142,6 +143,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="patients" element={<ResourceBoundary key="SecretaryPatients" operations={['getPatients']}><SecretaryPatients /></ResourceBoundary>} />
             <Route path="documents" element={<SecretaryDocuments />} />
             <Route path="payments" element={<SecretaryPayments />} />
+            <Route path="schedules" element={<SecretarySchedules />} />
           </Route>
 
           {/* System Admin Portal */}

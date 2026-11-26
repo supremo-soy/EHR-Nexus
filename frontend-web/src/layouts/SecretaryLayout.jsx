@@ -10,11 +10,12 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import NotificationCenter from '../components/notifications/NotificationCenter';
-import { LayoutDashboard, Users, Calendar, CreditCard, FileCheck, FileText, Settings, LogOut, Search, UserCog } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, CreditCard, FileCheck, FileText, Settings, LogOut, Search, UserCog, Clock } from 'lucide-react';
 
 const navItems = [
   { path: '/secretary', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/secretary/appointments', label: 'Appointments', icon: Calendar },
+  { path: '/secretary/schedules', label: 'Doctor Schedules', icon: Clock },
   { path: '/secretary/payments', label: 'Payments & Refunds', icon: CreditCard },
   { path: '/secretary/patients', label: 'Patients', icon: Users },
   { path: '/secretary/documents', label: 'Uploaded Documents', icon: FileText },
