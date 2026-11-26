@@ -5582,19 +5582,25 @@
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 63,
+      "line": 62,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 63,
+      "line": 62,
       "tag": "select",
       "staticName": "Payment worklist filter"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 64,
+      "line": 63,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 63,
       "tag": "button",
       "staticName": null
     },
@@ -5606,67 +5612,61 @@
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 65,
+      "line": 64,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 65,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 68,
+      "line": 67,
       "tag": "input",
       "staticName": "Provider refund ID"
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 68,
+      "line": 67,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 67,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
       "line": 68,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 69,
       "tag": "input",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
+      "line": 68,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
       "line": 69,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 70,
+      "line": 69,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 70,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 73,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/secretary/SecretaryPayments.jsx",
-      "line": 73,
+      "line": 72,
       "tag": "button",
       "staticName": null
     },
@@ -11099,13 +11099,13 @@
     "frontend-web/src/App.jsx": "e6fde51a88ebd64079adf91f115536d71ecc6819c79e922ad1f56a8e99902661",
     "frontend-web/src/components/ProtectedRoute.jsx": "5003707dfb982ac025402b0ece962af2e76dda2a359ba46b3819185f41ee1a25",
     "frontend-web/src/components/SignaturePad.jsx": "8a6b2c5623c24994ea20e439311d31bb4be9cc78a94186f12d2e31dd308b6f58",
-    "frontend-web/src/components/appointments/AppointmentCheckoutModal.jsx": "5d8f7e228cb134ea2d0128de798e4777db5f6c8e511d4e6f15cc4d823419047a",
+    "frontend-web/src/components/appointments/AppointmentCheckoutModal.jsx": "f86a03e83e6a7d65fe036e6d83b872a2903f753f182d13cef6585f49a9e44d0b",
     "frontend-web/src/components/appointments/NewAppointmentModal.jsx": "ee3805a8f66b2384a4c1071c0718fbd260932b76f5ee9a67073870234208ef0d",
     "frontend-web/src/components/appointments/PatientAppointmentList.jsx": "674c38c1f74bfa1ee8a49b34448c4ceb86437e6ab968b1dd49efdeeadc87a423",
     "frontend-web/src/components/appointments/PaymentHistory.jsx": "cc471488f3af93d062a7a5995df9c063d991f48593932e9f49d51f358b0479ea",
-    "frontend-web/src/components/appointments/PaymentOperationModal.jsx": "bcb4d7985b928c4dac9da01c5384b5bd0a2364d1638572999b027c8500f7b1bf",
-    "frontend-web/src/components/appointments/RequestAppointmentModal.jsx": "e2caccef313df320bb28c50c336761a1068a299daa78918e5ec123f67563bc94",
-    "frontend-web/src/components/appointments/ScheduleAppointmentModal.jsx": "e00efa9a9c7fa519a21641a850ea9365130de77216815f718cc44db9cb74e737",
+    "frontend-web/src/components/appointments/PaymentOperationModal.jsx": "13e016808cc9bdf6b88b2dedadfa92093a040e2bb368a2b30262e4fa51cc5e12",
+    "frontend-web/src/components/appointments/RequestAppointmentModal.jsx": "db3d013eb1133962f7da43c3f02756966097f911e4553f4a371f5882480aef4e",
+    "frontend-web/src/components/appointments/ScheduleAppointmentModal.jsx": "dd849a4fe6138f8f154bc70e69d2e395256ccf31d105005cb1cbb9137c50057a",
     "frontend-web/src/components/consultations/AiAnalyzingAnimation.jsx": "d743f0be5dbd7bf6cc0313429722caac0128f4901e6b556a067d275752062d57",
     "frontend-web/src/components/consultations/ClinicalInputs.jsx": "ad6c3ef3e50dec2279f12868d7b42b52e32d26f24348c52f8f75c957798c7f87",
     "frontend-web/src/components/consultations/ConsultationCard.jsx": "44fe986c2e0d2660215cb2fb5955f2a0e6f05ff6557f665703ea6a2267197745",
@@ -11242,7 +11242,7 @@
     "frontend-web/src/pages/secretary/SecretaryDashboard.jsx": "6420e9810f5dbc6170d39837ca6d9601690304c504824345537143495e8959f9",
     "frontend-web/src/pages/secretary/SecretaryDocuments.jsx": "42be1ace7163523cba22bbccdb1805532e457dddaf6dc6ba341f4ab94071fe7f",
     "frontend-web/src/pages/secretary/SecretaryPatients.jsx": "0d49e28dd21a671ffe8500fb7b10bccf96ef133029395dcd547604747d59e424",
-    "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "f79cbc99778ef99fd71316b4e577d9a81ba815b7ec21a94eb800cff4cdbf1332",
+    "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "d280b7b9c3947d7f6184eecd78987be8dbc04e90119c730a64016a3ddf26175e",
     "frontend-web/src/pages/secretary/SecretaryRequests.jsx": "1b10988d66ff6ddc417e2db18ca7f0af0cac8096357c4b4b1ca4b776881c5b18",
     "frontend-web/src/pages/workspace/DiagnosticEngine.jsx": "ae3724b167a6034515e7641a3d4fbde2dda18e73bc7fb84da07324b8fc458eb0",
     "frontend-web/src/pages/workspace/WorkspaceAssessment.jsx": "6057761e02012354ec12552b12c01b1583c745e806e78ea32d6df2a142128800",
@@ -11337,7 +11337,7 @@
     "security-tests/androidPatientRecords.test.mjs": "afc0560a3dc6082e7dc19ab73f9ef0ca5e7c34454c6cf285a8a0c3cf59153e56",
     "security-tests/androidWorkspace.test.mjs": "87f5ff38a8ae78ff28766e3d12eaa1c1146042a1b41dcfba3234e1727ffc5995",
     "security-tests/applicationSessions.test.mjs": "fdae486fa5453c2e3dec7fd54e4faeb223811d58fd10bde9146a1fa1ed8dad24",
-    "security-tests/appointmentCheckout.test.mjs": "344fa6c0bc2f71087247fcec02d91e5425fa399b95e51b3b573364c9a763d5f2",
+    "security-tests/appointmentCheckout.test.mjs": "44392b2bc939f08a9ba5674898026e237a3271797329e823ca9cdb74af040f62",
     "security-tests/bloodTypeAtSigning.test.mjs": "f53d4c572d1d66adcf5a12aac817508e95dd5e7b03c25c02dfaec7d300797662",
     "security-tests/clinicAdmin.test.mjs": "85a088caff5074513e5c3d881b4e66d1bb2ae9b93ed3192045c987fb07ec12bb",
     "security-tests/clinicalDraft.test.mjs": "c71ab811df705230011bc52df5c3788f8929643c55b487742780aebe9a7d7801",
@@ -11371,7 +11371,7 @@
     "security-tests/package.json": "6d15d5f7905acd1a39a9a3fb666581e115cda78a1fffc7cdd91781adf5c4ac52",
     "security-tests/pageRecovery.test.mjs": "9058a32af8b4251d30c5f8483d7f5cf8daeabaeadf36b86015afff26bfd4a60e",
     "security-tests/passwordRules.test.mjs": "b434e9b50e0ff714cda1c64cc7453be16953e142316d873e4e38ee5021433b93",
-    "security-tests/patientAppointmentRequest.test.mjs": "cfd5f1e236553aafb92e4567eb7fe5f0787ec59d10859f1d4915d44398c81d90",
+    "security-tests/patientAppointmentRequest.test.mjs": "a52928d97d1c457ccdaf8155bce95efecc7c6bd16b734749d09fe6d8006eb873",
     "security-tests/patientAppointments.test.mjs": "a64446b853f252f71e3fe5b933b1137f6699acd37e61666cb75d286ceb78e989",
     "security-tests/patientDashboard.test.mjs": "9ca13f045b2b54e837dd203b8986f1fac1a88c715e36d873885dbd56da76b025",
     "security-tests/patientDiagnoses.test.mjs": "185b207a1cc61487d2ed2f27ecd90e891fed9b77183d65675f397e9374b6292a",

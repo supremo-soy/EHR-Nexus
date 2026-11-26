@@ -20,9 +20,9 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 
 test('missing configuration keeps payment disabled and wallets prominent', async () => {
-  await render(); expect(document.body.textContent).toContain('Test mode: no real charges');
+  await render(); expect(document.body.textContent).not.toContain('Test mode');
   expect(document.body.textContent).toContain('500.00'); expect(document.body.textContent).toContain('GCash');
-  expect(button('Continue to sandbox checkout').disabled).toBe(true); expect(mocks.checkout).not.toHaveBeenCalled();
+  expect(button('Continue to payment').disabled).toBe(true); expect(mocks.checkout).not.toHaveBeenCalled();
 });
 test('returning from checkout never changes server unpaid into paid', async () => {
   history.replaceState({}, '', '/patient/appointments?checkout=returned'); await render();
@@ -32,7 +32,7 @@ test('returning from checkout never changes server unpaid into paid', async () =
 test('only server verified paid state shows confirmation', async () => {
   mocks.status.mockResolvedValue(status({ status: 'confirmed', paymentStatus: 'paid' })); await render();
   expect(document.body.textContent).toContain('Payment verified. Your appointment is confirmed.');
-  expect(button('Continue to sandbox checkout')).toBeUndefined(); expect(mocks.updated).toHaveBeenCalled();
+  expect(button('Continue to payment')).toBeUndefined(); expect(mocks.updated).toHaveBeenCalled();
 });
 
 test('payment summary shows the actual outstanding amount and keeps actions in the footer', async () => {
@@ -41,7 +41,7 @@ test('payment summary shows the actual outstanding amount and keeps actions in t
   const summary = document.querySelector('[aria-label="Consultation fee"]');
   expect(summary.textContent).toContain('250.00');
   expect(summary.textContent).not.toContain('500.00');
-  expect(document.querySelector('footer').contains(button('Continue to sandbox checkout'))).toBe(true);
+  expect(document.querySelector('footer').contains(button('Continue to payment'))).toBe(true);
   expect(document.querySelectorAll('[aria-label="Available payment methods"] button')).toHaveLength(0);
 });
 
@@ -60,20 +60,20 @@ test('late paid reservation asks for clinic review without claiming confirmed', 
 });
 test('expired and under-review bookings cannot start checkout', async () => {
   mocks.status.mockResolvedValue(status({ status: 'pending' })); await render();
-  expect(document.body.textContent).toContain('clinic must approve'); expect(button('Continue to sandbox checkout')).toBeUndefined();
+  expect(document.body.textContent).toContain('clinic must approve'); expect(button('Continue to payment')).toBeUndefined();
   mocks.status.mockResolvedValue(status({ paymentDueAt: '2000-01-01T00:00:00Z', checkoutAvailable: true }));
-  await click('Refresh status'); expect(button('Continue to sandbox checkout').disabled).toBe(true);
+  await click('Refresh status'); expect(button('Continue to payment').disabled).toBe(true);
 });
 test('invalid provider destination is blocked and command sends no amount', async () => {
   mocks.status.mockResolvedValue(status({ checkoutAvailable: true }));
   mocks.checkout.mockResolvedValue({ appointmentId: 'synthetic-booking', mode: 'sandbox', checkoutUrl: 'https://evil.example/pay' });
-  await render(); await click('Continue to sandbox checkout');
+  await render(); await click('Continue to payment');
   expect(document.body.textContent).toContain('address could not be verified');
   expect(mocks.checkout).toHaveBeenCalledWith({ appointmentId: 'synthetic-booking', quoteId: 'synthetic-quote', idempotencyKey: expect.any(String) });
 });
 test('simultaneous clicks and dismissal cannot interrupt checkout creation', async () => {
   let reject; mocks.status.mockResolvedValue(status({ checkoutAvailable: true })); mocks.checkout.mockImplementation(() => new Promise((resolve, fail) => { reject = fail; }));
-  await render(); await act(async () => { button('Continue to sandbox checkout').click(); button('Continue to sandbox checkout').click(); document.querySelector('[aria-label="Close dialog"]').click(); });
+  await render(); await act(async () => { button('Continue to payment').click(); button('Continue to payment').click(); document.querySelector('[aria-label="Close dialog"]').click(); });
   expect(mocks.checkout).toHaveBeenCalledOnce(); expect(mocks.close).not.toHaveBeenCalled();
   await act(async () => reject(new Error('Synthetic provider timeout')));
 });
@@ -91,14 +91,14 @@ test('safe checkout URL requires HTTPS and exact provider host', () => {
 test('saved unconfirmed session can be resumed without claiming automatic reconciliation', async () => {
   mocks.status.mockResolvedValue(status({checkoutAvailable:true,attemptStatus:'unconfirmed',checkoutRecoverable:true}));
   mocks.checkout.mockRejectedValue(new Error('Verification still unavailable'));
-  await render(); expect(button('Resume sandbox checkout').disabled).toBe(false);
+  await render(); expect(button('Resume payment').disabled).toBe(false);
   expect(document.body.textContent).toContain('no second checkout will be created');
-  await click('Resume sandbox checkout'); expect(mocks.checkout).toHaveBeenCalledOnce();
+  await click('Resume payment'); expect(mocks.checkout).toHaveBeenCalledOnce();
 });
 
 test('missing session reference stays blocked and explains clinic recovery is needed', async () => {
   mocks.status.mockResolvedValue(status({checkoutAvailable:true,attemptStatus:'unconfirmed',checkoutRecoverable:false}));
-  await render(); expect(button('Continue to sandbox checkout').disabled).toBe(true);
+  await render(); expect(button('Continue to payment').disabled).toBe(true);
   expect(document.body.textContent).toContain('Refreshing alone will not resolve this');
   expect(document.body.textContent).not.toContain('is being reconciled');
 });
@@ -106,12 +106,12 @@ test('missing session reference stays blocked and explains clinic recovery is ne
 test('rescheduled surcharge requires acceptance and discloses replacement refund', async () => {
   mocks.status.mockResolvedValue(status({checkoutAvailable:true,attemptStatus:'ready',changeRequiresAcceptance:true,amountDueMinor:51000,remainingCreditMinor:50000,creditReturnMinor:50000,feeQuote:{amountMinor:51000,currency:'PHP',policyVersion:'changed-demo'}}));
   mocks.checkout.mockResolvedValue({appointmentId:'synthetic-booking',mode:'sandbox',checkoutUrl:'https://evil.example/blocked'});
-  await render();expect(button('Resume sandbox checkout').disabled).toBe(true);expect(document.body.textContent).toContain('earlier credit');
-  await act(async()=>document.querySelector('input[type="checkbox"]').click());await click('Resume sandbox checkout');
+  await render();expect(button('Resume payment').disabled).toBe(true);expect(document.body.textContent).toContain('earlier credit');
+  await act(async()=>document.querySelector('input[type="checkbox"]').click());await click('Resume payment');
   expect(mocks.checkout).toHaveBeenCalledWith(expect.objectContaining({acceptedPolicyVersion:'changed-demo'}));
 });
 
 test('cancelled payment retains references and refund progress without checkout', async () => {
   mocks.status.mockResolvedValue(status({status:'cancelled',paymentStatus:'paid',paymentReferences:[{reference:'pay_synthetic',amountMinor:50000}],refunds:[{id:'refund',providerReference:'ref_synthetic',amountMinor:25000,state:'succeeded'}]}));
-  await render();expect(document.body.textContent).toContain('pay_synthetic');expect(document.body.textContent).toContain('ref_synthetic');expect(document.body.textContent).toContain('Refund sent');expect(document.body.textContent).toContain('posting times may vary');expect(button('Continue to sandbox checkout')).toBeUndefined();
+  await render();expect(document.body.textContent).toContain('pay_synthetic');expect(document.body.textContent).toContain('ref_synthetic');expect(document.body.textContent).toContain('Refund sent');expect(document.body.textContent).toContain('posting times may vary');expect(button('Continue to payment')).toBeUndefined();
 });

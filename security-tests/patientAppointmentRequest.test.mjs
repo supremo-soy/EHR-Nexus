@@ -48,7 +48,7 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 
 test('server amount, wallet priority and sandbox limitation are explicit', async () => {
   await render(); expect(text()).not.toContain('500.00'); await selectDoctor();
-  expect(text()).toContain('650.00'); expect(text()).toContain('Test mode: no real charges');
+  expect(text()).toContain('650.00'); expect(text()).not.toContain('Test mode');
   expect(text().indexOf('GCash')).toBeLessThan(text().indexOf('Maya'));
   expect(text().indexOf('Maya')).toBeLessThan(text().indexOf('Debit and credit cards'));
   expect(text()).toContain('there is nothing to pay now');
