@@ -9,7 +9,7 @@ import NewPatientModal from '../frontend-web/src/components/patients/NewPatientM
 import SecretaryPatients from '../frontend-web/src/pages/secretary/SecretaryPatients.jsx';
 import { civilStatusOf, confirmedRegistration, emptyRegistration, registrationErrors, registrationName, registrationPayload, validRegistrationPhone } from '../frontend-web/src/utils/patientRegistration';
 let host, root;
-const result = payload => ({ status: 'success', patient: { ...payload, name: registrationName(payload) } });
+const result = payload => ({ status: 'success', invitationStatus: 'sent', patient: { ...payload, name: registrationName(payload) } });
 beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.user = { uid: 'synthetic-staff' }; mocks.role = 'Secretary'; vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'synthetic-stable-id') }); mocks.create.mockImplementation(async payload => result(payload)); mocks.directory.mockResolvedValue({ patients: [], hasMore: false, nextCursor: null }); mocks.get.mockRejectedValue({ status: 404, message: 'Not found' }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 const render = (open = true) => act(async () => root.render(React.createElement(NewPatientModal, { isOpen: open, onClose: mocks.close, onPatientCreated: mocks.saved })));
@@ -18,8 +18,8 @@ const button = label => [...(dialog() || document).querySelectorAll('button')].f
 const click = label => act(async () => button(label).click());
 const change = (label, value) => act(async () => { const node = document.querySelector(`[aria-label="${label}"]`); const prototype = node.tagName === 'SELECT' ? HTMLSelectElement.prototype : node.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value); node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); });
 const consent = () => act(async () => document.querySelector('[aria-label="Privacy consent"]').click());
-const complete = { ...emptyRegistration(), dob: '1990-05-01', gender: 'female', phone: '0917 555 0101', city: 'Quezon City', privacyConsent: true };
-const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); await change('Date of birth', '1990-05-01'); await change('Sex', 'female'); await change('Phone number', '0917 555 0101'); await change('City / municipality', 'Quezon City'); if (!document.querySelector('[aria-label="Privacy consent"]').checked) await consent(); };
+const complete = { ...emptyRegistration(), dob: '1990-05-01', gender: 'female', phone: '0917 555 0101', email: 'alex@example.test', address: '12 Rizal St.', city: 'Quezon City', privacyConsent: true };
+const names = async () => { await change('First name', '  Alex  '); await change('Last name', 'Rivera'); await change('Date of birth', '1990-05-01'); await change('Sex', 'female'); await change('Phone number', '0917 555 0101'); await change('Patient email address', 'alex@example.test'); await change('Street and barangay', '12 Rizal St.'); await change('City / municipality', 'Quezon City'); if (!document.querySelector('[aria-label="Privacy consent"]').checked) await consent(); };
 
 test('required names accept Unicode and punctuation while rejecting blank names and markup', () => {
   expect(registrationErrors({ ...complete, firstName: ' María-José ', lastName: 'O’Neill' })).toEqual({});
@@ -34,7 +34,7 @@ test('telephone validation accepts local, international and extension formats wi
   for (const value of ['abc', '+', '123', '1234567890123456', '09hello123']) expect(validRegistrationPhone(value)).toBe(false);
 });
 test('initial form has accessible labels, optional unknowns and collapsed additional sections', async () => {
-  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(false); expect(document.querySelector('[aria-label="Sex"]').value).toBe(''); expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true); expect(document.querySelector('[aria-label="Phone number"]').required).toBe(false); expect(document.querySelector('[aria-label="City / municipality"]').required).toBe(true); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Fields marked * are required');
+  await render(); expect(document.querySelector('[aria-label="First name"]').required).toBe(true); expect(document.querySelector('[aria-label="Patient email address"]').required).toBe(true); expect(document.querySelector('[aria-label="Sex"]').value).toBe(''); expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true); expect(document.querySelector('[aria-label="Phone number"]').required).toBe(true); expect(document.querySelector('[aria-label="City / municipality"]').required).toBe(true); expect([...document.querySelectorAll('details')].every(node => !node.open)).toBe(true); expect(mocks.directory).not.toHaveBeenCalled(); expect(dialog().textContent).toContain('Fields marked * are required');
 });
 
 test('saving with an email sends the portal invitation automatically and closes', async () => {
@@ -46,6 +46,7 @@ test('saving with an email sends the portal invitation automatically and closes'
   expect(mocks.close).toHaveBeenCalledOnce();
 });
 test('an email whose invitation was not sent shows portal access after the record is confirmed, without recreating it', async () => {
+  mocks.create.mockImplementation(async payload => ({ ...result(payload), invitationStatus: 'failed' }));
   await render(); await names(); await change('Patient email address', 'patient@example.test');
   await click('Register patient');
   expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.saved).toHaveBeenCalledOnce(); expect(mocks.close).not.toHaveBeenCalled();
@@ -55,7 +56,7 @@ test('an email whose invitation was not sent shows portal access after the recor
 });
 test('name-only registration sends canonical fields and confirmed server data, without inventing DOB or allergies', async () => {
   await render(); await names(); await click('Register patient'); const payload = mocks.create.mock.calls[0][0];
-  expect(payload).toMatchObject({ id: 'registration-synthetic-stable-id', f_name: 'Alex', l_name: 'Rivera', dob: '1990-05-01', gender: 'female', contactNumber: '0917 555 0101', address: 'Quezon City', email: '', status: 'Active' });
+  expect(payload).toMatchObject({ id: 'registration-synthetic-stable-id', f_name: 'Alex', l_name: 'Rivera', dob: '1990-05-01', gender: 'female', contactNumber: '0917 555 0101', address: '12 Rizal St., Quezon City', email: 'alex@example.test', status: 'Active' });
   expect(payload).not.toHaveProperty('age'); expect(payload).not.toHaveProperty('allergies'); expect(payload).not.toHaveProperty('uid'); expect(mocks.saved).toHaveBeenCalledWith(result(payload).patient); expect(mocks.close).toHaveBeenCalledOnce(); expect(mocks.toast).toHaveBeenCalledWith('Patient registered successfully.', 'success');
 });
 test('middle name, suffix and additional details round-trip through supported patient fields', async () => {
@@ -91,11 +92,11 @@ test('closing and reopening clears patient details; account changes ignore late 
   await render(); await names(); await render(false); await render(); expect(document.querySelector('[aria-label="First name"]').value).toBe(''); await names(); let finish; mocks.create.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await click('Register patient'); const payload = mocks.create.mock.calls[0][0]; mocks.user = { uid: 'other-staff' }; await render(); expect(document.querySelector('[aria-label="First name"]').value).toBe(''); await act(async () => finish(result(payload))); expect(mocks.saved).not.toHaveBeenCalled(); expect(mocks.toast).not.toHaveBeenCalled();
 });
 test('secretary registration uses the shared inputs and refreshes canonical directory data', async () => {
-  await act(async () => root.render(React.createElement(SecretaryPatients))); await click('Register patient'); await names(); await change('Middle name', 'Sample'); await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ f_name: 'Alex', m_name: 'Sample', l_name: 'Rivera' })); expect(dialog()).toBeNull(); expect(mocks.directory).toHaveBeenCalledTimes(2); expect(mocks.toast).toHaveBeenCalledOnce();
+  await act(async () => root.render(React.createElement(SecretaryPatients))); await click('Register patient'); await names(); await change('Middle name', 'Sample'); await click('Register patient'); expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ f_name: 'Alex', m_name: 'Sample', l_name: 'Rivera' })); expect(dialog()).toBeNull(); expect(mocks.directory).toHaveBeenCalledTimes(2); expect(mocks.toast).toHaveBeenCalledWith("Patient portal invitation sent.", "success");
 });
 
 test('privacy consent is required before registering and is sent with the record', async () => {
-  await render(); for (const [label, value] of [['First name', 'Alex'], ['Last name', 'Rivera'], ['Date of birth', '1990-05-01'], ['Sex', 'female'], ['Phone number', '0917 555 0101'], ['City / municipality', 'Quezon City']]) await change(label, value); await click('Register patient');
+  await render(); for (const [label, value] of [['First name', 'Alex'], ['Last name', 'Rivera'], ['Date of birth', '1990-05-01'], ['Sex', 'female'], ['Phone number', '0917 555 0101'], ['Patient email address', 'alex@example.test'], ['Street and barangay', '12 Rizal St.'], ['City / municipality', 'Quezon City']]) await change(label, value); await click('Register patient');
   expect(mocks.create).not.toHaveBeenCalled();
   expect(document.querySelector('[aria-label="Privacy consent"]').getAttribute('aria-invalid')).toBe('true');
   expect(dialog().textContent).toContain('informed of the privacy notice');
@@ -126,17 +127,17 @@ test('birth date is always required; there is no estimated-age option', async ()
   expect(document.querySelector('[aria-label="Date of birth"]').required).toBe(true);
   await names(); await change('Date of birth', ''); await click('Register patient'); expect(mocks.create).not.toHaveBeenCalled();
 });
-test('the phone number is optional and there is no No phone option', async () => {
-  expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '' })).toEqual({});
+test('phone, email and street are required and there is no No phone option', async () => {
+  for (const key of ['phone', 'email', 'address']) expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', [key]: '' })).toHaveProperty(key);
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '123' })).toHaveProperty('phone');
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', phone: '', emergencyName: 'Jamie Cruz' })).toHaveProperty('emergencyPhone');
   await render();
   expect(document.querySelector('[aria-label="No phone"]')).toBeNull();
-  expect(document.querySelector('[aria-label="Phone number"]').required).toBe(false);
+  for (const label of ['Phone number', 'Patient email address', 'Street and barangay']) expect(document.querySelector(`[aria-label="${label}"]`).required).toBe(true);
   await names(); await change('Phone number', ''); await click('Register patient');
-  expect(mocks.create.mock.calls[0][0]).toMatchObject({ contactNumber: '' });
+  expect(mocks.create).not.toHaveBeenCalled();
 });
-test('city or municipality is required; the street is optional and joined into one address', () => {
+test('city or municipality is required; the street is joined into one address', () => {
   expect(registrationErrors({ ...complete, firstName: 'A', lastName: 'B', city: '' })).toHaveProperty('city');
   expect(registrationPayload({ ...complete, firstName: 'A', lastName: 'B', address: '12 Rizal St., Brgy. 1' }, 'x').address).toBe('12 Rizal St., Brgy. 1, Quezon City');
 });

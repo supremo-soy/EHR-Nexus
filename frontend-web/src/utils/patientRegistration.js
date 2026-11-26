@@ -41,7 +41,10 @@ export function registrationErrors(form, today = clinicToday()) {
   for (const field of ['phone', 'emergencyPhone', 'guardianPhone']) {
     if (data[field] && (!validRegistrationPhone(data[field]) || data[field].length > 40)) errors[field] = 'Enter 7–15 digits. Country codes and short extensions are supported.';
   }
-  if (data.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length > 254)) errors.email = 'Enter a valid email address, or leave it blank.';
+  if (!data.phone) errors.phone = 'Enter a phone number.';
+  if (!data.email) errors.email = 'Enter the patient’s email address.';
+  else if ((!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length > 254)) errors.email = 'Enter a valid email address.';
+  if (!data.address) errors.address = 'Enter the street and barangay.';
   if (!data.city) errors.city = 'Enter the city or municipality.';
   const age = registrationAge(form, today);
   if (age !== null && age < 18 && !data.guardian) errors.guardian = 'A parent or guardian is required for patients under 18.';
