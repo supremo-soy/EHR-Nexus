@@ -57,6 +57,14 @@ def reconcile():
     return jsonify(status='success', data=reconcile_checkout(db, request.user, request.get_json(silent=True)))
 
 
+@payments_bp.post('/appointments/<appointment_id>/refresh')
+@requires_auth
+@clinical_errors
+def refresh_status(appointment_id):
+    from services.appointment_payments import refresh_patient_payment
+    return jsonify(status='success', data=refresh_patient_payment(db, request.user, appointment_id))
+
+
 @payments_bp.route('/appointments/<appointment_id>', methods=['GET'])
 @requires_auth
 @clinical_errors

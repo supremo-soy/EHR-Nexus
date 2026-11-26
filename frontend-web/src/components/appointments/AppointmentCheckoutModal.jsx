@@ -16,10 +16,10 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
   const active = useRef(true), lock = useRef(false), requestVersion = useRef(0), key = useRef(null);
   const updated = useRef(onUpdated);
   useEffect(() => { updated.current = onUpdated; }, [onUpdated]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (verify = false) => {
     const version = ++requestVersion.current;
     try {
-      const result = await FrontendAPI.getAppointmentPayment(appointmentId);
+      const result = await FrontendAPI.getAppointmentPayment(appointmentId, verify);
       if (!active.current || version !== requestVersion.current) return;
       if (result?.appointmentId !== appointmentId || result.mode !== 'sandbox') throw new Error('Payment status could not be read.');
       if (quoteVersion.current !== result.quoteId) { setAcceptedChange(false); quoteVersion.current = result.quoteId; }
@@ -29,9 +29,15 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
     finally { if (active.current && version === requestVersion.current) setLoading(false); }
   }, [appointmentId]);
   useEffect(() => {
-    active.current = true; load();
-    const timer = setInterval(load, 5000), version = requestVersion;
-    return () => { active.current = false; ++version.current; clearInterval(timer); };
+    active.current = true;
+    let timer, stopped = false;
+    const poll = async (verify) => {
+      await load(verify);
+      if (!stopped) timer = setTimeout(() => poll(false), 5000);
+    };
+    poll(true);
+    const version = requestVersion;
+    return () => { active.current = false; ++version.current; stopped = true; clearTimeout(timer); };
   }, [load]);
   const pay = async () => {
     if (lock.current || !details?.checkoutAvailable || details.status !== 'awaiting_payment' || details.paymentStatus === 'paid') return;
@@ -43,6 +49,7 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
         ...(details.changeRequiresAcceptance ? { acceptedPolicyVersion: details.feeQuote.policyVersion } : {}) });
       if (!active.current) return;
       if (result?.appointmentId !== appointmentId || result.mode !== 'sandbox' || !safeCheckoutUrl(result.checkoutUrl)) throw new Error('The checkout address could not be verified.');
+      try { sessionStorage.setItem('appointmentCheckoutReturn', appointmentId); } catch { /* Storage may be disabled. */ }
       window.location.assign(result.checkoutUrl);
     } catch (failure) { if (active.current) setError(failure.message || 'Checkout is unconfirmed. Refresh payment status before trying again.'); }
     finally { lock.current = false; if (active.current) setBusy(false); }
@@ -95,7 +102,7 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
         <PaymentHistory details={details}/>
       </>}
     </div>
-    <footer className="shrink-0 space-y-3 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800 sm:px-6"><div className="flex flex-col gap-2 sm:flex-row"><button type="button" className={`${quiet} order-2 sm:order-none ${!payable && !isPaid ? 'w-full' : ''}`} disabled={busy} onClick={load}><RefreshCw size={15} aria-hidden="true"/>Refresh status</button>{payable && <button type="button" className={`${button} flex-1`} disabled={busy || !details.checkoutAvailable || Boolean(expired) || !validFee || !amountValid || reconciling || (details.changeRequiresAcceptance && !acceptedChange)} onClick={pay}>{busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true"/> : <ExternalLink size={16} aria-hidden="true"/>}{details.attemptStatus === 'ready' || recoverable ? 'Resume payment' : 'Continue to payment'}</button>}{isPaid && <button type="button" className={`${quiet} flex-1`} onClick={receipt}><Download size={16} aria-hidden="true"/>Download receipt</button>}{isPaid && <button type="button" className={`${button} flex-1`} onClick={onClose}>Done<ArrowRight size={16} aria-hidden="true"/></button>}</div>{payable && <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500"><ShieldCheck size={12} aria-hidden="true"/>Payment details are entered on PayMongo.</p>}</footer>
+    <footer className="shrink-0 space-y-3 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800 sm:px-6"><div className="flex flex-col gap-2 sm:flex-row"><button type="button" className={`${quiet} order-2 sm:order-none ${!payable && !isPaid ? 'w-full' : ''}`} disabled={busy} onClick={() => load(true)}><RefreshCw size={15} aria-hidden="true"/>Refresh status</button>{payable && <button type="button" className={`${button} flex-1`} disabled={busy || !details.checkoutAvailable || Boolean(expired) || !validFee || !amountValid || reconciling || (details.changeRequiresAcceptance && !acceptedChange)} onClick={pay}>{busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true"/> : <ExternalLink size={16} aria-hidden="true"/>}{details.attemptStatus === 'ready' || recoverable ? 'Resume payment' : 'Continue to payment'}</button>}{isPaid && <button type="button" className={`${quiet} flex-1`} onClick={receipt}><Download size={16} aria-hidden="true"/>Download receipt</button>}{isPaid && <button type="button" className={`${button} flex-1`} onClick={onClose}>Done<ArrowRight size={16} aria-hidden="true"/></button>}</div>{payable && <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500"><ShieldCheck size={12} aria-hidden="true"/>Payment details are entered on PayMongo.</p>}</footer>
   </Modal>;
 }
 

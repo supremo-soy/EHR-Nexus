@@ -49,6 +49,14 @@ function Appointments() {
           if(old&&old!==row.status&&['confirmed','cancelled','completed'].includes(row.status))addToast(`Your appointment is now ${row.status}.`,row.status==='confirmed'?'success':'info');
         }
         previousAppointments.current=new Map(rows.map(row=>[row.id,row.status]));setAppointments(rows);
+        if (new URLSearchParams(window.location.search).get('checkout') === 'returned') {
+          try {
+            const id = sessionStorage.getItem('appointmentCheckoutReturn');
+            sessionStorage.removeItem('appointmentCheckoutReturn');
+            const returned = rows.find(row => row.id === id);
+            if (returned) setPayApt(returned);
+          } catch { /* The payment dialog can also be opened from the list. */ }
+        }
       }
     } catch {
       if (alive.current && version === reads.current) setLoadError('Your appointments could not be loaded. Please try again.');

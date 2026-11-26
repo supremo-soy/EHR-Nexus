@@ -18,7 +18,7 @@ export const paymentsAPI = {
   createPaidRescheduleQuote: async (id, data) => (await checkedJson(await requestJson(`${BASE_URL}/payments/appointments/${encodeURIComponent(id)}/reschedule-quote`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) }))).data,
   reschedulePaidAppointment: async data => (await checkedJson(await requestJson(`${BASE_URL}/payments/reschedules`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) }))).data,
   createAppointmentQuote: async data => (await checkedJson(await requestJson(`${BASE_URL}/payments/quotes`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) }))).data,
-  getAppointmentPayment: async id => (await checkedJson(await requestJson(`${BASE_URL}/payments/appointments/${encodeURIComponent(id)}`, { headers: await getAuthHeaders() }))).data,
+  getAppointmentPayment: async (id, verify = false) => (await checkedJson(await requestJson(`${BASE_URL}/payments/appointments/${encodeURIComponent(id)}${verify ? '/refresh' : ''}`, { method: verify ? 'POST' : 'GET', headers: await getAuthHeaders() }))).data,
   createAppointmentCheckout: async data => (await checkedJson(await requestJson(`${BASE_URL}/payments/checkout`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) }))).data,
   getAppointmentPaymentPreview: async ({ doctorId, clinicName }) => {
     const query = new URLSearchParams({ doctorId, clinicName, serviceId: 'consultation' });

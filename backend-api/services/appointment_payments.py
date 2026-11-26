@@ -22,6 +22,23 @@ def owned_booking(db, actor, appointment_id, tx=None):
     return ref, row
 
 
+def refresh_patient_payment(db, actor, appointment_id):
+    _, booking = owned_booking(db, actor, appointment_id)
+    attempt_id = booking.get('checkoutAttemptId')
+    if attempt_id and booking.get('paymentStatus') != 'paid':
+        attempt = db.collection('appointment_payment_attempts').document(attempt_id).get().to_dict() or {}
+        session_id = attempt.get('sessionId')
+        if session_id and attempt.get('appointmentId') == appointment_id:
+            session = provider.get_checkout(session_id)
+            attrs = session['attributes']
+            if session['id'] != session_id or attrs.get('reference_number') != attempt_id:
+                raise ClinicalError('Provider session does not match this booking', 409)
+            if any(p.get('attributes', {}).get('status') == 'paid' for p in attrs.get('payments', [])):
+                key = hashlib.sha256(('poll:' + session_id).encode()).hexdigest()
+                apply_provider_session(db, session, key, 'authenticated_provider_reconciliation')
+    return payment_status(db, actor, appointment_id)
+
+
 def payment_status(db, actor, appointment_id):
     _, row = owned_booking(db, actor, appointment_id)
     from services.payment_operations import settlement_view

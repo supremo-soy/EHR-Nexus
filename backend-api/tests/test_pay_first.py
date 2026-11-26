@@ -52,6 +52,21 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual((confirmed['status'], confirmed['bookingStatus']), ('confirmed', 'confirmed'))
         self.assertTrue(confirmed['clinicApprovedAt'])
 
+    def test_patient_refresh_recovers_paid_checkout_without_webhook(self):
+        row = self.pay.book()
+        self.assertEqual(self.pay.checkout(row).status_code, 200)
+        path = '/payments/appointments/' + row['id'] + '/refresh'
+        self.pay.paid()
+        self.assertEqual(self.pay.call('patient-b', 'post', path).status_code, 403)
+        for _ in range(2):
+            response = self.pay.call('patient-a', 'post', path)
+            self.assertEqual(response.status_code, 200, response.json)
+            data = response.json['data']
+            self.assertEqual((data['paymentStatus'], data['status']), ('paid', 'pending'))
+        self.assertEqual(len(self.db.data['appointment_payments']), 1)
+        self.assertEqual(self.pay.webhook().status_code, 200)
+        self.pay.create.assert_called_once()
+
     def test_declining_a_paid_request_refunds_it_in_full(self):
         row = self.booked_and_paid()
         response = self.pay.call('doctor-a', 'put', '/appointments/' + row['id'], json={'status': 'declined', 'expectedRevision': row['revision']})
