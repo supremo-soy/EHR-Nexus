@@ -1,3 +1,4 @@
+import LoadingRows from './LoadingRows';
 export default function RequestState({ error, loading = false, onRetry }) {
   if (loading) return <><p role="status" className="p-6">Loading records...</p><LoadingRows /></>;
   const title = error?.status === 403 ? 'Access denied' : error?.status === 404 ? 'Record not found' :
@@ -8,5 +9,4 @@ export default function RequestState({ error, loading = false, onRetry }) {
     {/^[a-f0-9]{32}$/.test(error?.requestId || '') && <p className="text-sm break-all">Support reference: {error.requestId}</p>}
     {onRetry && <button type="button" onClick={onRetry} className="px-4 py-2 rounded-lg bg-blue-700 text-white">Retry</button>}
   </section>;
-}import LoadingRows from './LoadingRows';
-
+}

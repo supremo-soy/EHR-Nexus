@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import PatientDocuments from '../../components/labs/PatientDocuments';
 import StatusPill from '../../components/ui/StatusPill';
 import LoadingRows from '../../components/ui/LoadingRows';
+import useSteadyHeight from '../../hooks/useSteadyHeight';
 
 const HISTORY_PAGE = 6;
 const HISTORY_TABS = [['active', 'In progress'], ['released', 'Released'], ['closed', 'Closed']];
@@ -38,6 +39,8 @@ export default function PatientRecords() {
       if (!Array.isArray(data)) throw new Error('Request history returned an unreadable response. Please retry.');
       const myRequests = data;
       setRequests(myRequests);
+      // A type that is gone after a successful load goes back to all documents.
+      setTypeFilter(type => type === 'all' || myRequests.some(req => req.type === type) ? type : 'all');
     } catch (err) {
       reportClientFailure('PatientRecords',err);
       setLoadError(err.message || 'Request history could not load. Please retry.');
@@ -53,10 +56,17 @@ export default function PatientRecords() {
 
 
   // The list keeps the height of the fullest tab, so switching tabs never moves the page.
-  const tallest = Math.min(HISTORY_PAGE, Math.max(0, ...HISTORY_TABS.map(([key]) => requests.filter(req => historyGroup(req) === key && (typeFilter === 'all' || req.type === typeFilter)).length)));
-  const steadyHeight = !loading && !loadError && requests.length ? `${Math.max(tallest, 1) * 91}px` : undefined;
-  const shown = requests.filter(req => historyGroup(req) === historyTab && (typeFilter === 'all' || req.type === typeFilter))
+  const types = [...new Set(requests.map(req => req.type))];
+  const activeType = types.includes(typeFilter) ? typeFilter : 'all';
+  const ofType = requests.filter(req => activeType === 'all' || req.type === activeType);
+  const counts = Object.fromEntries(HISTORY_TABS.map(([key]) => [key, ofType.filter(req => historyGroup(req) === key).length]));
+  // The list reserves room for its fullest tab (one page at most), so switching tabs never moves the page.
+  const [steadyRef, steady] = useSteadyHeight({ paused: loading, clear: Boolean(loadError) || !requests.length,
+    rows: Math.min(HISTORY_PAGE, Math.max(0, ...Object.values(counts))), rowHeight: 88 });
+  const shown = ofType.filter(req => historyGroup(req) === historyTab)
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  // A page that no longer exists after a reload shows the last page instead of nothing.
+  const page = Math.min(historyPage, Math.max(0, Math.ceil(shown.length / HISTORY_PAGE) - 1));
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedType, setSelectedType] = useState('');
 
@@ -113,22 +123,22 @@ export default function PatientRecords() {
       <section aria-label="Document request history" className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Document Request History</h2>
-          {!loading && !loadError && <label className="text-xs text-slate-500 dark:text-slate-400"><select aria-label="Document type" value={typeFilter} onChange={event => { setTypeFilter(event.target.value); setHistoryPage(0); }} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"><option value="all">All documents</option>{[...new Set(requests.map(req => req.type))].map(type => <option key={type} value={type}>{type}</option>)}</select></label>}
+          {!loading && !loadError && <label className="text-xs text-slate-500 dark:text-slate-400"><select aria-label="Document type" value={activeType} onChange={event => { setTypeFilter(event.target.value); setHistoryPage(0); }} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"><option value="all">All documents</option>{types.map(type => <option key={type} value={type}>{type}</option>)}</select></label>}
         </div>
         {!loading && !loadError && requests.length > 0 && <div role="tablist" aria-label="Request status" className="flex gap-1 border-b border-slate-100 px-3 dark:border-slate-700">{HISTORY_TABS.map(([key, label]) => {
-          const count = requests.filter(req => historyGroup(req) === key && (typeFilter === 'all' || req.type === typeFilter)).length;
+          const count = counts[key];
           return <button key={key} type="button" role="tab" aria-selected={historyTab === key} onClick={() => { setHistoryTab(key); setHistoryPage(0); }} className={'-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ' + (historyTab === key ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200')}>{label}<span className="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-300">{count}</span></button>;
         })}</div>}
-        <div className="divide-y divide-slate-100 dark:divide-slate-700" style={{ minHeight: steadyHeight }}>
+        <div ref={steadyRef} style={steady} className="divide-y divide-slate-100 dark:divide-slate-700">
           {loading && <><p className="p-8 pb-0 text-center text-sm text-slate-500">Loading document requests…</p><LoadingRows rows={3} /></>}
           {loadError && <div role="alert" className="p-6 text-sm text-slate-700 dark:text-slate-200"><p>{loadError}</p><button type="button" onClick={fetchRequests} className="mt-3 font-semibold underline">Retry request history</button></div>}
           {!loading && !loadError && requests.length === 0 && (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400">No requests submitted.</div>
           )}
           {!loading && !loadError && requests.length > 0 && !shown.length && <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{HISTORY_EMPTY[historyTab]}</div>}
-          {!loading && !loadError && shown.slice(historyPage * HISTORY_PAGE, (historyPage + 1) * HISTORY_PAGE).map((req) => {
-            const tone = req.status === 'Released' ? 'done' : req.status === 'Declined' ? 'problem' : ['Processing', 'Approved'].includes(req.status) ? 'review' : 'waiting';
-            return <div key={req.id} className="flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 md:flex-row md:items-center dark:hover:bg-slate-700/20">
+          {!loading && !loadError && shown.slice(page * HISTORY_PAGE, (page + 1) * HISTORY_PAGE).map((req) => {
+            const tone = req.status === 'Released' ? 'done' : ['Declined', 'Rejected'].includes(req.status) ? 'problem' : req.status === 'Cancelled' ? 'neutral' : ['Processing', 'Approved'].includes(req.status) ? 'review' : 'waiting';
+            return <div key={req.id} data-row className="flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 md:flex-row md:items-center dark:hover:bg-slate-700/20">
               <div className="flex min-w-0 flex-1 items-center gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><FileText size={18} aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1">
@@ -147,8 +157,8 @@ export default function PatientRecords() {
           })}
         </div>
         {!loading && !loadError && shown.length > HISTORY_PAGE && <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-          <span>{historyPage * HISTORY_PAGE + 1}-{Math.min(shown.length, (historyPage + 1) * HISTORY_PAGE)} of {shown.length}</span>
-          <div className="flex gap-2"><button type="button" disabled={historyPage === 0} onClick={() => setHistoryPage(page => page - 1)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">Previous</button><button type="button" disabled={(historyPage + 1) * HISTORY_PAGE >= shown.length} onClick={() => setHistoryPage(page => page + 1)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">Next</button></div>
+          <span>{page * HISTORY_PAGE + 1}-{Math.min(shown.length, (page + 1) * HISTORY_PAGE)} of {shown.length}</span>
+          <div className="flex gap-2"><button type="button" disabled={page === 0} onClick={() => setHistoryPage(page - 1)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">Previous</button><button type="button" disabled={(page + 1) * HISTORY_PAGE >= shown.length} onClick={() => setHistoryPage(page + 1)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">Next</button></div>
         </div>}
       </section>
       </div>

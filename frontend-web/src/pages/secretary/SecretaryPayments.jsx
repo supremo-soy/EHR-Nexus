@@ -24,8 +24,8 @@ export default function SecretaryPayments() {
   return <PaymentWorklist key={currentUser?.uid} canVerify={['Secretary','Administrator'].includes(userRole)}/>;
 }
 function PaymentWorklist({canVerify}) {
-  const [steadyRef, steady] = useSteadyHeight();
   const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+  const [steadyRef, steady] = useSteadyHeight({ paused: loading, clear: Boolean(error) });
   const [cursor,setCursor]=useState(null),[previous,setPrevious]=useState([]),[search,setSearch]=useState(''),[filter,setFilter]=useState('all');
   const [selected,setSelected]=useState(null),[action,setAction]=useState(null),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('');
   const [providerRef,setProviderRef]=useState({}),[retryRefund,setRetryRefund]=useState(null);

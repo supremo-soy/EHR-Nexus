@@ -58,12 +58,12 @@ function actionsFor(row, doctor) {
   }
 
 export default function RecordRequestQueue({ doctor = false }) {
-  const [steadyRef, steady] = useSteadyHeight();
   const { addToast } = useToast();
   const [rows, setRows] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [steadyRef, steady] = useSteadyHeight({ paused: loading, clear: Boolean(error) });
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('All');
   const [overdueOnly, setOverdueOnly] = useState(false);

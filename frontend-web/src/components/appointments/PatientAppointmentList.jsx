@@ -24,7 +24,7 @@ function Status({ status, paid }) {
 }
 
 export default function PatientAppointmentList({ appointments, today, loading, error, busy, onRefresh, onRequest, onReschedule, onCancel, onPay }) {
-  const [steadyRef, steady] = useSteadyHeight();
+  const [steadyRef, steady] = useSteadyHeight({ paused: loading, clear: Boolean(error) });
   const [view, setView] = useState('upcoming');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');

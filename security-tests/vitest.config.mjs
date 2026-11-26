@@ -14,6 +14,7 @@ config.test.include.push('androidClinicManagement.test.mjs');
 config.test.include.push('androidAppPdfPreview.test.mjs');
 config.test.include.push('prescriberReadiness.test.mjs');
 config.test.include.push('sourceRecords.test.mjs');
+config.test.include.push('steadyHeight.test.mjs');
 config.test.include.push('bloodTypeAtSigning.test.mjs');
 config.test.include.push('passwordRules.test.mjs');
 config.test.include.push('setupChecklist.test.mjs');

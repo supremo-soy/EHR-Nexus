@@ -2976,7 +2976,7 @@
     },
     {
       "source": "frontend-web/src/components/ui/RequestState.jsx",
-      "line": 9,
+      "line": 10,
       "tag": "button",
       "staticName": null
     },
@@ -5136,37 +5136,25 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 95,
+      "line": 105,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 116,
+      "line": 126,
       "tag": "select",
       "staticName": "Document type"
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 120,
+      "line": 130,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 124,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 141,
-      "tag": "button",
-      "staticName": null
-    },
-    {
-      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 143,
+      "line": 134,
       "tag": "button",
       "staticName": null
     },
@@ -5178,19 +5166,31 @@
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 151,
+      "line": 153,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 215,
+      "line": 161,
       "tag": "button",
       "staticName": null
     },
     {
       "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
-      "line": 231,
+      "line": 161,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 225,
+      "tag": "button",
+      "staticName": null
+    },
+    {
+      "source": "frontend-web/src/pages/patient/PatientRecords.jsx",
+      "line": 241,
       "tag": "button",
       "staticName": null
     },
@@ -11281,7 +11281,7 @@
     "frontend-web/src/components/SignaturePad.jsx": "8a6b2c5623c24994ea20e439311d31bb4be9cc78a94186f12d2e31dd308b6f58",
     "frontend-web/src/components/appointments/AppointmentCheckoutModal.jsx": "abf27431ce4d01cc0eb673cbe348a11958a220d2d8f04ca3fab065bd763b12e2",
     "frontend-web/src/components/appointments/NewAppointmentModal.jsx": "ee3805a8f66b2384a4c1071c0718fbd260932b76f5ee9a67073870234208ef0d",
-    "frontend-web/src/components/appointments/PatientAppointmentList.jsx": "63baa2e3d5a670da1e506355263b94e0c0c7d96c2fd550b8531c3eb21950d36c",
+    "frontend-web/src/components/appointments/PatientAppointmentList.jsx": "98f521580effca4505b08d36028b31bc0f84a1b816247dd310ff1a9ad7538e06",
     "frontend-web/src/components/appointments/PaymentHistory.jsx": "cc471488f3af93d062a7a5995df9c063d991f48593932e9f49d51f358b0479ea",
     "frontend-web/src/components/appointments/PaymentOperationModal.jsx": "13e016808cc9bdf6b88b2dedadfa92093a040e2bb368a2b30262e4fa51cc5e12",
     "frontend-web/src/components/appointments/RequestAppointmentModal.jsx": "5574c7ce3f43fb02a83589ea4306d06c4be7bc9cef45eb1925f2444a8d91b131",
@@ -11321,7 +11321,7 @@
     "frontend-web/src/components/patients/PatientCareNote.jsx": "32de5be5279018483c1786bd7865fee436ac22cf6ff136558396904d660170a0",
     "frontend-web/src/components/patients/PatientPortalInvitation.jsx": "dd92f9a2de74e2d0b2d699278bd027e6d694e6849ea0f61cefa5a117f1d4c443",
     "frontend-web/src/components/records/RecordRequestModal.jsx": "ab24cd26b43c0be1d677b0b7c48323fed1a2bb6ac2068a3956e1cd0c5cb5ea1c",
-    "frontend-web/src/components/records/RecordRequestQueue.jsx": "3eb2a8bd94f6ed3266a1ba8d7a8b2d81d617d849767e658db09027a4e2d59efa",
+    "frontend-web/src/components/records/RecordRequestQueue.jsx": "e0007938eb34e203a5cb8861de9bbe3f94ef5fbcad02f8f87862a2c82c1444a4",
     "frontend-web/src/components/records/RequestActionModal.jsx": "e2e7c5d8ff6a3b67a26546225dbdf962324e8efd34a7cdfdc78006afd3b0baed",
     "frontend-web/src/components/records/RequestHistory.jsx": "941760f13c7987dc7a622b8899468868e10b24a12799fd8d489fa3ca7db35315",
     "frontend-web/src/components/records/RequestRowActions.jsx": "0660162d68c5653b463ac1eddef651f5af0bff211658be18de146dc625608ef4",
@@ -11355,7 +11355,7 @@
     "frontend-web/src/components/ui/ReauthenticationDialog.jsx": "836bf0872f983e65a2185d09352c72104994c493301ebeb5812d46092660023c",
     "frontend-web/src/components/ui/RecordRow.jsx": "e1efd738b400547afc9fbdbcdc510693a296a6dec7c764d87f52286a65f84d4f",
     "frontend-web/src/components/ui/RecordTabs.jsx": "f7bf5ff96962efa3cbaf11f2737450d27bdf1f17bbac34a05ea0132432d40cf5",
-    "frontend-web/src/components/ui/RequestState.jsx": "448138af1b55a95410c9ae55709fc5b35e2f8f25a98fe85ec9b07423a51e2f5f",
+    "frontend-web/src/components/ui/RequestState.jsx": "a92770c2620245ce0027ce2a89611d107cfc7a5902b44eddcfc0456fc591376a",
     "frontend-web/src/components/ui/ResourceBoundary.jsx": "c4e6a26cda1c44f0c30c4f2b01591cee7368b870398e8a4be628345deabcdb77",
     "frontend-web/src/components/ui/RichTextEditor.jsx": "7df9e30beb092ace507d6a70fd49a08a6a6a3bfe32ce286a49b71311417682bd",
     "frontend-web/src/components/ui/RouteAccessibility.jsx": "ed22a9b4ff0a4615726eba2ea5642296d458b266c80fd10cf2d026e47caa510a",
@@ -11377,7 +11377,7 @@
     "frontend-web/src/hooks/useDashboardRefresh.js": "de44e6d1bff4228550431fb07d2f5cd5fd9c1aab153f1a4c46dd74e614b88cd2",
     "frontend-web/src/hooks/useDraftNavigation.js": "6ff92ede7cecd4bb16a6f3f4613ca493867b6a88641d9b0fdf32747f9945f512",
     "frontend-web/src/hooks/useNotifications.js": "dd82853b2f9014b6319ebd501b7504d11e2f12681521e63436284999f0fbcced",
-    "frontend-web/src/hooks/useSteadyHeight.js": "60c09938aabed4bfd0fa3dfd7c295b619c291f3c05bce90f71d192af3d36d153",
+    "frontend-web/src/hooks/useSteadyHeight.js": "910960dfec98d75478715c1fd7f93736cc5dbe85dd3c726557a3994de2cfae81",
     "frontend-web/src/hooks/useTheme.js": "55e43cdf101a3d21305e66a4b797e4cccd9ee633913b854b52f2e07d63a19c73",
     "frontend-web/src/index.css": "76473c2e46b195b55ea75ad4509a294dd1e7ae634741b382c62829082f1eae25",
     "frontend-web/src/layouts/AdminLayout.jsx": "8b1ecc67731f13689f54c8ff0c57f22ac45e9a39ead0ad7ecf2f157fddec8a4d",
@@ -11415,16 +11415,16 @@
     "frontend-web/src/pages/doctor/StaffManagement.jsx": "93cbf71d8bf601476e1ba447e9741a2be6471fc2784aa49413e70e2359c48fc5",
     "frontend-web/src/pages/patient/PatientAppointments.jsx": "7c24d91248c340f9bef54820e898ca0ffb3e2c705533f458cece4e960ca107e4",
     "frontend-web/src/pages/patient/PatientDashboard.jsx": "5940301a199cb6587ab9e9c63b723cd5d978ff4baafbe9dd9bff6dff0f37b5d5",
-    "frontend-web/src/pages/patient/PatientDiagnosis.jsx": "649ad0b0e2a16514cf486518e00e9a760777e856d42fcd64ecafef049ad734b4",
-    "frontend-web/src/pages/patient/PatientHistory.jsx": "6062257c6121443c931ae11b3ef6d8d48ae6449db094394fca2fd613a823243f",
-    "frontend-web/src/pages/patient/PatientMedications.jsx": "9b466c9c1348d1cbd5578754ac8622b729bd8ebffddc0a42da50ea94383d5031",
-    "frontend-web/src/pages/patient/PatientOrders.jsx": "465e371675690e612274cae3f0bcfa42495258328221dd42614a07b0b964f990",
-    "frontend-web/src/pages/patient/PatientRecords.jsx": "d41488f50a5978ca4342d794e90286b0265f679bfc2149f49a9b6932c685f908",
-    "frontend-web/src/pages/secretary/SecretaryAppointments.jsx": "b6972ba2878f9111c9804d002300eb2aaa16067b012cdd7789304bc43ac86a5f",
+    "frontend-web/src/pages/patient/PatientDiagnosis.jsx": "781ea121469a17d302b890383371925a13b583270e374b2d98bb9912f10079ec",
+    "frontend-web/src/pages/patient/PatientHistory.jsx": "ae64f1abfea6e9f8ffb6ef66283911f3372dafcb789083fababff282a4f5901b",
+    "frontend-web/src/pages/patient/PatientMedications.jsx": "101fe09f85704cfd552a99b70ea5c4ea199d72e7bb02d7013d6b1cc430bb4657",
+    "frontend-web/src/pages/patient/PatientOrders.jsx": "317365a780f0f57ab20c619f6e48cb9f4bea3c6a9ed0d80a1f7f6646fd5153e6",
+    "frontend-web/src/pages/patient/PatientRecords.jsx": "9e38eb45afc6f7cb33cb373d685ea10023839994f27c64b68648771db46e09fe",
+    "frontend-web/src/pages/secretary/SecretaryAppointments.jsx": "43b649820a16479237e9a51d1529389c8fadecfeeff6b47c87f743e5506d5265",
     "frontend-web/src/pages/secretary/SecretaryDashboard.jsx": "6420e9810f5dbc6170d39837ca6d9601690304c504824345537143495e8959f9",
     "frontend-web/src/pages/secretary/SecretaryDocuments.jsx": "25df68b8af6c72e2dcf61506460d7b0b6495b1624fa9c662a437f8d15280902b",
     "frontend-web/src/pages/secretary/SecretaryPatients.jsx": "8c97830be98e21885a6b1465686b2f893e46fa70ef1eb85889978fd2dc482d5b",
-    "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "37211a3540f95ff21171cac635c1f245522702c14ff65d1abaca3669b49b7174",
+    "frontend-web/src/pages/secretary/SecretaryPayments.jsx": "e5a7417ea9e3ff57bbfdbe96bd3edc1d7a1f239649b7b9f7f27f6f52c9f7af31",
     "frontend-web/src/pages/secretary/SecretaryRequests.jsx": "1b10988d66ff6ddc417e2db18ca7f0af0cac8096357c4b4b1ca4b776881c5b18",
     "frontend-web/src/pages/secretary/SecretarySchedules.jsx": "d583cd2799605db212f4ac18492031ac143cac68933c5102db29155a68a462bd",
     "frontend-web/src/pages/workspace/DiagnosticEngine.jsx": "ae3724b167a6034515e7641a3d4fbde2dda18e73bc7fb84da07324b8fc458eb0",
@@ -11623,9 +11623,10 @@
     "security-tests/setupChecklist.test.mjs": "8ed31fea476601fa98015392714d3d2f8919bd06a567b1581a5546f0700598ee",
     "security-tests/signaturePad.test.mjs": "25de12720737fb204561db23caf90936b890e9e0bc24ba9b40761ddc2a644a8c",
     "security-tests/sourceRecords.test.mjs": "cdbdca0eff035e37d8352b755b2a323a3bd6a90bd77afcbc2f1205029b3fabbf",
+    "security-tests/steadyHeight.test.mjs": "b62c792358800f68055e90fdedc43385b504c38ad93e530674cb64990f3bc1ca",
     "security-tests/theme.test.mjs": "d97a44c0260024393d107cbdecae6f4d25a683006928b4787bdd25b0ad4307d0",
     "security-tests/uploadSecurity.test.mjs": "c04b0274c2a36d0fc7b4a430801502757731cbf7c97cdfa7cc13f39e8f25c1d2",
-    "security-tests/vitest.config.mjs": "cda4e144e4d5832c26063e610a1bba1408554e2cdee0b844bb6712375f8964ae",
+    "security-tests/vitest.config.mjs": "abc61c34c63bf60e1972ca0732d893ba496bcece55d6e929add46c7b5269be5b",
     "security-tests/workspaceFlow.test.mjs": "2bb0ca6db9901b72d67c446177ca57a7ac7b6dda2e262583e7d8784fb23f3cce",
     "security-tests/workspaceSummary.test.mjs": "e23137387be71956762668e3f50aa3eb5b9a534d044b77bca50b6a1712e8d817"
   }
