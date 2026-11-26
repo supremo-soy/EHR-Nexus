@@ -19,7 +19,7 @@ const statusStyles = {
   Declined: { icon: CircleX, tone: 'problem' },
 };
 function actionsFor(row, doctor) {
-    const clinical = !['Medical Records', 'Lab Report'].includes(row.type);
+    const clinical = row.type !== 'Medical Records';
     const modal = (label, action, icon, danger = false) => ({ label, icon, danger, action, mode: 'modal' });
     let primary = null;
     const secondary = [];

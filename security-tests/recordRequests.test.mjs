@@ -249,8 +249,9 @@ test('front desk sees the patient-chosen record first and selected, and can open
   await click(dialog.querySelector('[aria-label="View original: Complete blood count (CBC)"]'));
   expect(mocks.document).toHaveBeenCalledWith('/api/v1/upload/cbc.pdf');
   expect(dialog.querySelector('input[value="lab-old"]').checked).toBe(true);
-  await submit();
-  expect(mocks.generate).toHaveBeenCalledWith(row.id, { expectedRevision: 1, sourceType: 'lab', sourceId: 'lab-old' });
+  expect(dialog.textContent).toContain('Choose the doctor who will sign');
+  await fill('Reviewing doctor', 'doctor-key'); await submit();
+  expect(mocks.generate).toHaveBeenCalledWith(row.id, { expectedRevision: 1, sourceType: 'lab', sourceId: 'lab-old', doctorId: 'doctor-key' });
 });
 test('generation without a chosen record asks for one instead of sending', async () => {
   mocks.load.mockResolvedValue([{ ...row, type: 'Lab Report', status: 'Processing', revision: 1 }]);

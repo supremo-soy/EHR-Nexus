@@ -207,7 +207,25 @@ def _flag(value, reference):
     low, high = float(found.group(1)), float(found.group(2))
     return 'H' if number > high else 'L' if number < low else ''
 
-def _lab_table(story, observations):
+LAB_ROWS_PER_PAGE = 18
+LAB_SECTIONS = [
+    ('Hematology', re.compile(r'white blood|\bwbc\b|neutro|lympho|monocyte|eosino|basophil|red blood|\brbc\b|hemoglobin(?!\s*a1c)|\bhgb\b|hematocrit|\bhct\b|\bmcv\b|\bmchc?\b|\brdw\b|platelet|\bplt\b|\bmpv\b|segmenter|band cells|blood type|\besr\b', re.I)),
+    ('Urinalysis', re.compile(r'urin|pus cells|epithelial|\bcasts?\b|crystals|specific gravity|bacteria|mucus threads|amorphous', re.I)),
+]
+
+
+def _lab_sections(observations):
+    """[(heading, rows)] in report order: Hematology, Urinalysis, then Clinical chemistry for everything else."""
+    groups = {}
+    for item in observations:
+        name = str(item.get('name') or '')
+        heading = next((label for label, pattern in LAB_SECTIONS if pattern.search(name)), 'Clinical chemistry')
+        groups.setdefault(heading, []).append(item)
+    order = [label for label, _ in LAB_SECTIONS] + ['Clinical chemistry']
+    return [(label, groups[label]) for label in order if label in groups]
+
+
+def _lab_table(story, observations, legend=True):
     from reportlab.platypus import Table, TableStyle
     from reportlab.lib import colors
     styles = getSampleStyleSheet()
@@ -224,11 +242,12 @@ def _lab_table(story, observations):
     table = Table(rows, colWidths=[196, 64, 36, 84, 88], repeatRows=1)
     style = [('LINEBELOW', (0, 0), (-1, 0), 1, colors.black), ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
              ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-             ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]
+             ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]
     story.append(table)
     table.setStyle(TableStyle(style))
-    story.append(Spacer(1, 8))
-    story.append(Paragraph('H = above the reference range, L = below it. Ranges are those printed on the source report.', cell))
+    if legend:
+        story.append(Spacer(1, 8))
+        story.append(Paragraph('H = above the reference range, L = below it. Ranges are those printed on the source report.', cell))
 
 def render_pdf(row, source, statement='', doctor=None, referred=None):
     from services.document_layout import letterhead, patient_line, patient_details, section, signature_block, divider, safe, STYLES
@@ -253,14 +272,27 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
         referral = row['type'] == 'Referral Letter'
         details = patient_details(letter.get('sex'), _age(letter), letter.get('civilStatus'))
         if row['type'] == 'Lab Report':
-            story.append(Paragraph('LABORATORY RESULTS', STYLES['title'])); story.append(Spacer(1, 8))
-            patient_line(story, source['patientName'], details, today, (f"Date of test: {source['date']}",))
-            story.append(Spacer(1, 10))
-            _lab_table(story, source['observations'])
-            if doctor and statement:
-                story.append(Spacer(1, 6)); section(story, 'Remarks', statement)
-            if doctor:
-                signature_block(story, _signature_image(doctor, folder), doctor)
+            # A long report becomes one page per section, each a complete signed page.
+            sections = _lab_sections(source['observations'])
+            pages = [sections] if sum(len(rows) for _, rows in sections) <= LAB_ROWS_PER_PAGE else [[part] for part in sections]
+            signature = _signature_image(doctor, folder) if doctor else None
+            for number, page in enumerate(pages):
+                if number:
+                    from reportlab.platypus import PageBreak
+                    story.append(PageBreak()); letterhead(story, author or {}, clinic)
+                    if not doctor:
+                        story.append(Paragraph("DRAFT — for the doctor's review. Not valid until signed.", STYLES['note'])); story.append(Spacer(1, 6))
+                title = 'LABORATORY RESULTS' + (f' ({number + 1} of {len(pages)})' if len(pages) > 1 else '')
+                story.append(Paragraph(title, STYLES['title'])); story.append(Spacer(1, 8))
+                patient_line(story, source['patientName'], details, today, (f"Date of test: {source['date']}",))
+                for heading, rows in page:
+                    story.append(Spacer(1, 10)); story.append(Paragraph(safe(heading), STYLES['heading'])); story.append(Spacer(1, 4))
+                    _lab_table(story, rows, legend=False)
+                story.append(Spacer(1, 6)); story.append(Paragraph('H = above the reference range, L = below it. Ranges are those printed on the source report.', STYLES['meta']))
+                if doctor and statement and number == len(pages) - 1:
+                    story.append(Spacer(1, 6)); section(story, 'Remarks', statement)
+                if doctor:
+                    signature_block(story, _signature_image(doctor, folder) if number else signature, doctor)
             return _build(story, folder, name)
         if not referral:
             story.append(Paragraph('MEDICAL CERTIFICATE', STYLES['title'])); story.append(Spacer(1, 8))
@@ -340,6 +372,8 @@ def generate(db, actor, key, payload, final=False):
                         'doctor': text(data.get('referredDoctor') or '', 'Referred doctor', False)}
             if len(referred['specialty']) > 120 or len(referred['doctor']) > 150:
                 raise ClinicalError('Referred doctor or specialty is too long')
+            statement = text(data.get('statement') or '', 'Remarks', False)
+        elif row.get('type') == 'Lab Report':
             statement = text(data.get('statement') or '', 'Remarks', False)
         else:
             statement = text(data.get('statement'), 'Clinician statement', True)

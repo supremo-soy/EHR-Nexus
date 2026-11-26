@@ -7,7 +7,8 @@ from firebase_admin import firestore
 from services.clinical_contract import ClinicalError, CLINIC_TZ, atomic, read, text, object_payload
 from services.uploads import filename_from_url
 
-COPY_TYPES = {'Medical Records', 'Lab Report'}
+# A lab report is signed by a doctor like a certificate; only a medical records copy goes out unsigned.
+COPY_TYPES = {'Medical Records'}
 def needs_doctor(row):
     return row.get('type') not in COPY_TYPES
 
@@ -133,7 +134,7 @@ def transition(db, actor, request_id, payload, legacy=False):
                 source = load_source(db, old, data.get('sourceType'), data['sourceId'], tx)
                 if source['fingerprint'] != data.get('sourceFingerprint'):
                     raise ClinicalError('Source record changed. Generate a new draft.', 409)
-                if needs_doctor(old) and source.get('doctorId') != data.get('doctorId'):
+                if data.get('sourceType') == 'consultation' and needs_doctor(old) and source.get('doctorId') != data.get('doctorId'):
                     raise ClinicalError('Select the doctor who finalized the source consultation')
                 changes['draftSource'] = {'type': data['sourceType'], 'id': data['sourceId'], 'fingerprint': source['fingerprint'], 'date': source['date']}
             changes.update(draftFileUrl=data['fileUrl'], draftFileName=file.get('originalFilename') or data.get('fileName') or 'Document', draftDigest=digest(data['fileUrl']))

@@ -97,7 +97,7 @@ class RequestExtrasTests(unittest.TestCase):
     def test_verified_lab_copy_uses_only_reviewed_patient_observations(self):
         self.create('Lab Report'); self.action('start')
         self.db.data['laboratory'] = {'verified': {'patientId': 'record-a', 'state': 'verified', 'reviewedBy': 'doctor-a', 'reviewedAt': datetime.now(CLINIC_TZ), 'date': '2026-10-13', 'biomarkers': [{'name': 'Synthetic observation', 'value': 4, 'unit': 'mg/L', 'referenceRange': '1-5'}]}}
-        response = self.call('secretary', 'post', self.path + '/draft', json={'expectedRevision': 1, 'sourceType': 'lab', 'sourceId': 'verified'})
+        response = self.call('secretary', 'post', self.path + '/draft', json={'expectedRevision': 1, 'sourceType': 'lab', 'sourceId': 'verified', 'doctorId': 'doctor-a'})
         self.assertEqual(response.status_code, 200, response.json)
-        self.assertEqual(response.json['request']['status'], 'Approved')
-        self.assertEqual(self.action('release').status_code, 200)
+        self.assertEqual(response.json['request']['status'], 'Awaiting Doctor Approval')
+        self.assertEqual(self.action('release').status_code, 409)

@@ -76,11 +76,14 @@ class ConnectedEffectsTests(unittest.TestCase):
         self.assertTrue(download.data.startswith(b'%PDF'))
 
     def test_lab_report_copy_from_the_chosen_result_is_released_and_downloadable(self):
-        self.db.data['users']['doctor-a']['name'] = 'Synthetic Doctor'
+        self.source()  # gives the doctor a saved signature
         self.db.data['laboratory'] = {'cbc': verified_lab(), 'lipids': verified_lab(tests=('HDL',), day='2026-10-02')}
-        row = self.run_request('Lab Report', 'lipids', {})
-        self.assertEqual(row['status'], 'Approved')
+        row = self.run_request('Lab Report', 'lipids', {'doctorId': 'doctor-a'})
+        self.assertEqual(row['status'], 'Awaiting Doctor Approval')
         self.assertEqual(row['draftSource']['id'], 'lipids')
+        self.assertEqual(extras.RequestExtrasTests.action(self, 'release').status_code, 409)
+        signed = self.call('doctor-a', 'post', self.path + '/finalize-draft', json={'expectedRevision': 2, 'signedAcknowledged': True})
+        self.assertEqual(signed.status_code, 200, signed.json)
         self.finish()
 
     def test_certificate_from_the_chosen_visit_is_signed_by_the_doctor_then_released(self):
