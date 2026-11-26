@@ -1,3 +1,4 @@
+import useSteadyHeight from '../../hooks/useSteadyHeight';
 import LoadingRows from '../ui/LoadingRows';
 import { useState } from 'react';
 import { AlertCircle, ArrowRight, CalendarDays, CalendarClock, ChevronLeft, ChevronRight, Clock, History, LoaderCircle, Lock, Plus, RefreshCw, Search } from 'lucide-react';
@@ -23,6 +24,7 @@ function Status({ status, paid }) {
 }
 
 export default function PatientAppointmentList({ appointments, today, loading, error, busy, onRefresh, onRequest, onReschedule, onCancel, onPay }) {
+  const [steadyRef, steady] = useSteadyHeight();
   const [view, setView] = useState('upcoming');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -55,7 +57,7 @@ export default function PatientAppointmentList({ appointments, today, loading, e
       </button>)}
     </div>
 
-    <section className={panel} aria-label="Appointment list" aria-busy={loading}>
+    <section ref={steadyRef} style={steady} className={panel} aria-label="Appointment list" aria-busy={loading}>
       <div className="flex flex-col justify-between gap-3 border-b border-slate-100 px-4 pt-4 sm:flex-row sm:items-center sm:px-5 dark:border-slate-700">
         <nav aria-label="Appointment views" className="flex gap-4 sm:gap-6">{[['upcoming', 'Upcoming', upcoming.length], ['history', 'History', history.length], ['all', 'All appointments', rows.length]].map(([key, label, count]) => <button type="button" key={key} aria-pressed={view === key} onClick={() => selectView(key)} className={'flex min-h-11 items-center gap-1.5 border-b-2 pb-3 text-xs font-semibold sm:text-sm ' + (view === key ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-300' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100')}>{label}<span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-slate-700 dark:text-slate-300">{unavailable ?? count}</span></button>)}</nav><span className="pb-3 text-[11px] text-slate-500 dark:text-slate-400">Times shown in Asia/Manila</span>
       </div>

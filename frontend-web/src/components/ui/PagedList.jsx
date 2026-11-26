@@ -1,3 +1,4 @@
+import useSteadyHeight from '../../hooks/useSteadyHeight';
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { RecordHeader } from './RecordRow';
@@ -5,6 +6,7 @@ import { adminButton, adminInput, adminPanel } from '../../utils/adminPresentati
 
 /** One searchable list shown a page at a time, so it stays the same height however many records there are. */
 export default function PagedList({ label, note, rows, size = 10, searchText, placeholder, filters, empty, columns, children }) {
+  const [steadyRef, steady] = useSteadyHeight();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [page, setPage] = useState(0);
@@ -12,7 +14,7 @@ export default function PagedList({ label, note, rows, size = 10, searchText, pl
   const chosen = filters?.find(item => item.value === filter);
   const found = rows.filter(row => (!chosen || chosen.matches(row)) && (!needle || searchText(row).some(value => String(value || '').toLowerCase().includes(needle))));
   const pages = Math.max(1, Math.ceil(found.length / size)), index = Math.min(page, pages - 1), first = index * size;
-  return <section className={adminPanel + ' overflow-hidden'} aria-label={label}>
+  return <section ref={steadyRef} style={steady} className={adminPanel + ' overflow-hidden'} aria-label={label}>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700"><div className="min-w-0"><h2 className="text-base font-semibold">{label}</h2>{note && <p className="text-xs text-slate-500 dark:text-slate-400">{note}</p>}</div>
       {rows.length > 0 && <div className="flex flex-wrap gap-2 max-sm:w-full sm:flex-1 sm:justify-end">
         {filters && <select aria-label={`Filter ${label.toLowerCase()}`} className={adminInput} value={filter} onChange={event => { setFilter(event.target.value); setPage(0); }}><option value="">All</option>{filters.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>}

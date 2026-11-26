@@ -52,6 +52,9 @@ export default function PatientRecords() {
   }, [currentUser, fetchRequests]);
 
 
+  // The list keeps the height of the fullest tab, so switching tabs never moves the page.
+  const tallest = Math.min(HISTORY_PAGE, Math.max(0, ...HISTORY_TABS.map(([key]) => requests.filter(req => historyGroup(req) === key && (typeFilter === 'all' || req.type === typeFilter)).length)));
+  const steadyHeight = !loading && !loadError && requests.length ? `${Math.max(tallest, 1) * 91}px` : undefined;
   const shown = requests.filter(req => historyGroup(req) === historyTab && (typeFilter === 'all' || req.type === typeFilter))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -116,7 +119,7 @@ export default function PatientRecords() {
           const count = requests.filter(req => historyGroup(req) === key && (typeFilter === 'all' || req.type === typeFilter)).length;
           return <button key={key} type="button" role="tab" aria-selected={historyTab === key} onClick={() => { setHistoryTab(key); setHistoryPage(0); }} className={'-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ' + (historyTab === key ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200')}>{label}<span className="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-300">{count}</span></button>;
         })}</div>}
-        <div className="divide-y divide-slate-100 dark:divide-slate-700">
+        <div className="divide-y divide-slate-100 dark:divide-slate-700" style={{ minHeight: steadyHeight }}>
           {loading && <><p className="p-8 pb-0 text-center text-sm text-slate-500">Loading document requests…</p><LoadingRows rows={3} /></>}
           {loadError && <div role="alert" className="p-6 text-sm text-slate-700 dark:text-slate-200"><p>{loadError}</p><button type="button" onClick={fetchRequests} className="mt-3 font-semibold underline">Retry request history</button></div>}
           {!loading && !loadError && requests.length === 0 && (
