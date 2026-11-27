@@ -55,3 +55,10 @@ test('quoted approval opens awaiting-payment filter and explains verification is
   expect(document.querySelector('[aria-label="Scheduled appointments"]').textContent).toContain('Awaiting payment');
   expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('Awaiting verified payment'),'success');
 });
+test('declining a paid pay-first request invokes the refund transition',async()=>{
+  Object.assign(mocks.rows[2],{payFirst:true,paymentStatus:'paid'});
+  await render();
+  await click('Decline');
+  await click('Decline request');
+  expect(mocks.update).toHaveBeenCalledWith('private-c',{status:'declined',expectedRevision:7});
+});

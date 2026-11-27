@@ -148,20 +148,31 @@ def number(value):
         return None
 
 
-def flag_for(name, value, reference, age=None, sex=None):
+def flag_for(name, value, reference, age=None, sex=None, unit=None):
     """('H' | 'L' | '', reference shown). The lab's own printed range comes first;
     the system's standard range is used only when the report had none."""
     amount = number(value)
     shown = str(reference or '').strip()
     if len(re.findall(r'\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d', shown)) > 1:
         return '', shown  # several ranges (e.g. one for men, one for women): no guessing
+    comparison = shown.replace('\u2264', '<=').replace('\u2265', '>=')
+    if '<' in comparison or '>' in comparison:
+        limit = re.fullmatch(r'\s*(<=?|>=?)\s*(-?\d+(?:\.\d+)?)\s*', comparison)
+        if not limit or amount is None:
+            return '', shown
+        op, bound = limit[1], float(limit[2])
+        if op.startswith('<') and (amount > bound or (op == '<' and amount == bound)):
+            return 'H', shown
+        if op.startswith('>') and (amount < bound or (op == '>' and amount == bound)):
+            return 'L', shown
+        return '', shown
     bounds = parse_range(reference)
     if bounds is None and shown:
         return '', shown  # the report printed a non-numeric range, such as 'Negative'
     if bounds is None:
         from utils.lab_ranges import analyze_biomarker
         status, standard = analyze_biomarker(name, value, age, sex)
-        if standard == 'N/A':
+        if standard == 'N/A' or standard.rsplit(' ', 1)[-1] != str(unit or '').strip():
             return '', shown
         bounds = parse_range(standard)
         if bounds and re.search(r'\bhdl\b', str(name).lower()):
@@ -204,7 +215,7 @@ def recent_results(db, patient_id, tests, age=None, sex=None):
             if not any(re.search(pattern, key) for pattern in wanted):
                 continue
             seen.add(key)
-            flag, reference = flag_for(name, marker['value'], marker.get('referenceRange'), age, sex)
+            flag, reference = flag_for(name, marker['value'], marker.get('referenceRange'), age, sex, marker.get('unit'))
             rows.append({'name': name, 'value': str(marker['value']), 'unit': str(marker.get('unit') or ''),
                          'reference': reference, 'flag': flag, 'date': when})
             if len(rows) >= MAX_RESULT_ROWS:

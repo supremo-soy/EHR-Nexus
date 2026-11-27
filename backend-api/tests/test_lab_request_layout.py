@@ -40,10 +40,13 @@ class LabRequestLayoutTests(unittest.TestCase):
         self.assertIsNone(parse_range(''))
 
     def test_flags_use_the_lab_range_first_and_the_standard_range_only_when_none_was_printed(self):
+        self.assertEqual(flag_for('Fasting blood sugar', 5, None, unit='mmol/L'), ('', ''))
+        for reference, expected in [('<40','H'), ('<=40',''), ('>40','L'), ('>=40',''), ('Male >40 / Female >50','')]:
+            self.assertEqual(flag_for('Marker', 40, reference), (expected, reference))
         self.assertEqual(flag_for('Platelet count', 95, '150-400'), ('L', '150-400'))
         self.assertEqual(flag_for('Total cholesterol', 236, '<200'), ('H', '<200'))
         self.assertEqual(flag_for('Hemoglobin', '13.2', '12.0-16.0'), ('', '12.0-16.0'))
-        self.assertEqual(flag_for('Fasting blood sugar', 132, None), ('H', '70-99 (standard)'))
+        self.assertEqual(flag_for('Fasting blood sugar', 132, None, unit='mg/dL'), ('H', '70-99 (standard)'))
         self.assertEqual(flag_for('Glucose, urine', 'Negative', 'Negative'), ('', 'Negative'))
         self.assertEqual(flag_for('Synthetic marker', 5, ''), ('', ''))
 
@@ -51,8 +54,8 @@ class LabRequestLayoutTests(unittest.TestCase):
         self.assertEqual(flag_for('Hemoglobin', 12.5, 'M: 13.0-17.0 / F: 12.0-15.0'), ('', 'M: 13.0-17.0 / F: 12.0-15.0'))
 
     def test_a_high_hdl_is_not_flagged_and_hdl_is_not_read_as_total_cholesterol(self):
-        self.assertEqual(flag_for('HDL cholesterol', 72, None), ('', '40 or more (standard)'))
-        self.assertEqual(flag_for('HDL cholesterol', 32, None)[0], 'L')
+        self.assertEqual(flag_for('HDL cholesterol', 72, None, unit='mg/dL'), ('', '40 or more (standard)'))
+        self.assertEqual(flag_for('HDL cholesterol', 32, None, unit='mg/dL')[0], 'L')
 
     def test_impression_and_request_number(self):
         self.assertEqual(impression_text('Dengue fever [ICD-10: A90]; Hypertension [ICD-10: I10]'),

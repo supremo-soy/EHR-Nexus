@@ -169,6 +169,62 @@ def create_appointment():
     row = atomic(db, book)
     return jsonify(status='success', appointment={**row, 'id': ref.id}), 201
 
+@appointments_bp.route('/<appointment_id>/intake', methods=['GET','PUT'])
+@requires_auth
+@clinical_errors
+def visit_intake(appointment_id):
+    from services.clinical_contract import document_id
+    document_id(appointment_id, 'appointmentId')
+    user = request.user
+    writing = request.method == 'PUT'
+    if user['role'] not in ('Secretary', 'Doctor') or (writing and user['role'] != 'Secretary'):
+        raise ClinicalError('Intake access denied', 403)
+    ref = db.collection('appointments').document(appointment_id)
+    intake = ref.collection('intake').document('current')
+    def process(tx):
+        booking = read(ref, tx).to_dict() or {}
+        if not booking:
+            raise ClinicalError('Appointment unavailable', 404)
+        if user['role'] == 'Secretary':
+            require_appointment_clinic(booking, actor_clinic(db,user,tx))
+        elif booking.get('doctorId') != user['uid']:
+            raise ClinicalError('Appointment unavailable', 403)
+        pid = booking.get('patientId')
+        require_patient_reference(db,user,pid,tx)
+        row = read(intake,tx).to_dict() or {'revision':0}
+        if not writing:
+            patient = read(db.collection('patients').document(pid),tx).to_dict() or {}
+            return {**row,'patientId':pid,'appointmentId':appointment_id,'background':{k:patient.get(k) for k in ('bloodType','allergies','chronicConditions')}}
+        if booking.get('status') != 'confirmed':
+            raise ClinicalError('Intake is closed for this visit',409)
+        data = request.get_json(silent=True)
+        if not isinstance(data,dict) or type(data.get('revision')) is not int or data['revision'] != row['revision']:
+            raise ClinicalError('Intake changed. Reload before editing.',409)
+        values = data.get('values')
+        allowed = {'bp','hr','temp','weight','height','temperatureUnit','background','measuredBy','measuredAt'}
+        if not isinstance(values,dict) or set(values)-allowed or any(not isinstance(v,str) or len(v)>500 for v in values.values()):
+            raise ClinicalError('Invalid intake fields')
+        values = {k:v.strip() for k,v in values.items() if v.strip()}
+        if not set(values) & {'bp','hr','temp','weight','height','background'}:
+            raise ClinicalError('Enter a measurement or reported background')
+        if values.get('temperatureUnit','C') not in ('C','F') or ('bp' in values and not re.fullmatch(r'[0-9]{2,3}/[0-9]{2,3}',values['bp'])):
+            raise ClinicalError('Check blood pressure and temperature unit')
+        from clinical_core.input_validation import vital_issues
+        issues = vital_issues(values)
+        if issues:
+            raise ClinicalError(issues[0]['message'])
+        ranges = {'hr':(1,300),'weight':(0.1,500),'height':(20,250),'temp':(77,113) if values.get('temperatureUnit')=='F' else (25,45)}
+        for key,(low,high) in ranges.items():
+            if key in values and (not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?',values[key]) or not low <= float(values[key]) <= high):
+                raise ClinicalError('Check the ' + key + ' measurement')
+        stamp=datetime.datetime.now(datetime.timezone.utc).isoformat()
+        updated={'revision':row['revision']+1,'values':values,'recordedAt':stamp,'recorderId':user['uid'],'recorder':user.get('name') or user.get('email') or user['uid']}
+        tx.set(intake,updated)
+        tx.create(intake.collection('versions').document(str(updated['revision'])),updated)
+        return updated
+    return jsonify(status='success',data=atomic(db,process))
+
+
 @appointments_bp.route('/request-status', methods=['POST'])
 @requires_auth
 @clinical_errors

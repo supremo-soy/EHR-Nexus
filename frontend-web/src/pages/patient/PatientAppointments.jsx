@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import RequestAppointmentModal from '../../components/appointments/RequestAppointmentModal';
 import AppointmentCheckoutModal from '../../components/appointments/AppointmentCheckoutModal';
 import { clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
-import { patientAppointment, appointmentDaysAway } from '../../utils/patientAppointments';
+import { patientAppointment, withinChangeWindow, noticeDays } from '../../utils/patientAppointments';
 
 export default function PatientAppointments() {
   const { currentUser } = useAuth();
@@ -124,13 +124,12 @@ function Appointments() {
     return () => { isMounted = false; };
   }, [rescheduleApt?.doctorId, rescheduleApt?.id, rescheduleApt?.durationMinutes, rescheduleApt?.clinicName, rescheduleApt?.feeQuote?.clinicName, rescheduleData.date]);
 
-  const getDaysUntilAppointment = dateStr => appointmentDaysAway(dateStr, todayString);
+
 
   const handleCancel = async (apt) => {
     if (mutation.current) return;
-    const diffDays = getDaysUntilAppointment(apt.date);
-    if (diffDays < 3) {
-      addToast('Cancellations are only allowed up to 3 days before the appointment.', 'error');
+    if (!withinChangeWindow(apt, todayString)) {
+      addToast(`This booking requires at least ${noticeDays(apt) * 24} hours of notice.`, 'error');
       return;
     }
 
@@ -151,9 +150,8 @@ function Appointments() {
   };
 
   const handleRescheduleClick = (apt) => {
-    const diffDays = getDaysUntilAppointment(apt.date);
-    if (diffDays < 3) {
-      addToast('Rescheduling is only allowed up to 3 days before the appointment.', 'error');
+    if (!withinChangeWindow(apt, todayString)) {
+      addToast(`This booking requires at least ${noticeDays(apt) * 24} hours of notice.`, 'error');
       return;
     }
 

@@ -3,6 +3,9 @@ import {reportClientFailure} from '../clientDiagnostics';
 // scheduling endpoints. Transport, session identity and response checks are shared.
 import {BASE_URL,getAuthHeaders,requestJson,checkedJson,ApiError} from '../transport';
 export const schedulingAPI = {
+  visitIntake: async (id, data) => (await checkedJson(await requestJson(`${BASE_URL}/appointments/${encodeURIComponent(id)}/intake`, {
+    method: data ? 'PUT' : 'GET', headers: await getAuthHeaders(), ...(data ? {body:JSON.stringify(data)} : {})
+  }))).data,
   getAppointments: async () => {
     try {
       const headers = await getAuthHeaders();

@@ -14,6 +14,17 @@ export function appointmentDaysAway(date, today) {
   const key = appointmentDate(date);
   return key ? Math.round((Date.parse(`${key}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000) : -1;
 }
+export function noticeDays(row) {
+  const days = row.feeQuote?.cancellationNoticeDays;
+  return Number.isInteger(days) && days >= 0 ? days : 3;
+}
+export function withinChangeWindow(row, today) {
+  if (!Number.isInteger(row.feeQuote?.cancellationNoticeDays)) return appointmentDaysAway(row.date, today) >= 3;
+  const item = patientAppointment(row);
+  if (!item.dateKey || item.clock.minutes >= 1440) return false;
+  const midnight = Date.parse(item.dateKey + 'T00:00:00+08:00');
+  return midnight + item.clock.minutes * 60000 - Date.now() >= noticeDays(row) * 86400000;
+}
 export function patientAppointmentList(rows, { today, view, search = '', status = '' }) {
   const needle = search.trim().toLowerCase();
   const filtered = rows.filter(item => (view === 'all' || (view === 'history' ? isHistoricalAppointment(item, today) : isUpcomingAppointment(item, today)))

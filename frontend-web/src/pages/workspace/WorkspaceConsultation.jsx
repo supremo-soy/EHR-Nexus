@@ -1,5 +1,6 @@
 import {reportClientFailure} from '../../services/clientDiagnostics';
 import RequestState from '../../components/ui/RequestState';
+import VisitIntake from '../../components/appointments/VisitIntake';
 import ClinicalInputs from '../../components/consultations/ClinicalInputs';
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
@@ -187,6 +188,16 @@ export default function WorkspaceConsultation() {
       </div>
       <div inert={saving || !ready || undefined}>
 
+      {formData.appointmentId && <VisitIntake key={formData.appointmentId} id={formData.appointmentId} patientId={patient.id} onUse={values=>setFormData(prev=>{
+        const next={...prev};
+        for(const key of ['bp','hr','temp','weight','height']){
+          if (!prev[key] && values[key]) {
+            next[key]=values[key];
+            if(key==='temp') next.temperatureUnit=values.temperatureUnit || 'C';
+          }
+        }
+        return next;
+      })}/>}
       {/* Vitals & Context Section */}
       {showInputErrors && inputIssues.length > 0 && <div role="alert" className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-200"><h2 className="font-semibold">Review measured inputs</h2><ul className="mt-2 list-disc space-y-1 pl-5">{inputIssues.map(issue=><li key={issue.field}>{issue.message}</li>)}</ul><p className="mt-2">Optional measurements can remain blank when not recorded. Your notes are preserved.</p></div>}
       {labError && <RequestState error={labError} onRetry={() => setLabRetry(value => value + 1)} />}
