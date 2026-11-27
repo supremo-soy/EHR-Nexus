@@ -308,6 +308,11 @@ def update_appointment(appointment_id):
         if user['role'] == 'Patient':
             if old.get('patientId') not in authorized_ids:
                 raise ClinicalError('Access denied', 403)
+            if 'date' in data or 'time' in data or data.get('status') == 'cancelled':
+                from services.appointment_billing import instant, now
+                start = instant(old.get('startsAt')) or normalize({},old)['startsAt']
+                if start - now() < datetime.timedelta(days=3):
+                    raise ClinicalError('Appointment changes require 72 hours of notice',409)
             if set(data) - {'date', 'time', 'reason', 'notes', 'symptoms', 'status', 'expectedRevision'}:
                 raise ClinicalError('Patients may only reschedule or cancel their own booking', 403)
             if 'status' in data and data['status'] != 'cancelled':

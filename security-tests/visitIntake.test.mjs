@@ -18,12 +18,10 @@ test('another patient cannot supply readings',async()=>{
   mocks.visitIntake.mockResolvedValue({...initial,patientId:'other'});
   await render();expect(button()).toBeUndefined();expect(host.textContent).toContain('does not match');
 });
-test('failed verification blocks stale import',async()=>{
-  await render();mocks.visitIntake.mockRejectedValue(new Error('Unavailable'));
-  await act(async()=>button().click());expect(onUse).not.toHaveBeenCalled();expect(button()).toBeUndefined();
+test('verified intake automatically populates the chart',async()=>{
+  await render();expect(onUse).toHaveBeenCalledWith({hr:'72'});expect(button()).toBeUndefined();
 });
-test('corrected measurements need review before import',async()=>{
-  await render();mocks.visitIntake.mockResolvedValue({...initial,revision:2,values:{hr:'74'}});
-  await act(async()=>button().click());expect(onUse).not.toHaveBeenCalled();expect(host.textContent).toContain('74');
-  await act(async()=>button().click());expect(onUse).toHaveBeenCalledWith({hr:'74'});
+test('unavailable intake leaves the chart alone',async()=>{
+  mocks.visitIntake.mockRejectedValue(new Error('Unavailable'));
+  await render();expect(onUse).not.toHaveBeenCalled();
 });

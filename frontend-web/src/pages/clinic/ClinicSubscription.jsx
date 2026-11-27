@@ -29,6 +29,13 @@ function Subscription() {
   const request = useRef(null), checked = useRef(false);
   const returned = params.get('checkout');
 
+  const downloadReceipt = id => perform(async () => {
+    const file = await FrontendAPI.subscriptionReceipt(id);
+    const url = URL.createObjectURL(file);
+    const link = Object.assign(document.createElement('a'),{href:url,download:`subscription-${id}.pdf`});
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }, 'Receipt downloaded.');
   const check = () => perform(() => FrontendAPI.checkSubscriptionPayment(), result => result?.paymentFound ? 'Payment confirmed. Your plan is updated.' : 'No confirmed payment yet. If you paid, wait a minute and check again.');
   useEffect(() => {
     if (returned !== 'returned' || !data || checked.current) return;
@@ -81,6 +88,6 @@ function Subscription() {
       <p className="text-xs text-slate-500 dark:text-slate-400">Renewing adds time to what is left. Changing plan takes effect at once and converts the remaining paid days by price. If a subscription ends, everything works for {data.graceDays} more days, then the clinic becomes read-only. Records are never deleted or hidden.</p>
     </section>}
 
-    {data?.payments.length > 0 && <section className={adminPanel + ' overflow-hidden'} aria-label="Payment history"><h2 className="border-b border-slate-100 px-5 py-4 text-base font-semibold dark:border-slate-700">Payment history</h2><ul className="divide-y divide-slate-100 dark:divide-slate-700">{data.payments.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"><span>{dayText(row.paidAt)} · {row.plan === 'pro' ? 'Pro' : 'Basic'}, {intervalText(row.interval).toLowerCase()} · until {dayText(row.periodEnd)}</span><strong>{peso(row.amountMinor)}</strong></li>)}</ul></section>}
+    {data?.payments.length > 0 && <section className={adminPanel + ' overflow-hidden'} aria-label="Payment history"><h2 className="border-b border-slate-100 px-5 py-4 text-base font-semibold dark:border-slate-700">Payment history</h2><ul className="divide-y divide-slate-100 dark:divide-slate-700">{data.payments.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"><span>{dayText(row.paidAt)} · {row.plan === 'pro' ? 'Pro' : 'Basic'}, {intervalText(row.interval).toLowerCase()} · until {dayText(row.periodEnd)}</span><strong>{peso(row.amountMinor)}</strong><button className={adminButton} disabled={busy} onClick={()=>downloadReceipt(row.id)}>Download receipt</button></li>)}</ul></section>}
   </div>;
 }

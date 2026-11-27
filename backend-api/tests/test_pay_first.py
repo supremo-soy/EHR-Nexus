@@ -34,7 +34,7 @@ class PayFirstTests(unittest.TestCase):
 
     def test_policy_pays_at_booking_with_one_day_notice(self):
         policy = current_policy()
-        self.assertEqual((policy['paymentDue'], policy['cancellationNoticeDays']), ('at_booking', 1))
+        self.assertEqual((policy['paymentDue'], policy['cancellationNoticeDays']), ('at_booking', 3))
 
     def test_booking_holds_the_time_for_fifteen_minutes_and_does_not_notify_the_clinic(self):
         row = self.pay.book()

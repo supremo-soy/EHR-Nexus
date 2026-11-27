@@ -63,6 +63,43 @@ def subscription():
     return jsonify(data=overview(db, request.user))
 
 
+@clinic_bp.get('/subscription/payments/<payment_id>/receipt')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def subscription_receipt(payment_id):
+    from io import BytesIO
+    from flask import send_file
+    from services.clinic_registration import admin_clinic
+    from services.subscription_payments import PAYMENTS
+    from services.appointment_billing import reference, instant
+    from services.clinical_contract import CLINIC_TZ
+    from reportlab.pdfgen.canvas import Canvas
+    key, _ = admin_clinic(db, request.user)
+    row = db.collection(PAYMENTS).document(reference(payment_id, 'payment')).get().to_dict() or {}
+    if row.get('clinicId') != key:
+        raise ClinicalError('Receipt unavailable', 404)
+    output = BytesIO()
+    pdf = Canvas(output)
+    pdf.setTitle('EHR Nexus subscription receipt')
+    pdf.setFont('Helvetica-Bold', 18)
+    pdf.drawString(48, 780, 'EHR Nexus | Subscription payment receipt')
+    pdf.setFont('Helvetica', 11)
+    lines = [row['clinicName'], f"Plan: {row['plan'].title()} ({row['interval']})",
+             f"Total paid: {row['currency']} {row['amountMinor']/100:,.2f}",
+             f"Paid on: {instant(row['paidAt']).astimezone(CLINIC_TZ):%Y-%m-%d %H:%M} (Asia/Manila)",
+             f"PayMongo reference: {payment_id}"]
+    if row.get('mode') == 'sandbox':
+        lines.append('Test payment: no money was transferred.')
+    for i, line in enumerate(lines):
+        pdf.drawString(48, 738-i*24, line)
+    pdf.save()
+    output.seek(0)
+    response = send_file(output, mimetype='application/pdf', as_attachment=True, download_name=f'subscription-{payment_id}.pdf')
+    response.cache_control.no_store = True
+    return response
+
+
 @clinic_bp.post('/subscription/checkout')
 @requires_auth
 @requires_role([CLINIC_ADMIN])

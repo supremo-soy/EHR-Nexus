@@ -6,6 +6,7 @@ import PatientAppointmentList from '../../components/appointments/PatientAppoint
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import RequestAppointmentModal from '../../components/appointments/RequestAppointmentModal';
+import PaymentOperationModal from '../../components/appointments/PaymentOperationModal';
 import AppointmentCheckoutModal from '../../components/appointments/AppointmentCheckoutModal';
 import { clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { patientAppointment, withinChangeWindow, noticeDays } from '../../utils/patientAppointments';
@@ -24,6 +25,7 @@ function Appointments() {
   const [loadError, setLoadError] = useState('');
   const [doctorError, setDoctorError] = useState(false);
   const [cancelApt, setCancelApt] = useState(null);
+  const [operation,setOperation] = useState(null);
   const [payApt, setPayApt] = useState(null);
   const alive = useRef(true);
   const reads = useRef(0);
@@ -155,6 +157,11 @@ function Appointments() {
       return;
     }
 
+    if (apt.paymentStatus === 'paid') {
+      if (patientAppointment(apt).statusKey === 'confirmed') setOperation({row:apt,kind:'reschedule'});
+      else addToast('The clinic must confirm the visit before it can be rescheduled.', 'info');
+      return;
+    }
     setRescheduleError('');
     setRescheduleApt(apt);
     const dateVal = patientAppointment(apt).dateKey;
@@ -211,7 +218,8 @@ function Appointments() {
       <PatientAppointmentList appointments={appointments} today={todayString} loading={loading} error={loadError} busy={isSubmitting}
         onPay={setPayApt}
         onRefresh={fetchAppointments} onRequest={() => setIsModalOpen(true)}
-        onReschedule={handleRescheduleClick} onCancel={setCancelApt} />
+        onReschedule={handleRescheduleClick} onCancel={row=>row.paymentStatus==='paid'?setOperation({row,kind:'refund'}):setCancelApt(row)} />
+      {operation && <PaymentOperationModal {...operation} patient onClose={()=>setOperation(null)} onSaved={()=>{setOperation(null);fetchAppointments();}}/>}
       {payApt && <AppointmentCheckoutModal key={payApt.id} appointmentId={payApt.id} onClose={() => setPayApt(null)} onUpdated={fetchAppointments} />}
 
       {isModalOpen && <RequestAppointmentModal doctors={doctors} doctorError={doctorError} onRetryDoctors={fetchDoctors}

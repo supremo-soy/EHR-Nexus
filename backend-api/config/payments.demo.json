@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "policyVersion": "consultation-2026-11-26",
+  "policyVersion": "consultation-2026-11-27",
   "demo": true,
   "currency": "PHP",
   "pricing": "fixed_per_service",
   "services": [{"id": "consultation", "label": "General consultation", "appointmentType": "Consultation", "amountMinor": 50000}],
   "paymentDue": "at_booking",
   "paymentDeadlineHours": 24,
-  "cancellationNoticeDays": 1,
+  "cancellationNoticeDays": 3,
   "refundPercent": 50,
   "noShowRefundPercent": 0,
   "methods": [

@@ -101,6 +101,17 @@ class PaymentOperationsTests(unittest.TestCase):
         event = {'data': {'id': 'evt_adjustment', 'attributes': {'type': 'checkout_session.payment.paid', 'livemode': False, 'data': {'id': 'cs_synthetic'}}}}
         return self.pay.webhook(event)
 
+    def test_patient_change_window_and_ownership(self):
+        path = '/payments/appointments/' + self.row['id']
+        self.assertEqual(self.call('patient-b','get',path+'/refund-preview').status_code,403)
+        self.assertEqual(self.call('patient-a','get',path+'/refund-preview?kind=clinic_cancellation').status_code,403)
+        self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,200)
+        booking = self.db.data['appointments'][self.row['id']]
+        booking['startsAt'] = now() + timedelta(hours=71)
+        booking['feeQuote']['cancellationNoticeDays'] = 1
+        self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,409)
+        self.assertEqual(self.call('patient-a','post',path+'/reschedule-quote',json={'date':'2099-11-04','time':'10:00'}).status_code,409)
+
     def test_patient_reference_and_status_do_not_expose_billing_reasons_or_provider_url(self):
         response = self.call('patient-a', 'get', '/payments/appointments/' + self.row['id'])
         self.assertEqual(response.status_code, 200, response.json)

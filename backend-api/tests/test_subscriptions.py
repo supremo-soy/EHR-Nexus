@@ -161,6 +161,11 @@ class PaymentTests(SubscriptionCase):
         self.assertEqual(self.webhook().json['subscription'], 'basic')
         data = self.overview()
         self.assertEqual((data['status'], data['plan'], data['interval'], len(data['payments'])), ('active', 'basic', 'monthly', 1))
+        path = '/clinic/subscription/payments/' + data['payments'][0]['id'] + '/receipt'
+        receipt = self.call(self.admin, 'get', path)
+        self.assertEqual(receipt.status_code, 200)
+        self.assertTrue(receipt.data.startswith(b'%PDF'))
+        self.assertEqual(self.call('patient-a', 'get', path).status_code, 403)
         end = data['periodEnd']
         self.assertTrue(self.webhook().json['duplicate'])
         self.assertTrue(self.webhook(event_id='evt_2').json['duplicate'])

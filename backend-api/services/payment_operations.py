@@ -42,6 +42,10 @@ def booking(db, appointment_id, tx=None, actor=None):
         raise ClinicalError('No sandbox payment record for this appointment', 404)
     if actor is not None:
         require_appointment_clinic(row, actor_clinic(db, actor, tx))
+        if actor['role'] == 'Patient':
+            from utils.auth import patient_ids_for
+            if row.get('patientId') not in patient_ids_for(actor):
+                raise ClinicalError('Appointment unavailable', 403)
         if actor['role'] == 'Secretary':
             from services.clinic_registration import require_patient_reference
             require_patient_reference(db, actor, row.get('patientId'), tx)
@@ -162,9 +166,11 @@ def page_history(db, collection, appointment_ids):
     return grouped
 
 
-def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation', roles=STAFF):
+def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation', roles=STAFF + ('Patient',)):
     staff(actor, roles)
     _, row = booking(db, appointment_id, actor=actor)
+    if actor['role'] == 'Patient' and kind != 'patient_cancellation':
+        raise ClinicalError('Patient cancellation required', 403)
     if kind not in ('patient_cancellation', 'clinic_cancellation'):
         raise ClinicalError('Unsupported refund policy')
     funds = records(db, appointment_id)
@@ -175,7 +181,7 @@ def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation',
     if any(value['state'] not in ('succeeded', 'retried') for _, value in records(db, appointment_id, 'appointment_refunds')):
         raise ClinicalError('Resolve outstanding refunds before another financial change', 409)
     start = instant(row.get('startsAt'))
-    if kind == 'patient_cancellation' and (not start or start - now() < timedelta(days=row['feeQuote']['cancellationNoticeDays'])):
+    if kind == 'patient_cancellation' and (not start or start - now() < timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays']))):
         raise ClinicalError('Demo patient cancellations require the accepted notice period', 409)
     if row.get('status') in ('cancelled', 'declined'):
         raise ClinicalError('This booking is already closed', 409)
@@ -189,11 +195,13 @@ def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation',
             'revision': row.get('revision', 0), 'demo': True}
 
 
-def cancel_and_refund(db, actor, payload, closed_status='cancelled', roles=STAFF):
+def cancel_and_refund(db, actor, payload, closed_status='cancelled', roles=STAFF + ('Patient',)):
     staff(actor, roles)
     data = object_payload(payload, {'appointmentId', 'kind', 'expectedRevision', 'expectedRefundMinor', 'reason', 'idempotencyKey'})
     command_key(data.get('idempotencyKey')); reason = note(data.get('reason'))
     appointment_id = reference(data.get('appointmentId'), 'appointment')
+    if actor['role'] == 'Patient' and data.get('kind') != 'patient_cancellation':
+        raise ClinicalError('Patient cancellation required', 403)
     operation_id = hashlib.sha256(('cancel:' + appointment_id).encode()).hexdigest()
     op_ref = db.collection('appointment_financial_changes').document(operation_id)
     if not op_ref.get().exists:
@@ -220,7 +228,7 @@ def cancel_and_refund(db, actor, payload, closed_status='cancelled', roles=STAFF
         if kind not in ('patient_cancellation', 'clinic_cancellation'):
             raise ClinicalError('Unsupported refund policy')
         start = instant(row.get('startsAt'))
-        if kind == 'patient_cancellation' and (not start or start - now() < timedelta(days=row['feeQuote']['cancellationNoticeDays'])):
+        if kind == 'patient_cancellation' and (not start or start - now() < timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays']))):
             raise ClinicalError('The accepted cancellation notice period has passed', 409)
         if any(value.get('reservedRefundMinor', 0) for _, value in funds):
             raise ClinicalError('Resolve the outstanding refund first', 409)
@@ -480,12 +488,12 @@ def process_pending_refunds(db, limit=20, budget_seconds=10):
 
 
 def reschedule_preview(db, actor, appointment_id, payload):
-    staff(actor)
+    staff(actor, STAFF + ('Patient',))
     data = object_payload(payload, {'date', 'time'})
     _, row = booking(db, appointment_id, actor=actor)
     if row.get('status') != 'confirmed' or row.get('paymentStatus') != 'paid':
         raise ClinicalError('Only a paid confirmed visit can use this reschedule flow', 409)
-    if instant(row.get('startsAt')) is None or instant(row['startsAt']) - now() < timedelta(days=row['feeQuote']['cancellationNoticeDays']):
+    if instant(row.get('startsAt')) is None or instant(row['startsAt']) - now() < timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays'])):
         raise ClinicalError('The accepted notice period for rescheduling has passed', 409)
     target = normalize({'date': data.get('date'), 'time': data.get('time')}, row)
     if row.get('date') == target['date'] and row.get('time') == target['time']:
@@ -520,7 +528,7 @@ def create_reschedule_quote(db, actor, appointment_id, payload):
 
 
 def reschedule_paid(db, actor, payload):
-    staff(actor)
+    staff(actor, STAFF + ('Patient',))
     data = object_payload(payload, {'quoteId', 'idempotencyKey', 'reason', 'patientConsentConfirmed'})
     command_key(data.get('idempotencyKey')); reason = note(data.get('reason'))
     if data.get('patientConsentConfirmed') is not True:
@@ -543,7 +551,7 @@ def reschedule_paid(db, actor, payload):
         ref, old = booking(db, appointment_id, tx, actor)
         if old.get('revision', 0) != quote['revision'] or old.get('status') != 'confirmed' or old.get('paymentStatus') != 'paid':
             raise ClinicalError('Booking changed. Review a new reschedule quote.', 409)
-        if instant(old['startsAt']) - now() < timedelta(days=old['feeQuote']['cancellationNoticeDays']):
+        if instant(old['startsAt']) - now() < timedelta(days=max(3, old['feeQuote']['cancellationNoticeDays'])):
             raise ClinicalError('Rescheduling notice period passed', 409)
         funds = records(db, appointment_id, tx=tx)
         if any(value['state'] not in ('succeeded', 'retried') for _, value in records(db, appointment_id, 'appointment_refunds', tx=tx)):

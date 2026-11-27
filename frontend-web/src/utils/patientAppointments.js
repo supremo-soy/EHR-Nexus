@@ -16,10 +16,10 @@ export function appointmentDaysAway(date, today) {
 }
 export function noticeDays(row) {
   const days = row.feeQuote?.cancellationNoticeDays;
-  return Number.isInteger(days) && days >= 0 ? days : 3;
+  return Number.isInteger(days) && days >= 0 ? Math.max(3, days) : 3;
 }
 export function withinChangeWindow(row, today) {
-  if (!Number.isInteger(row.feeQuote?.cancellationNoticeDays)) return appointmentDaysAway(row.date, today) >= 3;
+
   const item = patientAppointment(row);
   if (!item.dateKey || item.clock.minutes >= 1440) return false;
   const midnight = Date.parse(item.dateKey + 'T00:00:00+08:00');

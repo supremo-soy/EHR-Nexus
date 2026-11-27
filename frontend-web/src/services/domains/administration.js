@@ -19,6 +19,13 @@ export const administrationAPI = {
   // Clinic administrator
   getClinicSubscription: async () => (await read('/clinic/subscription')).data,
   startSubscriptionCheckout: async data => (await write('POST', '/clinic/subscription/checkout', data)).data,
+  subscriptionReceipt: async id => {
+    const response = await requestJson(`${BASE_URL}/clinic/subscription/payments/${at(id)}/receipt`,{headers:await getAuthHeaders()});
+    if (!response.ok) await checkedJson(response);
+    const file = await response.blob();
+    if (file.type !== 'application/pdf') throw new Error('Receipt unavailable.');
+    return file;
+  },
   checkSubscriptionPayment: async () => (await write('POST', '/clinic/subscription/check-payment')).data,
   getClinicOverview: async () => (await read('/clinic/details')).data,
   saveClinicOverview: async data => (await write('PUT', '/clinic/details', data)).data,
