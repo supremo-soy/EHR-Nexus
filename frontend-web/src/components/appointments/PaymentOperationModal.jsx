@@ -9,6 +9,16 @@ const input = 'mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-whit
 const quiet = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-600';
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50';
 
+function normalizeSlots(value) {
+  if (!Array.isArray(value)) throw new Error('Invalid times');
+  const times = value.map(slot => {
+    const { minutes } = appointmentTime(slot);
+    if (minutes === 1440) throw new Error('Invalid time');
+    return [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
+  });
+  return [...new Set(times)];
+}
+
 export default function PaymentOperationModal({ row, kind, onClose, onSaved, patient=false }) {
   const [policy, setPolicy] = useState('patient_cancellation'), [date, setDate] = useState(''), [time, setTime] = useState('');
   const [slots, setSlots] = useState(null), [slotError, setSlotError] = useState(''), [retry, setRetry] = useState(0);
@@ -21,7 +31,7 @@ export default function PaymentOperationModal({ row, kind, onClose, onSaved, pat
     if (kind !== 'reschedule' || !date || date < clinicToday()) return;
     setSlots(null); setSlotError('');
     FrontendAPI.getDoctorAvailability(row.doctorId, date, {excludeAppointmentId:row.id,durationMinutes:row.durationMinutes || 30,clinicName:row.feeQuote?.clinicName || row.clinicName})
-      .then(value => { if (!Array.isArray(value) || value.some(slot => typeof slot !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot)) || new Set(value).size !== value.length) throw new Error('Invalid times'); if (current) setSlots(value); })
+      .then(value => { if (current) setSlots(normalizeSlots(value)); })
       .catch(() => { if (current) setSlotError('Available times could not be loaded.'); });
     return () => { current = false; };
   }, [row.id, row.doctorId, row.durationMinutes, row.clinicName, row.feeQuote?.clinicName, date, kind, retry]);
