@@ -169,21 +169,45 @@ def settle(db, attempt_id, row):
         apply_session(db, session, hashlib.sha256(f"check:{attempt_id}:{paid[0].get('id')}".encode()).hexdigest())
         return True
     if session['attributes'].get('status') == 'expired':
-        db.collection(ATTEMPTS).document(attempt_id).update({'state': 'expired'})
+        ref = db.collection(ATTEMPTS).document(attempt_id)
+        def expire(tx):
+            if (read(ref, tx).to_dict() or {}).get('state') in OPEN:
+                tx.update(ref, {'state': 'expired'})
+        atomic(db, expire)
     return False
 
 
 def check_payment(db, actor, payload):
-    object_payload(payload, set())
+    data = object_payload(payload, {'attemptId'})
     key, _ = registration.admin_clinic(db, actor)
-    if not checkout_ready():
+    requested = data.get('attemptId')
+    if requested is not None:
+        if (not isinstance(requested, str) or len(requested) != 64
+                or any(char not in '0123456789abcdef' for char in requested)):
+            raise ClinicalError('Invalid subscription checkout reference')
+        row = db.collection(ATTEMPTS).document(requested).get().to_dict()
+        if not row or row.get('clinicId') != key:
+            raise ClinicalError('Subscription checkout not found', 404)
+        rows = [(requested, row)]
+    else:
+        rows = [(snap.id, snap.to_dict()) for snap in bounded_rows(db.collection(ATTEMPTS).where('clinicId', '==', key))]
+        rows.sort(key=lambda item: item[1].get('createdAt', ''), reverse=True)
+    pending = [(attempt_id, row) for attempt_id, row in rows if row.get('state') in OPEN and row.get('sessionId')][:5]
+    if pending and not checkout_ready():
         raise ClinicalError('Test checkout is not configured.', 503)
     found = False
-    rows = [(snap.id, snap.to_dict()) for snap in bounded_rows(db.collection(ATTEMPTS).where('clinicId', '==', key))]
-    for attempt_id, row in sorted(rows, key=lambda item: item[1]['createdAt'], reverse=True)[:5]:
-        if row['state'] in OPEN and row.get('sessionId'):
-            found = settle(db, attempt_id, row) or found
-    return {**overview(db, actor), 'paymentFound': found}
+    for attempt_id, row in pending:
+        found = settle(db, attempt_id, row) or found
+
+    result = overview(db, actor)
+    if requested or (rows and not result['paymentWaiting'] and not found):
+        # Read the latest state because a webhook may have settled it during the check.
+        current = db.collection(ATTEMPTS).document(requested or rows[0][0]).get().to_dict() or {}
+        state = current.get('state')
+        found = state == 'paid'
+        if requested:
+            result['checkoutState'] = 'paid' if found else 'pending' if state in OPEN and current.get('sessionId') else 'closed'
+    return {**result, 'paymentFound': found}
 
 
 def recover_pending(db, limit=25):

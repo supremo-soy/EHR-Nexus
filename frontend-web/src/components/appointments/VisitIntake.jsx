@@ -3,6 +3,9 @@ import {FrontendAPI} from '../../services/api';
 import {diagnosticInputIssues,measurementConstraints} from '../../utils/diagnosticInputs';
 
 const fields={bp:'Blood pressure (mmHg)',hr:'Heart rate (beats/min)',temp:'Temperature',weight:'Weight (kg)',height:'Height (cm)',measuredBy:'Measured by',measuredAt:'Measurement time (clinic local)',background:'Patient-reported medical background'};
+const numericFields = ['hr', 'weight', 'height'];
+const input = 'block min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 dark:bg-slate-800';
+
 export default function VisitIntake({id,patientId,edit=false,onUse,onClose}){
   const [record,setRecord]=useState(null),[values,setValues]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
   const useValues = useRef(onUse);
@@ -46,9 +49,22 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose}){
   {error && <p role="alert">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Reload saved intake</button></p>}
   {!edit && checkedAt && <p>Last checked {checkedAt.toLocaleTimeString()}</p>}
   {!record?(error?null:<p>Loading intake...</p>):edit?<form onSubmit={save} className="space-y-3">
-  <p>On file ? Blood type: {record.background.bloodType || 'Not recorded'} ? Allergies: {String(record.background.allergies || '') || 'Not recorded'} ? Chronic conditions: {String(record.background.chronicConditions || '') || 'Not recorded'}</p>
-  <div className="grid gap-3 sm:grid-cols-2">{Object.entries(fields).map(([k,label])=><label key={k}>{label}<input className="block w-full rounded-lg border p-2 dark:bg-slate-800" type={k==='measuredAt'?'datetime-local':['hr','temp','weight','height'].includes(k)?'number':'text'} {...measurementConstraints(k,values.temperatureUnit)} value={values[k]||''} onChange={e=>update(k,e.target.value)}/></label>)}
-  <label>Temperature unit <select value={values.temperatureUnit || 'C'} onChange={e=>update('temperatureUnit',e.target.value)}><option>C</option><option>F</option></select></label></div>
+  <p>On file &middot; Blood type: {record.background.bloodType || 'Not recorded'} &middot; Allergies: {String(record.background.allergies || '') || 'Not recorded'} &middot; Chronic conditions: {String(record.background.chronicConditions || '') || 'Not recorded'}</p>
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    {Object.entries(fields).map(([key, label]) => {
+      const value = values[key] ?? '';
+      const onChange = event => update(key,event.target.value);
+      if (key === 'temp') return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <label className="min-w-0">{label}<input type="text" inputMode="decimal" value={value} onChange={onChange} className={input} /></label>
+        <label className="min-w-0">Unit<select aria-label="Temperature unit" value={values.temperatureUnit || 'C'} onChange={event=>update('temperatureUnit',event.target.value)} className={input}><option value="C">&deg;C</option><option value="F">&deg;F</option></select></label>
+      </div>;
+      if (key === 'background') return <label key={key} className="min-w-0 sm:col-span-2">{label}<textarea rows={3} maxLength={500} className={input + ' resize-y'} value={value} onChange={onChange} /><span className="mt-1 block text-xs text-slate-500">Up to 500 characters</span></label>;
+      return <label key={key} className={'min-w-0 ' + (key === 'measuredAt' ? 'sm:col-span-2' : '')}>{label}
+        <input className={input} type={key === 'measuredAt' ? 'datetime-local' : numericFields.includes(key) ? 'number' : 'text'}
+          {...measurementConstraints(key,values.temperatureUnit)} maxLength={key === 'measuredBy' ? 500 : undefined} value={value} onChange={onChange} />
+      </label>;
+    })}
+  </div>
   <button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></form>:<><strong>{record.revision?'Front desk intake':'Intake pending'}</strong>{record.revision>0 && <><p>Recorded by {record.recorder} ? {new Date(record.recordedAt).toLocaleString()}</p>{Object.entries(fields).filter(([k])=>values[k]).map(([k,label])=><p key={k}>{label}: {values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}</>}</>}
   </section>;
 }

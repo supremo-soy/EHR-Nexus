@@ -344,10 +344,27 @@ test('only the pressed plan button shows progress, and neither can be pressed tw
 });
 
 test('returning from checkout asks the server once and never assumes a payment', async () => {
-  api.getClinicSubscription.mockResolvedValue(subscription()); api.checkSubscriptionPayment.mockResolvedValue({ paymentFound: false });
+  api.getClinicSubscription.mockResolvedValue(subscription()); api.checkSubscriptionPayment.mockResolvedValue({ paymentFound: false, paymentWaiting: true });
   const router = await renderAt(ClinicSubscription, '/clinic/subscription?checkout=returned');
   expect(api.checkSubscriptionPayment).toHaveBeenCalledTimes(1); expect(router.state.location.search).toBe('');
-  expect(host.querySelector('[role="status"]').textContent).toContain('No confirmed payment yet'); expect(host.textContent).not.toContain('payment confirmed');
+  expect(host.querySelector('[role="status"]').textContent).toContain('This checkout is still awaiting payment confirmation.'); expect(host.textContent).not.toContain('payment confirmed');
+});
+
+test('manual payment recovery can check all pending attempts after a stale checkout', async () => {
+  const key = 'subscriptionCheckout:' + mocks.uid;
+  const attempt = 'a'.repeat(64);
+  sessionStorage.setItem(key, attempt);
+  api.getClinicSubscription.mockResolvedValue(subscription({ paymentWaiting: true }));
+  api.checkSubscriptionPayment
+    .mockResolvedValueOnce({ paymentFound: false, paymentWaiting: true, checkoutState: 'closed' })
+    .mockResolvedValueOnce({ paymentFound: true });
+  await renderAt(ClinicSubscription, '/clinic/subscription?checkout=returned');
+  expect(api.checkSubscriptionPayment).toHaveBeenNthCalledWith(1, attempt);
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(host.textContent).toContain('This checkout is closed');
+  await click('Check pending payments');
+  expect(api.checkSubscriptionPayment).toHaveBeenNthCalledWith(2, undefined);
+  expect(host.textContent).toContain('Payment confirmed.');
 });
 
 test('checkout is disabled until the server is set up', async () => {

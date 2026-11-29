@@ -26,7 +26,7 @@ export const administrationAPI = {
     if (file.type !== 'application/pdf') throw new Error('Receipt unavailable.');
     return file;
   },
-  checkSubscriptionPayment: async () => (await write('POST', '/clinic/subscription/check-payment')).data,
+  checkSubscriptionPayment: async attemptId => (await write('POST', '/clinic/subscription/check-payment', attemptId ? { attemptId } : {})).data,
   getClinicOverview: async () => (await read('/clinic/details')).data,
   saveClinicOverview: async data => (await write('PUT', '/clinic/details', data)).data,
   getClinicActivity: async () => (await read('/clinic/activity')).data,

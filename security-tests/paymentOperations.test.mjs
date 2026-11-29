@@ -55,6 +55,16 @@ test('paid change accepts the availability API clock format and sends a canonica
   mocks.quote.mockResolvedValue({id:'change-quote',appointmentId:'booking',date:'2099-11-04',time:'13:30',feeQuote:{amountMinor:51000},creditMinor:50000,chargeMinor:51000,refundMinor:50000,replacementCharge:true,expiresAt:'2099-11-03T00:00:00Z'});mocks.change.mockResolvedValue({id:'op',appointmentId:'booking'});
   await render(modal('reschedule'));await fill('input[type="date"]','2099-11-04');await act(async()=>document.querySelector('input[value="13:30"]').click());await fill('textarea','Agreed synthetic change');await click('Review amounts');expect(mocks.quote).toHaveBeenCalledWith('booking',{date:'2099-11-04',time:'13:30'});expect(document.body.textContent).toContain('below the provider');expect(document.body.textContent).toContain('510.00');expect(button('Confirm paid reschedule').disabled).toBe(true);await act(async()=>document.querySelector('input[type="checkbox"]').click());await click('Confirm paid reschedule');expect(mocks.change).toHaveBeenCalledWith({quoteId:'change-quote',idempotencyKey:expect.any(String),reason:'Agreed synthetic change',patientConsentConfirmed:true});
 });
+test('paid reschedule hides only the existing time on the existing date', async () => {
+  mocks.slots.mockResolvedValue(['9:00 AM', '1:30 PM']);
+  await render(modal('reschedule'));
+  await fill('input[type="date"]', row.date);
+  expect(document.querySelector('input[value="09:00"]')).toBeNull();
+  expect(document.querySelector('input[value="13:30"]')).toBeTruthy();
+  await fill('input[type="date"]', '2099-11-04');
+  expect(document.querySelector('input[value="09:00"]')).toBeTruthy();
+});
+
 test('ambiguous provider refund needs a matching reference, never a blind retry',async()=>{
   mocks.list.mockResolvedValue(list([{...row,refunds:[{id:'unknown',amountMinor:25000,state:'unconfirmed'}]}]));await render(React.createElement(SecretaryPayments));await click('Manage payment');expect(button('Check provider status').disabled).toBe(true);expect(button('Review retry')).toBeUndefined();expect(document.body.textContent).toContain('never submit another refund');
 });

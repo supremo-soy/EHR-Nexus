@@ -21,6 +21,13 @@ test('another patient cannot supply readings',async()=>{
 test('verified intake automatically populates the chart',async()=>{
   await render();expect(onUse).toHaveBeenCalledWith({hr:'72'});expect(button()).toBeUndefined();
 });
+test('front desk intake uses a decimal temperature field and caps the background length', async () => {
+  mocks.visitIntake.mockResolvedValue({...initial, background: {}, values: {temp:'36.7'}});
+  await act(async()=>root.render(React.createElement(VisitIntake,{id:'a',edit:true,onClose:vi.fn()})));
+  expect(host.querySelector('input[inputmode="decimal"]').value).toBe('36.7');
+  expect(host.querySelector('textarea').maxLength).toBe(500);
+});
+
 test('unavailable intake leaves the chart alone',async()=>{
   mocks.visitIntake.mockRejectedValue(new Error('Unavailable'));
   await render();expect(onUse).not.toHaveBeenCalled();

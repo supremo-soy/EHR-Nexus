@@ -16,10 +16,11 @@ const whole = value => Number(value).toLocaleString('en-PH');
 
 export default function ClinicSubscription() {
   const { currentUser } = useAuth();
-  return <Subscription key={currentUser?.uid} />;
+  return <Subscription key={currentUser?.uid} userId={currentUser?.uid} />;
 }
 
-function Subscription() {
+function Subscription({ userId }) {
+  const checkoutKey = userId ? `subscriptionCheckout:${userId}` : null;
   const { data, loading, busy, error, notice, load, perform } = useClinicLoad(() => FrontendAPI.getClinicSubscription());
   const [picked, setInterval] = useState('');
   // Opens on what the clinic pays now.
@@ -36,13 +37,30 @@ function Subscription() {
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }, 'Receipt downloaded.');
-  const check = () => perform(() => FrontendAPI.checkSubscriptionPayment(), result => result?.paymentFound ? 'Payment confirmed. Your plan is updated.' : 'No confirmed payment yet. If you paid, wait a minute and check again.');
+  const check = (returning = false) => perform(async () => {
+    let attemptId;
+    try { if (returning && checkoutKey) attemptId = sessionStorage.getItem(checkoutKey) || undefined; } catch { /* Manual check remains available. */ }
+    const forgetCheckout = () => {
+      try { sessionStorage.removeItem(checkoutKey); } catch { /* The manual check can still find other checkouts. */ }
+    };
+    let result;
+    try { result = await FrontendAPI.checkSubscriptionPayment(attemptId); }
+    catch (error) {
+      if (attemptId && error.status === 404) forgetCheckout();
+      throw error;
+    }
+    if (attemptId && (result?.paymentFound || result?.checkoutState === 'closed')) forgetCheckout();
+    return result;
+  }, result => result?.paymentFound ? 'Payment confirmed. Your plan is updated.'
+    : result?.checkoutState === 'closed' ? 'This checkout is closed. Use Check pending payments if you paid through another checkout.'
+    : result?.paymentWaiting ? 'This checkout is still awaiting payment confirmation.'
+    : 'There is no checkout awaiting payment confirmation.');
   useEffect(() => {
     if (returned !== 'returned' || !data || checked.current) return;
     // The page address never proves a payment: ask the server, which asks PayMongo.
     checked.current = true;
     setParams({}, { replace: true });
-    check();
+    check(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned, data]);
 
@@ -55,6 +73,9 @@ function Subscription() {
       const result = await FrontendAPI.startSubscriptionCheckout({ plan: plan.id, interval, idempotencyKey: request.current.key });
       url = safeCheckout(result?.checkoutUrl);
       if (!url) throw new Error('The checkout page could not be confirmed. Nothing was charged.');
+      if (checkoutKey && result?.attemptId) {
+        try { sessionStorage.setItem(checkoutKey, result.attemptId); } catch { /* The server can check the clinic's saved attempts. */ }
+      }
     }, 'Opening the payment page…');
     setPressed('');
     if (ok && url) window.location.assign(url); else request.current = null;
@@ -72,7 +93,7 @@ function Subscription() {
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{data.planLabel || 'No plan'}{intervalText(data.interval) && <span className="font-normal text-slate-500 dark:text-slate-400"> · {intervalText(data.interval)}</span>}</h2><p className="mt-1 text-sm">{subscriptionSentence(data)}</p></div><StatusPill tone={tone}>{label}</StatusPill></div>
       {data.limits && <PlanUsage data={data} />}
       {data.limits && <p className="text-xs text-slate-500 dark:text-slate-400">{data.plan === 'trial' ? 'AI and lab counts cover the whole trial.' : 'AI and lab counts restart each month.'} Doctors and secretaries include open invitations.</p>}
-      {data.paymentWaiting && <button type="button" className={adminButton} disabled={busy} onClick={check}>I already paid, check payment</button>}
+      {data.paymentWaiting && <button type="button" className={adminButton} disabled={busy} onClick={() => check()}>Check pending payments</button>}
     </section>}
 
     {data && <section aria-label="Plans" className="space-y-4">

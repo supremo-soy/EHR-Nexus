@@ -95,7 +95,7 @@ def get_doctor_availability(doctor_id):
             return jsonify({'status': 'error', 'message': 'Doctor is unavailable'}), 404
 
         # Availability settings (with sensible defaults)
-        avail = doc_data.get('availability', {})
+        avail = doc_data.get('availability') or {}
         working_days = avail.get('workingDays', ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])
         clinic = request.args.get('clinicName') or ((original or {}).get('feeQuote') or {}).get('clinicName') or (original or {}).get('clinicName')
         if secretary_scope is not None:

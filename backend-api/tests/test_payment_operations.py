@@ -112,6 +112,23 @@ class PaymentOperationsTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,409)
         self.assertEqual(self.call('patient-a','post',path+'/reschedule-quote',json={'date':'2099-11-04','time':'10:00'}).status_code,409)
 
+    def test_patient_can_confirm_own_paid_cancellation(self):
+        path = f"/payments/appointments/{self.row['id']}/refund-preview"
+        quote = self.call('patient-a', 'get', path).json['data']
+        payload = {'appointmentId': self.row['id'], 'kind': 'patient_cancellation',
+                   'expectedRevision': quote['revision'], 'expectedRefundMinor': quote['amountMinor'],
+                   'idempotencyKey': str(uuid4()), 'reason': 'Synthetic patient cancellation'}
+        self.assertEqual(self.call('patient-b', 'post', '/payments/refunds', json=payload).status_code, 403)
+        from services.audit_events import audited_operation
+        from test_phase1_access import memory_atomic
+        def audited_memory(db, operation):
+            return memory_atomic(db, audited_operation(db, operation))
+        with patch('services.payment_operations.atomic', side_effect=audited_memory):
+            response = self.call('patient-a', 'post', '/payments/refunds', json=payload)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(self.db.data['appointments'][self.row['id']]['status'], 'cancelled')
+        self.assertEqual(self.create.call_count, 1)
+
     def test_patient_reference_and_status_do_not_expose_billing_reasons_or_provider_url(self):
         response = self.call('patient-a', 'get', '/payments/appointments/' + self.row['id'])
         self.assertEqual(response.status_code, 200, response.json)
