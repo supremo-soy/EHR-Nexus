@@ -76,8 +76,24 @@ export default function Login() {
           <div className="login-story-content">
             <BrandLogo onDark className="login-story-logo" />
             <div className="login-story-copy">
-              <h2>Care starts with connection.</h2>
-              <p>A connected space for patient records, appointments and care.</p>
+              <h2>82235 - FREE ELECTIVE 4</h2>
+<p>FREISM - 4B</p>
+<p>EHR Nexus — Frontend Deployment</p>
+<h3>GROUP MEMBERS</h3>
+
+<div>
+  <img src="/freism/tirso.png" alt="Tirso Bontilao Jr." style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
+  <p>Tirso Bontilao Jr.</p>
+
+  <img src="/freism/paul.png" alt="Pual Bradliegh Rodriguez" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
+  <p>Pual Bradliegh Rodriguez</p>
+
+  <img src="/freism/jelse.png" alt="Jelse Shuanrose Necild Leyson" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
+  <p>Jelse Shuanrose Necild Leyson</p>
+
+  <img src="/freism/mark.png" alt="Mark Gabriel Hindang" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
+  <p>Mark Gabriel Hindang</p>
+</div>
             </div>
           </div>
         </aside>
