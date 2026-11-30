@@ -5,7 +5,7 @@ import './FreismShowcase.css';
 const members = [
   { name: 'Tirso Bontilao Jr.', role: 'Lead Developer', image: 'tirso', number: '01' },
   { name: 'Paul Bradliegh Rodriguez', role: 'System Analyst', image: 'paul', number: '02' },
-  { name: 'Jelse Shuanrose Necild Leyson', role: 'UI/UX Designer', image: 'jelse', number: '03' },
+  { name: 'Jelse Shouanrose Necild Leyson', role: 'UI/UX Designer', image: 'jelse', number: '03' },
   { name: 'Mark Gabriel Hindang', role: 'Quality Assurance Tester', image: 'mark', number: '04' },
 ];
 

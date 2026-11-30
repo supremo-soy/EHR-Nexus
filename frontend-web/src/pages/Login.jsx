@@ -88,8 +88,8 @@ export default function Login() {
   <img src="/freism/paul.png" alt="Paul Bradliegh Rodriguez" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
   <p>Paul Bradliegh Rodriguez</p>
 
-  <img src="/freism/jelse.png" alt="Jelse Shuanrose Necild Leyson" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
-  <p>Jelse Shuanrose Necild Leyson</p>
+  <img src="/freism/jelse.png" alt="Jelse Shouanrose Necild Leyson" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
+  <p>Jelse Shouanrose Necild Leyson</p>
 
   <img src="/freism/mark.png" alt="Mark Gabriel Hindang" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />
   <p>Mark Gabriel Hindang</p>
