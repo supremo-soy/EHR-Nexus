@@ -3,10 +3,10 @@ import { ArrowUpRight, ArrowDown, Activity, HeartPulse, Layers3, CalendarDays, F
 import './FreismShowcase.css';
 
 const members = [
-  { name: 'Tirso Bontilao Jr.', image: 'tirso', number: '01' },
-  { name: 'Pual Bradliegh Rodriguez', image: 'paul', number: '02' },
-  { name: 'Jelse Shuanrose Necild Leyson', image: 'jelse', number: '03' },
-  { name: 'Mark Gabriel Hindang', image: 'mark', number: '04' },
+  { name: 'Tirso Bontilao Jr.', role: 'Lead Developer', image: 'tirso', number: '01' },
+  { name: 'Paul Bradliegh Rodriguez', role: 'System Analyst', image: 'paul', number: '02' },
+  { name: 'Jelse Shuanrose Necild Leyson', role: 'UI/UX Designer', image: 'jelse', number: '03' },
+  { name: 'Mark Gabriel Hindang', role: 'Quality Assurance Tester', image: 'mark', number: '04' },
 ];
 
 const features = [
@@ -101,7 +101,7 @@ export default function FreismShowcase() {
                     <span className="nx-member-index" aria-hidden="true">{member.number}</span>
                     <div className="nx-portrait-bottom"><span>EHR NEXUS</span><span>FREISM / 4B</span></div>
                   </div>
-                  <div className="nx-member-info"><span className="nx-member-label">GROUP MEMBER</span><h3>{member.name}</h3><span className="nx-member-rule" /></div>
+                  <div className="nx-member-info"><span className="nx-member-label">{member.role}</span><h3>{member.name}</h3><span className="nx-member-rule" /></div>
                 </article>
               ))}
             </div>
