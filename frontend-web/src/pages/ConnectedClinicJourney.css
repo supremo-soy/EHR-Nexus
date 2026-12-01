@@ -205,3 +205,32 @@
  .nx-journey-node,.nx-journey-node:hover { transform:none; }
  .nx-journey-patient { transform:translate(-50%,-50%); }
 }
+/* Phone layout uses real grid rows instead of fixed absolute offsets. */
+@media(max-width:700px) {
+ .nx-journey .nx-journey-main { grid-template-columns:minmax(0,1fr); }
+ .nx-journey .nx-journey-topline { flex-wrap:wrap; gap:12px; padding:16px; }
+ .nx-journey .nx-journey-inline-title { font-size:clamp(22px,5.5vw,27px); }
+ .nx-journey .nx-journey-topline>div { margin-left:auto; }
+ .nx-journey .nx-journey-map { height:auto; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:'patient secretary' 'visit visit' 'admin doctor'; gap:18px 14px; padding:18px 16px 24px; }
+ .nx-journey-map .nx-journey-node { position:relative; inset:auto; width:100%; min-width:0; min-height:106px; padding:12px; transform:none; box-shadow:0 3px 0 #192117,0 10px 18px #0003; }
+ .nx-journey-map .nx-node-patient { grid-area:patient; }
+ .nx-journey-map .nx-node-secretary { grid-area:secretary; }
+ .nx-journey-map .nx-node-admin { grid-area:admin; }
+ .nx-journey-map .nx-node-doctor { grid-area:doctor; }
+ .nx-journey-map .nx-journey-node>strong { font-size:12px; }
+ .nx-journey-map .nx-node-subtitle { font-size:9px; line-height:1.5; }
+ .nx-journey-map .nx-node-open { font-size:9px; margin-top:8px; }
+ .nx-journey .nx-journey-map .nx-journey-patient { grid-area:visit; position:relative; inset:auto; justify-self:center; width:min(220px,86%); padding:16px; margin:2px 0 6px; transform:none; box-shadow:2px 4px 0 #bec5b2,4px 7px 0 #65745b,0 16px 28px #0004; }
+ .nx-journey-map .nx-journey-patient>strong { font-size:20px; }
+ .nx-journey-map .nx-journey-patient-id { font-size:7px; }
+ .nx-journey-map .nx-journey-visit-time { font-size:10px; }
+ .nx-journey-map .nx-journey-patient-status { font-size:9px; line-height:1.5; padding:6px; }
+ .nx-journey .nx-journey-wires { display:none; }
+ .nx-journey .nx-journey-orbit { width:230px; height:230px; pointer-events:none; }
+ .nx-journey .nx-journey-director { min-width:0; padding:22px 18px; }
+ .nx-journey .nx-journey-scene h3 { font-size:25px; }
+ .nx-journey .nx-journey-scene>p { font-size:12px; line-height:1.75; }
+ .nx-journey .nx-journey-slots button { min-height:44px; font-size:10px; }
+ .nx-journey .nx-journey-primary { min-height:46px; font-size:12px; }
+ .nx-journey .nx-journey-note textarea { font-size:16px; }
+}
