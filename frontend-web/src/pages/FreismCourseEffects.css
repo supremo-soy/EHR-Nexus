@@ -1,0 +1,44 @@
+/* Course card: restrained glass depth and a pulse-driven atmosphere. */
+.nx-course-card { isolation:isolate; border:1px solid #d6e0c623; border-radius:9px; transform:perspective(1000px) rotateX(var(--course-rx,0deg)) rotateY(var(--course-ry,0deg)); transform-style:preserve-3d; transition:transform .3s ease-out,box-shadow .35s; box-shadow:0 1px 0 #ffffff14 inset,0 5px 0 #1e281c,0 20px 45px -20px #1b241e66; animation:nx-course-arrive .9s .18s both; }
+.nx-course-card::before { content:''; position:absolute; z-index:0; inset:0; pointer-events:none; background:radial-gradient(ellipse at 45% 70%,#e7b4ac12,transparent 60%),linear-gradient(135deg,#bdd3ab0e,transparent 55%); }
+.nx-course-card::after { content:''; position:absolute; z-index:4; inset:0; pointer-events:none; border-radius:inherit; background:radial-gradient(280px circle at var(--course-x,50%) var(--course-y,50%),#e5ebd62a,transparent 75%); opacity:0; box-shadow:0 0 0 1px #e7d4b52b inset; transition:opacity .4s; }
+.nx-course-card:hover { box-shadow:0 1px 0 #ffffff20 inset,0 5px 0 #1e281c,0 26px 55px -18px #1b241e88,0 0 25px #d7c4aa15; }
+@media(hover:hover) and (pointer:fine) { .nx-course-card:hover::after { opacity:1; } }
+.nx-course-middle { transform:translateZ(24px); }
+.nx-course-top { transform:translateZ(12px); }
+.nx-course-bottom { transform:translateZ(9px); }
+.nx-course-code { text-shadow:0 3px 0 #18201666,0 12px 24px #0003; }
+.nx-course-code>span { display:inline-block; animation:nx-course-digit .85s cubic-bezier(.22,1,.36,1) both; animation-delay:var(--digit-delay); }
+.nx-course-section { background:linear-gradient(135deg,#ffffff0a,#ffffff02); box-shadow:0 1px 0 #ffffff0b inset; }
+.nx-course-ripples { position:absolute; z-index:0; width:0; height:0; left:42%; bottom:145px; pointer-events:none; }
+.nx-course-ripples>i { position:absolute; width:520px; height:520px; margin:-260px; border:1px solid #efb7ae66; border-radius:50%; background:radial-gradient(circle,transparent 52%,#efb7ae0a 66%,transparent 71%); box-shadow:0 0 20px #efb7ae12; opacity:0; animation:nx-course-ripple 4s ease-out infinite; }
+.nx-course-ripples>i:nth-child(2) { animation-delay:.2s; }
+.nx-course-ripples>i:nth-child(3) { animation-delay:.4s; border-color:#cbdab33d; }
+.nx-course-card .nx-pulse { z-index:2; overflow:visible; }
+.nx-course-card .nx-pulse-track { stroke-dasharray:1000; animation:nx-course-line 1.8s .3s ease-out both; }
+.nx-course-card .nx-pulse-glow { filter:drop-shadow(0 0 4px #ffc8c3) drop-shadow(0 0 9px #e7b4ac88); }
+@keyframes nx-course-arrive { from { opacity:0; } to { opacity:1; } }
+@keyframes nx-course-digit { from { opacity:0; transform:translateY(16px); filter:blur(5px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
+@keyframes nx-course-line { from { stroke-dashoffset:1000; } to { stroke-dashoffset:0; } }
+@keyframes nx-course-ripple { 0%,32% { opacity:0; transform:scale(.05); } 39% { opacity:.65; } 76%,100% { opacity:0; transform:scale(1.7); } }
+@media(prefers-reduced-motion:reduce) {
+ .nx-course-card { animation:none; transform:none; transition:none; }
+ .nx-course-card::after { transition:none; }
+ .nx-course-code>span { animation:none; }
+ .nx-course-ripples { display:none; }
+ .nx-course-card .nx-pulse-track { animation:none; stroke-dashoffset:0; }
+ .nx-course-middle,.nx-course-top,.nx-course-bottom { transform:none; }
+}/* Give the number, course labels, and waveform distinct breathing room. */
+.nx-course-card { justify-content:flex-start; padding:30px; }
+.nx-course-card .nx-course-middle { padding:20px 0 136px; }
+.nx-course-card .nx-course-middle h2 { margin-top:16px; }
+.nx-course-card .nx-course-section { margin-top:18px; }
+.nx-course-card .nx-pulse { left:30px; width:calc(100% - 60px); bottom:90px; height:100px; }
+.nx-course-card .nx-course-bottom { margin-top:auto; padding-top:18px; }
+@media(max-width:800px) {
+ .nx-course-card .nx-course-middle { padding-top:12px; padding-bottom:122px; }
+}
+@media(max-width:480px) {
+ .nx-course-card { padding:24px; }
+ .nx-course-card .nx-pulse { left:24px; width:calc(100% - 48px); }
+}

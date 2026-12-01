@@ -1,0 +1,84 @@
+.nx-compact-experiences { padding-block:28px; }
+.nx-compact-experiences #screen-stack { scroll-margin-top:58px; }
+@media(min-width:951px) {
+  .nx-compact-experiences .nx-screen-stack { padding:18px 26px; margin-bottom:38px; }
+  .nx-compact-experiences .nx-stack-topline { font-size:7px; }
+  .nx-compact-experiences .nx-stack-heading { margin-top:14px; }
+  .nx-compact-experiences .nx-stack-heading h2 { font-size:clamp(28px,3vw,39px); }
+  .nx-compact-experiences .nx-stack-heading>p { font-size:10px; }
+  .nx-compact-experiences .nx-stack-selector { margin-top:16px; }
+  .nx-compact-experiences .nx-stack-selector button { min-height:38px; padding:8px 12px; }
+  .nx-compact-experiences .nx-stack-stage { height:clamp(230px,36vh,325px); }
+  .nx-compact-experiences .nx-deck-perspective { width:min(72%,660px); height:235px; left:17%; top:22px; }
+  .nx-compact-experiences .nx-deck-ui { grid-template-columns:100px minmax(0,1fr); }
+  .nx-compact-experiences .nx-deck-sidebar { padding:10px 8px; gap:4px; }
+  .nx-compact-experiences .nx-deck-sidebar>img { width:80px; margin-bottom:8px; }
+  .nx-compact-experiences .nx-deck-content { padding:10px 14px; }
+  .nx-compact-experiences .nx-deck-topbar { margin-bottom:7px; }
+  .nx-compact-experiences .nx-deck-greeting { font-size:15px; }
+  .nx-compact-experiences .nx-deck-stats { margin-top:8px; }
+  .nx-compact-experiences .nx-deck-stats>span { min-height:41px; padding:5px 8px; }
+  .nx-compact-experiences .nx-deck-stats strong { font-size:14px; }
+  .nx-compact-experiences .nx-deck-table-title { margin-top:9px; }
+  .nx-compact-experiences .nx-deck-table { margin-top:4px; }
+  .nx-compact-experiences .nx-deck-table>span { min-height:22px; padding:3px 7px; }
+  .nx-compact-experiences .nx-deck-notice { display:none; }
+  .nx-compact-experiences .nx-stack-floating-tag { bottom:20px; left:3%; padding:10px 12px; }
+  .nx-compact-experiences .nx-stack-interaction-hint { bottom:15px; }
+  .nx-compact-experiences .nx-stack-bottom { padding-top:14px; gap:25px; }
+  .nx-compact-experiences .nx-stack-story h3 { font-size:19px; }
+  .nx-compact-experiences .nx-stack-story p { font-size:10px; margin-top:6px; max-width:500px; }
+  .nx-compact-experiences .nx-stack-disclaimer { margin-top:12px !important; font-size:7px; }
+}
+
+@media(min-width:951px) {
+  .nx-compact-experiences .nx-deck-panel { transform-origin:50% 0%; transform:translate3d(calc(var(--deck-depth)*31px),calc(var(--deck-depth)*-21px),calc(var(--deck-depth)*-85px)) rotateY(-17deg) rotateX(12deg) rotateZ(-6deg) scale(.72); }
+}@media(min-width:951px) {
+}
+@media(min-width:951px) {
+  .nx-compact-experiences .nx-stack-stage { height:clamp(340px,48vh,390px); }
+  .nx-compact-experiences .nx-deck-perspective { width:min(79%,808px); height:351px; left:10.5%; top:-28px; }
+  .nx-compact-experiences .nx-deck-panel { transform:translate3d(calc(var(--deck-depth)*31px),calc(var(--deck-depth)*-21px),calc(var(--deck-depth)*-85px)) rotateY(-17deg) rotateX(12deg) rotateZ(-6deg) scale(.88); }
+}
+
+@media(min-width:951px) {
+  .nx-compact-experiences .nx-deck-content { padding:15px 18px; }
+  .nx-compact-experiences .nx-deck-greeting { font-size:18px; }
+  .nx-compact-experiences .nx-deck-stats { margin-top:14px; }
+  .nx-compact-experiences .nx-deck-stats>span { min-height:55px; padding:9px; }
+  .nx-compact-experiences .nx-deck-stats strong { font-size:18px; }
+  .nx-compact-experiences .nx-deck-table-title { margin-top:16px; }
+  .nx-compact-experiences .nx-deck-table { margin-top:8px; }
+  .nx-compact-experiences .nx-deck-table>span { min-height:30px; padding:7px; }
+}
+/* Keep the demo subordinate to the project introduction. */
+.nx-project:has(+section[aria-label="Connected clinic demo"]) { padding-bottom:28px; }
+.nx-project+section[aria-label="Connected clinic demo"] { padding-top:10px; }
+.nx-compact-experiences .nx-journey-intro { margin-bottom:18px; }
+.nx-compact-experiences .nx-journey-intro h2 { font-size:clamp(24px,2.1vw,30px); line-height:1.25; letter-spacing:-.04em; }
+/* Tighten the transition from portal previews to the project and demo. */
+.nx-compact-experiences:has(#screen-stack) { padding-bottom:0; }
+.nx-compact-experiences .nx-screen-stack { margin-bottom:24px; }
+.nx-compact-experiences:has(#screen-stack)+.nx-project { padding-top:60px; padding-bottom:44px; gap:80px; align-items:start; }
+.nx-compact-experiences:has(#screen-stack)+.nx-project .nx-project-heading h2 { margin-top:20px; }
+.nx-compact-experiences:has(#screen-stack)+.nx-project .nx-project-intro { max-width:650px; line-height:1.75; }
+.nx-compact-experiences:has(#screen-stack)+.nx-project .nx-features { margin-top:30px; gap:24px; }
+@media(max-width:800px) {
+ .nx-compact-experiences:has(#screen-stack)+.nx-project { padding-top:28px; gap:22px; }
+}
+/* Roomier project section with a gentle, one-time scroll reveal. */
+.nx-compact-experiences:has(#screen-stack)+.nx-project { padding-top:84px; padding-bottom:72px; gap:88px; }
+.nx-compact-experiences:has(#screen-stack)+.nx-project .nx-features { margin-top:38px; gap:30px; }
+.nx-project .nx-reveal-ready { opacity:0; transform:translateY(18px); transition:opacity .75s ease,transform .75s cubic-bezier(.22,1,.36,1); transition-delay:var(--nx-reveal-delay,0ms); }
+.nx-project .nx-is-revealed { opacity:1; transform:translateY(0); }
+.nx-project-intro { --nx-reveal-delay:90ms; }
+.nx-project .nx-feature-icon { transition:transform .3s ease,color .3s; }
+@media(hover:hover) and (pointer:fine) { .nx-project .nx-feature:hover .nx-feature-icon { transform:translateY(-3px); color:#cf5661; } }
+@media(max-width:800px) {
+ .nx-compact-experiences:has(#screen-stack)+.nx-project { padding-top:44px; padding-bottom:44px; gap:30px; }
+ .nx-compact-experiences:has(#screen-stack)+.nx-project .nx-features { gap:26px; margin-top:30px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .nx-project .nx-reveal-ready { opacity:1; transform:none; transition:none; }
+ .nx-project .nx-feature-icon,.nx-project .nx-feature:hover .nx-feature-icon { transform:none; transition:none; }
+}
