@@ -18,10 +18,10 @@ export function planAction(plan, current, interval, currentInterval) {
 /** Plain sentence for the clinic administrator about where the subscription stands. */
 export function subscriptionSentence(row) {
   if (row.status === 'trial') return `Your free trial ends on ${dayText(row.periodEnd)}.`;
-  if (row.status === 'active') return `Your ${row.planLabel} plan is paid until ${dayText(row.periodEnd)}.`;
-  if (row.status === 'grace') return `Your ${row.planLabel} subscription ended on ${dayText(row.periodEnd)}. Everything works until ${dayText(row.readOnlyOn)}, then the clinic becomes read-only.`;
+  if (row.status === 'active') return `Your ${row.planLabel} subscription is active until ${dayText(row.periodEnd)}.`;
+  if (row.status === 'grace') return `Your ${row.planLabel} subscription ended on ${dayText(row.periodEnd)}. Your clinic workspace becomes read-only on ${dayText(row.readOnlyOn)}.`;
   if (row.status === 'read-only') return `Your subscription ended, so the clinic is read-only. Records can still be viewed. Choose a plan to continue.`;
-  return 'This clinic has no subscription yet, so no limits apply. Choosing a plan starts one.';
+  return 'This clinic has no subscription. Your usage limits begin when you choose a plan.';
 }
 /** Only PayMongo's own checkout page may be opened. */
 export function safeCheckout(value) {

@@ -1,4 +1,4 @@
-"""Days and hours a doctor sees patients at one clinic, set by that clinic's secretary."""
+"""Shared clinic availability for doctors and front desk staff."""
 from datetime import datetime
 import hashlib
 import re
@@ -17,12 +17,6 @@ def doctor_schedule(db, doctor_id, clinic, tx=None):
     """The saved schedule of this doctor at this clinic, or None."""
     row = read(schedule_ref(db, doctor_id, clinic), tx).to_dict() or {}
     return row if row.get('doctorId') == doctor_id and row.get('clinicName') == clinic else None
-
-
-def narrow(schedule, start, end):
-    """The bookable window inside both the clinic hours and the doctor's hours."""
-    from services.scheduling import minutes
-    return max(start, minutes(schedule['startTime'])), min(end, minutes(schedule['endTime']))
 
 
 def open_on(schedule, day):
@@ -59,10 +53,15 @@ def schedule_input(data, hours):
             'blockedDates': [day for day in blocked if day >= today]}
 
 
+def affiliations(profile):
+    return list(dict.fromkeys(row['name'] for row in profile.get('affiliations') or []
+                              if isinstance(row, dict) and row.get('name'))) or [profile.get('clinic') or 'General Clinic']
+
+
 def _clinic_doctor(db, clinic, doctor_id, tx=None):
     snap = read(db.collection('users').document(doctor_id), tx)
     profile = snap.to_dict() or {}
-    names = [row.get('name') for row in profile.get('affiliations') or [] if isinstance(row, dict) and row.get('name')] or [profile.get('clinic') or 'General Clinic']
+    names = affiliations(profile)
     if not snap.exists or profile.get('role') != 'Doctor' or profile.get('isActive', True) is not True or clinic not in names:
         raise ClinicalError('Doctor not found at your clinic', 404)
     return profile
@@ -82,9 +81,19 @@ def _view(doctor_id, profile, schedule):
             'schedule': {key: schedule[key] for key in ('workingDays', 'startTime', 'endTime', 'slotMinutes', 'blockedDates', 'revision')} if schedule else None}
 
 
-def listing(db, actor):
+def listing(db, actor, requested_clinic=None):
     from services.operations import bounded_rows
     from services.scheduling import clinic_hours
+    if actor['role'] == 'Doctor':
+        uid = actor['uid']
+        profile = read(db.collection('users').document(uid)).to_dict() or {}
+        clinics = affiliations(profile)
+        clinic = requested_clinic or clinics[0]
+        _clinic_doctor(db, clinic, uid)
+        hours = clinic_hours(db, profile, clinic)
+        return {'clinic': clinic, 'clinics': clinics,
+                'clinicHours': {'startTime': hours[0], 'endTime': hours[1]} if hours else None,
+                'doctors': [_view(uid, profile, doctor_schedule(db, uid, clinic))]}
     clinic = _secretary_clinic(db, actor)
     doctors = []
     for snap in bounded_rows(db.collection('users').where('role', '==', 'Doctor')):
@@ -103,15 +112,42 @@ def save(db, actor, doctor_id, payload):
     from services.scheduling import clinic_hours
     if not isinstance(doctor_id, str) or not doctor_id or '/' in doctor_id or len(doctor_id) > 128:
         raise ClinicalError('Choose a doctor')
-    data = object_payload(payload, {'workingDays', 'startTime', 'endTime', 'slotMinutes', 'blockedDates', 'expectedRevision'})
+    data = object_payload(payload, {'workingDays', 'startTime', 'endTime', 'slotMinutes', 'blockedDates', 'expectedRevision', 'clinicName'})
     def write(tx):
-        clinic = _secretary_clinic(db, actor, tx)
+        requested = data.get('clinicName')
+        if actor['role'] == 'Doctor':
+            if doctor_id != actor['uid']:
+                raise ClinicalError('You can only edit your own availability', 403)
+            if not isinstance(requested, str) or not requested:
+                raise ClinicalError('Choose an affiliated clinic')
+            clinic = requested
+        else:
+            clinic = _secretary_clinic(db, actor, tx)
+            if requested and requested != clinic:
+                raise ClinicalError('Schedule is outside your assigned clinic', 403)
         profile = _clinic_doctor(db, clinic, doctor_id, tx)
         ref = schedule_ref(db, doctor_id, clinic)
         current = read(ref, tx).to_dict() or {}
+        if not current and actor['role'] == 'Secretary':
+            raise ClinicalError('The doctor must publish their availability first', 409)
         if data.get('expectedRevision', 0) != current.get('revision', 0):
             raise ClinicalError('This schedule was changed by someone else. Reload it first.', 409)
         changes = schedule_input(data, clinic_hours(db, {'clinic': clinic}, clinic, tx))
+        from services.scheduling import appointment_in_clinic, minutes
+        stamp = datetime.now(CLINIC_TZ)
+        today = stamp.date().isoformat()
+        visits = db.collection('appointments').where('doctorId', '==', doctor_id).where('date', '>=', today)
+        for visit in visits.stream(transaction=tx):
+            booking = visit.to_dict()
+            if booking.get('status') != 'confirmed' or not appointment_in_clinic(booking, clinic):
+                continue
+            start = minutes(booking.get('time'))
+            if booking['date'] == today and start <= stamp.hour * 60 + stamp.minute:
+                continue
+            end = start + booking.get('durationMinutes', 30)
+            if (not open_on(changes, booking['date']) or start < minutes(changes['startTime'])
+                    or end > minutes(changes['endTime'])):
+                raise ClinicalError(f"Reschedule the confirmed visit on {booking['date']} before changing these hours.", 409)
         row = {**changes, 'doctorId': doctor_id, 'clinicName': clinic, 'revision': current.get('revision', 0) + 1,
                'updatedBy': actor['uid'], 'updatedAt': firestore.SERVER_TIMESTAMP}
         tx.set(ref, row)

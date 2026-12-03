@@ -54,6 +54,18 @@ def activity():
     return jsonify(data=counts(db, request.user))
 
 
+@clinic_bp.get('/patient-accounts')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def patient_accounts():
+    from services.clinic_portal import patient_names
+    page = request.args.get('page', '1')
+    if not page.isascii() or not page.isdecimal() or len(page) > 6 or int(page) < 1:
+        raise ClinicalError('Choose a valid directory page')
+    return jsonify(data=patient_names(db, request.user, int(page)))
+
+
 @clinic_bp.get('/subscription')
 @requires_auth
 @requires_role([CLINIC_ADMIN])

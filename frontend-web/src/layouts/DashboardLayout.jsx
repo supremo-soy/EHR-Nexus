@@ -34,6 +34,7 @@ const navItems = [
   { path: '/dashboard/orders', label: 'Clinical Orders', icon: FileSignature },
   { path: '/dashboard/laboratories', label: 'Diagnostics', icon: FlaskConical },
   { path: '/dashboard/appointments', label: 'Scheduling', icon: Calendar },
+  { path: '/dashboard/availability', label: 'My availability', icon: Calendar },
   { path: '/dashboard/requests', label: 'Document Approvals', icon: FileSignature },
 ];
 

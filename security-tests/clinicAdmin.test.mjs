@@ -177,11 +177,11 @@ test('inviting never asks for a password, role or clinic and keeps its key on re
   clinicReads(); api.inviteClinicSecretary.mockRejectedValueOnce(new Error('Unconfirmed')).mockResolvedValue({ deliveryState: 'sent' });
   await render(ClinicStaff, { role: 'Secretary' });
   expect(host.querySelector('input[type="password"]')).toBeNull(); expect(host.textContent).not.toContain('Position');
-  await set('input[name="f_name"]', 'Sam'); await set('input[name="l_name"]', 'Desk'); await set('input[name="email"]', 'desk@x.test');
+  await set('input[name="f_name"]', 'Sam'); await set('input[name="l_name"]', 'Desk'); await set('input[name="suffix"]', 'Jr.'); await set('input[name="email"]', 'desk@x.test');
   await submit('form[aria-label="Invite a secretary"]'); expect(host.querySelector('[role="alert"]').textContent).toContain('Unconfirmed');
   await submit('form[aria-label="Invite a secretary"]');
   const [first, second] = api.inviteClinicSecretary.mock.calls.map(call => call[0]);
-  expect(Object.keys(first).sort()).toEqual(['email', 'f_name', 'idempotencyKey', 'l_name', 'm_name']); expect(second.idempotencyKey).toBe(first.idempotencyKey);
+  expect(Object.keys(first).sort()).toEqual(['email', 'f_name', 'idempotencyKey', 'l_name', 'm_name', 'suffix']); expect(first.suffix).toBe('Jr.'); expect(second.idempotencyKey).toBe(first.idempotencyKey);
   expect(host.querySelector('[role="status"]').textContent).toContain('Invitation sent'); expect(host.textContent).not.toContain('Ask a doctor');
 });
 
@@ -370,7 +370,7 @@ test('manual payment recovery can check all pending attempts after a stale check
 test('checkout is disabled until the server is set up', async () => {
   api.getClinicSubscription.mockResolvedValue(subscription({ checkoutAvailable: false, status: 'not-started', plan: null, limits: null, usage: null }));
   await renderAt(ClinicSubscription, '/clinic/subscription');
-  expect(host.querySelector('[aria-label="Pro"] button').disabled).toBe(true); expect(host.textContent).toContain('no limits apply');
+  expect(host.querySelector('[aria-label="Pro"] button').disabled).toBe(true); expect(host.textContent).toContain('usage limits begin when you choose a plan');
 });
 
 test('the administrator adds days with a reason and the current revision', async () => {
@@ -402,11 +402,11 @@ test('staff see when their clinic is read-only, and a failed check stays silent'
   await render(SubscriptionNotice); expect(host.textContent).toContain('finish open consultations');
 });
 
-test('a secretary sets a doctor schedule inside the clinic hours', async () => {
-  mocks.role = 'Secretary';
+test('a doctor publishes availability within the clinic hours', async () => {
+  mocks.role = 'Doctor';
   api.getDoctorSchedules.mockResolvedValue({ clinic: 'General Clinic', clinicHours: { startTime: '08:00', endTime: '17:00' }, doctors: [{ doctorId: 'd1', name: 'Sam Reyes', specialty: 'Pediatrics', schedule: null }] });
   api.saveDoctorSchedule.mockImplementation(async (id, body) => ({ doctorId: id, name: 'Sam Reyes', specialty: 'Pediatrics', schedule: { ...body, revision: 1 } }));
-  await render(SecretarySchedules);
+  await render(SecretarySchedules, { own: true });
   expect(host.textContent).toContain('Clinic hours: 8:00 AM to 5:00 PM'); expect(host.textContent).toContain('Not set');
   await click('Set schedule');
   await act(async () => host.querySelector('input[value="Friday"]').click());
@@ -414,6 +414,6 @@ test('a secretary sets a doctor schedule inside the clinic hours', async () => {
   await set('input[name="startTime"]', '07:00'); await submit('form[aria-label^="Schedule for"]');
   expect(host.textContent).toContain('Keep the hours inside the clinic hours'); expect(api.saveDoctorSchedule).not.toHaveBeenCalled();
   await set('input[name="startTime"]', '13:00'); await submit('form[aria-label^="Schedule for"]');
-  expect(api.saveDoctorSchedule).toHaveBeenCalledWith('d1', { workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday'], startTime: '13:00', endTime: '17:00', slotMinutes: 30, blockedDates: [], expectedRevision: 0 });
+  expect(api.saveDoctorSchedule).toHaveBeenCalledWith('d1', { workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday'], startTime: '13:00', endTime: '17:00', clinicName: 'General Clinic', slotMinutes: 30, blockedDates: [], expectedRevision: 0 });
   expect(host.textContent).toContain('Mon, Tue, Wed, Thu, Sat · 1:00 PM to 5:00 PM · every 30 minutes');
 });

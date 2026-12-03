@@ -71,7 +71,13 @@ export default function PaymentOperationModal({ row, kind, onClose, onSaved, pat
       if (result?.appointmentId !== row.id || !result.id) throw new Error('Unconfirmed operation');
       onSaved();
     } catch (failure) {
-      if (active.current) { setError(failure.message || 'Result unconfirmed. Close and refresh the worklist before repeating.'); setUncertain(!failure.status || failure.status === 408 || failure.status >= 500); }
+      if (active.current) {
+        setError(failure.message || 'Result unconfirmed. Close and refresh the worklist before repeating.');
+        setUncertain(!failure.status || failure.status === 408 || failure.status >= 500);
+        if (kind === 'reschedule' && failure.code === 'SLOT_UNAVAILABLE') {
+          setQuote(null); setConsent(false); setTime(''); setRetry(value => value + 1);
+        }
+      }
     } finally { locked.current = false; if (active.current) setBusy(false); }
   };
   return <Modal isOpen onClose={close} title={kind === 'reschedule' ? 'Reschedule a paid visit' : 'Cancel & request a refund'} width="max-w-xl" bodyClassName="flex min-h-0 flex-col overflow-hidden">

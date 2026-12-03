@@ -15,8 +15,8 @@ import { Notices } from '../clinic/ClinicStaff';
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const danger = adminButton + ' text-rose-600 dark:text-rose-300';
 const blankClinic = { name: '', address: '', phone: '', email: '' };
-const blankPerson = { f_name: '', m_name: '', l_name: '', email: '' };
-const personName = row => [row.f_name, row.m_name, row.l_name].filter(Boolean).join(' ');
+const blankPerson = { f_name: '', m_name: '', l_name: '', suffix: '', email: '' };
+const personName = row => [row.f_name, row.m_name, row.l_name, row.suffix].filter(Boolean).join(' ');
 const invited = row => row?.deliveryState === 'sent' ? 'Invitation sent to the clinic administrator.' : 'Invitation saved, but the email is unconfirmed. Check it in the clinic list before resending.';
 
 function Fields({ fields, value, onChange }) {
@@ -24,7 +24,7 @@ function Fields({ fields, value, onChange }) {
     <input name={name} type={type} required={required} maxLength={maxLength} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={value[name]} onChange={event => onChange({ ...value, [name]: event.target.value })} /></label>)}</div>;
 }
 const clinicFields = [['name', 'Clinic name', 150, 'text', true, true], ['address', 'Address', 250, 'text', true, true], ['phone', 'Phone (optional if email given)', 60, 'tel', false], ['email', 'Email (optional if phone given)', 120, 'email', false]];
-const personFields = [['f_name', 'First name', 150, 'text', true], ['l_name', 'Last name', 150, 'text', true], ['m_name', 'Middle name (optional)', 150, 'text', false], ['email', 'Email', 254, 'email', true]];
+const personFields = [['f_name', 'First name', 150, 'text', true], ['l_name', 'Last name', 150, 'text', true], ['m_name', 'Middle name (optional)', 150, 'text', false], ['suffix', 'Suffix (optional)', 25, 'text', false], ['email', 'Email', 254, 'email', true]];
 
 const muted = 'text-xs text-slate-500 dark:text-slate-400';
 const clinicFilters = [['active', 'Active'], ['invited', 'Setup pending'], ['inactive', 'Deactivated'], ['none', 'No administrator']].map(([value, label]) => ({ value, label, matches: row => (row.clinicAdmin?.state || 'none') === value }));

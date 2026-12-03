@@ -60,7 +60,8 @@ def get_doctor_availability(doctor_id):
         if not date_str:
             return jsonify({"status": "error", "message": "Missing date query parameter"}), 400
         from services.clinical_contract import date_value, CLINIC_TZ
-        from services.scheduling import OCCUPIED, actor_clinic, clinic_hours, minutes, require_appointment_clinic, working_window
+        from services.scheduling import OCCUPIED, actor_clinic, clinic_hours, minutes, occupies_slot, require_appointment_clinic, selected_clinic, working_window
+        from services.appointment_billing import now as booking_now, patient_booking_cutoff
         from utils.auth import patient_ids_for
         date_value(date_str)
         secretary_scope = actor_clinic(db, request.user)
@@ -102,29 +103,34 @@ def get_doctor_availability(doctor_id):
             if clinic and clinic != secretary_scope:
                 raise ClinicalError('Availability is outside your assigned clinic', 403)
             clinic = secretary_scope
-        start_minute, end_minute, chosen = working_window(doc_data, clinic, clinic_hours(db, doc_data, clinic))
-        from services.doctor_schedules import doctor_schedule, narrow
+        chosen = selected_clinic(doc_data, clinic)
+        from services.doctor_schedules import doctor_schedule
         schedule = doctor_schedule(db, doctor_id, chosen)
+        start_minute, end_minute, _ = working_window(doc_data, chosen, clinic_hours(db, doc_data, chosen), schedule)
         if schedule:
-            # The clinic secretary's schedule for this doctor replaces the doctor's own days and spacing.
-            start_minute, end_minute = narrow(schedule, start_minute, end_minute)
             working_days = schedule['workingDays']
-            if start_minute >= end_minute:
-                return jsonify(status='success', slots=[]), 200
+        if start_minute >= end_minute:
+            return jsonify(status='success', slots=[]), 200
         start_time_str = f'{start_minute // 60:02}:{start_minute % 60:02}'
         end_time_str = f'{end_minute // 60:02}:{end_minute % 60:02}'
-        slot_duration = int(avail.get('slotDuration', 30))
-        if not 5 <= slot_duration <= 240:
-            return jsonify(status='error', message='Doctor availability configuration requires review'), 409
-        visit_length = slot_duration
-        if schedule: slot_duration = schedule['slotMinutes']
+        if schedule:
+            visit_length = 30
+            slot_duration = schedule['slotMinutes']
+        else:
+            try:
+                slot_duration = int(avail.get('slotDuration', 30))
+            except (TypeError, ValueError):
+                slot_duration = 0
+            if not 5 <= slot_duration <= 240:
+                raise ClinicalError('Doctor availability configuration requires review', 409)
+            visit_length = slot_duration
         try:
             requested_duration = int(request.args.get('durationMinutes', visit_length))
             if not 5 <= requested_duration <= 240:
                 raise ValueError()
         except (TypeError, ValueError):
             raise ClinicalError('durationMinutes must be between 5 and 240')
-        blocked_dates = avail.get('blockedDates', []) + (schedule['blockedDates'] if schedule else [])
+        blocked_dates = schedule['blockedDates'] if schedule else avail.get('blockedDates', [])
 
         # Check if date is blocked or is not a working day
         if date_str in blocked_dates:
@@ -168,7 +174,7 @@ def get_doctor_availability(doctor_id):
         intervals = []
         for appt in appts:
             row = appt.to_dict()
-            if appt.id == exclude or str(row.get('status', '')).strip().lower() not in OCCUPIED | {'pending approval'}:
+            if appt.id == exclude or not occupies_slot(row):
                 continue
             try:
                 start = minutes(row.get('time'))
@@ -176,10 +182,14 @@ def get_doctor_availability(doctor_id):
             except (ClinicalError, TypeError):
                 return jsonify(status='error', message='Historical bookings require scheduling review'), 409
         available_slots = [slot for slot in slots if not any(minutes(slot) < end and start < minutes(slot) + requested_duration for start, end in intervals)]
-        now = datetime.datetime.now(CLINIC_TZ)
-        if date_str == now.date().isoformat():
-            # Times that already passed today cannot be booked.
-            available_slots = [slot for slot in available_slots if minutes(slot) > now.hour * 60 + now.minute]
+        stamp = booking_now()
+        day = selected_date.replace(tzinfo=CLINIC_TZ)
+        if request.user['role'] == 'Patient' and not original:
+            available_slots = [slot for slot in available_slots
+                               if patient_booking_cutoff(day + datetime.timedelta(minutes=minutes(slot))) >= stamp]
+        else:
+            available_slots = [slot for slot in available_slots
+                               if day + datetime.timedelta(minutes=minutes(slot)) > stamp]
 
         return jsonify({
             "status": "success",
@@ -331,17 +341,17 @@ def activate_staff_invitation(role):
 
 @doctors_bp.route('/schedules', methods=['GET'])
 @requires_auth
-@requires_role(['Secretary'])
+@requires_role(['Secretary', 'Doctor'])
 @clinical_errors
 def doctor_schedules():
     """Doctors at the secretary's clinic with the days and hours they see patients there."""
     from services.doctor_schedules import listing
-    return jsonify(status='success', data=listing(db, request.user)), 200
+    return jsonify(status='success', data=listing(db, request.user, request.args.get('clinicName'))), 200
 
 
 @doctors_bp.route('/schedules/<doctor_id>', methods=['PUT'])
 @requires_auth
-@requires_role(['Secretary'])
+@requires_role(['Secretary', 'Doctor'])
 @clinical_errors
 def save_doctor_schedule(doctor_id):
     from services.doctor_schedules import save

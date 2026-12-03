@@ -95,9 +95,16 @@ class Query:
     def select(self, fields):
         return Query(self.db, self.name, self.filters, self.cap, fields)
     def stream(self, transaction=None):
+        def matches(row, field, op, value):
+            actual = row.get(field)
+            if op == '==':
+                return actual == value
+            if op == '>=':
+                return actual is not None and actual >= value
+            return actual in value
         docs = []
         for key, data in self.db.data.get(self.name, {}).items():
-            if all((data.get(field) == value if op == '==' else data.get(field) in value) for field, op, value in self.filters):
+            if all(matches(data, field, op, value) for field, op, value in self.filters):
                 docs.append(Snapshot(key, data if self.fields is None else {field: data[field] for field in self.fields if field in data}))
         return iter(docs if self.cap is None else docs[:self.cap])
     def get(self):

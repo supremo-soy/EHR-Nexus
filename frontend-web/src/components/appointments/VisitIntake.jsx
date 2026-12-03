@@ -6,7 +6,7 @@ const fields={bp:'Blood pressure (mmHg)',hr:'Heart rate (beats/min)',temp:'Tempe
 const numericFields = ['hr', 'weight', 'height'];
 const input = 'block min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 dark:bg-slate-800';
 
-export default function VisitIntake({id,patientId,edit=false,onUse,onClose}){
+export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSaved}){
   const [record,setRecord]=useState(null),[values,setValues]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
   const useValues = useRef(onUse);
   useValues.current = onUse;
@@ -41,7 +41,10 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose}){
     const issue=diagnosticInputIssues(values)[0];
     if(issue){setError(issue.message);return;}
     setBusy(true);
-    try{await FrontendAPI.visitIntake(id,{revision:record.revision,values});onClose();}
+    try{const measurements = { ...values };
+      delete measurements.measuredBy;
+      await FrontendAPI.visitIntake(id,{revision:record.revision,values:measurements});
+      onSaved?.();}
     catch(e){setError(e.message);}finally{setBusy(false);}
   }
   const update=(key,v)=>setValues(prev=>({...prev,[key]:v}));
@@ -51,7 +54,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose}){
   {!record?(error?null:<p>Loading intake...</p>):edit?<form onSubmit={save} className="space-y-3">
   <p>On file &middot; Blood type: {record.background.bloodType || 'Not recorded'} &middot; Allergies: {String(record.background.allergies || '') || 'Not recorded'} &middot; Chronic conditions: {String(record.background.chronicConditions || '') || 'Not recorded'}</p>
   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-    {Object.entries(fields).map(([key, label]) => {
+    {Object.entries(fields).filter(([key]) => key !== 'measuredBy').map(([key, label]) => {
       const value = values[key] ?? '';
       const onChange = event => update(key,event.target.value);
       if (key === 'temp') return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
@@ -65,6 +68,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose}){
       </label>;
     })}
   </div>
-  <button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></form>:<><strong>{record.revision?'Front desk intake':'Intake pending'}</strong>{record.revision>0 && <><p>Recorded by {record.recorder} ? {new Date(record.recordedAt).toLocaleString()}</p>{Object.entries(fields).filter(([k])=>values[k]).map(([k,label])=><p key={k}>{label}: {values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}</>}</>}
+  <p className="text-sm">Measured by {record.measuringSecretary}</p>
+  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button><button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></div></form>:<><strong>{record.revision?'Front desk intake':'Intake pending'}</strong>{record.revision>0 && <><p>Recorded by {record.recorder} · {new Date(record.recordedAt).toLocaleString()}</p>{Object.entries(fields).filter(([k])=>values[k]).map(([k,label])=><p key={k}>{label}: {values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}</>}</>}
   </section>;
 }

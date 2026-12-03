@@ -111,6 +111,9 @@ class PaymentOperationsTests(unittest.TestCase):
         booking['feeQuote']['cancellationNoticeDays'] = 1
         self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,409)
         self.assertEqual(self.call('patient-a','post',path+'/reschedule-quote',json={'date':'2099-11-04','time':'10:00'}).status_code,409)
+        staff_quote = self.change_quote()
+        response = self.change(staff_quote)
+        self.assertEqual(response.status_code, 200, response.json)
 
     def test_patient_can_confirm_own_paid_cancellation(self):
         path = f"/payments/appointments/{self.row['id']}/refund-preview"

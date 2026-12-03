@@ -10,7 +10,7 @@ const quiet = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl
 
 export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpdated }) {
   const [details, setDetails] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
-  const [clock, setClock] = useState(() => Date.now());
+  const [checkedAt, setCheckedAt] = useState(0);
   const [acceptedChange, setAcceptedChange] = useState(false);
   const quoteVersion = useRef(null);
   const active = useRef(true), lock = useRef(false), requestVersion = useRef(0), key = useRef(null);
@@ -23,7 +23,7 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
       if (!active.current || version !== requestVersion.current) return;
       if (result?.appointmentId !== appointmentId || result.mode !== 'sandbox') throw new Error('Payment status could not be read.');
       if (quoteVersion.current !== result.quoteId) { setAcceptedChange(false); quoteVersion.current = result.quoteId; }
-      setDetails(result); setClock(Date.now()); setError('');
+      setDetails(result); setCheckedAt(Date.now()); setError('');
       if (result.paymentStatus === 'paid') updated.current();
     } catch (failure) { if (active.current && version === requestVersion.current) setError(failure.message || 'Payment status could not be loaded.'); }
     finally { if (active.current && version === requestVersion.current) setLoading(false); }
@@ -55,12 +55,6 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
     finally { lock.current = false; if (active.current) setBusy(false); }
   };
   const fee = details?.feeQuote;
-  const counting = details?.status === 'awaiting_payment' && details?.paymentStatus !== 'paid' && Boolean(details?.paymentDueAt);
-  useEffect(() => {
-    if (!counting) return undefined;
-    const timer = setInterval(() => setClock(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [counting]);
   const receipt = async () => {
     try {
       const url = URL.createObjectURL(await FrontendAPI.downloadPaymentReceipt(appointmentId));
@@ -70,7 +64,7 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
   };
   const deadline = details?.paymentDueAt && Number.isFinite(Date.parse(details.paymentDueAt)) ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(details.paymentDueAt)) : null;
   const isPaid = details?.paymentStatus === 'paid';
-  const expired = deadline && Date.parse(details.paymentDueAt) <= clock;
+  const expired = details?.bookingCutoffPassed || (deadline && Date.parse(details.paymentDueAt) <= checkedAt);
   const validFee = fee && Number.isSafeInteger(fee.amountMinor) && fee.amountMinor > 0 && fee.currency === 'PHP';
   const recoverable = details?.attemptStatus === 'unconfirmed' && details?.checkoutRecoverable === true;
   const reconciling = ['creating', 'unconfirmed', 'expiring'].includes(details?.attemptStatus) && !recoverable;
@@ -86,10 +80,11 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
         <section aria-label="Consultation fee" className={`rounded-2xl border p-5 ${isPaid ? 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/20' : 'border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/40'}`}>
           <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-medium text-slate-500 dark:text-slate-400">{isPaid ? 'Accepted consultation fee' : 'Amount to pay now'}</p><p className="mt-2 text-4xl font-bold tracking-tight text-slate-900 dark:text-white">{isPaid && validFee ? consultationMoney(fee.amountMinor, fee.currency) : amountValid ? consultationMoney(amount, fee.currency) : 'Fee unavailable'}</p></div><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${isPaid ? 'border-emerald-200 bg-white text-emerald-600 dark:border-emerald-800 dark:bg-emerald-950' : 'border-white bg-white text-blue-600 shadow-xs dark:border-slate-700 dark:bg-slate-800'}`}>{isPaid ? <CheckCircle2 size={24} aria-hidden="true"/> : <Wallet size={23} aria-hidden="true"/>}</span></div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-xs dark:border-slate-700"><span className="font-medium text-slate-700 dark:text-slate-200">EHR Nexus <span className="px-1 text-slate-400">/</span> Consultation</span><span className={isPaid ? 'inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}>{isPaid ? <><Check size={13} aria-hidden="true"/>Payment verified</> : 'PHP'}</span></div>
-          {payable && deadline && !expired && <TimeLeft due={Date.parse(details.paymentDueAt)} now={clock} deadline={deadline} payFirst={details.payFirst} />}
+          {payable && details.competitiveBooking && <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">The first verified payment secures this time.</p>}
+          {payable && deadline && !expired && <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><Clock3 size={13} aria-hidden="true" />Pay by {deadline} · Asia/Manila</p>}
           {!isPaid && details.remainingCreditMinor > 0 && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Existing verified credit: {consultationMoney(details.remainingCreditMinor)}</p>}
         </section>
-        {isPaid ? <div role="status" className={`rounded-xl border p-4 text-sm leading-relaxed ${details.status === 'confirmed' ? 'border-emerald-100 text-emerald-800 dark:border-emerald-900 dark:text-emerald-200' : 'border-slate-200 text-slate-800 dark:border-slate-800 dark:text-slate-200'}`}><p className="font-semibold">{details.status === 'confirmed' ? 'Payment verified. Your appointment is confirmed.' : details.status === 'pending' && details.payFirst ? 'Payment verified. The clinic will now confirm your visit. If it can’t take you, you get a full refund.' : details.status === 'declined' ? 'The clinic could not take this visit. Your full refund is shown below.' : details.status === 'cancelled' ? 'This appointment was cancelled. Refund progress is shown below.' : 'Payment verified; the reservation needs clinic review. Please contact the clinic.'}</p>{details.status === 'confirmed' && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">You can close this receipt and return to your appointments.</p>}</div> : details.status !== 'awaiting_payment' ? <p className="rounded-xl border border-slate-200 p-4 text-sm leading-relaxed dark:border-slate-700">{details.status === 'pending' ? 'The clinic must approve this request before you can pay.' : details.status === 'expired' ? 'The 15 minutes to pay have passed, so the time was released. Request a new appointment to book again.' : 'This reservation is no longer payable. Refresh your appointments or contact the clinic.'}</p> : expired ? <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-800 dark:bg-slate-950/30 dark:text-slate-200">The payment deadline has passed. The clinic is checking the reservation; do not start another payment.</p> : <>
+        {isPaid ? <div role="status" className={`rounded-xl border p-4 text-sm leading-relaxed ${details.status === 'confirmed' ? 'border-emerald-100 text-emerald-800 dark:border-emerald-900 dark:text-emerald-200' : 'border-slate-200 text-slate-800 dark:border-slate-800 dark:text-slate-200'}`}><p className="font-semibold">{details.status === 'confirmed' ? 'Payment verified. Your appointment is confirmed.' : details.status === 'pending' && details.payFirst ? 'Payment verified. The clinic will now confirm your visit. If it can’t take you, you get a full refund.' : details.paymentResolution === 'slot_unavailable' ? 'This payment could not secure the selected time. A full refund was requested. Choose another appointment time.' : details.status === 'declined' ? 'The clinic could not take this visit. Your full refund is shown below.' : details.status === 'cancelled' ? 'This appointment was cancelled. Refund progress is shown below.' : 'Payment verified; the reservation needs clinic review. Please contact the clinic.'}</p>{details.status === 'confirmed' && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">You can close this receipt and return to your appointments.</p>}</div> : details.status !== 'awaiting_payment' ? <p className="rounded-xl border border-slate-200 p-4 text-sm leading-relaxed dark:border-slate-700">{details.status === 'pending' ? 'The clinic must approve this request before you can pay.' : details.status === 'expired' ? 'Checkout has closed. Choose another appointment time.' : 'This reservation is no longer payable. Refresh your appointments or contact the clinic.'}</p> : expired ? <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-800 dark:bg-slate-950/30 dark:text-slate-200">The payment deadline has passed. Refresh the status if you already paid.</p> : <>
           <section aria-label="Available payment methods"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">E-wallets first</h3><span className="text-[11px] text-slate-500 dark:text-slate-400">Choose at checkout</span></div><div className="grid grid-cols-2 gap-3">{[['GCash','G','bg-blue-600','border-blue-100 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20'],['Maya','m','bg-emerald-700','border-emerald-100 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20']].map(([name,letter,color,tone]) => <div key={name} className={`flex items-center gap-2.5 rounded-xl border p-3 ${tone}`}><span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base font-bold text-white ${color}`}>{letter}</span><span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{name}</span></div>)}</div><p className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"><CreditCard size={15} aria-hidden="true"/>Cards are also available in hosted checkout.</p></section>
           <ol aria-label="Payment steps" className="grid grid-cols-3 gap-2 border-y border-slate-100 py-4 text-[11px] dark:border-slate-700">{['Review fee','Pay on PayMongo','Return & verify'].map((label,index) => <li key={label} className="flex items-start gap-1.5"><span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${index === 0 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>{index + 1}</span><span className="pt-0.5 text-slate-600 dark:text-slate-300">{label}</span></li>)}</ol>
           {details.creditReturnMinor > 0 && <p className="rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-800 dark:bg-slate-900/25 dark:text-slate-200">The fee difference is below the provider's checkout minimum. Pay the new fee shown above; after payment is verified, {consultationMoney(details.creditReturnMinor)} of earlier credit will be requested as a refund. The refund will not arrive immediately.</p>}
@@ -107,10 +102,3 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
 }
 
 /** Minutes and seconds left to pay; a reminder shows in the last 10 minutes. */
-function TimeLeft({ due, now, deadline, payFirst }) {
-  const left = Math.max(0, Math.floor((due - now) / 1000));
-  if (!payFirst || left > 3600) return <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400"><Clock3 size={13} className="mt-0.5 shrink-0" aria-hidden="true"/><span>Pay by {deadline} &middot; Asia/Manila</span></p>;
-  const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  const soon = left <= 600;
-  return <p role={soon ? 'alert' : undefined} className={'mt-3 flex items-start gap-1.5 rounded-lg px-3 py-2 text-sm leading-relaxed ' + (soon ? 'bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100' : 'text-slate-600 dark:text-slate-300')}><Clock3 size={15} className="mt-0.5 shrink-0" aria-hidden="true"/><span><span className="font-semibold tabular-nums">{text}</span> left to pay.{soon ? ' Finish soon or the time is released for other patients.' : ' Your time is held until then.'}</span></p>;
-}

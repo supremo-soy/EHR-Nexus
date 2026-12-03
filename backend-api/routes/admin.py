@@ -46,7 +46,7 @@ def review_clinic_registration(key):
 @clinical_errors
 def invite_clinic_admin(key):
     from services.secretary_invitations import create_invitation
-    data = object_payload(request.get_json(silent=True), {'f_name', 'm_name', 'l_name', 'email', 'idempotencyKey'})
+    data = object_payload(request.get_json(silent=True), {'f_name', 'm_name', 'l_name', 'suffix', 'email', 'idempotencyKey'})
     return jsonify(data=create_invitation(db, request.user, {**data, 'clinicId': key}, role=CLINIC_ADMIN)), 201
 
 @admin_bp.post('/clinic-admin-invitations/<key>/actions')
@@ -102,7 +102,7 @@ def manage_doctor_invitation(key):
 
 def user_view(row, uid):
     # Account directories must never return session tokens, signatures or private settings.
-    keys = ('name', 'f_name', 'm_name', 'l_name', 'email')
+    keys = ('name', 'f_name', 'm_name', 'l_name', 'suffix', 'email')
     result = {key: row[key] for key in keys if isinstance(row.get(key), str)}
     result['isActive'] = row.get('isActive', True) is True
     result['role'] = row.get('role', 'Patient')
@@ -117,8 +117,16 @@ def user_view(row, uid):
 @clinical_errors
 def get_users():
     try:
-        docs = bounded_rows(db.collection('users'))
+        selected = request.args.get('role')
+        if selected and selected not in KNOWN_ROLES and selected != 'retired':
+            raise ClinicalError('Choose a supported account role')
+        query = db.collection('users')
+        if selected and selected != 'retired':
+            query = query.where('role', '==', selected)
+        docs = bounded_rows(query)
         users = [user_view(doc.to_dict(), doc.id) for doc in docs]
+        if selected == 'retired':
+            users = [row for row in users if row['role'] not in KNOWN_ROLES]
         users.sort(key=lambda row: (str(row.get('name') or '').casefold(), row['id']))
         return jsonify(status='success', data=users)
     except ClinicalError:
@@ -131,7 +139,7 @@ def get_users():
 @requires_role(['Administrator'])
 @clinical_errors
 def create_user():
-    data = object_payload(request.get_json(silent=True), {'email', 'password', 'role', 'f_name', 'm_name', 'l_name', 'name', 'clinic', 'idempotencyKey'})
+    data = object_payload(request.get_json(silent=True), {'email', 'password', 'role', 'f_name', 'm_name', 'l_name', 'suffix', 'name', 'clinic', 'idempotencyKey'})
     role = data.get('role')
     if role not in KNOWN_ROLES:
         raise ClinicalError('Select a supported account role')
@@ -156,6 +164,10 @@ def create_user():
         names[key] = value.strip()
     if not names['f_name'] or not names['l_name']:
         raise ClinicalError('First name and last name are required')
+    from services.account_settings import bounded_text
+    suffix = bounded_text(data.get('suffix', ''), 'Suffix', 25).strip()
+    if suffix:
+        names['suffix'] = suffix
     name = ' '.join(value for value in names.values() if value)
     uid = uuid4().hex
     op_id = account_recovery.begin(db, uid, request.user['uid'], 'create')

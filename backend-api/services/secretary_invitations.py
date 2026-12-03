@@ -136,7 +136,7 @@ def view(row, key):
 def create_invitation(db, actor, payload, role='Secretary'):
     is_doctor, is_admin = role == 'Doctor', role == 'ClinicAdmin'
     by_clinic = actor.get('role') == 'ClinicAdmin'
-    data = object_payload(payload, {'f_name', 'm_name', 'l_name', 'email', 'idempotencyKey'} |
+    data = object_payload(payload, {'f_name', 'm_name', 'l_name', 'suffix', 'email', 'idempotencyKey'} |
                           ({'clinicId'} if is_admin else {'prcNumber', 'prcChecked'} if is_doctor else {'position'} if by_clinic else {'clinic', 'position'}))
     profile = actor_profile(db, actor)
     own_key = None
@@ -152,6 +152,10 @@ def create_invitation(db, actor, payload, role='Secretary'):
     for field in ('f_name', 'm_name', 'l_name'):
         fields[field] = text(data.get(field, ''), field, field != 'm_name')
         if len(fields[field]) > 150: raise ClinicalError('Names must contain at most 150 characters')
+    from services.account_settings import bounded_text
+    suffix = bounded_text(data.get('suffix', ''), 'Suffix', 25).strip()
+    if suffix:
+        fields['suffix'] = suffix
     email = data.get('email')
     if not isinstance(email, str) or len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email.strip()):
         raise ClinicalError('Enter a valid invitation email address')
@@ -281,7 +285,7 @@ def prepare_account(db, actor, key, role='Secretary'):
             if profile.get('pendingInvitationId') != key or profile.get('isActive') is not False or profile.get('role') != role:
                 raise ClinicalError('Reserved profile needs administrator review', 409)
         else:
-            tx.create(user_ref, {k: row[k] for k in ('uid', 'email', 'name', 'f_name', 'm_name', 'l_name', 'clinic')} | (
+            tx.create(user_ref, {k: row[k] for k in ('uid', 'email', 'name', 'f_name', 'm_name', 'l_name', 'clinic', 'suffix') if k in row} | (
                 {'position': row.get('position') or 'secretary'} if role == 'Secretary' else {}) | {
                 'role': role, 'isActive': False, 'pendingInvitationId': key, 'accessRevision': 0, 'createdAt': row['createdAt']})
     atomic(db, persist)

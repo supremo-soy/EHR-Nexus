@@ -20,8 +20,11 @@ class DoctorScheduleTests(unittest.TestCase):
         clock = patch('routes.doctors.datetime.datetime', wraps=datetime)
         self.now = clock.start(); self.now.now.return_value = datetime(2026, 10, 1, 8, 0, tzinfo=CLINIC_TZ)
         self.addCleanup(clock.stop)
+        booking_clock = patch('services.appointment_billing.now', return_value=self.now.now.return_value)
+        booking_clock.start(); self.addCleanup(booking_clock.stop)
 
-    def save(self, body, actor='secretary', doctor='doctor-a'):
+    def save(self, body, actor='doctor-a', doctor='doctor-a'):
+        body = {'clinicName': 'General Clinic', **body}
         return self.fixture.call(actor, 'put', f'/doctors/schedules/{doctor}', json=body)
 
     def slots(self, date):
@@ -55,14 +58,26 @@ class DoctorScheduleTests(unittest.TestCase):
                      {**WEEK, 'slotMinutes': 7}, {**WEEK, 'blockedDates': ['tomorrow']}, {**WEEK, 'extra': 1}):
             with self.subTest(body=body):
                 self.assertEqual(self.save(body).status_code, 400)
-        self.assertEqual(self.save(WEEK, actor='doctor-a').status_code, 403)
-        self.assertEqual(self.save(WEEK, doctor='missing').status_code, 404)
+        self.assertEqual(self.save(WEEK, actor='patient-a').status_code, 403)
+        self.assertEqual(self.save(WEEK, doctor='doctor-b').status_code, 403)
+        self.assertEqual(self.save(WEEK, actor='secretary').status_code, 409)
+        self.assertEqual(self.save(WEEK, actor='secretary', doctor='missing').status_code, 404)
         self.assertFalse(self.db.data.get('doctor_schedules'))
 
     def test_a_stale_revision_is_refused(self):
         self.save(WEEK)
         self.assertEqual(self.save({**WEEK, 'startTime': '14:00'}).status_code, 409)
-        self.assertEqual(self.save({**WEEK, 'startTime': '14:00', 'expectedRevision': 1}).status_code, 200)
+        self.assertEqual(self.save({**WEEK, 'startTime': '14:00', 'expectedRevision': 1}, actor='secretary').status_code, 200)
+
+    def test_secretary_cannot_change_hours_over_a_confirmed_visit(self):
+        self.assertEqual(self.save(WEEK).status_code, 200)
+        self.db.data['appointments']['confirmed-visit'] = {
+            'doctorId': 'doctor-a', 'date': '2099-11-04', 'time': '13:00',
+            'status': 'confirmed', 'clinicName': 'General Clinic', 'durationMinutes': 30,
+        }
+        rejected = self.save({**WEEK, 'startTime': '14:00', 'expectedRevision': 1}, actor='secretary')
+        self.assertEqual(rejected.status_code, 409, rejected.json)
+        self.assertIn('confirmed visit', rejected.json['message'])
 
     def test_clinic_hours_bound_the_doctor_hours(self):
         with patch('services.scheduling.clinic_hours', return_value=('08:00', '12:00')):

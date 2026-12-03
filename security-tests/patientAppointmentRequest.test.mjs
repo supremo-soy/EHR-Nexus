@@ -149,14 +149,15 @@ test('quote creation failure keeps details and can be retried safely before book
 });
 
 
-test('appointment defaults to today in Manila and loads its availability without selecting another day',async()=>{
+test('appointment defaults to the Manila date 48 hours ahead and loads availability',async()=>{
  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-10-30T16:30:00Z'));
- await render();expect(document.querySelector('#request-date').value).toBe('2026-10-31');
+ await render();expect(document.querySelector('#request-date').value).toBe('2026-11-02');
+ expect(document.querySelector('#request-date').min).toBe('2026-11-02');
  mocks.slots.mockResolvedValueOnce([]);await selectDoctor();
- expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a','2026-10-31',{clinicName:'Synthetic Clinic'});
- expect(text()).toContain('No available times on this date');expect(document.querySelector('#request-date').value).toBe('2026-10-31');
- await change('#request-date','2026-11-02');
  expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a','2026-11-02',{clinicName:'Synthetic Clinic'});
+ expect(text()).toContain('No available times on this date');expect(document.querySelector('#request-date').value).toBe('2026-11-02');
+ await change('#request-date','2026-11-03');
+ expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a','2026-11-03',{clinicName:'Synthetic Clinic'});
  expect(document.querySelector('input[type="radio"][value="09:00"]')).not.toBeNull();
 });
 

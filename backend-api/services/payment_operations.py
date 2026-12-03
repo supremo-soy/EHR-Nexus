@@ -493,8 +493,11 @@ def reschedule_preview(db, actor, appointment_id, payload):
     _, row = booking(db, appointment_id, actor=actor)
     if row.get('status') != 'confirmed' or row.get('paymentStatus') != 'paid':
         raise ClinicalError('Only a paid confirmed visit can use this reschedule flow', 409)
-    if instant(row.get('startsAt')) is None or instant(row['startsAt']) - now() < timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays'])):
-        raise ClinicalError('The accepted notice period for rescheduling has passed', 409)
+    if actor['role'] == 'Patient':
+        starts_at = instant(row.get('startsAt'))
+        notice = timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays']))
+        if not starts_at or starts_at - now() < notice:
+            raise ClinicalError('The accepted notice period for rescheduling has passed', 409)
     target = normalize({'date': data.get('date'), 'time': data.get('time')}, row)
     if row.get('date') == target['date'] and row.get('time') == target['time']:
         raise ClinicalError('Choose a different visit time')
@@ -551,7 +554,7 @@ def reschedule_paid(db, actor, payload):
         ref, old = booking(db, appointment_id, tx, actor)
         if old.get('revision', 0) != quote['revision'] or old.get('status') != 'confirmed' or old.get('paymentStatus') != 'paid':
             raise ClinicalError('Booking changed. Review a new reschedule quote.', 409)
-        if instant(old['startsAt']) - now() < timedelta(days=max(3, old['feeQuote']['cancellationNoticeDays'])):
+        if actor['role'] == 'Patient' and instant(old['startsAt']) - now() < timedelta(days=max(3, old['feeQuote']['cancellationNoticeDays'])):
             raise ClinicalError('Rescheduling notice period passed', 409)
         funds = records(db, appointment_id, tx=tx)
         if any(value['state'] not in ('succeeded', 'retried') for _, value in records(db, appointment_id, 'appointment_refunds', tx=tx)):
@@ -567,7 +570,7 @@ def reschedule_paid(db, actor, payload):
                    paymentDueMinor=quote['chargeMinor'], deferredCreditRefundMinor=quote['creditMinor'] if quote['replacementCharge'] else 0,
                    paymentStatus='partially_paid' if quote['chargeMinor'] else 'paid', bookingStatus=row['status'],
                    checkoutAttemptId=None, changeRequiresAcceptance=bool(quote['chargeMinor']), rescheduleOperationId=op_id,
-                   revision=old.get('revision', 0) + 1, paymentDueAt=due.isoformat() if quote['chargeMinor'] else None,
+                   revision=old.get('revision', 0) + 1, competitiveBooking=False, paymentDueAt=due.isoformat() if quote['chargeMinor'] else None,
                    reservationExpiresAt=due.isoformat(), expiryCheckAt=due.isoformat(), paidCreditMinor=quote['creditMinor'])
         locks = prepare_booking(db, tx, row, appointment_id, old)
         prepared = reserve_refunds(db, funds, quote['refundMinor'] if not quote['replacementCharge'] else 0, op_id, appointment_id, 'price_difference')

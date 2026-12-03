@@ -80,6 +80,44 @@ class ClinicAdminCase(unittest.TestCase):
 
 
 class RegistrationTests(ClinicAdminCase):
+    def test_names_only_patient_accounts_are_scoped_to_the_administrators_clinic(self):
+        key, admin = self.clinic()
+        clinic = APPLICATION['clinicName']
+        self.db.data['users'].update({
+            'registered': {'role': 'Patient'},
+            'pending-account': {'role': 'Patient', 'pendingInvitationId': 'pending'},
+            'other-account': {'role': 'Patient'},
+        })
+        self.db.data['patients'].update({
+            'registered': {'clinicId': key, 'clinicName': clinic, 'uid': 'registered',
+                           'name': 'Sample Name Jr.', 'email': 'private@example.test'},
+            'pending-account': {'clinicName': clinic, 'uid': 'pending-account', 'name': 'Pending Name'},
+            'other-account': {'clinicName': 'Other Clinic', 'uid': 'other-account', 'name': 'Outside Name'},
+            'unlinked': {'clinicName': clinic, 'name': 'Unlinked Patient'},
+        })
+        result = self.call(admin, 'get', '/clinic/patient-accounts')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['data'], {'names': ['Sample Name Jr.'], 'hasMore': False})
+        self.assertEqual(self.call('secretary', 'get', '/clinic/patient-accounts').status_code, 403)
+
+    def test_role_query_returns_only_accounts_of_the_selected_role(self):
+        response = self.call('admin', 'get', '/admin/users?role=Doctor')
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertTrue(response.json['data'])
+        self.assertTrue(all(row['role'] == 'Doctor' for row in response.json['data']))
+
+    def test_optional_suffix_survives_clinic_admin_invitation(self):
+        self.assertEqual(self.register(suffix='Jr.').status_code, 201)
+        row = self.waiting()[0]
+        self.assertEqual(row['suffix'], 'Jr.')
+        approved = self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review",
+                             json={'action': 'approve', 'expectedRevision': 0})
+        self.assertEqual(approved.status_code, 200, approved.json)
+        activated, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        self.assertEqual(activated.status_code, 200, activated.json)
+        self.assertEqual(self.db.data['users'][uid]['name'], 'Casey Manager Jr.')
+        self.assertEqual(self.db.data['users'][uid]['suffix'], 'Jr.')
+
     def test_a_public_registration_creates_no_account_and_sends_no_mail(self):
         users = dict(self.db.data['users'])
         result = self.register()

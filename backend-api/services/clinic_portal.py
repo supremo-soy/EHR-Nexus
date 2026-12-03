@@ -52,6 +52,34 @@ def team(db, actor):
     return sorted(rows, key=lambda row: (row['role'], row['name'].casefold()))
 
 
+def patient_names(db, actor, page):
+    key, clinic = registration.admin_clinic(db, actor)
+    clinic_scope = {key, clinic['name']}
+    linked = {}
+    fields = ['uid', 'name', 'mergedInto', 'clinic', 'clinicId', 'clinicName']
+    for field, value in (('clinicId', key), ('clinic', clinic['name']), ('clinicName', clinic['name'])):
+        for snap in bounded_rows(db.collection('patients').where(field, '==', value).select(fields)):
+            patient = snap.to_dict()
+            uid = patient.get('uid')
+            if (isinstance(uid, str) and uid and '/' not in uid and not patient.get('mergedInto')
+                    and registration.patient_in_clinics(patient, clinic_scope)):
+                linked.setdefault(uid, patient)
+    users = db.collection('users')
+    profiles = db.get_all([users.document(uid) for uid in linked],
+                          field_paths=['role', 'name', 'pendingInvitationId']) if linked else []
+    names = []
+    for snap in profiles:
+        profile = snap.to_dict() or {}
+        if profile.get('role') != 'Patient' or profile.get('pendingInvitationId'):
+            continue
+        name = linked[snap.id].get('name') or profile.get('name')
+        if isinstance(name, str) and name.strip():
+            names.append(name.strip())
+    names.sort(key=str.casefold)
+    start = (page - 1) * 25
+    return {'names': names[start:start + 25], 'hasMore': len(names) > start + 25}
+
+
 def overview(db, actor):
     key, clinic = registration.admin_clinic(db, actor)
     phone, email = registration.split_contact(clinic)
