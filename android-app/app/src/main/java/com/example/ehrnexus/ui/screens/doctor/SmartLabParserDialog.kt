@@ -57,6 +57,17 @@ const val SAMPLE_LAB_TEXT = "SYNTHETIC LAB REPORT — for software testing only\
         "MCV 88 fL ref 80–100\n" +
         "Glucose 95 mg/dL ref 70–100"
 
+private data class UploadedLabSource(val filename: String, val url: String) {
+    companion object {
+        fun fromResponse(response: JsonObject): UploadedLabSource? {
+            val filename = response.get("filename")?.takeIf { it.isJsonPrimitive }?.asString
+            val url = response.get("url")?.takeIf { it.isJsonPrimitive }?.asString
+            if (filename.isNullOrBlank() || url.isNullOrBlank()) return null
+            return UploadedLabSource(filename, url)
+        }
+    }
+}
+
 data class EditableBiomarker(
     val id: String = UUID.randomUUID().toString(),
     var name: String = "",
@@ -165,8 +176,7 @@ fun SmartLabParserDialog(
     var warnings by remember { mutableStateOf<List<String>>(emptyList()) }
 
     var chosenFileName by remember { mutableStateOf<String?>(null) }
-    var uploadedFileUrl by remember { mutableStateOf<String?>(null) }
-    var uploadedFilename by remember { mutableStateOf<String?>(null) }
+    var uploadedSource by remember { mutableStateOf<UploadedLabSource?>(null) }
 
     var rows by remember { mutableStateOf<List<EditableBiomarker>>(emptyList()) }
     var busy by remember { mutableStateOf("") } // "extracting", "saving", "uploading", ""
@@ -190,6 +200,7 @@ fun SmartLabParserDialog(
             rows.all { it.reviewed && it.name.trim().isNotBlank() && it.value.trim().isNotBlank() } &&
             confirmed &&
             !stale &&
+            (chosenFileName == null || uploadedSource != null) &&
             busy.isEmpty()
 
     fun extractObservations(targetText: String = text) {
@@ -258,6 +269,15 @@ fun SmartLabParserDialog(
             scope.launch {
                 busy = "reading"
                 error = null
+                chosenFileName = "Selected document"
+                uploadedSource = null
+                text = ""
+                parsedText = null
+                parserVersion = null
+                warnings = emptyList()
+                rows = emptyList()
+                expandedRowIds = emptySet()
+                confirmed = false
                 try {
                     var displayName = "document"
                     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -353,14 +373,19 @@ fun SmartLabParserDialog(
                     val reqBody = bytes.toRequestBody(mime.toMediaType())
                     val part = MultipartBody.Part.createFormData("file", displayName, reqBody)
                     val uploadRes = api.uploadFile(part)
-                    if (uploadRes.isSuccessful && uploadRes.body() != null) {
-                        val obj = uploadRes.body()!!
-                        uploadedFilename = obj.get("filename")?.asString
-                        uploadedFileUrl = obj.get("url")?.asString
+                    uploadedSource = if (uploadRes.isSuccessful) {
+                        uploadRes.body()?.let { UploadedLabSource.fromResponse(it) }
+                    } else {
+                        null
+                    }
+                    if (uploadedSource == null) {
+                        error = "The source upload could not be confirmed. Choose the document again, or remove it to continue with text only."
+                        return@launch
                     }
 
                     // Auto-trigger extraction if document text was recognized (parity with Web)
                     if (readText.isNotBlank()) {
+                        busy = ""
                         extractObservations(readText)
                     } else if (text.isBlank()) {
                         error = "No readable text found in $displayName. Ensure the image is clear or paste the report text."
@@ -412,9 +437,9 @@ fun SmartLabParserDialog(
                     addProperty("patientId", selectedPatientId)
                     addProperty("test", "Reviewed OCR Lab Panel")
                     addProperty("type", "ocr_extracted")
-                    if (!uploadedFileUrl.isNullOrBlank() && !uploadedFilename.isNullOrBlank()) {
-                        addProperty("fileUrl", uploadedFileUrl)
-                        addProperty("filename", uploadedFilename)
+                    uploadedSource?.let { source ->
+                        addProperty("fileUrl", source.url)
+                        addProperty("filename", source.filename)
                     }
                     add("biomarkers", biomarkersJson)
                     add("ocrProvenance", ocrProvenanceJson)
@@ -452,8 +477,7 @@ fun SmartLabParserDialog(
         viewFilter = "all"
         expandedRowIds = emptySet()
         chosenFileName = null
-        uploadedFileUrl = null
-        uploadedFilename = null
+        uploadedSource = null
     }
 
     val visibleRows = remember(rows, viewFilter, searchFilter) {
@@ -734,9 +758,11 @@ fun SmartLabParserDialog(
                                         IconButton(
                                             onClick = {
                                                 chosenFileName = null
-                                                uploadedFileUrl = null
-                                                uploadedFilename = null
+                                                uploadedSource = null
+                                                confirmed = false
+                                                error = null
                                             },
+                                            enabled = busy.isEmpty(),
                                             modifier = Modifier.size(28.dp)
                                         ) {
                                             Icon(Icons.Default.Close, contentDescription = "Remove chosen file", modifier = Modifier.size(16.dp))
@@ -775,7 +801,7 @@ fun SmartLabParserDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    if (text.isBlank() && rows.isEmpty()) {
+                                    if (chosenFileName == null && text.isBlank() && rows.isEmpty()) {
                                         OutlinedButton(
                                             onClick = {
                                                 text = SAMPLE_LAB_TEXT
