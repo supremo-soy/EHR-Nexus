@@ -53,6 +53,8 @@ def payment_status(db, actor, appointment_id):
             'changeRequiresAcceptance': row.get('changeRequiresAcceptance', False), 'payFirst': bool(row.get('payFirst')),
             'competitiveBooking': bool(row.get('competitiveBooking')), 'paymentResolution': row.get('paymentResolution'),
             'bookingCutoffPassed': bool(cutoff and now() > cutoff),
+            # A competitive booking has no short payment deadline; it can be paid until the booking cutoff.
+            'payBy': cutoff.isoformat() if cutoff else row.get('paymentDueAt'),
             **settlement_view(db, appointment_id, row)}
 
 

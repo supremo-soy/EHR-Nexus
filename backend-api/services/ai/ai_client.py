@@ -88,6 +88,12 @@ def is_ai_service_online() -> bool:
 # =========================================================================
 
 def correlate_diagnostics(patient_info, history, current):
+    from .diagnostic_engine import codex_correlator, selected_engine
+    if selected_engine() == 'codex':
+        rows = codex_correlator().correlate_diagnostics(patient_info, history, current)
+        for row in rows:
+            row['provenance']['executionPath'] = 'local-codex-ai'
+        return rows
     from clinical_core import ENGINE_VERSION
     from clinical_core.evidence_engine import ranking_policy_hash
     try:
@@ -137,6 +143,9 @@ def generate_clinical_alerts(patient_data):
     return local_generate_alerts(patient_data)
 
 def generate_suggestion(field, patient_info, soap_data):
+    from .diagnostic_engine import codex_correlator, selected_engine
+    if field == 'assessment' and selected_engine() == 'codex':
+        return codex_correlator().generate_suggestion(field, patient_info, soap_data)
     try:
         res = _post_json("/api/v1/ai/suggest", {
             "field": field,

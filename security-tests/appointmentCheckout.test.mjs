@@ -128,3 +128,11 @@ test('competitive checkout has no countdown and a confirmed payment offers a rec
   expect(document.body.textContent).toContain('Your appointment is confirmed');
   await click('Download receipt'); expect(mocks.receipt).toHaveBeenCalledWith('synthetic-booking');
 });
+
+test('a competitive booking shows when to pay by, and a lost time explains the refund', async () => {
+  mocks.status.mockResolvedValue(status({ payFirst: true, competitiveBooking: true, paymentDueAt: null, payBy: '2099-11-01T01:00:00Z' }));
+  await render(); expect(document.body.textContent).toContain('Pay by Nov 1, 2099');
+  mocks.status.mockResolvedValue(status({ status: 'declined', paymentStatus: 'paid', paymentResolution: 'slot_unavailable' }));
+  await act(async () => root.unmount()); root = createRoot(host); await render();
+  expect(document.body.textContent).toContain('This payment could not secure the selected time. A full refund was requested.');
+});

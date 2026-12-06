@@ -92,7 +92,8 @@ class AndroidPatientBookingTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a','put',path,json={'status':'cancelled','expectedRevision':current}).status_code,409)
         self.assertEqual(self.call('patient-b','get','/payments/appointments/'+row['id']).status_code,403)
         self.assertEqual(self.call('patient-a','post','/payments/reconcile',json={'appointmentId':row['id'],'sessionId':'cs_synthetic'}).status_code,403)
-        self.assertEqual(self.call('patient-a','post','/payments/refunds',json={}).status_code,403)
+        # Patients may cancel their own paid visit with a refund; an incomplete command is refused.
+        self.assertEqual(self.call('patient-a','post','/payments/refunds',json={}).status_code,400)
     def test_disabled_collection_and_expired_deadline_cannot_create_provider_session(self):
         _,row=self.book();approved=self.base.approve(row)
         with patch.dict(os.environ,PAYMENTS_SANDBOX_ENABLED='false'):

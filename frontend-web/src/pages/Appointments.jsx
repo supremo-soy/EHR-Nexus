@@ -69,7 +69,6 @@ function SchedulingSession() {
   const days = periodDays(day, view), periodRows = rows.filter(row => days.includes(row.dateKey));
   const filtered = rows.filter(row => row.search.includes(search.trim().toLowerCase()) && (status === 'all' || row.statusKey === status));
   const visible = filtered.filter(row => undated ? !row.dateKey : days.includes(row.dateKey));
-  const pending = rows.filter(row => row.statusKey === 'pending');
   const agendaPage = Math.min(page, Math.max(0, Math.ceil(visible.length / 6) - 1));
   const current = rows.find(row => row.id === selected);
   const setDate = value => { if (appointmentDate(value)) { setDay(value); setPage(0); setUndated(false); } };
@@ -98,10 +97,6 @@ function SchedulingSession() {
     } catch (cause) { if (live.current) { setActionError(cause.message || 'This change could not be saved.'); setUncertain(!cause.status || cause.status === 409 || cause.status >= 500); } }
     finally { locked.current = false; if (live.current) setBusy(false); }
   };
-  const requestActions = row => <div className="mt-3 flex flex-wrap gap-2">
-    <button className={blue} onClick={() => setSelected(row.id)}>Details</button>
-    {canEdit(row) && <button className={approve} onClick={() => setEdit({ row: row.raw, intent: 'approve' })}><Check size={14} />{row.dateKey && row.dateKey >= today ? row.unassigned ? 'Assign & approve' : 'Review & approve' : 'Reschedule & approve'}</button>}
-  </div>;
   const agendaItem = row => <li key={row.id} className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-5 last:border-0 dark:border-slate-700">
     <div className="w-24 shrink-0"><p className="text-sm font-semibold">{row.clock.label}</p>{Number.isInteger(row.durationMinutes) && <p className={`mt-1 text-xs ${muted}`}>{row.durationMinutes} min</p>}</div>
     <div className="min-w-0 w-full sm:w-auto sm:flex-1"><div className="flex flex-wrap items-center gap-2"><p className="break-words text-sm font-semibold">{row.patientLabel}</p><Status row={row} /></div><p className={`mt-1 text-xs ${muted}`}>{row.typeLabel}</p><p className={`mt-2 flex items-start gap-1.5 text-xs ${muted}`}><UserRound size={13} className="shrink-0" />{row.unassigned ? 'Doctor assignment needed' : row.doctorLabel}</p>{row.reason && <p className={`mt-2 line-clamp-2 break-words text-xs ${muted}`}>{row.reason}</p>}{undated && <p className="mt-2 text-xs text-slate-700 dark:text-slate-300">Date needs scheduling review</p>}</div>

@@ -15,21 +15,21 @@ class DoctorSchedulingTests(unittest.TestCase):
 
     def booking(self, **extra):
         return {'patientId': 'record-a', 'patientName': 'Synthetic A', 'doctorId': 'doctor-a',
-                'date': '2026-11-02', 'time': '09:00', 'status': 'pending', 'durationMinutes': 30,
+                'date': '2099-11-02', 'time': '09:00', 'status': 'pending', 'durationMinutes': 30,
                 'revision': 2, 'reason': 'Synthetic request notes', **extra}
 
     def update(self, values, actor='doctor-a', appointment='a'):
         return self.fixture.call(actor, 'put', f'/appointments/{appointment}', json=values)
 
     def slots(self, query='', actor='doctor-a', doctor='doctor-a'):
-        return self.fixture.call(actor, 'get', f'/doctors/availability/{doctor}?date=2026-11-02{query}')
+        return self.fixture.call(actor, 'get', f'/doctors/availability/{doctor}?date=2099-11-02{query}')
 
     def test_reschedule_preserves_notes_and_uses_canonical_clinician_name(self):
-        response = self.update({'date': '2026-11-03', 'time': '1:30 PM', 'durationMinutes': 60,
+        response = self.update({'date': '2099-11-03', 'time': '1:30 PM', 'durationMinutes': 60,
                                 'doctorName': 'Spoofed label', 'expectedRevision': 2})
         self.assertEqual(response.status_code, 200, response.json)
         row = response.json['appointment']
-        self.assertEqual((row['date'], row['time'], row['durationMinutes']), ('2026-11-03', '13:30', 60))
+        self.assertEqual((row['date'], row['time'], row['durationMinutes']), ('2099-11-03', '13:30', 60))
         self.assertEqual(row['reason'], 'Synthetic request notes')
         self.assertEqual(row['status'], 'pending')
         self.assertEqual(row['doctorName'], 'Synthetic Doctor')
@@ -60,7 +60,7 @@ class DoctorSchedulingTests(unittest.TestCase):
         self.db.data['appointments']['other'] = self.booking(time='10:00', durationMinutes=60, patientId='record-b')
         before = copy.deepcopy(self.db.data['appointments']['a'])
         for payload in ({'time': '10:30', 'expectedRevision': 2}, {'time': '09:30', 'expectedRevision': 1},
-                        {'time': '08:30', 'expectedRevision': 2}, {'date': '2026-11-01', 'expectedRevision': 2}):
+                        {'time': '08:30', 'expectedRevision': 2}, {'date': '2099-11-01', 'expectedRevision': 2}):
             response = self.update(payload)
             self.assertEqual(response.status_code, 409, response.json)
             self.assertEqual(before, self.db.data['appointments']['a'])
@@ -118,7 +118,7 @@ class DoctorSchedulingTests(unittest.TestCase):
     def test_bad_availability_inputs_and_blocked_dates_are_explicit(self):
         for duration in ('0', '241', 'text', '30.5'):
             self.assertEqual(self.slots('&durationMinutes=' + duration).status_code, 400)
-        self.db.data['users']['doctor-a']['availability'] = {'blockedDates': ['2026-11-02']}
+        self.db.data['users']['doctor-a']['availability'] = {'blockedDates': ['2099-11-02']}
         self.assertEqual(self.slots('&excludeAppointmentId=a').json['slots'], [])
 
     def test_booking_notifications_are_private_atomic_and_versioned(self):

@@ -9,7 +9,7 @@ const input = 'block min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 dark:bg
 export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSaved}){
   const [record,setRecord]=useState(null),[values,setValues]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
   const useValues = useRef(onUse);
-  useValues.current = onUse;
+  useEffect(() => { useValues.current = onUse; }, [onUse]);
   const applied = useRef(null);
   const sequence = useRef(0);
   const [checkedAt,setCheckedAt] = useState(null);

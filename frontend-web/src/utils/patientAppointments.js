@@ -18,7 +18,7 @@ export function noticeDays(row) {
   const days = row.feeQuote?.cancellationNoticeDays;
   return Number.isInteger(days) && days >= 0 ? Math.max(3, days) : 3;
 }
-export function withinChangeWindow(row, today) {
+export function withinChangeWindow(row) {
 
   const item = patientAppointment(row);
   if (!item.dateKey || item.clock.minutes >= 1440) return false;

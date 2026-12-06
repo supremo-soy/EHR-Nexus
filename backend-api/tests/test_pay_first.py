@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 from services.payment_setup import demo_policy as current_policy
-from services.appointment_billing import now
+from services.appointment_billing import instant, now
 from services.appointment_payments import apply_provider_session, expire_reservation
 from services.clinical_contract import CLINIC_TZ
 import test_appointment_payments as base
@@ -44,6 +44,8 @@ class PayFirstTests(unittest.TestCase):
         self.assertTrue(row['competitiveBooking'])
         self.assertEqual(self.pay.book()['status'], 'awaiting_payment')
         self.assertFalse(self.db.data.get('appointment_notification_jobs'))
+        status = self.pay.call('patient-a', 'get', '/payments/appointments/' + row['id']).json['data']
+        self.assertEqual(instant(status['payBy']), instant(self.db.data['appointments'][row['id']]['reservationExpiresAt']))  # pay until the booking cutoff
         self.assertEqual(self.pay.checkout(row).status_code, 200)
 
     def test_verified_payment_confirms_the_visit(self):
@@ -105,6 +107,8 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual(len(self.db.data['appointment_payments']), 2)
         commands = list(self.db.data['appointment_refunds'].values())
         self.assertEqual([(row['appointmentId'], row['amountMinor']) for row in commands], [(second['id'], 50000)])
+        lost = self.pay.call('patient-a', 'get', '/payments/appointments/' + second['id']).json['data']
+        self.assertEqual(lost['paymentResolution'], 'slot_unavailable')
 
     def test_a_delayed_notification_uses_the_verified_payment_time(self):
         row = self.pay.book()

@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if not defined EHR_DIAGNOSTIC_ENGINE set "EHR_DIAGNOSTIC_ENGINE=codex"
 cd /d "%~dp0"
 rem Local startup follows this checkout's saved external-file pointer. Explorer
 rem and older terminals can retain a stale NEXUS_ENV_FILE after configuration.

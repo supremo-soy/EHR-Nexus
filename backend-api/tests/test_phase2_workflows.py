@@ -197,7 +197,8 @@ class Phase2WorkflowTests(unittest.TestCase):
         appt = response.json['appointment']
         self.assertEqual(appt['time'], '09:00')
         self.assertEqual(appt['patientName'], 'Synthetic A')
-        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'time': '09:30'})).status_code, 409)
+        # Unpaid pay-first requests do not hold the time: the first verified payment confirms it.
+        self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking({**row, 'time': '09:30'})).status_code, 201)
         self.assertEqual(self.call('patient-a', 'put', f"/appointments/{appt['id']}", json={'status': 'cancelled', 'expectedRevision': appt['revision']}).status_code, 200)
         self.assertEqual(self.call('patient-a', 'post', '/appointments/', json=self.quoted_booking(row)).status_code, 201)
         blocked_date = access.future_booking_day(1)

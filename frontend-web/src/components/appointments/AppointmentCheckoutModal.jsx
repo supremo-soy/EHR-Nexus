@@ -62,9 +62,10 @@ export default function AppointmentCheckoutModal({ appointmentId, onClose, onUpd
       link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) { setError(failure.message || 'The receipt could not be downloaded.'); }
   };
-  const deadline = details?.paymentDueAt && Number.isFinite(Date.parse(details.paymentDueAt)) ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(details.paymentDueAt)) : null;
+  const dueAt = details?.paymentDueAt || details?.payBy;
+  const deadline = dueAt && Number.isFinite(Date.parse(dueAt)) ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(dueAt)) : null;
   const isPaid = details?.paymentStatus === 'paid';
-  const expired = details?.bookingCutoffPassed || (deadline && Date.parse(details.paymentDueAt) <= checkedAt);
+  const expired = details?.bookingCutoffPassed || (deadline && Date.parse(dueAt) <= checkedAt);
   const validFee = fee && Number.isSafeInteger(fee.amountMinor) && fee.amountMinor > 0 && fee.currency === 'PHP';
   const recoverable = details?.attemptStatus === 'unconfirmed' && details?.checkoutRecoverable === true;
   const reconciling = ['creating', 'unconfirmed', 'expiring'].includes(details?.attemptStatus) && !recoverable;

@@ -316,7 +316,10 @@ def update_appointment(appointment_id):
         if user['role'] == 'Patient':
             if old.get('patientId') not in authorized_ids:
                 raise ClinicalError('Access denied', 403)
-            if 'date' in data or 'time' in data or data.get('status') == 'cancelled':
+            # Withdrawing an unpaid request only frees the time, so it needs no notice.
+            unpaid_request = (data.get('status') == 'cancelled' and old.get('paymentStatus') != 'paid'
+                              and str(old.get('status', '')).strip().lower() in ('pending', 'pending approval', 'awaiting_payment'))
+            if ('date' in data or 'time' in data or data.get('status') == 'cancelled') and not unpaid_request:
                 from services.appointment_billing import instant, now
                 start = instant(old.get('startsAt')) or normalize({},old)['startsAt']
                 if start - now() < datetime.timedelta(days=3):

@@ -12,6 +12,9 @@ PATTERNS = {
     'paymongo-secret': re.compile(rb'\bsk_(?:live|test)_[A-Za-z0-9_-]{16,}'),
     'paymongo-webhook-secret': re.compile(rb'\bwhsk_[A-Za-z0-9_-]{16,}'),
     'google-access-token': re.compile(rb'\bya29\.[A-Za-z0-9_-]{30,}'),
+    # Firebase web keys can be public client configuration, but their provider
+    # restrictions still need review. Never infer safety from a variable name.
+    'google-api-key-review': re.compile(rb'\bAIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])'),
     'github-token': re.compile(rb'\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})'),
     'aws-access-key': re.compile(rb'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b'),
 }

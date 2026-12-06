@@ -7,7 +7,7 @@ from flask import Blueprint, jsonify, request
 from firebase_admin import firestore
 from utils.auth import requires_auth, requires_role, CLINICAL_ROLES, can_access_task, patient_access_error
 from services.clinical_contract import atomic, read, ClinicalError, clinical_errors, object_payload
-from clinical_core import ENGINE_VERSION
+from services.ai.diagnostic_engine import matches_active_engine
 from clinical_core.finding_review import REVIEW_FIELDS
 
 finding_reviews_bp = Blueprint('finding_reviews', __name__)
@@ -91,7 +91,7 @@ def create_finding_review(task_id):
         if row.get('status') != 'SUCCESS' or row.get('kind') != 'correlate' or not isinstance(result, list) or not result:
             raise ClinicalError('A completed diagnostic analysis is required', 409)
         prediction = result[0]
-        if prediction.get('contextHash') != data.get('contextHash') or prediction.get('provenance', {}).get('engineVersion') != ENGINE_VERSION:
+        if prediction.get('contextHash') != data.get('contextHash') or not matches_active_engine(prediction.get('provenance')):
             raise ClinicalError('Analysis changed or uses an older engine; run it again', 409)
         finding = next((f for f in prediction.get('findingEvidence', []) if f.get('findingId') == data.get('findingId')), None)
         if not finding:
@@ -101,7 +101,7 @@ def create_finding_review(task_id):
             raise ClinicalError('Change an interpretation before saving a correction')
         review = {'id': key, 'taskId': task_id, 'patientId': row['patientId'], 'ownerId': request.user['uid'],
                   'findingId': finding['findingId'], 'contextHash': prediction['contextHash'], 'notesHash': prediction['notesHash'],
-                  'engineVersion': ENGINE_VERSION, 'rankingPolicyHash': prediction['provenance']['rankingPolicyHash'],
+                  'engineVersion': prediction['provenance']['engineVersion'], 'rankingPolicyHash': prediction['provenance']['rankingPolicyHash'],
                   'original': original, 'corrected': corrected, 'source': finding['source'], 'sourceText': finding['sourceText'],
                   'concept': finding['concept'], 'reason': reason.strip(), 'reviewedAt': datetime.now(timezone.utc).isoformat(),
                   'priorReviewIds': [r['id'] for r in prediction.get('findingReviews', [])], 'requestFingerprint': fingerprint,

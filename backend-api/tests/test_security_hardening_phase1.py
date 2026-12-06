@@ -124,6 +124,25 @@ class SecretHardeningTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.run(['git', '-C', str(self.root), *args], check=True, capture_output=True)
 
+    def test_google_api_key_review_is_redacted_and_survives_file_removal(self):
+        key = 'AI' + 'za' + 'z'*35
+        self.assertIn('google-api-key-review', scanner.rules(key.encode()))
+        self.assertEqual(scanner.rules((key + 'z').encode()), [])
+        self.assertEqual(scanner.rules(b'FIREBASE_WEB_API_KEY=replace-me'), [])
+        self.git('init')
+        self.git('config', 'user.name', 'Synthetic')
+        self.git('config', 'user.email', 'synthetic@example.test')
+        path = self.root/'simulation.py'
+        path.write_text('API_KEY = "'+key+'"')
+        self.git('add', '.')
+        self.git('commit', '-m', 'inert key fixture')
+        path.unlink()
+        self.git('add', '-u')
+        self.git('commit', '-m', 'remove fixture')
+        report = scanner.scan_git(self.root, history=True)
+        self.assertTrue(any(row['rule'] == 'google-api-key-review' for row in report['findings']))
+        self.assertNotIn(key, json.dumps(report))
+
     def test_staged_scans_index_not_modified_working_file(self):
         self.git('init')
         path = self.root/'settings.txt'

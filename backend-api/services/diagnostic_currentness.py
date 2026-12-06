@@ -31,7 +31,8 @@ def analysis_context_status(db, user, task_id, current=None):
     from clinical_core import ENGINE_VERSION
     from clinical_core.evidence_engine import ranking_policy_hash
     result = task.get('result')
-    knowledge_hash = ranking_policy_hash()
+    from services.ai.diagnostic_engine import active_identity
+    ENGINE_VERSION, knowledge_hash = active_identity()
     engine_current = isinstance(result, list) and all(isinstance(row, dict) and isinstance(row.get('provenance'), dict)
         and row['provenance'].get('engineVersion') == ENGINE_VERSION and row['provenance'].get('rankingPolicyHash') == knowledge_hash for row in result)
     return {'status': 'success', 'taskId': task_id, 'patientId': task['patientId'],
