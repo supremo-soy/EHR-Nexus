@@ -116,16 +116,15 @@ test('cancelled payment retains references and refund progress without checkout'
   await render();expect(document.body.textContent).toContain('pay_synthetic');expect(document.body.textContent).toContain('ref_synthetic');expect(document.body.textContent).toContain('Refund sent');expect(document.body.textContent).toContain('posting times may vary');expect(button('Continue to payment')).toBeUndefined();
 });
 
-test('pay-first holds show the time left, a reminder in the last 10 minutes, and paid requests offer a receipt', async () => {
-  mocks.status.mockResolvedValue(status({ payFirst: true, paymentDueAt: new Date(Date.now() + 14 * 60000).toISOString() }));
-  await render(); expect(document.body.textContent).toMatch(/1[34]:\d\d left to pay\. Your time is held until then\./);
-  mocks.status.mockResolvedValue(status({ payFirst: true, paymentDueAt: new Date(Date.now() + 5 * 60000).toISOString() }));
-  await act(async () => root.unmount()); root = createRoot(host); await render();
-  expect(document.querySelector('[role="alert"]').textContent).toContain('Finish soon or the time is released');
-  mocks.status.mockResolvedValue(status({ payFirst: true, status: 'pending', paymentStatus: 'paid' }));
+test('competitive checkout has no countdown and a confirmed payment offers a receipt', async () => {
+  mocks.status.mockResolvedValue(status({ payFirst: true, competitiveBooking: true, paymentDueAt: null }));
+  await render();
+  expect(document.body.textContent).toContain('The first verified payment secures this time.');
+  expect(document.body.textContent).not.toContain('left to pay');
+  mocks.status.mockResolvedValue(status({ competitiveBooking: true, status: 'confirmed', paymentStatus: 'paid' }));
   mocks.receipt.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
   URL.createObjectURL = vi.fn(() => 'blob:receipt'); URL.revokeObjectURL = vi.fn();
   await act(async () => root.unmount()); root = createRoot(host); await render();
-  expect(document.body.textContent).toContain('The clinic will now confirm your visit');
+  expect(document.body.textContent).toContain('Your appointment is confirmed');
   await click('Download receipt'); expect(mocks.receipt).toHaveBeenCalledWith('synthetic-booking');
 });

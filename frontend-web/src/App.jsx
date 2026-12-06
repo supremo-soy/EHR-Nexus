@@ -11,6 +11,7 @@ const ClinicRegistration = lazy(() => import('./pages/ClinicRegistration'));
 const ClinicLayout = lazy(() => import('./layouts/ClinicLayout'));
 const ClinicHome = lazy(() => import('./pages/clinic/ClinicHome'));
 const ClinicStaff = lazy(() => import('./pages/clinic/ClinicStaff'));
+const ClinicPatientAccounts = lazy(() => import('./pages/clinic/ClinicPatientAccounts'));
 const ClinicSubscription = lazy(() => import('./pages/clinic/ClinicSubscription'));
 const ClinicDetails = lazy(() => import('./pages/clinic/ClinicDetails'));
 
@@ -95,6 +96,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="orders" element={<Orders />} />
             <Route path="laboratories" element={<Laboratory />} />
             <Route path="appointments" element={<Appointments />} />
+            <Route path="availability" element={<SecretarySchedules own />} />
             <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor']}><FeedbackReview /></ProtectedRoute>} />
             <Route path="requests" element={<ProtectedRoute allowedRoles={['Doctor']}><DocumentApprovals /></ProtectedRoute>} />
             <Route path="staff" element={<ResourceBoundary key="StaffManagement" operations={['getSecretaries']}><StaffManagement /></ResourceBoundary>} />
@@ -169,6 +171,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route index element={<ClinicHome />} />
             <Route path="doctors" element={<ClinicStaff role="Doctor" />} />
             <Route path="secretaries" element={<ClinicStaff role="Secretary" />} />
+            <Route path="patients" element={<ClinicPatientAccounts />} />
             <Route path="details" element={<ClinicDetails />} />
             <Route path="subscription" element={<ClinicSubscription />} />
             <Route path="*" element={<Navigate to="/clinic" replace />} />

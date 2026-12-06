@@ -56,10 +56,10 @@ export const schedulingAPI = {
       throw error;
     }
   },
-  getDoctorSchedules: async () => {
+  getDoctorSchedules: async (clinic) => {
     try {
       const headers = await getAuthHeaders();
-      const json = await checkedJson(await requestJson(`${BASE_URL}/doctors/schedules`, { headers }));
+      const json = await checkedJson(await requestJson(`${BASE_URL}/doctors/schedules${clinic ? '?' + new URLSearchParams({ clinicName: clinic }) : ''}`, { headers }));
       if (!Array.isArray(json.data?.doctors)) throw new ApiError('Doctor schedules could not be read. Please retry.', 502);
       return json.data;
     } catch (error) {

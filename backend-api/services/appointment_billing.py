@@ -6,7 +6,12 @@ from services.clinical_contract import ClinicalError, read, object_payload, cano
 from services.payment_setup import payment_preview
 
 
-PAY_FIRST_HOLD_MINUTES = 15
+PATIENT_BOOKING_NOTICE = timedelta(hours=48)
+LEGACY_HOLD = timedelta(minutes=15)
+
+
+def patient_booking_cutoff(starts_at):
+    return starts_at - PATIENT_BOOKING_NOTICE
 
 
 def now():
@@ -68,7 +73,8 @@ def create_quote(db, actor, payload):
         raise ClinicalError('Unsupported consultation service')
     row = payment_preview(data['doctorId'], data['clinicName'])
     row.update(estimateOnly=False, patientId=pid, ownerId=actor['uid'], clinicId=clinic_id,
-               amountMinor=row['service']['amountMinor'], createdAt=now().isoformat(),
+               amountMinor=row['service']['amountMinor'], competitiveBooking=row['paymentDue'] == 'at_booking',
+               createdAt=now().isoformat(),
                expiresAt=(now() + timedelta(minutes=15)).isoformat(), usedBy=None)
     ref = db.collection('appointment_quotes').document(uuid.uuid4().hex)
     ref.create(row)
@@ -92,10 +98,12 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
     clinic_selection(db, row['doctorId'], quote['clinicName'], tx)
     _, patient = canonical_patient_id(db, row['patientId'], tx)
     require_booking_record_clinic(db, actor, patient, quote['clinicName'], tx)
-    if row['startsAt'] <= now():
-        raise ClinicalError('Choose a future visit time', 409)
+    if patient_booking_cutoff(row['startsAt']) < now():
+        raise ClinicalError('Book at least 48 hours before the consultation', 409)
     pay_first = quote.get('paymentDue') == 'at_booking'
-    hold = min(now() + (timedelta(minutes=PAY_FIRST_HOLD_MINUTES) if pay_first else timedelta(hours=24)), row['startsAt'])
+    competitive = pay_first and quote.get('competitiveBooking') is True
+    hold = (patient_booking_cutoff(row['startsAt']) if competitive else
+            min(now() + (LEGACY_HOLD if pay_first else timedelta(hours=24)), row['startsAt']))
     row.update(paymentVersion=1, quoteId=quote_id, feeQuote={k: quote[k] for k in (
         'amountMinor', 'currency', 'policyVersion', 'clinicId', 'clinicName', 'doctorId', 'service',
         'paymentDeadlineHours', 'cancellationNoticeDays', 'refundPercent', 'noShowRefundPercent')},
@@ -103,8 +111,8 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
         paymentStatus='unpaid', bookingStatus='under_review', paymentMode='sandbox',
         reservationExpiresAt=hold.isoformat(), expiryCheckAt=hold.isoformat(), paymentDueAt=None)
     if pay_first:
-        # Pay first: the time is held while the patient pays; the clinic sees the request once it is paid.
-        row.update(status='awaiting_payment', bookingStatus='awaiting_payment', payFirst=True, paymentDueAt=hold.isoformat())
+        row.update(status='awaiting_payment', bookingStatus='awaiting_payment', payFirst=True,
+                   competitiveBooking=competitive, paymentDueAt=None if competitive else hold.isoformat())
     return ref, {**quote, 'usedBy': appointment_id}
 
 

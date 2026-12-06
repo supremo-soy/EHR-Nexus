@@ -9,9 +9,10 @@ from firebase_admin import firestore
 CLINIC_TZ = timezone(timedelta(hours=8), 'Asia/Manila')
 
 class ClinicalError(ValueError):
-    def __init__(self, message, status=400):
+    def __init__(self, message, status=400, *, code=None):
         super().__init__(message)
         self.status = status
+        self.code = code
 
 def clinical_errors(func):
     @wraps(func)

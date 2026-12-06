@@ -192,9 +192,14 @@ def visit_intake(appointment_id):
         pid = booking.get('patientId')
         require_patient_reference(db,user,pid,tx)
         row = read(intake,tx).to_dict() or {'revision':0}
+        recorder = None
+        if user['role'] == 'Secretary':
+            profile = read(db.collection('users').document(user['uid']), tx).to_dict() or {}
+            recorder = profile.get('name') or user.get('name') or user.get('email') or 'Secretary'
         if not writing:
             patient = read(db.collection('patients').document(pid),tx).to_dict() or {}
-            return {**row,'patientId':pid,'appointmentId':appointment_id,'background':{k:patient.get(k) for k in ('bloodType','allergies','chronicConditions')}}
+            return {**row,'patientId':pid,'appointmentId':appointment_id,'background':{k:patient.get(k) for k in ('bloodType','allergies','chronicConditions')},
+                    **({'measuringSecretary': row.get('values', {}).get('measuredBy') or row.get('recorder') or recorder} if recorder else {})}
         if booking.get('status') != 'confirmed':
             raise ClinicalError('Intake is closed for this visit',409)
         data = request.get_json(silent=True)
@@ -218,7 +223,10 @@ def visit_intake(appointment_id):
             if key in values and (not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?',values[key]) or not low <= float(values[key]) <= high):
                 raise ClinicalError('Check the ' + key + ' measurement')
         stamp=datetime.datetime.now(datetime.timezone.utc).isoformat()
-        updated={'revision':row['revision']+1,'values':values,'recordedAt':stamp,'recorderId':user['uid'],'recorder':user.get('name') or user.get('email') or user['uid']}
+        values['measuredBy'] = row.get('values', {}).get('measuredBy') or row.get('recorder') or recorder
+        updated = {'revision': row['revision'] + 1, 'values': values, 'recordedAt': row.get('recordedAt') or stamp,
+                   'recorderId': row.get('recorderId') or user['uid'], 'recorder': row.get('recorder') or recorder,
+                   'updatedAt': stamp, 'updatedBy': user['uid']}
         tx.set(intake,updated)
         tx.create(intake.collection('versions').document(str(updated['revision'])),updated)
         return updated

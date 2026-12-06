@@ -18,10 +18,11 @@ const slotMinute = time => { const [, hour, minute, half] = /^(\d{1,2}):(\d{2})\
 function dayParts(slots) {
   return PARTS.map(([part, from, to]) => [part, slots.filter(time => slotMinute(time) >= from && slotMinute(time) < to)]).filter(([, times]) => times.length);
 }
+const firstBookingDate = () => clinicToday(new Date(Date.now() + 48 * 60 * 60 * 1000));
 const walletNames = fee => fee.methods.filter(method => method.kind === 'ewallet').map(method => method.label).join(' or ');
 
 export default function RequestAppointmentModal({ doctors, doctorError, onRetryDoctors, patientId: primaryPatientId, clinicRecords, onClose, onCreated }) {
-  const [form, setForm] = useState(() => ({ doctorId: '', date: clinicToday(), time: '', reason: '' }));
+  const [form, setForm] = useState(() => ({ doctorId: '', date: firstBookingDate(), time: '', reason: '' }));
   const [step, setStep] = useState(0);
   const [touched, setTouched] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -40,7 +41,7 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
   const alive = useRef(true);
   const mutation = useRef(false);
   const reviewHeading = useRef(null);
-  const today = clinicToday();
+  const today = firstBookingDate();
   // Patients book only at the clinic where they are registered; they do not choose one.
   const record = (clinicRecords || []).find(row => row.id === primaryPatientId) || (clinicRecords?.length === 1 ? clinicRecords[0] : null);
   const clinic = record?.clinic || '';
@@ -69,7 +70,7 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
   useEffect(() => {
     let active = true;
     setSlots([]); setSlotsError(''); setLoadingSlots(false);
-    if (form.doctorId && appointmentDate(form.date) && form.date >= clinicToday()) {
+    if (form.doctorId && appointmentDate(form.date) && form.date >= firstBookingDate()) {
       setLoadingSlots(true);
       FrontendAPI.getDoctorAvailability(form.doctorId, form.date, {clinicName:clinic}).then(value => {
         if (!active) return;
@@ -145,33 +146,33 @@ export default function RequestAppointmentModal({ doctors, doctorError, onRetryD
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
           {error && <p role="alert" className={errorStyle}>{error}</p>}
           {step === 0 ? <fieldset disabled={busy || uncertain} className="space-y-5">
-            <div><h3 className="font-semibold">Choose your visit</h3><p className={'mt-1 ' + muted}>Your clinic will review the request. All visit times are in Asia/Manila.</p></div>
+            <div><h3 className="font-semibold">Choose your visit</h3><p className={'mt-1 ' + muted}>Book at least 48 hours before your consultation. Times are shown in Asia/Manila.</p></div>
             {doctorError && <p role="alert" className={errorStyle}>The doctor directory could not be loaded. <button type="button" onClick={onRetryDoctors} className="font-semibold underline">Retry directory</button></p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <div><p id="request-clinic-label" className="text-sm font-semibold">Clinic</p><p id="request-clinic" aria-labelledby="request-clinic-label" className="mt-1.5 flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900/60 dark:text-slate-100">{clinic || 'Not found'}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{clinic ? 'Visits are booked at the clinic where you are registered.' : 'Your registered clinic could not be found. Refresh the page, or contact your clinic.'}</p></div>
               <div><label htmlFor="request-doctor" className="text-sm font-semibold">Doctor</label><select id="request-doctor" value={form.doctorId} disabled={!clinic} onChange={e => change({ doctorId: e.target.value, time: '' })} className={input} aria-invalid={touched && !doctor}><option value="">Choose a doctor</option>{choices.map(row => <option key={row.id} value={row.id}>{formatDoctorName(row.name)} · {row.specialty || 'General Practice'}</option>)}</select>{clinic && !doctorError && !choices.length && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No doctors at your clinic are taking requests right now.</p>}{touched && clinic && !doctor && <p className="mt-1 text-xs text-red-600">Choose your doctor.</p>}</div>
             </div>
-            <div><label htmlFor="request-date" className="text-sm font-semibold">Preferred date</label><input id="request-date" type="date" min={today} value={form.date} onChange={e => change({ date: e.target.value, time: '' })} className={input} aria-invalid={touched && !dateValid} />{touched && !dateValid && <p className="mt-1 text-xs text-red-600">Choose today or a future date.</p>}</div>
+            <div><label htmlFor="request-date" className="text-sm font-semibold">Preferred date</label><input id="request-date" type="date" min={today} value={form.date} onChange={e => change({ date: e.target.value, time: '' })} className={input} aria-invalid={touched && !dateValid} />{touched && !dateValid && <p className="mt-1 text-xs text-red-600">Choose a date at least 48 hours ahead.</p>}</div>
             <fieldset><legend className="mb-2 text-sm font-semibold">Available times</legend>
               {!doctor || !dateValid ? <p className={'rounded-xl bg-slate-50 p-3 dark:bg-slate-900 ' + muted}>Choose a doctor and date to see available times.</p> : loadingSlots ? <p role="status" className={'flex items-center gap-2 ' + muted}><LoaderCircle size={16} className="animate-spin" />Checking available times…</p> : slotsError ? <p role="alert" className={errorStyle}>{slotsError} <button type="button" className="font-semibold underline" onClick={() => setRetrySlots(value => value + 1)}>Retry times</button></p> : slots.length ? <div className="space-y-3">{dayParts(slots).map(([part, times]) => <div key={part}><p className={'mb-1.5 text-xs font-medium ' + muted}>{part}</p><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{times.map(time => <label key={time} className={'relative cursor-pointer rounded-lg border px-2 py-2 text-center text-sm font-medium tabular-nums focus-within:ring-2 focus-within:ring-blue-500 ' + (form.time === time ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 hover:border-blue-400 dark:border-slate-600')}><input type="radio" className="sr-only" name="request-time" value={time} checked={form.time === time} onChange={() => change({ time })} />{appointmentTime(time).label}</label>)}</div></div>)}</div> : <p className={'rounded-xl bg-slate-50 p-3 dark:bg-slate-900 ' + muted}>No available times on this date. Please choose another date.</p>}
               {touched && !form.time && !slotsError && <p className="mt-2 text-xs text-red-600">Select an available time.</p>}
             </fieldset>
             <div><label htmlFor="request-reason" className="text-sm font-semibold">Reason for visit <span className="font-normal text-slate-500">(optional)</span></label><textarea id="request-reason" rows={2} maxLength={20000} value={form.reason} onChange={e => change({ reason: e.target.value })} className={input} placeholder="What would you like to discuss with your doctor?" /></div>
           </fieldset> : <section aria-label="Review appointment" className="space-y-4">
-            <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold outline-hidden">Check your visit details</h3>{acceptedQuote && <p className={muted}>This fee is held for 15 minutes while you review.</p>}
+            <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold outline-hidden">Check your visit details</h3>
             <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-600"><p className="font-semibold">{formatDoctorName(doctor?.name)}</p><p className={'mt-1 ' + muted}>{clinic}</p><p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-blue-600" />{displayAppointmentDate(form.date)}</span><span className="flex items-center gap-2"><Clock size={16} className="text-blue-600" />{appointmentTime(form.time).label} · Asia/Manila</span></p>{form.reason.trim() && <p className="mt-4 whitespace-pre-wrap break-words border-t border-slate-100 pt-3 text-sm dark:border-slate-600">{form.reason.trim()}</p>}</div>
             <p className={'flex items-start gap-2 ' + muted}><Info size={17} className="mt-0.5 shrink-0" />You pay now to keep this time. The clinic then confirms your visit.</p>
           </section>}
 
           {step === 0 ? <div aria-label="Consultation fee" className="border-t border-slate-100 pt-4 dark:border-slate-700"><div className="flex items-baseline justify-between gap-3"><p className="text-sm font-semibold">Consultation fee</p><strong className="text-base tabular-nums">{currentFee ? consultationMoney(currentFee.service.amountMinor) : '—'}</strong></div>{currentFee && <p className={'mt-1 ' + muted}>Paid when you book. Fully refunded if the clinic can’t take you.</p>}{feeError ? <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{feeError} <button type="button" onClick={() => setRetryFee(value => value + 1)} className="font-semibold underline">Retry fee</button></p> : !currentFee && <p role="status" className={'mt-2 ' + muted}>{form.doctorId ? 'Loading the clinic’s fee…' : 'Choose your doctor to see the fee.'}</p>}</div>
           : <section aria-label="Consultation fee" className="rounded-xl border border-slate-200 p-4 dark:border-slate-600"><div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-semibold">Consultation fee</h3><strong className="text-xl tabular-nums tracking-tight">{currentFee ? consultationMoney(currentFee.service.amountMinor) : '—'}</strong></div>{feeError ? <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{feeError} <button type="button" onClick={() => setRetryFee(value => value + 1)} className="font-semibold underline">Retry fee</button></p> : !currentFee && <p role="status" className={'mt-2 ' + muted}>{form.doctorId ? 'Loading the clinic’s fee…' : 'Choose your doctor to see the fee.'}</p>}
-            {currentFee && <p className={'mt-2 leading-relaxed ' + muted}>Pay now online{walletNames(currentFee) ? ` with ${walletNames(currentFee)}` : ''}. Your time is held for 15 minutes while you pay. If the clinic can’t take you, you get a full refund.</p>}
+            {currentFee && <p className={'mt-2 leading-relaxed ' + muted}>Pay now online{walletNames(currentFee) ? ` with ${walletNames(currentFee)}` : ''}. The first payment verified by EHR Nexus secures the time. If the slot is unavailable after you pay, a full refund is requested.</p>}
           </section>}
           {step === 1 && currentFee && <label className="flex items-start gap-3 text-sm leading-relaxed"><input type="checkbox" checked={accepted} disabled={busy || uncertain} onChange={e => setAccepted(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-blue-600" /><span>I accept the <button type="button" onClick={() => setPolicyOpen(true)} className="font-semibold text-blue-600 underline dark:text-blue-300">appointment policy</button> and understand that I pay now and get a full refund if the clinic declines.</span></label>}
         </div>
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 dark:border-slate-600 dark:bg-slate-800 sm:px-6"><button type="button" disabled={busy} onClick={step === 1 && !uncertain ? () => { setStep(0); setAccepted(false); } : close} className={secondary}>{step === 1 && !uncertain ? <><ArrowLeft size={16} />Edit details</> : 'Cancel'}</button><button type="submit" disabled={busy || uncertain || (step === 1 && (!valid || !accepted))} className={primary}>{busy ? <><LoaderCircle size={16} className="animate-spin" />Requesting…</> : step === 0 ? <>Review request<ArrowRight size={16} /></> : 'Continue to payment'}</button></footer>
       </form>
     </Modal>
-    <Modal isOpen={policyOpen} onClose={() => setPolicyOpen(false)} title="Appointment policy" width="max-w-md"><div className="space-y-4 p-6 text-sm leading-relaxed">{currentFee && <><p>Pay when you book; your time is held for 15 minutes while you pay. If the clinic declines, you get a full refund. Cancellations need {currentFee.cancellationNoticeDays === 1 ? '24 hours’' : `${currentFee.cancellationNoticeDays} days’`} notice and are refunded {currentFee.refundPercent}%. No-shows receive {currentFee.noShowRefundPercent}%.</p><p>Unpaid reservations expire after any open checkout is safely closed. Contact the clinic for payment changes or eligible refunds.</p><p className="text-xs text-slate-500">Policy version: {currentFee.policyVersion}</p></>}<button type="button" onClick={() => setPolicyOpen(false)} className={primary}>Return to review</button></div></Modal>
+    <Modal isOpen={policyOpen} onClose={() => setPolicyOpen(false)} title="Appointment policy" width="max-w-md"><div className="space-y-4 p-6 text-sm leading-relaxed">{currentFee && <><p>Book and pay at least 48 hours before your consultation. The first payment verified by EHR Nexus secures the time. If the slot is unavailable after you pay, a full refund is requested. Cancellations need {currentFee.cancellationNoticeDays === 1 ? '24 hours’' : `${currentFee.cancellationNoticeDays} days’`} notice and are refunded {currentFee.refundPercent}%. No-shows receive {currentFee.noShowRefundPercent}%.</p><p>Check the payment screen for your appointment and refund status.</p><p className="text-xs text-slate-500">Policy version: {currentFee.policyVersion}</p></>}<button type="button" onClick={() => setPolicyOpen(false)} className={primary}>Return to review</button></div></Modal>
   </>;
 }

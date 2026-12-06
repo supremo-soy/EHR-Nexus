@@ -22,36 +22,46 @@ function scheduleSummary(schedule) {
   return `${schedule.workingDays.map(day => day.slice(0, 3)).join(', ')} · ${clock(schedule.startTime)} to ${clock(schedule.endTime)} · every ${schedule.slotMinutes} minutes`;
 }
 
-export default function SecretarySchedules() {
+export default function SecretarySchedules({ own = false }) {
   const { currentUser } = useAuth();
-  return <Schedules key={currentUser?.uid} />;
+  return <Schedules key={currentUser?.uid} own={own} />;
 }
 
-function Schedules() {
+function Schedules({ own }) {
   const { addToast } = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
+  const [clinic, setClinic] = useState('');
   const alive = useRef(true);
+  const request = useRef(0);
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { const result = await FrontendAPI.getDoctorSchedules(); if (alive.current) setData(result); }
-    catch (failure) { if (alive.current) setError(failure.message || 'Doctor schedules could not be loaded.'); }
-    finally { if (alive.current) setLoading(false); }
-  }, []);
+    const version = ++request.current;
+    setLoading(true); setError(''); setEditing(null);
+    try { const result = await FrontendAPI.getDoctorSchedules(clinic); if (alive.current && request.current === version) setData(result); }
+    catch (failure) { if (alive.current && request.current === version) setError(failure.message || 'Doctor schedules could not be loaded.'); }
+    finally { if (alive.current && request.current === version) setLoading(false); }
+  }, [clinic]);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, [load]);
   const saved = row => {
-    setData(previous => ({ ...previous, doctors: previous.doctors.map(item => item.doctorId === row.doctorId ? row : item) }));
+    setData(previous => previous?.clinic === data.clinic
+      ? { ...previous, doctors: previous.doctors.map(item => item.doctorId === row.doctorId ? row : item) }
+      : previous);
     setEditing(null); addToast('Schedule saved.', 'success');
   };
   const hours = data?.clinicHours;
   return <div className="mx-auto max-w-4xl space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">Doctor schedules</h1>
-        <p className={'mt-1 text-sm ' + muted}>Set the days and hours each doctor sees patients{data?.clinic ? ` at ${data.clinic}` : ''}. Patients can only request these times.</p></div>
+      <div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">{own ? 'My availability' : 'Doctor schedules'}</h1>
+        <p className={'mt-1 text-sm ' + muted}>{own ? 'Set the days and hours you see patients' : 'Manage the days and hours each doctor sees patients'}{data?.clinic ? ` at ${data.clinic}` : ''}. Patients can only request these times.</p></div>
       <button type="button" className={quiet} disabled={loading} onClick={load}><RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button>
     </header>
+    {own && data?.clinics?.length > 1 && <label className="inline-flex items-center gap-3 text-sm font-medium">Clinic
+      <select className={field} value={clinic || data.clinic} onChange={event => {setEditing(null);setClinic(event.target.value);}}>
+        {data.clinics.map(name => <option key={name}>{name}</option>)}
+      </select>
+    </label>}
     {data && <p className={'flex items-start gap-2 text-sm ' + muted}><Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{hours ? `Clinic hours: ${clock(hours.startTime)} to ${clock(hours.endTime)}. Doctor hours stay inside them.` : 'The clinic has no opening hours set. A doctor without a schedule can be booked 9:00 AM to 5:00 PM, Monday to Friday.'}</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error} <button type="button" className="font-semibold underline" onClick={load}>Retry</button></p>}
     {loading && !data ? <><p role="status" className={'flex items-center gap-2 text-sm ' + muted}><LoaderCircle size={16} className="animate-spin" aria-hidden="true" />Loading schedules…</p><LoadingRows /></>
@@ -59,16 +69,16 @@ function Schedules() {
       : data && <ul className="space-y-3">{data.doctors.map(row => <li key={row.doctorId} className={box + ' p-5'}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><p className="font-semibold">{formatDoctorName(row.name)}</p><p className={'text-sm ' + muted}>{row.specialty}</p>
-            <p className="mt-2 text-sm">{scheduleSummary(row.schedule) || <span className={muted}>Not set. Patients see the clinic hours, Monday to Friday.</span>}</p>
+            <p className="mt-2 text-sm">{scheduleSummary(row.schedule) || <span className={muted}>Not set. Waiting for the doctor to publish availability.</span>}</p>
             {row.schedule?.blockedDates?.length > 0 && <p className={'mt-1 flex items-center gap-1.5 text-xs ' + muted}><CalendarOff size={14} aria-hidden="true" />Days off: {row.schedule.blockedDates.map(day => displayAppointmentDate(day)).join(', ')}</p>}</div>
-          {editing !== row.doctorId && <button type="button" className={quiet} onClick={() => setEditing(row.doctorId)}><Pencil size={15} aria-hidden="true" />{row.schedule ? 'Edit' : 'Set schedule'}</button>}
+          {(own || row.schedule) && editing !== row.doctorId && <button type="button" className={quiet} disabled={loading} onClick={() => setEditing(row.doctorId)}><Pencil size={15} aria-hidden="true" />{row.schedule ? 'Edit' : 'Set schedule'}</button>}
         </div>
-        {editing === row.doctorId && <ScheduleForm row={row} hours={hours} onCancel={() => setEditing(null)} onSaved={saved} />}
+        {editing === row.doctorId && <ScheduleForm row={row} clinic={data.clinic} hours={hours} onCancel={() => setEditing(null)} onSaved={saved} />}
       </li>)}</ul>}
   </div>;
 }
 
-function ScheduleForm({ row, hours, onCancel, onSaved }) {
+function ScheduleForm({ row, clinic, hours, onCancel, onSaved }) {
   const initial = row.schedule || { workingDays: DAYS.slice(0, 5), startTime: hours?.startTime || '09:00', endTime: hours?.endTime || '17:00', slotMinutes: 30, blockedDates: [] };
   const [form, setForm] = useState({ ...initial, blockedDates: [...initial.blockedDates] });
   const [dayOff, setDayOff] = useState('');
@@ -87,7 +97,7 @@ function ScheduleForm({ row, hours, onCancel, onSaved }) {
     setProblem(''); setBusy(true);
     try {
       onSaved(await FrontendAPI.saveDoctorSchedule(row.doctorId, { workingDays: form.workingDays, startTime: form.startTime, endTime: form.endTime,
-        slotMinutes: Number(form.slotMinutes), blockedDates: form.blockedDates, expectedRevision: row.schedule?.revision || 0 }));
+        clinicName: clinic, slotMinutes: Number(form.slotMinutes), blockedDates: form.blockedDates, expectedRevision: row.schedule?.revision || 0 }));
     } catch (failure) { setProblem(failure.message || 'The schedule could not be saved.'); }
     finally { setBusy(false); }
   };

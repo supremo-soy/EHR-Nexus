@@ -44,13 +44,20 @@ def payment_status(db, actor, appointment_id):
     from services.payment_operations import settlement_view
     attempt_id = row.get('checkoutAttemptId')
     attempt = db.collection('appointment_payment_attempts').document(attempt_id).get().to_dict() if attempt_id else {}
+    cutoff = checkout_deadline(row) if row.get('competitiveBooking') else None
     return {'appointmentId': appointment_id, 'status': row.get('status'), 'mode': 'sandbox',
             'paymentStatus': row.get('paymentStatus', 'not_required'), 'quoteId': row.get('quoteId'),
             'feeQuote': row.get('feeQuote'), 'paymentDueAt': row.get('paymentDueAt'),
             'checkoutAvailable': checkout_ready(), 'attemptStatus': (attempt or {}).get('state'),
             'checkoutRecoverable': bool((attempt or {}).get('state') == 'unconfirmed' and (attempt or {}).get('sessionId')),
             'changeRequiresAcceptance': row.get('changeRequiresAcceptance', False), 'payFirst': bool(row.get('payFirst')),
+            'competitiveBooking': bool(row.get('competitiveBooking')), 'paymentResolution': row.get('paymentResolution'),
+            'bookingCutoffPassed': bool(cutoff and now() > cutoff),
             **settlement_view(db, appointment_id, row)}
+
+
+def checkout_deadline(row):
+    return instant(row.get('reservationExpiresAt') if row.get('competitiveBooking') else row.get('paymentDueAt'))
 
 
 def start_checkout(db, actor, payload):
@@ -73,12 +80,16 @@ def start_checkout(db, actor, payload):
             raise ClinicalError('This appointment has no payable quote', 409)
         if row.get('paymentStatus') == 'paid':
             raise ClinicalError('Payment is already verified. Refresh appointments.', 409)
-        if row.get('status') != 'awaiting_payment' or not instant(row.get('paymentDueAt')) or instant(row['paymentDueAt']) <= now():
-            raise ClinicalError('Clinic approval and an unexpired payment deadline are required', 409)
+        deadline = checkout_deadline(row)
+        if row.get('status') != 'awaiting_payment' or not deadline or now() > deadline:
+            raise ClinicalError('This checkout is closed. Choose another appointment time.', 409)
         if row.get('changeRequiresAcceptance') and data.get('acceptedPolicyVersion') != row['feeQuote']['policyVersion']:
             raise ClinicalError('Accept the updated demo price and policy before checkout')
         if previous:
             return previous, False
+        if row.get('competitiveBooking'):
+            from services.scheduling import prepare_booking
+            prepare_booking(db, tx, {**row, 'status': 'confirmed'}, appointment_id)
         if row.get('checkoutAttemptId'):
             raise ClinicalError('An existing checkout requires reconciliation', 409)
         attempt = {'appointmentId': appointment_id, 'quoteId': quote_id, 'ownerId': actor['uid'],
@@ -188,7 +199,8 @@ def reconcile_checkout(db, actor, payload):
             raise ClinicalError('Reconciliation reference changed', 409)
         if attempt.get('state') == 'paid':
             return
-        payable = booking.get('status') == 'awaiting_payment' and instant(booking.get('paymentDueAt')) and instant(booking['paymentDueAt']) > now()
+        deadline = checkout_deadline(booking)
+        payable = booking.get('status') == 'awaiting_payment' and deadline and now() <= deadline
         url = attrs.get('checkout_url')
         tx.update(attempt_ref, {'sessionId': session['id'], 'state': 'ready' if payable and attrs.get('status') == 'active' and provider.checkout_url(url) else 'expiring',
                                 'checkoutUrl': url if provider.checkout_url(url) else None,
@@ -273,7 +285,8 @@ def apply_provider_session(db, session, event_key, verification='signed_webhook_
                 or values.get('source', {}).get('type') not in ('gcash', 'paymaya', 'card')
                 or booking.get('quoteId') != attempt['quoteId'] or booking.get('checkoutAttemptId') != attempt_id):
             raise ClinicalError('Payment does not match the accepted sandbox quote', 409)
-        due = instant(booking.get('paymentDueAt'))
+        competitive = bool(booking.get('competitiveBooking'))
+        due = checkout_deadline(booking)
         paid_at = instant(values.get('paid_at'))
         if type(values.get('paid_at')) in (int, float):
             from datetime import datetime, timezone
@@ -283,24 +296,48 @@ def apply_provider_session(db, session, event_key, verification='signed_webhook_
         from services.patient_identity import retained_patient_context
         _, _, active_patient = retained_patient_context(db, booking.get('patientId'), tx)
         confirm = booking.get('status') == 'awaiting_payment' and on_time and active_patient
-        waiting = confirm and booking.get('payFirst') and not booking.get('clinicApprovedAt')
-        new_status = 'pending' if waiting else 'confirmed' if confirm else 'payment_review'
+        from services.scheduling import prepare_booking, write_locks
+        locks = []
+        if competitive:
+            starts_at = instant(booking.get('startsAt'))
+            confirm = confirm and starts_at is not None and starts_at > now()
+        if confirm and competitive:
+            try:
+                locks = prepare_booking(db, tx, {**booking, 'status': 'confirmed'}, attempt['appointmentId'])
+            except ClinicalError as error:
+                if error.status not in (400, 404, 409):
+                    raise
+                confirm = False
+        waiting = confirm and not competitive and booking.get('payFirst') and not booking.get('clinicApprovedAt')
+        lost = competitive and not confirm
+        new_status = 'pending' if waiting else 'confirmed' if confirm else 'declined' if lost else 'payment_review'
+        recorded_at = now().isoformat()
+        payment_row = {'appointmentId': attempt['appointmentId'], 'attemptId': attempt_id,
+                       'providerPaymentId': payment_id, 'amountMinor': values['amount'],
+                       'currency': values['currency'], 'mode': 'sandbox', 'status': 'paid',
+                       'verification': verification, 'verifiedAt': recorded_at,
+                       'sourceMethod': values.get('source', {}).get('type'), 'paidAt': (paid_at or now()).isoformat()}
         deferred = None
         if confirm and booking.get('deferredCreditRefundMinor', 0):
             from services.payment_operations import records, reserve_refunds
             funds = records(db, attempt['appointmentId'], tx=tx)
             deferred = reserve_refunds(db, funds, booking['deferredCreditRefundMinor'], booking['rescheduleOperationId'], attempt['appointmentId'], 'reschedule_credit')
+        if lost:
+            from services.payment_operations import reserve_refunds
+            refunds, _ = reserve_refunds(db, [(payment_id, payment_row)], values['amount'],
+                                         'slot-unavailable:' + attempt_id, attempt['appointmentId'], 'slot_unavailable')
+            payment_row['reservedRefundMinor'] = values['amount']
+            for refund in refunds:
+                tx.create(db.collection('appointment_refunds').document(refund['id']), refund)
         from services.appointment_notification_outbox import enqueue
         changed = {**booking, 'status': new_status, 'revision': booking.get('revision', 0) + 1}
-        tx.create(ledger_ref, {'appointmentId': attempt['appointmentId'], 'attemptId': attempt_id,
-                              'providerPaymentId': payment_id, 'amountMinor': values['amount'],
-                              'currency': values['currency'], 'mode': 'sandbox', 'status': 'paid',
-                              'verification': verification, 'verifiedAt': now().isoformat(),
-                              'sourceMethod': values.get('source', {}).get('type'), 'paidAt': (paid_at or now()).isoformat()})
+        tx.create(ledger_ref, payment_row)
         tx.update(attempt_ref, {'state': 'paid', 'sessionId': checkout_id})
         tx.update(booking_ref, {'paymentStatus': 'paid', 'status': new_status, 'bookingStatus': 'under_review' if waiting else new_status,
                                 'paymentVerifiedAt': now().isoformat(), 'revision': booking.get('revision', 0) + 1,
-                                'paymentDueMinor': 0, 'deferredCreditRefundMinor': 0})
+                                'paymentDueMinor': 0, 'deferredCreditRefundMinor': 0,
+                                **({'paymentResolution': 'slot_unavailable'} if lost else {})})
+        write_locks(tx, locks)
         if deferred:
             from services.payment_operations import write_refunds
             write_refunds(db, tx, deferred)

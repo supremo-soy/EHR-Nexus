@@ -2,12 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
-import { clinicToday, appointmentTime, displayAppointmentDate } from '../../utils/appointmentPresentation';
+import { appointmentDate, clinicToday, appointmentTime, displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { consultationMoney } from '../../utils/appointmentPayments';
 
 const input = 'mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900';
 const quiet = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-600';
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50';
+
+function normalizeSlots(value) {
+  if (!Array.isArray(value)) throw new Error('Invalid times');
+  const times = value.map(slot => {
+    const { minutes } = appointmentTime(slot);
+    if (minutes === 1440) throw new Error('Invalid time');
+    return [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
+  });
+  return [...new Set(times)];
+}
 
 export default function PaymentOperationModal({ row, kind, onClose, onSaved, patient=false }) {
   const [policy, setPolicy] = useState('patient_cancellation'), [date, setDate] = useState(''), [time, setTime] = useState('');
@@ -20,11 +30,21 @@ export default function PaymentOperationModal({ row, kind, onClose, onSaved, pat
     let current = true;
     if (kind !== 'reschedule' || !date || date < clinicToday()) return;
     setSlots(null); setSlotError('');
-    FrontendAPI.getDoctorAvailability(row.doctorId, date, {excludeAppointmentId:row.id,durationMinutes:row.durationMinutes || 30,clinicName:row.feeQuote?.clinicName || row.clinicName})
-      .then(value => { if (!Array.isArray(value) || value.some(slot => typeof slot !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot)) || new Set(value).size !== value.length) throw new Error('Invalid times'); if (current) setSlots(value); })
-      .catch(() => { if (current) setSlotError('Available times could not be loaded.'); });
+    FrontendAPI.getDoctorAvailability(row.doctorId, date, {excludeAppointmentId:row.id,durationMinutes:row.durationMinutes || 30,clinicName:patient ? undefined : row.feeQuote?.clinicName || row.clinicName})
+      .then(value => {
+        if (!current) return;
+        const times = normalizeSlots(value);
+        const currentMinutes = appointmentTime(row.time).minutes;
+        setSlots(date === appointmentDate(row.date)
+          ? times.filter(slot => appointmentTime(slot).minutes !== currentMinutes)
+          : times);
+      })
+      .catch(failure => {
+        if (current) setSlotError(failure.status >= 400 && failure.status < 500
+          ? failure.message : 'Available times could not be loaded.');
+      });
     return () => { current = false; };
-  }, [row.id, row.doctorId, row.durationMinutes, row.clinicName, row.feeQuote?.clinicName, date, kind, retry]);
+  }, [row.id, row.doctorId, row.durationMinutes, row.clinicName, row.feeQuote?.clinicName, row.date, row.time, date, kind, patient, retry]);
   const close = () => { if (!locked.current) onClose(); };
   const review = async event => {
     event.preventDefault(); if (locked.current) return;
@@ -51,7 +71,13 @@ export default function PaymentOperationModal({ row, kind, onClose, onSaved, pat
       if (result?.appointmentId !== row.id || !result.id) throw new Error('Unconfirmed operation');
       onSaved();
     } catch (failure) {
-      if (active.current) { setError(failure.message || 'Result unconfirmed. Close and refresh the worklist before repeating.'); setUncertain(!failure.status || failure.status === 408 || failure.status >= 500); }
+      if (active.current) {
+        setError(failure.message || 'Result unconfirmed. Close and refresh the worklist before repeating.');
+        setUncertain(!failure.status || failure.status === 408 || failure.status >= 500);
+        if (kind === 'reschedule' && failure.code === 'SLOT_UNAVAILABLE') {
+          setQuote(null); setConsent(false); setTime(''); setRetry(value => value + 1);
+        }
+      }
     } finally { locked.current = false; if (active.current) setBusy(false); }
   };
   return <Modal isOpen onClose={close} title={kind === 'reschedule' ? 'Reschedule a paid visit' : 'Cancel & request a refund'} width="max-w-xl" bodyClassName="flex min-h-0 flex-col overflow-hidden">
@@ -63,7 +89,7 @@ export default function PaymentOperationModal({ row, kind, onClose, onSaved, pat
         {!quote ? <fieldset disabled={busy} className="space-y-4">
           {kind === 'refund' ? <label className="block text-sm font-semibold">Refund policy<select disabled={patient} aria-label="Refund policy" value={policy} onChange={event=>setPolicy(event.target.value)} className={input}><option value="patient_cancellation">Patient cancellation · accepted percentage</option><option value="clinic_cancellation">Clinic cancellation · full remaining credit</option></select><span className="mt-2 block text-xs font-normal leading-relaxed text-slate-500 dark:text-slate-400">Patient cancellations use the saved notice period and percentage, not today’s policy. At least three days of notice are required for patient changes.</span></label> : <>
             <label className="block text-sm font-semibold">New visit date<input aria-label="New paid visit date" type="date" min={clinicToday()} value={date} onChange={event=>{setDate(event.target.value);setTime('');}} className={input} /></label>
-            <fieldset><legend className="text-sm font-semibold">Available times · Asia/Manila</legend>{!date ? <p className="mt-2 text-xs text-slate-500">Choose a date first.</p> : slotError ? <p role="alert" className="mt-2 text-sm text-red-700">{slotError}<button type="button" className="ml-2 underline" onClick={()=>setRetry(value=>value+1)}>Retry times</button></p> : slots === null ? <p role="status" className="mt-2 text-sm">Checking times…</p> : slots.length ? <div className="mt-2 grid grid-cols-3 gap-2">{slots.map(slot=><label key={slot} className={'cursor-pointer rounded-xl border p-2.5 text-center text-xs font-semibold focus-within:ring-2 focus-within:ring-teal-500 '+(time===slot?'border-teal-700 bg-teal-700 text-white':'border-slate-200 dark:border-slate-600')}><input type="radio" name="paid-time" value={slot} checked={time===slot} onChange={()=>setTime(slot)} className="sr-only" />{appointmentTime(slot).label}</label>)}</div> : <p className="mt-2 text-sm">No available times. Choose another date.</p>}</fieldset>
+            <fieldset><legend className="text-sm font-semibold">Available times · Asia/Manila</legend>{!date ? <p className="mt-2 text-xs text-slate-500">Choose a date first.</p> : date < clinicToday() ? <p className="mt-2 text-sm">Choose today or a future date.</p> : slotError ? <p role="alert" className="mt-2 text-sm text-red-700">{slotError}<button type="button" className="ml-2 underline" onClick={()=>setRetry(value=>value+1)}>Retry times</button></p> : slots === null ? <p role="status" className="mt-2 text-sm">Checking times…</p> : slots.length ? <div className="mt-2 grid grid-cols-3 gap-2">{slots.map(slot=><label key={slot} className={'cursor-pointer rounded-xl border p-2.5 text-center text-xs font-semibold focus-within:ring-2 focus-within:ring-teal-500 '+(time===slot?'border-teal-700 bg-teal-700 text-white':'border-slate-200 dark:border-slate-600')}><input type="radio" name="paid-time" value={slot} checked={time===slot} onChange={()=>setTime(slot)} className="sr-only" />{appointmentTime(slot).label}</label>)}</div> : <p className="mt-2 text-sm">No available times. Choose another date.</p>}</fieldset>
           </>}
           <label className="block text-sm font-semibold">Billing reason<textarea aria-label="Billing reason" value={reason} onChange={event=>setReason(event.target.value)} maxLength={500} rows={2} className={input} placeholder="Record the agreed billing change. Avoid clinical notes." /></label>
         </fieldset> : <>

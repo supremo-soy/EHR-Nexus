@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import RequestAppointmentModal from '../../components/appointments/RequestAppointmentModal';
 import PaymentOperationModal from '../../components/appointments/PaymentOperationModal';
 import AppointmentCheckoutModal from '../../components/appointments/AppointmentCheckoutModal';
-import { clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
+import { appointmentTime, clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { patientAppointment, withinChangeWindow, noticeDays } from '../../utils/patientAppointments';
 
 export default function PatientAppointments() {
@@ -94,16 +94,23 @@ function Appointments() {
   const [rescheduleData, setRescheduleData] = useState({ date: '', time: '' });
   const [rescheduleSlots, setRescheduleSlots] = useState([]);
   const [loadingRescheduleSlots, setLoadingRescheduleSlots] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
 
   // Fetch dynamic doctor availability for Reschedule modal
   useEffect(() => {
     let isMounted = true;
-    if (rescheduleApt?.doctorId && rescheduleData.date) {
+    setAvailabilityError('');
+    setRescheduleSlots([]);
+    if (rescheduleApt?.doctorId && rescheduleData.date >= todayString) {
       setLoadingRescheduleSlots(true);
-      FrontendAPI.getDoctorAvailability(rescheduleApt.doctorId, rescheduleData.date, {excludeAppointmentId:rescheduleApt.id,durationMinutes:rescheduleApt.durationMinutes || 30,clinicName:rescheduleApt.feeQuote?.clinicName || rescheduleApt.clinicName})
+      FrontendAPI.getDoctorAvailability(rescheduleApt.doctorId, rescheduleData.date, {excludeAppointmentId:rescheduleApt.id,durationMinutes:rescheduleApt.durationMinutes || 30})
         .then(slots => {
           if (!isMounted) return;
-          const validSlots = Array.isArray(slots) ? slots : [];
+          if (!Array.isArray(slots) || slots.some(slot => typeof slot !== 'string' || appointmentTime(slot).minutes === 1440)) {
+            throw new Error('Invalid availability response');
+          }
+          const validSlots = [...new Set(slots)];
           setRescheduleSlots(validSlots);
           setRescheduleData(prev => {
             if (prev.time && !validSlots.includes(prev.time)) {
@@ -114,7 +121,8 @@ function Appointments() {
         })
         .catch(err => {
           reportClientFailure('PatientAppointments',err);
-          if (isMounted) setRescheduleSlots([]);
+          if (isMounted) setAvailabilityError(err.status >= 400 && err.status < 500
+            ? err.message : 'Available times could not be loaded.');
         })
         .finally(() => {
           if (isMounted) setLoadingRescheduleSlots(false);
@@ -124,7 +132,7 @@ function Appointments() {
       setLoadingRescheduleSlots(false);
     }
     return () => { isMounted = false; };
-  }, [rescheduleApt?.doctorId, rescheduleApt?.id, rescheduleApt?.durationMinutes, rescheduleApt?.clinicName, rescheduleApt?.feeQuote?.clinicName, rescheduleData.date]);
+  }, [rescheduleApt?.doctorId, rescheduleApt?.id, rescheduleApt?.durationMinutes, rescheduleData.date, todayString, availabilityRetry]);
 
 
 
@@ -250,10 +258,11 @@ function Appointments() {
               New Time
               {loadingRescheduleSlots && <span className="ml-2 text-xs font-normal text-blue-500 animate-pulse">Checking availability...</span>}
             </label>
+            {availabilityError && <p role="alert" className="mb-2 text-sm text-red-700">{availabilityError} <button type="button" className="underline" onClick={()=>setAvailabilityRetry(value=>value+1)}>Retry times</button></p>}
             <select id="reschedule-time"
               value={rescheduleData.time}
               onChange={(e) => setRescheduleData({...rescheduleData, time: e.target.value})}
-              disabled={!rescheduleData.date || loadingRescheduleSlots}
+              disabled={!rescheduleData.date || loadingRescheduleSlots || Boolean(availabilityError)}
               className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-850"
               required
             >
@@ -261,6 +270,10 @@ function Appointments() {
                 <option value="">Select date first...</option>
               ) : loadingRescheduleSlots ? (
                 <option value="">Loading available slots...</option>
+              ) : availabilityError ? (
+                <option value="">Availability unavailable</option>
+              ) : !rescheduleApt?.doctorId ? (
+                <option value="">Contact your clinic for available times</option>
               ) : rescheduleSlots.length === 0 ? (
                 <option value="">No available slots for this date</option>
               ) : (

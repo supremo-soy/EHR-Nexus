@@ -11,6 +11,13 @@ from services.clinical_contract import (ClinicalError, date_value, text, read,
                                         object_payload, canonical_patient_id, CLINIC_TZ)
 
 OCCUPIED = {'pending', 'awaiting_payment', 'confirmed', 'approved', 'completed'}
+
+
+def occupies_slot(row):
+    status = str(row.get('status', '')).strip().lower()
+    if status == 'awaiting_payment' and row.get('competitiveBooking'):
+        return False
+    return status in OCCUPIED or status == 'pending approval'
 STATUSES = OCCUPIED | {'cancelled', 'declined', 'expired', 'payment_review'}
 FIELDS = {'patientId', 'patientName', 'patient', 'patientEmail', 'doctorId', 'doctor',
           'doctorName', 'date', 'time', 'type', 'status', 'durationMinutes', 'timezone',
@@ -53,13 +60,13 @@ def selected_clinic(profile, clinic_name=None):
     return clinic_name or (profile.get('clinic') if profile.get('clinic') in names else names[0])
 
 
-def working_window(profile, clinic_name=None, hours=None):
+def working_window(profile, clinic_name=None, hours=None, schedule=None):
     """The doctor's bookable hours at the selected clinic.
 
     Clinic hours replace the 9-to-5 default. A doctor with one clinic follows them; a doctor with several
     clinics also keeps their own hours at each one.
     """
-    availability = profile.get('availability') or {}
+    availability = schedule or profile.get('availability') or {}
     opens, closes = hours or ('09:00', '17:00')
     start, end = minutes(availability.get('startTime', opens)), minutes(availability.get('endTime', closes))
     if hours: start, end = max(start, minutes(opens)), min(end, minutes(closes))
@@ -146,20 +153,17 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
                 row['doctorName'] = clinician_name(doctor.to_dict(), doctor_id)
             avail = doctor.to_dict().get('availability') or {}
             working = avail.get('workingDays', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
-            if row['date'] in avail.get('blockedDates', []):
-                raise ClinicalError('Doctor is unavailable on this date', 409)
             wanted = (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName')
-            start, end, clinic = working_window(doctor.to_dict(), wanted, clinic_hours(db, doctor.to_dict(), wanted, tx))
-            # Changed clinic hours never block confirming or finishing a visit that keeps its booked time.
-            kept = bool(old) and old.get('status') in OCCUPIED and old.get('clinicName') == clinic and all(old.get(key) == row.get(key) for key in ('doctorId', 'date', 'startMinute', 'endMinute'))
-            from services.doctor_schedules import doctor_schedule, narrow, open_on
+            clinic = selected_clinic(doctor.to_dict(), wanted)
+            from services.doctor_schedules import doctor_schedule, open_on
             schedule = doctor_schedule(db, doctor_id, clinic, tx)
+            start, end, clinic = working_window(doctor.to_dict(), clinic, clinic_hours(db, doctor.to_dict(), clinic, tx), schedule)
+            # Changed clinic hours never block confirming or finishing a visit that keeps its booked time.
+            kept = bool(old) and occupies_slot(old) and old.get('clinicName') == clinic and all(old.get(key) == row.get(key) for key in ('doctorId', 'date', 'startMinute', 'endMinute'))
             if schedule:
-                # The clinic secretary's schedule for this doctor replaces the doctor's own working days.
                 if not kept and not open_on(schedule, row['date']):
                     raise ClinicalError('Doctor is unavailable on this date', 409)
-                start, end = narrow(schedule, start, end)
-            elif date_value(row['date']).strftime('%A') not in working:
+            elif not kept and (row['date'] in avail.get('blockedDates', []) or date_value(row['date']).strftime('%A') not in working):
                 raise ClinicalError('Doctor is unavailable on this date', 409)
             if not kept and (row['startMinute'] < start or row['endMinute'] > end):
                 raise ClinicalError('Booking is outside doctor or clinic working hours', 409)
@@ -171,9 +175,7 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
             other_doctor = other.get('doctorId')
             if other_doctor in ('', 'unknown', 'None'):
                 other_doctor = None
-            other_status = str(other.get('status', '')).strip().lower()
-            other_status = 'pending' if other_status == 'pending approval' else other_status
-            if snap.id == appointment_id or other_doctor != (doctor_id or None) or other_status not in OCCUPIED:
+            if snap.id == appointment_id or other_doctor != (doctor_id or None) or not occupies_slot(other):
                 continue
             try:
                 start = minutes(other['time'])
@@ -181,7 +183,7 @@ def prepare_booking(db, tx, row, appointment_id, old=None):
             except (KeyError, TypeError, ClinicalError):
                 raise ClinicalError('A historical booking requires scheduling review', 409)
             if row['startMinute'] < end and start < row['endMinute']:
-                raise ClinicalError('This interval is already reserved', 409)
+                raise ClinicalError('This interval is already reserved', 409, code='SLOT_UNAVAILABLE')
     return list(locks.values())
 
 def write_locks(tx, locks):

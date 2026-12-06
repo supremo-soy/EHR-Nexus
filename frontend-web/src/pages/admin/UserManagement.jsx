@@ -14,6 +14,7 @@ import {adminRoles,adminDate,adminPanel,adminInput,adminButton} from '../../util
 const primary='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const TABS=[['accounts','Accounts',Users],['recovery','Account recovery',LifeBuoy]];
 const PAGE=20;
+const ROLE_VIEWS = { Patient: 'Patients', Doctor: 'Doctors', Secretary: 'Secretaries', ClinicAdmin: 'Clinic administrators', Administrator: 'System administrators', retired: 'Retired accounts' };
 const supported=row=>Object.hasOwn(adminRoles,row.role);
 const accessOf=row=>!supported(row)?['Portal unavailable','neutral']:row.invitationPending?['Setup pending','waiting']:row.isActive===false?['Inactive','neutral']:['Active','done'];
 const initials=row=>String(row.name||row.email||'?').split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toUpperCase();
@@ -23,12 +24,13 @@ export default function UserManagement(){
  const uid=currentUser?.uid;
  const [params,setParams]=useSearchParams();
  const tab=TABS.some(([key])=>key===params.get('tab'))?params.get('tab'):'accounts';
+ const role = Object.hasOwn(ROLE_VIEWS, params.get('role')) ? params.get('role') : 'Patient';
  const [users,setUsers]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
- const [search,setSearch]=useState(''),[role,setRole]=useState(''),[status,setStatus]=useState(''),[page,setPage]=useState(0);
+ const [search,setSearch]=useState(''),[status,setStatus]=useState(''),[page,setPage]=useState(0);
  const [selected,setSelected]=useState(null),[busy,setBusy]=useState(false);
  const owner=useRef(uid),generation=useRef(0),lock=useRef(false);
- const load=useCallback(async()=>{const run=++generation.current;setLoading(true);setError('');try{const result=await FrontendAPI.adminGetUsers();if(!Array.isArray(result))throw new Error('User accounts could not be read.');if(owner.current===uid&&run===generation.current)setUsers(result);}catch(cause){if(owner.current===uid&&run===generation.current)setError(cause.message||'User accounts could not be loaded.');}finally{if(owner.current===uid&&run===generation.current)setLoading(false);}},[uid]);
- useEffect(()=>{const account=owner,read=generation;account.current=uid;setUsers(null);setSelected(null);setBusy(false);load();return()=>{account.current=undefined;read.current++;};},[uid,load]);
+ const load=useCallback(async()=>{const run=++generation.current;setLoading(true);setError('');try{const result=await FrontendAPI.adminGetUsers(role);if(!Array.isArray(result))throw new Error('User accounts could not be read.');if(owner.current===uid&&run===generation.current)setUsers(result);}catch(cause){if(owner.current===uid&&run===generation.current)setError(cause.message||'User accounts could not be loaded.');}finally{if(owner.current===uid&&run===generation.current)setLoading(false);}},[uid,role]);
+ useEffect(()=>{const account=owner,read=generation;account.current=uid;setUsers(null);setSelected(null);setBusy(false);setPage(0);setSearch('');setStatus('');if (tab === 'accounts') load();return()=>{account.current=undefined;read.current++;};},[uid,load,tab]);
  const changeAccess=async()=>{if(lock.current||!selected||selected.id===uid)return;lock.current=true;setBusy(true);const target=selected;try{const result=await FrontendAPI.adminUpdateUser(target.id,{isActive:target.isActive===false,expectedRevision:target.accessRevision??0});if(owner.current!==uid)return;if(result?.data?.id!==target.id||result.data.isActive!==(target.isActive===false))throw new Error('The access change was not confirmed. Refresh users before retrying.');setUsers(previous=>previous.map(row=>row.id===target.id?result.data:row));setSelected(null);addToast(result.data.isActive?'Account activated.':'Account deactivated. Existing sessions will lose access.','success');}catch(cause){if(owner.current===uid){setSelected(null);addToast(cause.message||'Account access could not be changed. Refresh users before retrying.','error');await load();}}finally{lock.current=false;if(owner.current===uid)setBusy(false);}};
 
  const needle=search.trim().toLowerCase();
@@ -36,8 +38,8 @@ export default function UserManagement(){
  const pages=Math.max(1,Math.ceil(filtered.length/PAGE)),index=Math.min(page,pages-1),rows=filtered.slice(index*PAGE,index*PAGE+PAGE);
  const filter=(setter,value)=>{setter(value);setPage(0);};
  const count=predicate=>users?users.filter(predicate).length:null;
- const stats=[['All accounts',users?.length,''],['Active',count(row=>row.isActive!==false&&supported(row)&&!row.invitationPending),'active'],['Setup pending',count(row=>row.invitationPending),'pending'],['Inactive',count(row=>row.isActive===false),'inactive']];
- const openTab=key=>setParams(key==='accounts'?{}:{tab:key},{replace:true});
+ const stats=[['Accounts in this role',users?.length,''],['Active',count(row=>row.isActive!==false&&supported(row)&&!row.invitationPending),'active'],['Setup pending',count(row=>row.invitationPending),'pending'],['Inactive',count(row=>row.isActive===false),'inactive']];
+ const openTab=key=>setParams(key==='accounts'?{role}:{tab:key,role});
 
  const action=row=>{
   if(row.id===uid)return <span className="text-xs text-slate-400">Your account</span>;
@@ -59,13 +61,16 @@ export default function UserManagement(){
 
   {tab==='recovery'&&<div role="tabpanel" aria-label="Account recovery"><AccountRecovery key={uid} onRecovered={load}/></div>}
 
-  {tab==='accounts'&&<div role="tabpanel" aria-label="Accounts" className="space-y-4">
+  {tab==='accounts' && <nav aria-label="Account roles" className="flex flex-wrap gap-2">
+    {Object.entries(ROLE_VIEWS).map(([key, label]) => <Link key={key} to={'?'+new URLSearchParams({role:key})} aria-current={key===role?'page':undefined}
+      className={key===role?primary:adminButton}>{label}</Link>)}
+  </nav>}
+  {tab==='accounts'&&<div role="tabpanel" aria-label={ROLE_VIEWS[role]} className="space-y-4">
    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([label,value,key])=><button key={label} type="button" aria-pressed={status===key} onClick={()=>filter(setStatus,key)} className={adminPanel+' p-4 text-left transition hover:border-blue-300 aria-pressed:border-blue-500 aria-pressed:ring-2 aria-pressed:ring-blue-500/20 dark:hover:border-blue-600'}><p className="text-xs text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{value??'–'}</p></button>)}</div>
    {error&&<div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-900"><p className="flex-1">{error}{users&&' Previously loaded accounts remain below.'}</p><button type="button" disabled={loading} onClick={load} className="font-semibold text-blue-700 underline dark:text-blue-300">Retry</button></div>}
    <section className={adminPanel+' overflow-hidden'} aria-label="User accounts">
     <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3 sm:p-4 dark:border-slate-700">
-     <label className="relative min-w-0 flex-1 basis-60"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Search users" type="search" className={adminInput+' w-full pl-10'} placeholder="Search name, email or role" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
-     <select aria-label="Filter user role" className={adminInput} value={role} onChange={e=>filter(setRole,e.target.value)}><option value="">All roles</option>{Object.entries(adminRoles).map(([value,label])=><option key={value} value={value}>{label}</option>)}<option value="retired">Retired / unsupported</option></select>
+     <label className="relative min-w-0 flex-1 basis-60"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Search users" type="search" className={adminInput+' w-full pl-10'} placeholder="Search name or email" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
      <select aria-label="Filter account status" className={adminInput} value={status} onChange={e=>filter(setStatus,e.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="pending">Setup pending</option><option value="inactive">Inactive</option></select>
     </div>
     <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-4 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:grid dark:bg-slate-900/40 dark:text-slate-400"><span>Account</span><span>Role</span><span>Access</span><span>Created (Manila)</span><span className="w-24 text-right">Action</span></div>

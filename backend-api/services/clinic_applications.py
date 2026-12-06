@@ -35,11 +35,14 @@ def permit_input(value, label):
 
 
 def application_input(payload):
-    data = object_payload(payload, {'clinicName', 'address', 'phone', 'email', 'adminEmail', 'adminPhone', 'confirmed', 'idempotencyKey', *NAMES, *PERMITS})
+    data = object_payload(payload, {'clinicName', 'address', 'phone', 'email', 'adminEmail', 'adminPhone', 'confirmed', 'idempotencyKey', *NAMES, *PERMITS, 'suffix'})
     clinic = registration.clinic_input({'name': data.get('clinicName'), 'address': data.get('address'),
                                         'phone': data.get('phone', ''), 'email': data.get('email', '')})
     person = {field: ' '.join(bounded_text(data.get(field) or '', label, 150, field != 'm_name').split())
               for field, label in zip(NAMES, ('First name', 'Middle name', 'Last name'))}
+    suffix = bounded_text(data.get('suffix', ''), 'Suffix', 25).strip()
+    if suffix:
+        person['suffix'] = suffix
     permits = {'businessPermitNumber': permit_input(data.get('businessPermitNumber'), 'business permit number'),
                'dohLicenseNumber': permit_input(data.get('dohLicenseNumber'), 'DOH license number')}
     if not any(permits.values()):
@@ -81,7 +84,7 @@ def view(key, row, clinic_names=(), emails=()):
     stamp = row.get('submittedAt')
     return {'id': key, 'reference': reference(key), 'state': row['state'], 'revision': row['revision'], 'reason': row.get('reason') or '',
             'clinic': {field: row['clinic'].get(field) or '' for field in ('name', 'address', 'phone', 'email')},
-            **{field: row.get(field) or '' for field in (*NAMES, *PERMITS, 'adminEmail', 'adminPhone')},
+            **{field: row.get(field) or '' for field in (*NAMES, *PERMITS, 'suffix', 'adminEmail', 'adminPhone')},
             'submittedAt': stamp.isoformat() if hasattr(stamp, 'isoformat') else None,
             # For the reviewer only: a clinic of this name exists, or the same email applied more than once.
             'sameClinicName': row['state'] == 'pending-review' and registration.clinic_key(row['clinic']) in clinic_names,
@@ -143,7 +146,7 @@ def review(db, actor, key, payload):
         except Exception:
             return {**result, 'emailSent': False}
     try:
-        invitation = create_invitation(db, actor, {**{field: row[field] for field in NAMES}, 'email': row['adminEmail'], 'clinicId': row['clinicId'],
+        invitation = create_invitation(db, actor, {**{field: row[field] for field in (*NAMES, 'suffix') if field in row}, 'email': row['adminEmail'], 'clinicId': row['clinicId'],
                                                    'idempotencyKey': 'clinic-registration-' + key[:40]}, role='ClinicAdmin')
         return {**result, 'invitation': invitation}
     except ClinicalError as error:

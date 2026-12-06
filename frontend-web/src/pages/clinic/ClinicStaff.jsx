@@ -11,7 +11,7 @@ import { deliveryStates, invitationStates } from '../../utils/clinicRegistration
 
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const danger = adminButton + ' text-rose-600 dark:text-rose-300';
-const blank = { f_name: '', m_name: '', l_name: '', email: '', prcNumber: '', prcChecked: false };
+const blank = { f_name: '', m_name: '', l_name: '', suffix: '', email: '', prcNumber: '', prcChecked: false };
 const initials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 const sentText = row => row?.state === 'revoked' ? 'That invitation was cancelled. Submit again to send a new one.'
   : row?.deliveryState === 'sent' ? 'Invitation sent. The person chooses their own password.' : 'Invitation saved, but the email is unconfirmed. Check its status before resending.';
@@ -42,7 +42,7 @@ function Staff({ role }) {
 
   const invite = event => {
     event.preventDefault();
-    const payload = { f_name: form.f_name, m_name: form.m_name, l_name: form.l_name, email: form.email, ...(doctors ? { prcNumber: form.prcNumber.trim(), prcChecked: form.prcChecked } : {}) };
+    const payload = { f_name: form.f_name, m_name: form.m_name, l_name: form.l_name, suffix: form.suffix, email: form.email, ...(doctors ? { prcNumber: form.prcNumber.trim(), prcChecked: form.prcChecked } : {}) };
     const fingerprint = JSON.stringify(payload);
     if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, key: crypto.randomUUID() };
     const body = { ...payload, idempotencyKey: command.current.key };
@@ -80,8 +80,8 @@ function Staff({ role }) {
       <div className="mb-4 flex items-center gap-3"><span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><Mail size={18} /></span>
         <div><h2 className="text-base font-semibold">Invite a {noun}</h2><p className="text-xs text-slate-500 dark:text-slate-400">They get a private email link that expires in 48 hours and choose their own password.</p></div></div>
       <fieldset disabled={busy || !data?.emailConfigured} className="grid items-end gap-3 sm:grid-cols-6">
-        {[['f_name', 'First name', true, 'text'], ['m_name', 'Middle name (optional)', false, 'text'], ['l_name', 'Last name', true, 'text']].map(([key, label, required, type]) =>
-          <label key={key} className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">{label}<input name={key} type={type} required={required} maxLength={150} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}
+        {[['f_name', 'First name', true, 'text'], ['m_name', 'Middle name (optional)', false, 'text'], ['l_name', 'Last name', true, 'text'], ['suffix', 'Suffix (optional)', false, 'text']].map(([key, label, required, type]) =>
+          <label key={key} className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">{label}<input name={key} type={type} required={required} maxLength={key === 'suffix' ? 25 : 150} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}
         <label className={'text-xs font-semibold text-slate-600 sm:col-span-4 dark:text-slate-300'}>Email<input name="email" type="email" required maxLength={254} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
         {doctors && <><label className="text-xs font-semibold text-slate-600 sm:col-span-2 dark:text-slate-300">PRC number<input name="prcNumber" required inputMode="numeric" maxLength={20} autoComplete="off" className={adminInput + ' mt-1 w-full'} value={form.prcNumber} onChange={event => setForm({ ...form, prcNumber: event.target.value, prcChecked: false })} /></label>
           <label className="flex items-start gap-2 text-sm sm:col-span-4"><input name="prcChecked" type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0" checked={form.prcChecked} onChange={event => setForm({ ...form, prcChecked: event.target.checked })} /><span>I checked this number on the PRC website and it belongs to this doctor. The account opens by itself when the doctor enters the same number.</span></label></>}

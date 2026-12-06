@@ -35,6 +35,17 @@ test('past dates stay visible but cannot be saved without selecting a new date',
 test('a version conflict retains selections and requires reviewing the latest booking', async () => {
   mocks.update.mockRejectedValue({ status: 409, message: 'Appointment was changed; reload before retrying' }); await render(); await choose('1:00 PM'); await click('Save changes'); expect(document.querySelector('[aria-label="1:00 PM"]').checked).toBe(true); expect(document.querySelector('[role="alert"]').textContent).toContain('reload'); expect(button('Save changes').disabled).toBe(true); expect(mocks.saved).not.toHaveBeenCalled(); expect(mocks.close).not.toHaveBeenCalled();
 });
+test('if another patient secures the selected time, availability reloads and the form stays open', async () => {
+  mocks.update.mockRejectedValue({ status: 409, code: 'SLOT_UNAVAILABLE', message: 'This interval is already reserved' });
+  await render(); await choose('1:00 PM');
+  mocks.slots.mockResolvedValue(['9:00 AM']);
+  await click('Save changes');
+  expect(document.querySelector('[aria-label="1:00 PM"]')).toBeNull();
+  expect(button('Save changes').disabled).toBe(true);
+  expect(mocks.close).not.toHaveBeenCalled();
+  await choose('9:00 AM');
+  expect(button('Save changes').disabled).toBe(false);
+});
 test('a mismatched saved time cannot be reported as a successful reschedule', async () => {
   await render(); await choose('1:00 PM'); await click('Save changes');
   expect(document.querySelector('[role="alert"]').textContent).toContain('could not be confirmed');

@@ -26,11 +26,12 @@ export const administrationAPI = {
     if (file.type !== 'application/pdf') throw new Error('Receipt unavailable.');
     return file;
   },
-  checkSubscriptionPayment: async () => (await write('POST', '/clinic/subscription/check-payment')).data,
+  checkSubscriptionPayment: async attemptId => (await write('POST', '/clinic/subscription/check-payment', attemptId ? { attemptId } : {})).data,
   getClinicOverview: async () => (await read('/clinic/details')).data,
   saveClinicOverview: async data => (await write('PUT', '/clinic/details', data)).data,
   getClinicActivity: async () => (await read('/clinic/activity')).data,
   getClinicTeam: async () => read('/clinic/team'),
+  getClinicPatientNames: async page => (await read('/clinic/patient-accounts?' + new URLSearchParams({ page }))).data,
   updateClinicStaffAccess: async (id,data) => write('PATCH', `/clinic/team/${at(id)}`, data),
   removeClinicDoctor: async (id,data) => write('POST', `/clinic/team/${at(id)}/remove`, data),
   getClinicDoctorInvitations: async () => (await read('/clinic/doctor-invitations')).data,
@@ -86,10 +87,10 @@ export const administrationAPI = {
   },
   adminGetAccountRecovery: async () => (await checkedJson(await requestJson(`${BASE_URL}/admin/account-recovery`, {headers:await getAuthHeaders()}))).data,
   adminReconcileAccount: async (id,data) => (await checkedJson(await requestJson(`${BASE_URL}/admin/account-recovery/${encodeURIComponent(id)}/reconcile`, {method:'POST',headers:await getAuthHeaders(),body:JSON.stringify(data)}))).data,
-  adminGetUsers: async () => {
+  adminGetUsers: async role => {
     try {
       const headers = await getAuthHeaders();
-      const response = await requestJson(`${BASE_URL}/admin/users`, { headers });
+      const response = await requestJson(`${BASE_URL}/admin/users${role ? '?' + new URLSearchParams({ role }) : ''}`, { headers });
       const json = await checkedJson(response);
       return json.data || json;
     } catch (error) {

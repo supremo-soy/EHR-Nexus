@@ -6,7 +6,7 @@ import { FrontendAPI } from '../services/api';
 import { registrationProblem } from '../utils/clinicRegistration';
 
 const input = 'mt-1.5 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
-const blank = { clinicName: '', address: '', phone: '', email: '', f_name: '', m_name: '', l_name: '', adminEmail: '', adminPhone: '', businessPermitNumber: '', dohLicenseNumber: '', confirmed: false };
+const blank = { clinicName: '', address: '', phone: '', email: '', f_name: '', m_name: '', l_name: '', suffix: '', adminEmail: '', adminPhone: '', businessPermitNumber: '', dohLicenseNumber: '', confirmed: false };
 const sections = [
   ['Clinic details', 'Shown to patients and printed on clinic documents.', Building2, [
     ['clinicName', 'Clinic name', { required: true, maxLength: 150, wide: true, autoComplete: 'organization' }],
@@ -20,6 +20,7 @@ const sections = [
     ['f_name', 'First name', { required: true, maxLength: 150, autoComplete: 'given-name' }],
     ['l_name', 'Last name', { required: true, maxLength: 150, autoComplete: 'family-name' }],
     ['m_name', 'Middle name (optional)', { maxLength: 150, autoComplete: 'additional-name' }],
+    ['suffix', 'Suffix (optional)', { maxLength: 25, autoComplete: 'honorific-suffix' }],
     ['adminPhone', 'Mobile number', { required: true, type: 'tel', maxLength: 40, autoComplete: 'tel' }],
     ['adminEmail', 'Email for sign-in', { required: true, type: 'email', maxLength: 254, wide: true, autoComplete: 'email', hint: 'The setup link is sent here after approval' }]]],
 ];

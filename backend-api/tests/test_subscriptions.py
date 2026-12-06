@@ -223,6 +223,46 @@ class PaymentTests(SubscriptionCase):
         plans.daily_maintenance(self.db)
         self.assertEqual(self.overview()['plan'], 'pro')
 
+    def test_return_after_webhook_reports_the_verified_checkout(self):
+        attempt = self.checkout().json['data']['attemptId']
+        self.pay()
+        self.assertEqual(self.webhook().status_code, 200)
+        response = self.call(self.admin, 'post', '/clinic/subscription/check-payment', json={'attemptId': attempt})
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertTrue(response.json['data']['paymentFound'])
+        self.assertEqual(len(response.json['data']['payments']), 1)
+        unknown = self.call(self.admin, 'post', '/clinic/subscription/check-payment', json={'attemptId': '0' * 64})
+        self.assertEqual(unknown.status_code, 404)
+
+    def test_clinic_check_recovers_older_pending_checkout_after_newer_one_already_paid(self):
+        first = self.checkout().json['data']['attemptId']
+        second = self.checkout('pro').json['data']['attemptId']
+        attempts = self.db.data['subscription_payment_attempts']
+        attempts[first]['createdAt'] = (now() - timedelta(hours=1)).isoformat()
+        self.pay('cs_1', 249900, 'pay_1')
+        self.assertEqual(self.webhook('cs_1').status_code, 200)
+        self.assertEqual(attempts[second]['state'], 'paid')
+
+        path = '/clinic/subscription/check-payment'
+        waiting = self.call(self.admin, 'post', path, json={}).json['data']
+        self.assertFalse(waiting['paymentFound'])
+        self.assertTrue(waiting['paymentWaiting'])
+
+        self.pay()
+        recovered = self.call(self.admin, 'post', path, json={}).json['data']
+        self.assertTrue(recovered['paymentFound'])
+        self.assertEqual(len(recovered['payments']), 2)
+
+    def test_exact_check_reports_expired_checkout_without_confirming_another(self):
+        attempt = self.checkout().json['data']['attemptId']
+        self.sessions['cs_0']['attributes']['status'] = 'expired'
+        self.checkout('pro')
+        response = self.call(self.admin, 'post', '/clinic/subscription/check-payment', json={'attemptId': attempt})
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json['data']['checkoutState'], 'closed')
+        self.assertTrue(response.json['data']['paymentWaiting'])
+        self.assertFalse(response.json['data']['paymentFound'])
+
     def test_invalid_choices_and_unconfigured_checkout(self):
         for body in ({'plan': 'trial'}, {'plan': 'gold'}, {'interval': 'weekly'}, {'idempotencyKey': 'x'}, {'amountMinor': 1}):
             self.assertEqual(self.checkout(**body).status_code, 400, body)

@@ -7,7 +7,7 @@ from services.operations import record_reads
 def clinician_name(profile, uid):
     if not isinstance(profile, dict) or profile.get('role') != 'Doctor':
         return None
-    parts = ' '.join(str(profile.get(field) or '').strip() for field in ('f_name', 'm_name', 'l_name')).strip()
+    parts = ' '.join(str(profile.get(field) or '').strip() for field in ('f_name', 'm_name', 'l_name', 'suffix')).strip()
     for value in (profile.get('name'), parts, profile.get('displayName')):
         if not isinstance(value, str):
             continue
@@ -38,7 +38,7 @@ def fill_missing_clinician_names(db, rows):
         return rows
     try:
         snapshots = db.get_all([db.collection('users').document(uid) for uid in ids],
-                               field_paths=['role', 'name', 'displayName', 'f_name', 'm_name', 'l_name'])
+                               field_paths=['role', 'name', 'displayName', 'f_name', 'm_name', 'l_name', 'suffix'])
         doctors = {snap.id: clinician_name(snap.to_dict(), snap.id) for snap in snapshots if snap.exists}
     except Exception:
         logging.getLogger('operations').warning('clinician_name_lookup_unavailable')
