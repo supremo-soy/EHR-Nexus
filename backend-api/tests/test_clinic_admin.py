@@ -363,7 +363,7 @@ class ClinicTeamTests(ClinicAdminCase):
         key, admin = self.clinic()
         uid, _ = self.doctor(admin)
         body = {'address': 'A', 'phone': '1234567', 'email': ''}
-        slots = lambda: self.call(uid, 'get', f'/doctors/availability/{uid}?date=2026-12-07').json['slots']
+        slots = lambda: self.call(uid, 'get', f'/doctors/availability/{uid}?date=2099-12-07').json['slots']
         first = lambda: (slots()[0], slots()[-1])
         before = first()
         for revision, hours in enumerate(({'startTime': '07:00', 'endTime': '20:00'}, {'startTime': '10:00', 'endTime': '12:00'})):

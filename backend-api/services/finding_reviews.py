@@ -4,7 +4,6 @@ from flask import has_request_context, request
 from services.clinical_contract import ClinicalError
 from services.ai.diagnostic_engine import matches_active_engine
 from clinical_core.finding_review import notes_hash
-from clinical_core.evidence_engine import ranking_policy_hash
 
 
 def resolve_reviews(db, patient_id, current):

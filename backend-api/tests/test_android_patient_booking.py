@@ -89,7 +89,10 @@ class AndroidPatientBookingTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a','put',path,json={'status':'cancelled','expectedRevision':1}).status_code,409)
         approved=self.base.approve(changed.json['appointment']);self.assertEqual(self.base.checkout(approved).status_code,200)
         current=self.db.data['appointments'][row['id']]['revision']
-        self.assertEqual(self.call('patient-a','put',path,json={'status':'cancelled','expectedRevision':current}).status_code,409)
+        # An unpaid request can be withdrawn; its open checkout is closed at the provider first.
+        self.assertEqual(self.call('patient-a','put',path,json={'status':'cancelled','expectedRevision':current}).status_code,200)
+        stored=self.db.data['appointments'][row['id']];self.assertEqual(stored['status'],'cancelled')
+        self.assertEqual(self.db.data['appointment_payment_attempts'][stored['checkoutAttemptId']]['state'],'expired')
         self.assertEqual(self.call('patient-b','get','/payments/appointments/'+row['id']).status_code,403)
         self.assertEqual(self.call('patient-a','post','/payments/reconcile',json={'appointmentId':row['id'],'sessionId':'cs_synthetic'}).status_code,403)
         # Patients may cancel their own paid visit with a refund; an incomplete command is refused.

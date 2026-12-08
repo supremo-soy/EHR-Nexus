@@ -116,13 +116,14 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
     return ref, {**quote, 'usedBy': appointment_id}
 
 
-def apply_payment_transition(row, old, data):
+def apply_payment_transition(row, old, data, checkout_closed=False):
+    """checkout_closed: the patient's unpaid checkout was expired at the provider before this change."""
     if old.get('paymentVersion') != 1:
         return
     status = old.get('status')
     if status in ('expired', 'payment_review'):
         raise ClinicalError('This reservation requires a new booking or payment reconciliation', 409)
-    financial = old.get('checkoutAttemptId') or old.get('paymentStatus') == 'paid' or old.get('paidCreditMinor', 0) > 0
+    financial = (old.get('checkoutAttemptId') and not checkout_closed) or old.get('paymentStatus') == 'paid' or old.get('paidCreditMinor', 0) > 0
     changing = any(key in data and data[key] != old.get(key) for key in ('date', 'time', 'doctorId', 'durationMinutes', 'type'))
     if (changing or row.get('status') == 'confirmed') and row.get('startsAt') and row['startsAt'] <= now() and old.get('paymentStatus') != 'paid':
         raise ClinicalError('Choose a future visit time before approval or rescheduling', 409)

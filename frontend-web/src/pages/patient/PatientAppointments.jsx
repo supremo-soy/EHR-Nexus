@@ -9,7 +9,7 @@ import RequestAppointmentModal from '../../components/appointments/RequestAppoin
 import PaymentOperationModal from '../../components/appointments/PaymentOperationModal';
 import AppointmentCheckoutModal from '../../components/appointments/AppointmentCheckoutModal';
 import { appointmentTime, clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
-import { patientAppointment, withinChangeWindow, noticeDays } from '../../utils/patientAppointments';
+import { patientAppointment, withinChangeWindow, noticeDays, unpaidRequest } from '../../utils/patientAppointments';
 
 export default function PatientAppointments() {
   const { currentUser } = useAuth();
@@ -138,7 +138,7 @@ function Appointments() {
 
   const handleCancel = async (apt) => {
     if (mutation.current) return;
-    if (!withinChangeWindow(apt, todayString)) {
+    if (!unpaidRequest(apt) && !withinChangeWindow(apt)) {
       addToast(`This booking requires at least ${noticeDays(apt) * 24} hours of notice.`, 'error');
       return;
     }

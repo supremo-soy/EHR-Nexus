@@ -90,10 +90,19 @@ def is_ai_service_online() -> bool:
 def correlate_diagnostics(patient_info, history, current):
     from .diagnostic_engine import codex_correlator, selected_engine
     if selected_engine() == 'codex':
-        rows = codex_correlator().correlate_diagnostics(patient_info, history, current)
-        for row in rows:
-            row['provenance']['executionPath'] = 'local-codex-ai'
-        return rows
+        try:
+            rows = codex_correlator().correlate_diagnostics(patient_info, history, current)
+            for row in rows:
+                row.setdefault('provenance', {})['executionPath'] = 'local-codex-ai'
+            return rows
+        except Exception:
+            logging.getLogger(__name__).exception('Codex-AI correlation failed; using the original engine')
+            # Rows from the original engine carry its own version, so they are never mistaken for Codex results.
+            correlations = local_correlate(patient_info, history, current)
+            for item in correlations:
+                item.setdefault('provenance', {})['executionPath'] = 'local-shared-core'
+                item['provenance']['fallbackReason'] = 'codex-engine-failed'
+            return correlations
     from clinical_core import ENGINE_VERSION
     from clinical_core.evidence_engine import ranking_policy_hash
     try:
@@ -145,7 +154,10 @@ def generate_clinical_alerts(patient_data):
 def generate_suggestion(field, patient_info, soap_data):
     from .diagnostic_engine import codex_correlator, selected_engine
     if field == 'assessment' and selected_engine() == 'codex':
-        return codex_correlator().generate_suggestion(field, patient_info, soap_data)
+        try:
+            return codex_correlator().generate_suggestion(field, patient_info, soap_data)
+        except Exception:
+            logging.getLogger(__name__).exception('Codex-AI suggestion failed; using the original engine')
     try:
         res = _post_json("/api/v1/ai/suggest", {
             "field": field,

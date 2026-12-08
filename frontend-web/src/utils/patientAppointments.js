@@ -18,6 +18,11 @@ export function noticeDays(row) {
   const days = row.feeQuote?.cancellationNoticeDays;
   return Number.isInteger(days) && days >= 0 ? Math.max(3, days) : 3;
 }
+/** A request the patient has not paid for. Withdrawing it only frees the time, so it needs no notice. */
+export function unpaidRequest(row) {
+  const item = patientAppointment(row);
+  return item.paymentStatus !== 'paid' && !item.paidCreditMinor && ['pending', 'pending approval', 'awaiting_payment'].includes(item.statusKey);
+}
 export function withinChangeWindow(row) {
 
   const item = patientAppointment(row);

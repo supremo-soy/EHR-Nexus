@@ -48,6 +48,18 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual(instant(status['payBy']), instant(self.db.data['appointments'][row['id']]['reservationExpiresAt']))  # pay until the booking cutoff
         self.assertEqual(self.pay.checkout(row).status_code, 200)
 
+    def test_patient_withdraws_an_unpaid_request_with_an_open_checkout(self):
+        row = self.pay.book()
+        self.assertEqual(self.pay.checkout(row).status_code, 200)
+        revision = self.db.data['appointments'][row['id']]['revision']
+        moved = self.pay.call('patient-a', 'put', '/appointments/' + row['id'], json={'status': 'cancelled', 'date': '2099-12-01', 'expectedRevision': revision})
+        self.assertNotEqual(moved.status_code, 200)  # only a plain withdrawal skips the notice rules
+        response = self.pay.call('patient-a', 'put', '/appointments/' + row['id'], json={'status': 'cancelled', 'expectedRevision': revision})
+        self.assertEqual(response.status_code, 200, response.json)
+        stored = self.db.data['appointments'][row['id']]
+        self.assertEqual((stored['status'], stored['date']), ('cancelled', row['date']))
+        self.assertEqual(self.db.data['appointment_payment_attempts'][stored['checkoutAttemptId']]['state'], 'expired')
+
     def test_verified_payment_confirms_the_visit(self):
         row = self.booked_and_paid()
         self.assertEqual((row['status'], row['paymentStatus'], row['bookingStatus']), ('confirmed', 'paid', 'confirmed'))

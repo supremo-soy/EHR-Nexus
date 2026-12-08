@@ -278,6 +278,12 @@ def get_appointment(appointment_id):
     log_action(user['uid'], user.get('email'), user['role'], 'READ_APPOINTMENT', f'appointments/{appointment_id}')
     return jsonify(status='success', appointment={**{k:v for k,v in row.items() if k != 'creationCommandHash'}, 'revision':row.get('revision') or 0, 'id':snap.id}), 200
 
+def unpaid_request(row):
+    """A request the patient has not paid for; withdrawing it only frees the time."""
+    return (row.get('paymentStatus') != 'paid' and not row.get('paidCreditMinor')
+            and str(row.get('status', '')).strip().lower() in ('pending', 'pending approval', 'awaiting_payment'))
+
+
 @appointments_bp.route('/<appointment_id>', methods=['PUT', 'DELETE'])
 @requires_auth
 @clinical_errors
@@ -296,6 +302,15 @@ def update_appointment(appointment_id):
         data = {'status': 'cancelled', **({'expectedRevision': data['expectedRevision']} if 'expectedRevision' in data else {})}
     ref = db.collection('appointments').document(appointment_id)
     authorized_ids = patient_ids_for(user) if user['role'] == 'Patient' else set()
+    withdrawing = (user['role'] == 'Patient' and str(data.get('status', '')).strip().lower() in ('cancelled', 'canceled')
+                   and not set(data) - {'status', 'expectedRevision'})
+    if withdrawing:
+        current = ref.get().to_dict() or {}
+        if (current.get('patientId') in authorized_ids and unpaid_request(current) and current.get('checkoutAttemptId')
+                and isinstance(data.get('expectedRevision'), int)):
+            # Close the patient's open checkout so no payment can arrive for a withdrawn request.
+            from services.payment_operations import close_pending_checkout
+            close_pending_checkout(db, appointment_id, data['expectedRevision'], user)
     if user['role'] in ('Secretary', 'Doctor', 'Administrator') and str(data.get('status', '')).strip().lower() == 'declined' and not set(data) - {'status', 'expectedRevision'}:
         current = ref.get().to_dict() or {}
         if current.get('payFirst') and current.get('paymentStatus') == 'paid' and current.get('status') == 'pending':
@@ -317,9 +332,7 @@ def update_appointment(appointment_id):
             if old.get('patientId') not in authorized_ids:
                 raise ClinicalError('Access denied', 403)
             # Withdrawing an unpaid request only frees the time, so it needs no notice.
-            unpaid_request = (data.get('status') == 'cancelled' and old.get('paymentStatus') != 'paid'
-                              and str(old.get('status', '')).strip().lower() in ('pending', 'pending approval', 'awaiting_payment'))
-            if ('date' in data or 'time' in data or data.get('status') == 'cancelled') and not unpaid_request:
+            if ('date' in data or 'time' in data or data.get('status') == 'cancelled') and not (withdrawing and unpaid_request(old)):
                 from services.appointment_billing import instant, now
                 start = instant(old.get('startsAt')) or normalize({},old)['startsAt']
                 if start - now() < datetime.timedelta(days=3):
@@ -359,7 +372,10 @@ def update_appointment(appointment_id):
             row['doctorName'] = profile.get('name') or ' '.join(profile.get(part) or '' for part in ('f_name', 'm_name', 'l_name')).strip() or None
         if user['role'] == 'Patient' and row['status'] != 'cancelled' and any(field in data for field in ('date', 'time')):
             row['status'] = 'pending'
-        apply_payment_transition(row, old, data)
+        attempt_id = old.get('checkoutAttemptId')
+        checkout_closed = bool(withdrawing and attempt_id and unpaid_request(old)
+                               and (read(db.collection('appointment_payment_attempts').document(attempt_id), tx).to_dict() or {}).get('state') == 'expired')
+        apply_payment_transition(row, old, data, checkout_closed)
         row.update(revision=revision + 1, updated_at=firestore.SERVER_TIMESTAMP)
         require_appointment_clinic(row, clinic)
         locks = prepare_booking(db, tx, row, ref.id, old)
