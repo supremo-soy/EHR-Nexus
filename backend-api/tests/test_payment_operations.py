@@ -107,8 +107,7 @@ class PaymentOperationsTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a','get',path+'/refund-preview?kind=clinic_cancellation').status_code,403)
         self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,200)
         booking = self.db.data['appointments'][self.row['id']]
-        booking['startsAt'] = now() + timedelta(hours=71)
-        booking['feeQuote']['cancellationNoticeDays'] = 1
+        booking['startsAt'] = now() + timedelta(hours=47)  # inside the 48-hour notice
         self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,409)
         self.assertEqual(self.call('patient-a','post',path+'/reschedule-quote',json={'date':'2099-11-04','time':'10:00'}).status_code,409)
         staff_quote = self.change_quote()
@@ -178,8 +177,8 @@ class PaymentOperationsTests(unittest.TestCase):
         self.assertEqual(self.cancel(reason='').status_code, 400)
         self.create.assert_not_called()
 
-    def test_accepted_three_day_notice_is_enforced_but_clinic_full_refund_is_possible(self):
-        self.db.data['appointments'][self.row['id']]['startsAt'] = now() + timedelta(days=2)
+    def test_48_hour_notice_is_enforced_but_clinic_full_refund_is_possible(self):
+        self.db.data['appointments'][self.row['id']]['startsAt'] = now() + timedelta(hours=47)
         self.assertEqual(self.call('secretary', 'get', f"/payments/appointments/{self.row['id']}/refund-preview").status_code, 409)
         self.assertEqual(self.cancel('clinic_cancellation').status_code, 200)
 

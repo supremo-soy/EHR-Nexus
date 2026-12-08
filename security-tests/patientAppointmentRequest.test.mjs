@@ -149,8 +149,8 @@ test('quote creation failure keeps details and can be retried safely before book
 });
 
 
-test('appointment defaults to the Manila date 48 hours ahead and loads availability',async()=>{
- vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-10-30T16:30:00Z'));
+test('appointment defaults to today in Manila and loads availability',async()=>{
+ vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-11-01T16:30:00Z'));
  await render();expect(document.querySelector('#request-date').value).toBe('2026-11-02');
  expect(document.querySelector('#request-date').min).toBe('2026-11-02');
  mocks.slots.mockResolvedValueOnce([]);await selectDoctor();

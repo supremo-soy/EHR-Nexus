@@ -609,7 +609,7 @@ fun PatientAppointmentItemCard(
                         Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
                         Text(
                             if (appointment.paymentStatus == "paid") "Contact clinic for changes to paid booking."
-                            else "Contact clinic for changes within 3 days.",
+                            else "Contact clinic for changes within 48 hours.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1221,7 +1221,7 @@ fun PatientCancelDialog(
                     Text("Sandbox only · No real charges", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     model.quote?.let { quote ->
                         val deadlineHours = quote.text("paymentDeadlineHours") ?: "24"
-                        val noticeDays = quote.text("cancellationNoticeDays") ?: "3"
+                        val noticeDays = quote.text("cancellationNoticeDays") ?: "2"
                         val refundPct = quote.text("refundPercent") ?: "100"
                         Text("This draft uses a $deadlineHours-hour payment deadline after clinic approval, $noticeDays days' cancellation notice, and a $refundPct% refund for eligible cancellations.")
                     }

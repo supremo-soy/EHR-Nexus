@@ -33,9 +33,9 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual(self.pay.webhook().status_code, 200)
         return self.db.data['appointments'][row['id']] | {'id': row['id']}
 
-    def test_policy_pays_at_booking_with_one_day_notice(self):
+    def test_policy_pays_at_booking_with_two_day_cancellation_notice(self):
         policy = current_policy()
-        self.assertEqual((policy['paymentDue'], policy['cancellationNoticeDays']), ('at_booking', 3))
+        self.assertEqual((policy['paymentDue'], policy['cancellationNoticeDays']), ('at_booking', 2))
 
     def test_checkout_leaves_the_time_open_and_has_no_countdown(self):
         row = self.pay.book()
@@ -140,8 +140,8 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual(self.pay.webhook().status_code, 200)
         self.assertEqual(self.db.data['appointments'][row['id']]['status'], 'confirmed')
 
-    def test_notice_boundary_is_enforced_when_booking_and_listing_slots(self):
-        cutoff = datetime(2099, 11, 1, 9, 0, tzinfo=CLINIC_TZ)
+    def test_patients_can_book_any_future_time_but_not_a_past_one(self):
+        cutoff = datetime(2099, 11, 3, 9, 0, tzinfo=CLINIC_TZ)  # the visit time itself
         path = '/doctors/availability/doctor-a?date=2099-11-03'
         with patch('services.appointment_billing.now', return_value=cutoff + timedelta(minutes=1)):
             quote = self.pay.quote()
@@ -150,7 +150,7 @@ class PayFirstTests(unittest.TestCase):
                 'doctorId': 'doctor-a', 'date': '2099-11-03', 'time': '09:00', 'type': 'Consultation',
                 'quoteId': quote['id'], 'acceptedPolicyVersion': quote['policyVersion']})
             self.assertEqual(response.status_code, 409)
-            self.assertIn('48 hours', response.json['message'])
+            self.assertIn('future time', response.json['message'])
         with patch('services.appointment_billing.now', return_value=cutoff):
             self.assertIn('9:00 AM', self.pay.call('patient-a', 'get', path).json['slots'])
             self.pay.book()

@@ -132,7 +132,7 @@ fun isAppointmentEditable(apt: Appointment, today: String = clinicToday()): Bool
     val upcoming = isUpcomingAppointment(apt, today)
     val paid = apt.paymentStatus?.equals("paid", ignoreCase = true) == true
     val hasCheckout = !apt.checkoutAttemptId.isNullOrBlank()
-    return upcoming && days >= 3 && key in listOf("pending", "confirmed") && !hasCheckout && !paid
+    return upcoming && days >= 2 && key in listOf("pending", "confirmed") && !hasCheckout && !paid
 }
 
 data class StatusPresentation(

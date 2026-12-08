@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from google.cloud.firestore_v1.base_query import FieldFilter
 from services.clinical_contract import ClinicalError, atomic, read, object_payload, CLINIC_TZ
-from services.appointment_billing import now, instant, reference, clinic_selection
+from services.appointment_billing import PATIENT_CHANGE_NOTICE, now, instant, reference, clinic_selection
 from services.payment_setup import checkout_ready, payment_preview
 from services.scheduling import actor_clinic, normalize, prepare_booking, require_appointment_clinic, write_locks
 from services.appointment_notification_outbox import enqueue
@@ -181,7 +181,7 @@ def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation',
     if any(value['state'] not in ('succeeded', 'retried') for _, value in records(db, appointment_id, 'appointment_refunds')):
         raise ClinicalError('Resolve outstanding refunds before another financial change', 409)
     start = instant(row.get('startsAt'))
-    if kind == 'patient_cancellation' and (not start or start - now() < timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays']))):
+    if kind == 'patient_cancellation' and (not start or start - now() < PATIENT_CHANGE_NOTICE):
         raise ClinicalError('Demo patient cancellations require the accepted notice period', 409)
     if row.get('status') in ('cancelled', 'declined'):
         raise ClinicalError('This booking is already closed', 409)
@@ -228,7 +228,7 @@ def cancel_and_refund(db, actor, payload, closed_status='cancelled', roles=STAFF
         if kind not in ('patient_cancellation', 'clinic_cancellation'):
             raise ClinicalError('Unsupported refund policy')
         start = instant(row.get('startsAt'))
-        if kind == 'patient_cancellation' and (not start or start - now() < timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays']))):
+        if kind == 'patient_cancellation' and (not start or start - now() < PATIENT_CHANGE_NOTICE):
             raise ClinicalError('The accepted cancellation notice period has passed', 409)
         if any(value.get('reservedRefundMinor', 0) for _, value in funds):
             raise ClinicalError('Resolve the outstanding refund first', 409)
@@ -501,7 +501,7 @@ def reschedule_preview(db, actor, appointment_id, payload):
         raise ClinicalError('Only a paid confirmed visit can use this reschedule flow', 409)
     if actor['role'] == 'Patient':
         starts_at = instant(row.get('startsAt'))
-        notice = timedelta(days=max(3, row['feeQuote']['cancellationNoticeDays']))
+        notice = PATIENT_CHANGE_NOTICE
         if not starts_at or starts_at - now() < notice:
             raise ClinicalError('The accepted notice period for rescheduling has passed', 409)
     target = normalize({'date': data.get('date'), 'time': data.get('time')}, row)
@@ -560,7 +560,7 @@ def reschedule_paid(db, actor, payload):
         ref, old = booking(db, appointment_id, tx, actor)
         if old.get('revision', 0) != quote['revision'] or old.get('status') != 'confirmed' or old.get('paymentStatus') != 'paid':
             raise ClinicalError('Booking changed. Review a new reschedule quote.', 409)
-        if actor['role'] == 'Patient' and instant(old['startsAt']) - now() < timedelta(days=max(3, old['feeQuote']['cancellationNoticeDays'])):
+        if actor['role'] == 'Patient' and instant(old['startsAt']) - now() < PATIENT_CHANGE_NOTICE:
             raise ClinicalError('Rescheduling notice period passed', 409)
         funds = records(db, appointment_id, tx=tx)
         if any(value['state'] not in ('succeeded', 'retried') for _, value in records(db, appointment_id, 'appointment_refunds', tx=tx)):

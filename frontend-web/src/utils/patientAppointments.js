@@ -14,9 +14,9 @@ export function appointmentDaysAway(date, today) {
   const key = appointmentDate(date);
   return key ? Math.round((Date.parse(`${key}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000) : -1;
 }
-export function noticeDays(row) {
-  const days = row.feeQuote?.cancellationNoticeDays;
-  return Number.isInteger(days) && days >= 0 ? Math.max(3, days) : 3;
+/** Patients cancel or reschedule a booking themselves at least 48 hours (2 days) before the visit. */
+export function noticeDays() {
+  return 2;
 }
 /** A request the patient has not paid for. Withdrawing it only frees the time, so it needs no notice. */
 export function unpaidRequest(row) {

@@ -6,7 +6,10 @@ from services.clinical_contract import ClinicalError, read, object_payload, cano
 from services.payment_setup import payment_preview
 
 
-PATIENT_BOOKING_NOTICE = timedelta(hours=48)
+# Patients may book any future time, and pay until the visit starts.
+PATIENT_BOOKING_NOTICE = timedelta(0)
+# A patient cancels or reschedules a booking themselves at least this long before the visit.
+PATIENT_CHANGE_NOTICE = timedelta(hours=48)
 LEGACY_HOLD = timedelta(minutes=15)
 
 
@@ -99,7 +102,7 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
     _, patient = canonical_patient_id(db, row['patientId'], tx)
     require_booking_record_clinic(db, actor, patient, quote['clinicName'], tx)
     if patient_booking_cutoff(row['startsAt']) < now():
-        raise ClinicalError('Book at least 48 hours before the consultation', 409)
+        raise ClinicalError('Choose a future time for the consultation', 409)
     pay_first = quote.get('paymentDue') == 'at_booking'
     competitive = pay_first and quote.get('competitiveBooking') is True
     hold = (patient_booking_cutoff(row['startsAt']) if competitive else
