@@ -3,6 +3,7 @@
 Inputs
   findings_vocabulary.py + findings_outpatient.py   findings and how notes express them
   condition_profiles.py + added_conditions.py       how often each finding occurs in each condition
+  codex_conditions.py                               35 conditions and 60 findings ported from Codex-AI
   guideline_profiles.py                             sources, ICD-10, warnings, recommended tests
   derived/ddxplus_findings.json                     DDXPlus training-split rates (45 conditions)
   clinical_core/measured_findings.py                vital-sign and laboratory thresholds
@@ -34,6 +35,7 @@ from findings_vocabulary import FINDINGS as BASE_FINDINGS  # noqa: E402
 from findings_outpatient import READING, NEW, MORE_WORDING, MEASURED_WORDS, IMPLIES, SAME_FACT, CORRELATED, all_findings  # noqa: E402
 from condition_profiles import EXISTING, PREVALENCE_EXISTING, EMERGENCY_WARNINGS  # noqa: E402
 from added_conditions import ADDED, ADDED_TESTS, ADDED_TEST_CATALOG, NO_ROUTINE_TESTS_ADDED  # noqa: E402
+from codex_conditions import CODEX_ADDED, CODEX_FINDINGS  # noqa: E402
 from guideline_profiles import PROFILES, OUT_OF_SCOPE, TESTS, RECOMMENDED_TESTS, NO_ROUTINE_TESTS  # noqa: E402
 from clinical_core.measured_findings import THRESHOLDS, MEASURED_FINDINGS_VERSION  # noqa: E402
 from clinical_core.nlp import compile_pattern  # noqa: E402
@@ -43,7 +45,7 @@ COUNTS = HERE / 'derived' / 'ddxplus_findings.json'
 TARGET = ROOT / 'clinical_core' / 'knowledge' / 'knowledge_base.json'
 REVIEW = HERE / 'derived' / 'knowledge_review.csv'
 
-KB_VERSION = '5.0.1-draft'
+KB_VERSION = '5.1.0-draft'
 PREVALENCE_WEIGHT = {'common': 1.0, 'occasional': .6, 'uncommon': .3, 'rare': .12}
 PRIOR_LOG = {'common': 0.0, 'occasional': -.35, 'uncommon': -.8, 'rare': -1.4}
 WEIGHT = {'present_max': 2.6, 'present_min': -1.1, 'present_scale': .85,
@@ -84,7 +86,7 @@ def vocabulary():
         extra = READING.get(key, {})
         findings[key] = {'label': spec['label'], 'kind': spec['kind'], 'synonyms': spec['synonyms'], 'patterns': list(extra.get('patterns', [])),
                          'base': extra.get('base', KIND_BASE[spec['kind']]), 'measured': False}
-    for key, spec in NEW.items():
+    for key, spec in {**NEW, **CODEX_FINDINGS}.items():
         if key in findings:
             raise SystemExit(f'Finding defined twice: {key}')
         findings[key] = {'label': spec['label'], 'kind': spec['kind'], 'synonyms': spec['synonyms'], 'patterns': spec['patterns'], 'base': spec['base'], 'measured': False}
@@ -138,7 +140,7 @@ def assemble():
                           'sources': (guideline['sources'] if guideline else [ORIGIN_SOURCE, 'Clinical description from standard texts and the guideline named with its tests']),
                           'warning_signs': profile.get('warning_signs') or (guideline or {}).get('warning_signs') or [],
                           'warning_note': profile.get('warning_note') or (guideline or {}).get('warning_note'), 'note': (guideline or {}).get('note')}
-    for name, profile in ADDED.items():
+    for name, profile in {**ADDED, **CODEX_ADDED}.items():
         if name in profiles:
             raise SystemExit(f'Condition defined twice: {name}')
         profiles[name] = {**profile, 'origin': 'guideline', 'warning_signs': profile.get('warning_signs') or [], 'warning_note': profile.get('warning_note'), 'note': profile.get('note')}
@@ -249,7 +251,7 @@ def assemble():
                         raise SystemExit(f'{name}: screening drug {drug!r} is not recognized by the prescribing screen')
         conditions[name]['treatmentReference'] = reference
     sources = {path.name: hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-               for path in (COUNTS, HERE / 'findings_vocabulary.py', HERE / 'findings_outpatient.py', HERE / 'condition_profiles.py', HERE / 'added_conditions.py', HERE / 'guideline_profiles.py', Path(__file__))}
+               for path in (COUNTS, HERE / 'findings_vocabulary.py', HERE / 'findings_outpatient.py', HERE / 'condition_profiles.py', HERE / 'added_conditions.py', HERE / 'codex_conditions.py', HERE / 'guideline_profiles.py', Path(__file__))}
     excluded = dict(OUT_OF_SCOPE)
     knowledge = {
         'version': KB_VERSION, 'status': 'draft-pending-physician-review', 'measuredFindingsVersion': MEASURED_FINDINGS_VERSION, 'sourceHashes': sources,

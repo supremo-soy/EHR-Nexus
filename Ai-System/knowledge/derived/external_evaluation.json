@@ -1,9 +1,9 @@
 {
  "engineVersion": "5.0.0",
  "nlpVersion": "3.0.0",
- "knowledgeVersion": "5.0.1-draft",
- "knowledgeHash": "2007c51c7893b2ff29981d1001865cd973a7ff674db5f0edaa26059fa6985021",
- "libraryConditions": 258,
+ "knowledgeVersion": "5.1.0-draft",
+ "knowledgeHash": "2a8d153e2a2583063e2dc3e30d7c771177fb869d35c4f2e9acc5a88f275b557b",
+ "libraryConditions": 293,
  "parts": {
   "development": "read while building the engine; optimistic",
   "sealed": "held out; not used to set the weights"
@@ -18,14 +18,14 @@
     0.6745,
     0.7574
    ],
-   "topThree": 406,
-   "topThreeShare": 0.9022,
+   "topThree": 404,
+   "topThreeShare": 0.8978,
    "topThree95CI": [
-    0.8713,
-    0.9264
+    0.8663,
+    0.9225
    ],
    "noSuggestion": 2,
-   "meanShown": 3.32,
+   "meanShown": 3.33,
    "diseaseNotInLibrary": 629,
    "stillSuggested": 593
   },
@@ -45,7 +45,7 @@
     0.9733
    ],
    "noSuggestion": 0,
-   "meanShown": 3.2,
+   "meanShown": 3.21,
    "diseaseNotInLibrary": 27,
    "stillSuggested": 26
   },
@@ -58,14 +58,14 @@
     0.5693,
     0.7001
    ],
-   "topThree": 172,
-   "topThreeShare": 0.8431,
+   "topThree": 171,
+   "topThreeShare": 0.8382,
    "topThree95CI": [
-    0.7869,
-    0.8866
+    0.7815,
+    0.8824
    ],
    "noSuggestion": 1,
-   "meanShown": 3.45,
+   "meanShown": 3.46,
    "diseaseNotInLibrary": 556,
    "stillSuggested": 524
   },
@@ -78,14 +78,14 @@
     0.6066,
     0.8617
    ],
-   "topThree": 39,
-   "topThreeShare": 0.9512,
+   "topThree": 38,
+   "topThreeShare": 0.9268,
    "topThree95CI": [
-    0.8386,
-    0.9865
+    0.8057,
+    0.9748
    ],
    "noSuggestion": 1,
-   "meanShown": 3.24,
+   "meanShown": 3.29,
    "diseaseNotInLibrary": 46,
    "stillSuggested": 43
   },
@@ -105,7 +105,7 @@
     0.7967
    ],
    "noSuggestion": 5,
-   "meanShown": 3.25,
+   "meanShown": 3.28,
    "diseaseNotInLibrary": 518,
    "stillSuggested": 493
   },
@@ -125,7 +125,7 @@
     0.8556
    ],
    "noSuggestion": 4,
-   "meanShown": 3.01,
+   "meanShown": 3.05,
    "diseaseNotInLibrary": 19,
    "stillSuggested": 19
   },
@@ -145,7 +145,7 @@
     0.9654
    ],
    "noSuggestion": 0,
-   "meanShown": 3.17,
+   "meanShown": 3.2,
    "diseaseNotInLibrary": 3,
    "stillSuggested": 3
   },
@@ -165,7 +165,7 @@
     0.7615
    ],
    "noSuggestion": 1,
-   "meanShown": 3.45,
+   "meanShown": 3.46,
    "diseaseNotInLibrary": 496,
    "stillSuggested": 471
   }
@@ -174,7 +174,7 @@
   "Abdominal Aortic Aneurysm": {
    "cases": 5,
    "first": 3,
-   "topThree": 4
+   "topThree": 3
   },
   "Achalasia or Esophageal Spasm": {
    "cases": 2,
@@ -564,7 +564,7 @@
   "Gallstone Disease or Cholecystitis": {
    "cases": 9,
    "first": 6,
-   "topThree": 9
+   "topThree": 8
   },
   "Gastric Cancer": {
    "cases": 1,
