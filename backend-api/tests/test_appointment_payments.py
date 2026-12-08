@@ -154,12 +154,14 @@ class AppointmentPaymentsTests(unittest.TestCase):
         self.assertEqual(self.db.data['appointments'][row['id']]['status'], 'awaiting_payment')
         self.assertEqual(len(self.db.data.get('appointment_payments', {})), 0)
 
-    def test_uncertain_creation_never_blindly_posts_again(self):
+    def test_uncertain_creation_can_be_retried_because_no_link_was_issued(self):
         row = self.approve(self.book())
         self.create.side_effect = TimeoutError('synthetic')
         self.assertEqual(self.checkout(row).status_code, 502)
-        self.assertEqual(self.checkout(row).status_code, 409)
-        self.create.assert_called_once()
+        # No session ID came back, so no one holds a payment link; a fresh create is safe.
+        self.create.side_effect = self.create_provider
+        self.assertEqual(self.checkout(row).status_code, 200)
+        self.assertEqual(self.create.call_count, 2)
 
     def test_minimal_v2_creation_response_is_verified_using_full_session(self):
         row = self.approve(self.book())

@@ -116,6 +116,17 @@ def accept_quote(db, tx, actor, row, data, appointment_id):
     return ref, {**quote, 'usedBy': appointment_id}
 
 
+def orphaned_checkout(attempt):
+    """A checkout PayMongo never returned an ID for. No payment link reached anyone, so it cannot be
+    paid and a fresh checkout is safe. A creation still in flight (under a minute old) is left alone."""
+    if not attempt or attempt.get('sessionId') or attempt.get('state') not in ('creating', 'unconfirmed'):
+        return False
+    if attempt['state'] == 'unconfirmed':
+        return True
+    started = instant(attempt.get('createdAt'))
+    return bool(started and now() - started > timedelta(minutes=1))
+
+
 def apply_payment_transition(row, old, data, checkout_closed=False):
     """checkout_closed: the patient's unpaid checkout was expired at the provider before this change."""
     if old.get('paymentVersion') != 1:

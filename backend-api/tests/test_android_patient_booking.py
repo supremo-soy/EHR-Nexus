@@ -78,10 +78,13 @@ class AndroidPatientBookingTests(unittest.TestCase):
             first=self.base.checkout(row)
             create.assert_called_once()
         self.assertEqual(first.status_code,502)
-        for _ in range(2):self.assertEqual(self.base.checkout(row).status_code,409)
-        self.assertEqual(self.base.create.call_count,0)
         status=self.call('patient-a','get','/payments/appointments/'+row['id']).json['data']
-        self.assertEqual(status['attemptStatus'],'unconfirmed');self.assertFalse(status['checkoutRecoverable'])
+        self.assertEqual(status['attemptStatus'],'unconfirmed');self.assertFalse(status['checkoutRecoverable']);self.assertTrue(status['checkoutRetryable'])
+        # PayMongo never returned an ID, so no payment link exists; the patient can simply try again.
+        retried=self.base.checkout(row)
+        self.assertEqual(retried.status_code,200,retried.json);self.assertEqual(self.base.create.call_count,1)
+        status=self.call('patient-a','get','/payments/appointments/'+row['id']).json['data']
+        self.assertEqual(status['attemptStatus'],'ready');self.assertFalse(status['checkoutRetryable'])
     def test_unpaid_reschedule_is_versioned_and_financial_changes_are_not_patient_permissions(self):
         _,row=self.book();path='/appointments/'+row['id']
         changed=self.call('patient-a','put',path,json={'date':'2030-01-08','time':'10:00','reason':'Synthetic reschedule','expectedRevision':1})

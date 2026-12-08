@@ -61,15 +61,16 @@ class PaymentRecoveryTests(unittest.TestCase):
         report = reconciliation_status(self.db,{'uid':'secretary','role':'Secretary'})
         self.assertIn('paid_unconfirmed',[r['code'] for r in report['exceptions']])
 
-    def test_unknown_session_is_visible_and_cannot_trigger_a_second_creation(self):
+    def test_unknown_session_is_visible_and_can_be_created_again(self):
         attempt = self.db.data['appointment_payment_attempts'][self.pay.session['attributes']['reference_number']]
         attempt.pop('sessionId');attempt['state']='unconfirmed'
         reconcile_booking(self.db,self.row['id'])
         report = self.pay.call('secretary','get','/payments/reconciliation')
         self.assertEqual(report.status_code,200)
         self.assertIn('unknown_checkout',[r['code'] for r in report.json['data']['exceptions']])
-        self.assertEqual(self.pay.checkout(self.row).status_code,409)
-        self.assertEqual(self.pay.create.call_count,1)
+        # No payment link was ever issued for it, so the patient may start a new checkout.
+        self.assertEqual(self.pay.checkout(self.row).status_code,200)
+        self.assertEqual(self.pay.create.call_count,2)
 
     def test_recovery_rejects_other_clinics_and_requires_recent_sign_in(self):
         self.db.data['users']['secretary']['clinic'] = 'Other Clinic'

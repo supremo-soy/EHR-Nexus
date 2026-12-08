@@ -6,7 +6,7 @@ import os
 import time
 from uuid import UUID
 from services.clinical_contract import ClinicalError, atomic, read, object_payload
-from services.appointment_billing import now, instant, reference
+from services.appointment_billing import orphaned_checkout, now, instant, reference
 from services.payment_setup import checkout_ready, payment_secret
 from services.scheduling import actor_clinic, require_appointment_clinic
 from services import paymongo_checkout as provider
@@ -50,6 +50,7 @@ def payment_status(db, actor, appointment_id):
             'feeQuote': row.get('feeQuote'), 'paymentDueAt': row.get('paymentDueAt'),
             'checkoutAvailable': checkout_ready(), 'attemptStatus': (attempt or {}).get('state'),
             'checkoutRecoverable': bool((attempt or {}).get('state') == 'unconfirmed' and (attempt or {}).get('sessionId')),
+            'checkoutRetryable': orphaned_checkout(attempt),
             'changeRequiresAcceptance': row.get('changeRequiresAcceptance', False), 'payFirst': bool(row.get('payFirst')),
             'competitiveBooking': bool(row.get('competitiveBooking')), 'paymentResolution': row.get('paymentResolution'),
             'bookingCutoffPassed': bool(cutoff and now() > cutoff),
@@ -87,6 +88,12 @@ def start_checkout(db, actor, payload):
             raise ClinicalError('This checkout is closed. Choose another appointment time.', 409)
         if row.get('changeRequiresAcceptance') and data.get('acceptedPolicyVersion') != row['feeQuote']['policyVersion']:
             raise ClinicalError('Accept the updated demo price and policy before checkout')
+        if previous and orphaned_checkout(previous) and row.get('checkoutAttemptId') == attempt_id:
+            # The earlier try never produced a payment link; start it again under the same reference.
+            retried = {**previous, 'state': 'creating', 'createdAt': now().isoformat(), 'nextCheckAt': now().isoformat(),
+                       'retries': previous.get('retries', 0) + 1}
+            tx.set(attempt_ref, retried)
+            return retried, True
         if previous:
             return previous, False
         if row.get('competitiveBooking'):
@@ -144,7 +151,7 @@ def start_checkout(db, actor, payload):
                 if current.get('state') == 'creating':
                     tx.update(attempt_ref, {'state': 'unconfirmed'})
             atomic(db, uncertain)
-            raise ClinicalError('Checkout creation is unconfirmed. This request will not create a duplicate. Contact the clinic if it persists.', 502) from None
+            raise ClinicalError('PayMongo did not open the checkout. Nothing was charged. Try again in a moment, or contact the clinic if this keeps happening.', 502) from None
     if attempt.get('state') != 'ready' or not provider.checkout_url(attempt.get('checkoutUrl')):
         raise ClinicalError('Checkout is processing or requires reconciliation. Refresh payment status before retrying.', 409)
     return {'appointmentId': appointment_id, 'attemptId': attempt_id, 'mode': 'sandbox', 'checkoutUrl': attempt['checkoutUrl']}
@@ -369,9 +376,9 @@ def expire_reservation(db, appointment_id):
     if not claimed:
         return False
     row, attempt = claimed
-    if attempt:
-        if not attempt.get('sessionId'):
-            return False  # Ambiguous creation is never retried or released blindly.
+    if attempt and not attempt.get('sessionId') and not orphaned_checkout(attempt):
+        return False  # A creation still in flight is never released blindly.
+    if attempt and attempt.get('sessionId'):
         try:
             session = provider.get_checkout(attempt['sessionId'])
             attrs = session['attributes']

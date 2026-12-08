@@ -60,6 +60,15 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual((stored['status'], stored['date']), ('cancelled', row['date']))
         self.assertEqual(self.db.data['appointment_payment_attempts'][stored['checkoutAttemptId']]['state'], 'expired')
 
+    def test_a_failed_checkout_creation_does_not_lock_the_booking(self):
+        row = self.pay.book()
+        with patch('services.paymongo_checkout.create_checkout', side_effect=TimeoutError('Synthetic lost response')):
+            self.assertEqual(self.pay.checkout(row).status_code, 502)
+        stored = self.db.data['appointments'][row['id']]
+        response = self.pay.call('patient-a', 'put', '/appointments/' + row['id'], json={'status': 'cancelled', 'expectedRevision': stored['revision']})
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(self.db.data['appointment_payment_attempts'][stored['checkoutAttemptId']]['state'], 'expired')
+
     def test_verified_payment_confirms_the_visit(self):
         row = self.booked_and_paid()
         self.assertEqual((row['status'], row['paymentStatus'], row['bookingStatus']), ('confirmed', 'paid', 'confirmed'))

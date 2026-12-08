@@ -281,10 +281,16 @@ def close_pending_checkout(db, appointment_id, expected_revision, actor):
         if current.get('revision', 0) != expected_revision or current.get('paymentStatus') == 'paid':
             raise ClinicalError('Payment changed. Refresh before cancelling.', 409)
         if not attempt.get('sessionId'):
-            raise ClinicalError('Unknown checkout requires administrator reconciliation', 409)
+            from services.appointment_billing import orphaned_checkout
+            if not orphaned_checkout(attempt):
+                raise ClinicalError('Checkout is still being created. Try again in a minute.', 409)
+            tx.update(attempt_ref, {'state': 'expired'})  # no payment link was ever issued
+            return None
         tx.update(attempt_ref, {'state': 'expiring'})
         return attempt['sessionId']
     session_id = atomic(db, claim)
+    if session_id is None:
+        return
     resource = provider.get_checkout(session_id)
     attrs = resource['attributes']
     if attrs.get('livemode') is not False or attrs.get('reference_number') != attempt_ref.id:
