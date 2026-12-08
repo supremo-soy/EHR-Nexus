@@ -199,7 +199,7 @@ def visit_intake(appointment_id):
         if not writing:
             patient = read(db.collection('patients').document(pid),tx).to_dict() or {}
             return {**row,'patientId':pid,'appointmentId':appointment_id,'background':{k:patient.get(k) for k in ('bloodType','allergies','chronicConditions')},
-                    **({'measuringSecretary': row.get('values', {}).get('measuredBy') or row.get('recorder') or recorder} if recorder else {})}
+                    **({'measuringSecretary': recorder} if recorder else {})}  # whoever saves next is recorded as the measurer
         if booking.get('status') != 'confirmed':
             raise ClinicalError('Intake is closed for this visit',409)
         data = request.get_json(silent=True)
@@ -223,7 +223,8 @@ def visit_intake(appointment_id):
             if key in values and (not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?',values[key]) or not low <= float(values[key]) <= high):
                 raise ClinicalError('Check the ' + key + ' measurement')
         stamp=datetime.datetime.now(datetime.timezone.utc).isoformat()
-        values['measuredBy'] = row.get('values', {}).get('measuredBy') or row.get('recorder') or recorder
+        # The latest secretary to save the intake measured these values.
+        values['measuredBy'] = recorder or row.get('values', {}).get('measuredBy') or row.get('recorder')
         updated = {'revision': row['revision'] + 1, 'values': values, 'recordedAt': row.get('recordedAt') or stamp,
                    'recorderId': row.get('recorderId') or user['uid'], 'recorder': row.get('recorder') or recorder,
                    'updatedAt': stamp, 'updatedBy': user['uid']}
