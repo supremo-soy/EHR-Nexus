@@ -87,7 +87,7 @@ services:
     networks: [private]
   clamav:
     # Scans every upload before it is stored. Needs about 1.5 GB of memory and internet for signature updates.
-    image: clamav/clamav:stable
+    image: clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
     restart: unless-stopped
     volumes: [clamav_db:/var/lib/clamav]
     networks: [private, outbound]

@@ -79,6 +79,20 @@ class DoctorScheduleTests(unittest.TestCase):
         self.assertEqual(rejected.status_code, 409, rejected.json)
         self.assertIn('confirmed visit', rejected.json['message'])
 
+    def test_older_date_formats_do_not_block_saving_hours(self):
+        self.assertEqual(self.save(WEEK).status_code, 200)
+        start = datetime(2099, 11, 4, 13, 0, tzinfo=CLINIC_TZ)
+        self.db.data['appointments'].update({
+            # The day comes from startsAt when the stored date is in an older format.
+            'old-format': {'doctorId': 'doctor-a', 'date': 'Nov 4, 2099', 'time': '1:00 PM', 'startsAt': start,
+                           'status': 'confirmed', 'clinicName': 'General Clinic', 'durationMinutes': 30},
+            'unreadable': {'doctorId': 'doctor-a', 'date': 'Some day', 'time': '??', 'status': 'confirmed', 'clinicName': 'General Clinic'}})
+        rejected = self.save({**WEEK, 'startTime': '14:00', 'expectedRevision': 1})
+        self.assertEqual(rejected.status_code, 409, rejected.json)
+        self.assertIn('2099-11-04', rejected.json['message'])
+        del self.db.data['appointments']['old-format']
+        self.assertEqual(self.save({**WEEK, 'blockedDates': ['2099-12-18'], 'expectedRevision': 1}).status_code, 200)
+
     def test_clinic_hours_bound_the_doctor_hours(self):
         with patch('services.scheduling.clinic_hours', return_value=('08:00', '12:00')):
             self.assertEqual(self.save(WEEK).status_code, 400)

@@ -134,6 +134,7 @@ def save(db, actor, doctor_id, payload):
             raise ClinicalError('This schedule was changed by someone else. Reload it first.', 409)
         changes = schedule_input(data, clinic_hours(db, {'clinic': clinic}, clinic, tx))
         from services.scheduling import appointment_in_clinic, minutes
+        from services.appointment_billing import instant
         stamp = datetime.now(CLINIC_TZ)
         today = stamp.date().isoformat()
         visits = db.collection('appointments').where('doctorId', '==', doctor_id).where('date', '>=', today)
@@ -141,13 +142,22 @@ def save(db, actor, doctor_id, payload):
             booking = visit.to_dict()
             if booking.get('status') != 'confirmed' or not appointment_in_clinic(booking, clinic):
                 continue
-            start = minutes(booking.get('time'))
-            if booking['date'] == today and start <= stamp.hour * 60 + stamp.minute:
+            # Read the visit's day and time from its exact start; older bookings may store the date in another format.
+            starts = instant(booking.get('startsAt'))
+            if starts:
+                local = starts.astimezone(CLINIC_TZ)
+                day, start = local.date().isoformat(), local.hour * 60 + local.minute
+            else:
+                try:
+                    day, start = date_value(booking.get('date')).isoformat(), minutes(booking.get('time'))
+                except ClinicalError:
+                    continue  # an unreadable old booking cannot be placed on any schedule
+            if day < today or (day == today and start <= stamp.hour * 60 + stamp.minute):
                 continue
-            end = start + booking.get('durationMinutes', 30)
-            if (not open_on(changes, booking['date']) or start < minutes(changes['startTime'])
+            end = start + (booking.get('durationMinutes') or 30)
+            if (not open_on(changes, day) or start < minutes(changes['startTime'])
                     or end > minutes(changes['endTime'])):
-                raise ClinicalError(f"Reschedule the confirmed visit on {booking['date']} before changing these hours.", 409)
+                raise ClinicalError(f"Reschedule the confirmed visit on {day} before changing these hours.", 409)
         row = {**changes, 'doctorId': doctor_id, 'clinicName': clinic, 'revision': current.get('revision', 0) + 1,
                'updatedBy': actor['uid'], 'updatedAt': firestore.SERVER_TIMESTAMP}
         tx.set(ref, row)
