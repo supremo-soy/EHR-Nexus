@@ -74,7 +74,7 @@ export default function WorkspaceSummary() {
     try {
       const result = await draft.saveDraft(formData);
       if (!active.current) return;
-      if (result?.isCurrent === false) throw new Error('The consultation changed during saving. Review and save again.');
+      if (result?.isCurrent === false) throw new Error('The consultation changed while saving. Review and save again.');
       setSaved(true);
       if (proceed) go('follow-up');
     } catch (failure) {

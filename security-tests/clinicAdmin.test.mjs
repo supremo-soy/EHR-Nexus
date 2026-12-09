@@ -381,6 +381,10 @@ test('checkout is disabled until the server is set up', async () => {
   api.getClinicSubscription.mockResolvedValue(subscription({ checkoutAvailable: false, status: 'not-started', plan: null, limits: null, usage: null }));
   await renderAt(ClinicSubscription, '/clinic/subscription');
   expect(host.querySelector('[aria-label="Pro"] button').disabled).toBe(true); expect(host.textContent).toContain('usage limits begin when you choose a plan');
+  // Every limit is stated for 30 days: the whole trial, or each 30-day period of a paid plan.
+  expect(host.querySelector('[aria-label="Pro"]').textContent).toContain('AI-assisted analyses every 30 days');
+  expect(host.querySelector('[aria-label="Free trial"]')?.textContent ?? 'for 30 days').toContain('for 30 days');
+  expect(host.textContent).not.toMatch(/per month|a month|in total/);
 });
 
 const renderClinic = async () => { const router = createMemoryRouter([{ path: '/admin/clinics/:clinicId', element: h(ClinicDetail) }], { initialEntries: ['/admin/clinics/c1'] }); await act(async () => root.render(h(RouterProvider, { router }))); await act(async () => {}); await act(async () => {}); };

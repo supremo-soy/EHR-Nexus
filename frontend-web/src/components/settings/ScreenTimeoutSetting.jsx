@@ -9,7 +9,7 @@ export default function ScreenTimeoutSetting({ value, busy, onChange }) {
       {[5, 10, 15, 30, 60].map(minutes => <option key={minutes} value={minutes} disabled={minutes > 15}>{minutes} minutes{minutes > 15 ? ' — unavailable: server limit is 15 minutes' : minutes === 15 ? ' (default)' : ''}</option>)}
       <option value={0}>Disable screen and server session timeouts</option>
     </select>
-    <p id={`${id}-limits`} className="text-xs leading-5 text-slate-600 dark:text-slate-300">Timed choices keep a 15-minute server idle limit and an eight-hour sign-in limit. Disabled removes both time limits for your active sessions. Sign-out, revoked access and password confirmation for sensitive actions still apply. Choose a timed option to restore automatic expiration.</p>
+    <p id={`${id}-limits`} className="text-xs leading-5 text-slate-600 dark:text-slate-300">Timed choices keep a 15-minute server idle limit and an eight-hour sign-in limit. Turning this off removes both time limits for your active sessions. Sign-out, revoked access and password confirmation for sensitive actions still apply. Choose a timed option to restore automatic expiration.</p>
     <p className="text-xs text-slate-500 dark:text-slate-400">Changes save to your account and apply to your open browser tabs once confirmed.</p>
   </section>;
 }

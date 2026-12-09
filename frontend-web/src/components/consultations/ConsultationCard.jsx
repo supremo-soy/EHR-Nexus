@@ -33,7 +33,7 @@ export default function ConsultationCard({ consultation, orders = [], ordersAreS
     try {
       const result = await FrontendAPI.updateConsultation(consultation.id, { soap: soapData, expectedRevision: revision });
       setRevision(result.consultation.revision);
-      addToast('Consultation notes updated successfully!', 'success');
+      addToast('Consultation notes updated.', 'success');
       setIsEditing(false);
     } catch (error) {
       addToast(error.message || 'Failed to update consultation notes.', 'error');

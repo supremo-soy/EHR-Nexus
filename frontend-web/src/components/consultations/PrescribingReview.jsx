@@ -76,7 +76,7 @@ function ReviewRecord({ patientId, medications, patientUpdate, onChange }) {
     </div>}
 
     {report.unsupportedIngredients.length > 0 && <div role="alert" className={'rounded-xl border p-4 ' + tone.review}>
-      <p className="flex items-center gap-2 text-sm font-semibold"><ShieldQuestion size={16} aria-hidden="true"/>Not recognised by the screener</p>
+      <p className="flex items-center gap-2 text-sm font-semibold"><ShieldQuestion size={16} aria-hidden="true"/>Not recognized by the screener</p>
       <p className="mt-1 text-xs opacity-90">These could not be checked. Consult a current drug reference.</p>
       <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm"><span className="sr-only">Unsupported ingredients: </span>{report.unsupportedIngredients.map(name => <span key={name} className={chip + ' border-current/20 bg-white/70 dark:bg-transparent'}>{name}</span>)}</p>
     </div>}

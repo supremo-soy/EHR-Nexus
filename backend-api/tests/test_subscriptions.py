@@ -346,12 +346,13 @@ class LimitTests(SubscriptionCase):
         check = self.call('doctor-a', 'post', '/ai/medication-check', json={'patientId': 'record-a', 'new_medications': [{'name': 'ibuprofen'}]})
         self.assertEqual(check.status_code, 200, check.json)
 
-    def test_paid_use_restarts_each_month(self):
-        self.set(plan='basic', periodEnd=(now() + timedelta(days=60)).isoformat())
-        with patch('services.subscriptions.now', return_value=now()):
-            first = plans.usage_key(self.key, self.row())
-        later = plans.usage_key(self.key, self.row(), now() + timedelta(days=32))
-        self.assertNotEqual(first, later)
+    def test_paid_use_restarts_every_30_days_from_the_subscription_start(self):
+        start = now()
+        self.set(plan='basic', periodStart=start.isoformat(), periodEnd=(start + timedelta(days=60)).isoformat())
+        first = plans.usage_key(self.key, self.row(), start + timedelta(days=1))
+        self.assertEqual(first, plans.usage_key(self.key, self.row(), start + timedelta(days=29, hours=23)))
+        self.assertNotEqual(first, plans.usage_key(self.key, self.row(), start + timedelta(days=30, minutes=1)))
+        self.assertEqual(plans.usage_period(self.row(), start + timedelta(days=31))[1], start + timedelta(days=60))
         self.assertEqual(plans.usage_key(self.key, {'plan': 'trial'}), plans.usage_key(self.key, {'plan': 'trial'}, now() + timedelta(days=32)))
 
     def submit(self, name):

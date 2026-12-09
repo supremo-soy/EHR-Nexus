@@ -21,7 +21,7 @@ COLLECTION = 'clinic_subscriptions'
 PAID = ('basic', 'pro')
 INTERVALS = {'monthly': 1, 'yearly': 12}
 LIMITS = ('doctors', 'secretaries', 'labReads', 'aiUses')
-USAGE_LABEL = {'aiUses': 'AI diagnosis support', 'labReads': 'lab report reading'}
+USAGE_LABEL = {'aiUses': 'AI-assisted analyses', 'labReads': 'lab reports'}
 
 
 def catalog():
@@ -101,16 +101,32 @@ def require_writable(db, clinic_id, tx=None):
         raise ClinicalError(reason, 403)
 
 
-# ---- monthly use -----------------------------------------------------------------------------------------------
+# ---- use in 30-day periods -------------------------------------------------------------------------------------
+
+USAGE_PERIOD = timedelta(days=30)
+
+
+def usage_period(row, at=None):
+    """(start, end) of the 30-day period a paid plan is counting, measured from the subscription start."""
+    at = at or now()
+    start = instant(row.get('periodStart')) or at
+    index = max(0, (at - start) // USAGE_PERIOD)
+    return start + index * USAGE_PERIOD, start + (index + 1) * USAGE_PERIOD
+
 
 def usage_key(clinic_id, row, at=None):
-    """Trial use counts over the whole trial; paid use counts by calendar month in Manila."""
-    return f"{clinic_id}-trial" if row['plan'] == 'trial' else f"{clinic_id}-{(at or now()).astimezone(CLINIC_TZ):%Y-%m}"
+    """The free trial (30 days) counts once; a paid plan counts every 30 days from its start."""
+    if row['plan'] == 'trial':
+        return f"{clinic_id}-trial"
+    return f"{clinic_id}-{usage_period(row, at)[0].astimezone(CLINIC_TZ):%Y%m%d%H%M%S}"
 
 
 def usage(db, clinic_id, row, tx=None):
     data = read(db.collection('clinic_usage').document(usage_key(clinic_id, row)), tx).to_dict() or {}
-    return {field: data.get(field, 0) for field in ('labReads', 'aiUses')}
+    result = {field: data.get(field, 0) for field in ('labReads', 'aiUses')}
+    if row['plan'] != 'trial':
+        result['resetsOn'] = usage_period(row)[1].isoformat()
+    return result
 
 
 def reserve_use(db, tx, clinic_id, kind, unit=None):
@@ -131,7 +147,7 @@ def reserve_use(db, tx, clinic_id, kind, unit=None):
     used = (read(ref, tx).to_dict() or {}).get(kind, 0)
     limit = limits_of(row)[kind]
     if used >= limit:
-        period = 'the free trial' if row['plan'] == 'trial' else 'this month'
+        period = 'the free trial' if row['plan'] == 'trial' else 'this 30-day period'
         raise ClinicalError(f'The clinic has used all {limit} of its {USAGE_LABEL[kind]} for {period}. The clinic administrator can change the plan.', 403)
 
     def write():

@@ -126,7 +126,7 @@ function PatientWorkspace() {
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => blocker.reset()} className="px-3 py-2 border rounded-lg">Stay</button>
             <button type="button" disabled={!draft.ready || !!draft.recoverableDraft || !!draft.conflict || !!draft.saving}
-              onClick={async () => { try { setNavigationError(null); const saved = await draft.saveDraft(); if (saved.isCurrent === false) throw new Error('New edits arrived during saving. Save again before leaving.'); blocker.proceed(); } catch (error) { setNavigationError(error.message); } }} className="px-3 py-2 rounded-lg bg-blue-700 text-white disabled:opacity-50">Save and leave</button>
+              onClick={async () => { try { setNavigationError(null); const saved = await draft.saveDraft(); if (saved.isCurrent === false) throw new Error('New edits arrived while saving. Save again before leaving.'); blocker.proceed(); } catch (error) { setNavigationError(error.message); } }} className="px-3 py-2 rounded-lg bg-blue-700 text-white disabled:opacity-50">Save and leave</button>
             <button type="button" disabled={!!draft.saving} onClick={() => blocker.proceed()} className="px-3 py-2 border rounded-lg disabled:opacity-50">Leave without saving</button>
           </div>
         </div>

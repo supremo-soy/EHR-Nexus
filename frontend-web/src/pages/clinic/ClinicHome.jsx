@@ -90,7 +90,7 @@ function Appointments({ data, today, hasDoctor }) {
         <span className="flex h-32 w-full flex-col items-center justify-end border-b border-slate-200 px-1 dark:border-slate-600"><span className="mb-1 text-xs font-semibold">{whole(day.count)}<span className="sr-only"> {day.count === 1 ? 'appointment' : 'appointments'}, </span></span>
           <span aria-hidden="true" className="w-full max-w-6 rounded-t bg-blue-500" style={{ height: day.count ? Math.max(4, Math.round(day.count / most * 104)) : 0 }} /></span>
         <span className={'mt-1.5 text-xs ' + (day.date === today ? 'font-bold' : muted)}>{dayLabel(day.date, today)}</span></li>)}</ul>
-        <p className={'mt-3 text-xs ' + muted}>Cancelled appointments are not in the bars.</p></>}
+        <p className={'mt-3 text-xs ' + muted}>Cancelled appointments are not counted in the bars.</p></>}
   </>;
 }
 

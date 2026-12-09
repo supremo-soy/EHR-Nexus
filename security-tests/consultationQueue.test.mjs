@@ -21,7 +21,7 @@ const render=(strict=false)=>act(async()=>root.render(React.createElement(Memory
 const button=label=>[...host.querySelectorAll('button')].find(node=>node.textContent.trim()===label||node.getAttribute('aria-label')===label);
 const click=label=>act(async()=>button(label).click());
 const fill=(label,value)=>act(async()=>{const node=host.querySelector(`[aria-label="${label}"]`)||host.querySelector('#'+label);const proto=node.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(node,value);node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));});
-const queueText=()=>host.querySelector('[aria-label="Today consultation queue"]').textContent;
+const queueText=()=>host.querySelector(`[aria-label="Today's consultation queue"]`).textContent;
 
 test('the scheduled queue uses readable time order without claiming patient arrival',()=>{
  const rows=[booking({id:'late',time:'1:30 PM'}),booking({id:'early',time:'09:00'}),booking({id:'unknown',time:'bad'})].map(queueAppointment);
@@ -37,7 +37,7 @@ test('patient search, status filtering, sorting and clearing work together',asyn
  mocks.queue.mockResolvedValue(envelope({appointments:[booking(),booking({id:'b',patientName:'Jamie Cruz',status:'pending',canStart:false})]}));await render();await fill('Search consultation queue','Jamie');expect(queueText()).toContain('Jamie');expect(queueText()).not.toContain('Alex');await fill('Queue booking status','confirmed');expect(queueText()).toContain('No bookings match');await click('Clear queue filters');expect(queueText()).toContain('Alex');await click('Show need confirmation');expect(queueText()).toContain('Jamie');expect(queueText()).not.toContain('Alex');
 });
 test('queue pages remain bounded and filters return to the first page',async()=>{
- mocks.queue.mockResolvedValue(envelope({appointments:Array.from({length:23},(_,i)=>booking({id:'appt-'+i,patientName:'Patient '+i,time:String(i%24).padStart(2,'0')+':00'}))}));await render();expect(host.querySelectorAll('[aria-label="Today consultation queue"] li')).toHaveLength(10);await click('Next queue page');expect(queueText()).toContain('11–20');await fill('Sort consultation queue','patient');expect(queueText()).toContain('1–10');
+ mocks.queue.mockResolvedValue(envelope({appointments:Array.from({length:23},(_,i)=>booking({id:'appt-'+i,patientName:'Patient '+i,time:String(i%24).padStart(2,'0')+':00'}))}));await render();expect(host.querySelectorAll(`[aria-label="Today's consultation queue"] li`)).toHaveLength(10);await click('Next queue page');expect(queueText()).toContain('11–20');await fill('Sort consultation queue','patient');expect(queueText()).toContain('1–10');
 });
 test('a matching draft offers resume; other-visit drafts retain their original appointment',async()=>{
  mocks.queue.mockResolvedValue(envelope({drafts:[draft({appointmentId:'original-appt'})]}));await render();expect(queueText()).toContain('Separate saved draft');expect(button('Start consultation')).toBeUndefined();await click('Open saved draft');expect(host.querySelector('#path').textContent).toBe('/workspace/patient-a/overview?appointmentId=original-appt');

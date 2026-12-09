@@ -37,7 +37,7 @@ function Details() {
         <label className="block text-sm font-semibold">Email<input name="email" type="email" maxLength={120} className={adminInput + ' mt-1 w-full'} value={form.email} onChange={event => setDraft({ ...form, email: event.target.value })} /></label></div>
       <p className="text-xs text-slate-500 dark:text-slate-400">Enter at least a phone number or an email address.</p>
       <div className="grid gap-4 sm:grid-cols-2">{[['startTime', 'Start time'], ['endTime', 'End time']].map(([key, label]) => <label key={key} className="block text-sm font-semibold">{label}<input name={key} type="time" className={adminInput + ' mt-1 w-full'} value={form[key] || ''} onChange={event => setDraft({ ...form, [key]: event.target.value })} /></label>)}</div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Appointments are offered within these hours. If empty, 9:00 AM to 5:00 PM is used unless a doctor set their own hours.</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Appointments are offered within these hours. If empty, 9:00 AM to 5:00 PM is used unless a doctor has set their own hours.</p>
       <button disabled={!draft} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{busy ? 'Saving…' : 'Save clinic details'}</button>
     </fieldset></form>}
   </div>;

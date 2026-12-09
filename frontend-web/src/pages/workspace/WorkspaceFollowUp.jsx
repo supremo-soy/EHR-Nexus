@@ -58,7 +58,7 @@ export default function WorkspaceFollowUp() {
     try {
       const result = await draft.saveDraft();
       if (!mounted.current) return;
-      if (result?.isCurrent === false) throw new Error('The consultation changed during saving. Review and save again.');
+      if (result?.isCurrent === false) throw new Error('The consultation changed while saving. Review and save again.');
       addToast('Consultation draft saved. The visit remains unsigned.', 'success');
     } catch (failure) { if (mounted.current) setError(failure.message || 'Draft save failed. Your inputs are still here.'); }
     finally { locked.current = false; if (mounted.current) setSaving(false); }

@@ -2,7 +2,7 @@ import { dayText, subscriptionSentence } from './subscriptions';
 
 const OPEN = ['preparing', 'pending', 'awaiting-approval', 'expired', 'needs-review', 'blocked'];
 const DAY = 86400000;
-const usageNames = { aiUses: 'AI diagnosis uses', labReads: 'lab report reads' };
+const usageNames = { aiUses: 'AI-assisted analyses', labReads: 'lab reports' };
 const whole = value => Number(value).toLocaleString('en-PH');
 const things = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
@@ -20,8 +20,8 @@ export function attentionItems({ subscription, doctorInvitations = [], secretary
   if (left !== null && left <= 7) add('plan', `${subscription.status === 'trial' ? 'Your free trial' : `Your ${subscription.planLabel} plan`} ends on ${dayText(subscription.periodEnd)}.`, '/clinic/subscription');
   for (const [field, name] of Object.entries(usageNames)) {
     const used = subscription?.usage?.[field], limit = subscription?.limits?.[field];
-    if (limit && used >= limit) add(field, `All ${whole(limit)} ${name} of your plan are used.`, '/clinic/subscription');
-    else if (limit && used >= limit * 0.8) add(field, `${whole(used)} of ${whole(limit)} ${name} are used.`, '/clinic/subscription');
+    if (limit && used >= limit) add(field, `All ${whole(limit)} ${name} in your plan have been used.`, '/clinic/subscription');
+    else if (limit && used >= limit * 0.8) add(field, `${whole(used)} of ${whole(limit)} ${name} have been used.`, '/clinic/subscription');
   }
   const approvals = doctorInvitations.filter(row => row.state === 'awaiting-approval').length;
   if (approvals) add('approvals', `${things(approvals, 'doctor is', 'doctors are')} waiting for your approval`, '/clinic/doctors');

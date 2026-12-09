@@ -95,7 +95,7 @@ test('continue saves the original consultation inputs before navigating with the
 test('failed or stale saves preserve inputs and do not advance', async () => {
   mocks.draft.saveDraft.mockRejectedValueOnce(new Error('Synthetic save failed')).mockResolvedValueOnce({ isCurrent: false });
   await render(); await click('Continue to follow-up'); expect(host.textContent).toContain('Synthetic save failed');
-  await click('Continue to follow-up'); expect(host.textContent).toContain('changed during saving');
+  await click('Continue to follow-up'); expect(host.textContent).toContain('changed while saving');
   expect(mocks.navigate).not.toHaveBeenCalled(); expect(mocks.context.formData).toEqual(mocks.initial);
 });
 

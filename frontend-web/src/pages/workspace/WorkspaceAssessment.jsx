@@ -29,7 +29,7 @@ export default function WorkspaceAssessment() {
     try {
       const result = await draft.saveDraft();
       if (!mounted.current) return;
-      if (result?.isCurrent === false) throw new Error('New edits arrived during saving. Review and save again before continuing.');
+      if (result?.isCurrent === false) throw new Error('New edits arrived while saving. Review and save again before continuing.');
       addToast('Assessment saved to your private server draft.', 'success');
       if (proceed) navigate(`/workspace/${patient.id}/orders${location.search}`);
     } catch (e) {
