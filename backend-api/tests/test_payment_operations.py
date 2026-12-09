@@ -108,7 +108,9 @@ class PaymentOperationsTests(unittest.TestCase):
         self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,200)
         booking = self.db.data['appointments'][self.row['id']]
         booking['startsAt'] = now() + timedelta(hours=47)  # inside the 48-hour notice
-        self.assertEqual(self.call('patient-a','get',path+'/refund-preview').status_code,409)
+        late = self.call('patient-a','get',path+'/refund-preview')
+        self.assertEqual(late.status_code,409)
+        self.assertIn('late cancellation charges apply', late.json['message'])
         self.assertEqual(self.call('patient-a','post',path+'/reschedule-quote',json={'date':'2099-11-04','time':'10:00'}).status_code,409)
         staff_quote = self.change_quote()
         response = self.change(staff_quote)

@@ -10,6 +10,7 @@ from services.payment_setup import payment_preview
 PATIENT_BOOKING_NOTICE = timedelta(0)
 # A patient cancels or reschedules a booking themselves at least this long before the visit.
 PATIENT_CHANGE_NOTICE = timedelta(hours=48)
+LATE_CANCELLATION = 'Cancellations must be made at least 48 hours (2 days) before the consultation. Within 48 hours, cancellations are not accepted and the no-show or late cancellation charges apply.'
 LEGACY_HOLD = timedelta(minutes=15)
 
 

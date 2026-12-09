@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from google.cloud.firestore_v1.base_query import FieldFilter
 from services.clinical_contract import ClinicalError, atomic, read, object_payload, CLINIC_TZ
-from services.appointment_billing import PATIENT_CHANGE_NOTICE, now, instant, reference, clinic_selection
+from services.appointment_billing import LATE_CANCELLATION, PATIENT_CHANGE_NOTICE, now, instant, reference, clinic_selection
 from services.payment_setup import checkout_ready, payment_preview
 from services.scheduling import actor_clinic, normalize, prepare_booking, require_appointment_clinic, write_locks
 from services.appointment_notification_outbox import enqueue
@@ -182,7 +182,7 @@ def cancellation_preview(db, actor, appointment_id, kind='patient_cancellation',
         raise ClinicalError('Resolve outstanding refunds before another financial change', 409)
     start = instant(row.get('startsAt'))
     if kind == 'patient_cancellation' and (not start or start - now() < PATIENT_CHANGE_NOTICE):
-        raise ClinicalError('Demo patient cancellations require the accepted notice period', 409)
+        raise ClinicalError(LATE_CANCELLATION, 409)
     if row.get('status') in ('cancelled', 'declined'):
         raise ClinicalError('This booking is already closed', 409)
     credit = balance(funds)
@@ -229,7 +229,7 @@ def cancel_and_refund(db, actor, payload, closed_status='cancelled', roles=STAFF
             raise ClinicalError('Unsupported refund policy')
         start = instant(row.get('startsAt'))
         if kind == 'patient_cancellation' and (not start or start - now() < PATIENT_CHANGE_NOTICE):
-            raise ClinicalError('The accepted cancellation notice period has passed', 409)
+            raise ClinicalError(LATE_CANCELLATION, 409)
         if any(value.get('reservedRefundMinor', 0) for _, value in funds):
             raise ClinicalError('Resolve the outstanding refund first', 409)
         amount = balance(funds) * (row['feeQuote']['refundPercent'] if kind == 'patient_cancellation' else 100) // 100

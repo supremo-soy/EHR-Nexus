@@ -139,7 +139,7 @@ function Appointments() {
   const handleCancel = async (apt) => {
     if (mutation.current) return;
     if (!unpaidRequest(apt) && !withinChangeWindow(apt)) {
-      addToast(`This booking requires at least ${noticeDays(apt) * 24} hours of notice.`, 'error');
+      addToast('Cancellations must be made at least 48 hours (2 days) before the consultation. Within 48 hours, cancellations are not accepted and the no-show or late cancellation charges apply.', 'error');
       return;
     }
 
