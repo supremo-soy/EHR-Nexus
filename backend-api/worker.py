@@ -105,7 +105,7 @@ def idle_backoff(delay, busy, base, ceiling):
     return base if busy else min(ceiling, delay * 2)
 
 
-def payment_loop(db, worker_id, stop=None, base=60, ceiling=300):
+def payment_loop(db, worker_id, stop=None, base=60, ceiling=600):
     """Independent bounded maintenance; OCR never occupies this execution lane."""
     stop = stop or threading.Event()
     last_failures = {}
@@ -166,7 +166,7 @@ def payment_loop(db, worker_id, stop=None, base=60, ceiling=300):
         stop.wait(delay)
 
 
-def notification_loop(db, stop, interval=60, ceiling=120):
+def notification_loop(db, stop, interval=60, ceiling=300):
     """Deliver in-app notifications promptly; separate from the 60-second payment maintenance cycle."""
     from services.appointment_notification_outbox import process_pending_notifications
     from services.workflow_notifications import process_pending_notifications as process_workflow_notifications
@@ -202,8 +202,9 @@ def start_payment_worker(db, worker_id):
     return stop
 
 
-def start_recovery_worker(db):
+def start_recovery_worker(db, wake=None):
     from services.password_recovery import process_pending_delivery
+    from services.worker_wake import wait
 
     def run():
         failed = False
@@ -213,12 +214,14 @@ def start_recovery_worker(db):
                 try:
                     found_work = process_pending_delivery(db)
                     failed = False
-                    delay = 5 if found_work else min(120, delay * 2)
+                    # A new request wakes this loop at once; idle polling is only a safety net.
+                    delay = 5 if found_work else min(600, delay * 2)
                 except Exception as error:
                     if not failed:
                         logging.warning('password_recovery_worker_failed error_type=%s', type(error).__name__)
                     failed = True
-            time.sleep(60 if failed else delay)
+            if wait(wake, None, 60 if failed else delay):
+                delay = 5
 
     threading.Thread(target=run, daemon=True, name='password-recovery-delivery').start()
 
@@ -239,12 +242,12 @@ def main():
     queue = DurableTaskQueue(db)
     logging.basicConfig(level=logging.INFO)
     logging.info('worker_started; connecting to the durable calculation and document queue')
-    start_payment_worker(db, worker_id)
-    start_notification_worker(db)
-    start_recovery_worker(db)
     from services import worker_wake
     listener = worker_wake.start_listener()
     queue_wake = listener.event() if listener else None
+    start_payment_worker(db, worker_id)
+    start_notification_worker(db)
+    start_recovery_worker(db, wake=listener.event() if listener else None)
     from services.upload_clearance import start_scan_worker
     start_scan_worker(db, wake=listener.event() if listener else None)
     last_cleanup = 0
@@ -277,7 +280,7 @@ def main():
                     success, result = execute(job, timeout=LAB_READ_SECONDS if job['kind'] == 'lab-read' else 90, heartbeat=heartbeat)
                     stage = 'completion'
                     queue.finish(job, result, failed=not success)
-            if time.monotonic() - last_cleanup > 300:
+            if time.monotonic() - last_cleanup > 1800:
                 stage = 'cleanup'
                 queue.purge_expired()
                 last_cleanup = time.monotonic()
@@ -310,7 +313,7 @@ def main():
         if woke:
             idle_delay = 2
         elif not candidates:
-            idle_delay = min(60, idle_delay * 2)
+            idle_delay = min(300, idle_delay * 2)  # new jobs wake the worker at once
 
 
 def single_instance_guard(port=None):

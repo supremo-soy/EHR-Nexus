@@ -81,5 +81,29 @@ class WorkerWakeTests(unittest.TestCase):
         self.assertEqual(len(cycles), 2)
 
 
+
+class ContainerWakeTests(unittest.TestCase):
+    """In Docker the API and the worker are separate containers; the address comes from the settings."""
+    def test_the_wake_message_goes_to_the_configured_worker_address(self):
+        from unittest.mock import MagicMock, patch
+        sent = MagicMock()
+        with patch.dict(os.environ, {'WORKER_WAKE_HOST': 'worker', 'WORKER_WAKE_PORT': '47299'}),                 patch('socket.socket') as factory:
+            factory.return_value.__enter__.return_value.sendto = sent
+            worker_wake.notify()
+        sent.assert_called_once_with(worker_wake.MESSAGE, ('worker', 47299))
+
+    def test_an_unknown_worker_name_never_raises(self):
+        with patch.dict(os.environ, {'WORKER_WAKE_HOST': 'no-such-host.invalid'}):
+            worker_wake.notify()
+
+    def test_a_password_recovery_request_wakes_the_worker(self):
+        import test_phase1_access as fixtures
+        from services import password_recovery
+        flow = fixtures.Phase1AccessTests(); flow.setUp(); self.addCleanup(flow.doCleanups)
+        with patch('services.worker_wake.notify') as notify, patch('services.password_recovery.atomic', side_effect=fixtures.memory_atomic):
+            self.assertTrue(password_recovery.reserve_delivery(flow.db, 'someone@example.test', '203.0.113.9'))
+        notify.assert_called_once()
+
+
 if __name__ == '__main__':
     unittest.main()

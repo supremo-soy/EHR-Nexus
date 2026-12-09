@@ -32,7 +32,11 @@ def reserve_delivery(db, email, address):
             tx.set(ref, {'count': row.get('count', 0)+1, 'lastAt': at, 'expiresAt': at+timedelta(days=2)})
         tx.create(job, {'email': email, 'availableAt': at, 'expiresAt': at+timedelta(minutes=30)})
         return True
-    return atomic(db, reserve)
+    reserved = atomic(db, reserve)
+    if reserved:
+        from services.worker_wake import notify
+        notify()  # send the email now instead of at the worker's next idle poll
+    return reserved
 
 
 def recover(db, payload, address):

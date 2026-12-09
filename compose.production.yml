@@ -21,6 +21,9 @@ services:
       DASHBOARD_MATERIALIZED: ${DASHBOARD_MATERIALIZED:-false}
       LEGACY_QUERY_LIMIT: ${LEGACY_QUERY_LIMIT:-1000}
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
+      # The API wakes the worker container at once when it saves new work (no published port).
+      WORKER_WAKE_HOST: worker
+      WORKER_WAKE_BIND: 0.0.0.0
       UPLOAD_SCANNER: clamav
       CLAMAV_HOST: clamav
       CLAMAV_PORT: '3310'

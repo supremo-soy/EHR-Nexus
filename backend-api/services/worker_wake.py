@@ -5,6 +5,9 @@ between polls to save reads. After saving an upload or a queued job, the API sen
 UDP message; the worker wakes immediately instead of waiting. The message carries no data and
 costs no Firestore reads. When the worker runs on another machine (or is not listening), the
 message is simply lost and polling still finds the work.
+
+In Docker the API and the worker are separate containers: set WORKER_WAKE_HOST to the worker's
+service name for the API, and WORKER_WAKE_BIND=0.0.0.0 for the worker. No port is published.
 """
 import logging
 import os
@@ -23,10 +26,10 @@ def port():
 
 
 def notify():
-    """Tell a local worker that new work is waiting. Never raises."""
+    """Tell the worker that new work is waiting. Never raises."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
-            sender.sendto(MESSAGE, (HOST, port()))
+            sender.sendto(MESSAGE, (os.getenv('WORKER_WAKE_HOST') or HOST, port()))
     except OSError:
         pass
 
@@ -38,7 +41,7 @@ class WakeListener:
         self.events = []
         self._lock = threading.Lock()
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.socket.bind((HOST, port() if listen_port is None else listen_port))
+        self.socket.bind((os.getenv('WORKER_WAKE_BIND') or HOST, port() if listen_port is None else listen_port))
         self.port = self.socket.getsockname()[1]
         self._closed = False
 

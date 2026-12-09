@@ -52,8 +52,8 @@ class WorkerReadBudgetTests(unittest.TestCase):
         self.assertEqual(worker.idle_backoff(300, False, 60, 300), 300)
         self.assertEqual(worker.idle_backoff(300, True, 60, 300), 60)
 
-    def test_idle_payment_maintenance_slows_to_five_minutes(self):
-        self.assertEqual(run_payment_loop(4), [120, 240, 300, 300])
+    def test_idle_payment_maintenance_slows_to_ten_minutes(self):
+        self.assertEqual(run_payment_loop(5), [120, 240, 480, 600, 600])
 
     def test_due_payment_work_keeps_the_one_minute_cycle(self):
         self.assertEqual(run_payment_loop(3, found=2), [60, 60, 60])
@@ -74,13 +74,13 @@ class WorkerReadBudgetTests(unittest.TestCase):
             worker.payment_loop(unittest.mock.MagicMock(), 'synthetic-worker', stop)
         self.assertEqual(stop.waits, [60, 60])
 
-    def test_idle_notification_delivery_slows_to_two_minutes(self):
+    def test_idle_notification_delivery_slows_to_five_minutes(self):
         stop = Stop(3)
         with patch('services.appointment_notification_outbox.process_pending_notifications', return_value=0), \
              patch('services.workflow_notifications.process_pending_notifications', return_value=0), \
              patch.dict(os.environ, {'MAINTENANCE_MODE': 'false'}):
             worker.notification_loop(unittest.mock.MagicMock(), stop)
-        self.assertEqual(stop.waits, [120, 120, 120])
+        self.assertEqual(stop.waits, [120, 240, 300])
 
     def test_pending_notifications_keep_the_one_minute_cycle(self):
         stop = Stop(2)
