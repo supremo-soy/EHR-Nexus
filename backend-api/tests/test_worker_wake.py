@@ -105,5 +105,68 @@ class ContainerWakeTests(unittest.TestCase):
         notify.assert_called_once()
 
 
+class NotificationWakeTests(unittest.TestCase):
+    """Saving a bell notification wakes the worker so it shows at once, even after a quiet stretch."""
+    def test_an_appointment_notification_wakes_the_worker(self):
+        from unittest.mock import MagicMock, patch
+        from services import appointment_notification_outbox as outbox
+        tx = MagicMock()
+        row = {'status': 'confirmed', 'patientId': 'p1', 'doctorId': 'd1', 'revision': 1}
+        with patch.object(outbox, 'prepare', return_value=MagicMock(collection='c', key='k', data={})),              patch('services.worker_wake.notify') as notify:
+            outbox.enqueue(MagicMock(), tx, row, 'a1')
+        tx.create.assert_called_once()
+        notify.assert_called_once()
+
+    def test_a_workflow_notification_wakes_the_worker(self):
+        from unittest.mock import MagicMock, patch
+        from services import workflow_notifications
+        tx = MagicMock()
+        with patch('services.worker_wake.notify') as notify:
+            workflow_notifications.write_plan(MagicMock(), tx, [('n1', {'title': 'Ready'})])
+        tx.create.assert_called_once()
+        notify.assert_called_once()
+
+    def run_loop(self, wakes, found=0):
+        """Runs the delivery loop with scripted wake results; returns each pause and the poll count."""
+        import worker
+        from unittest.mock import MagicMock, patch
+        pauses, polls = [], []
+        stop = MagicMock()
+        stop.is_set.side_effect = lambda: len(pauses) >= len(wakes)
+        def wait(event, stop_event, seconds):
+            pauses.append(seconds)
+            return wakes[len(pauses) - 1]
+        def poll(db, limit):
+            polls.append(1)
+            return found
+        with patch('services.worker_wake.wait', side_effect=wait),              patch('services.appointment_notification_outbox.process_pending_notifications', side_effect=poll),              patch('services.workflow_notifications.process_pending_notifications', return_value=0),              patch.dict(os.environ, {'MAINTENANCE_MODE': 'false'}):
+            worker.notification_loop(MagicMock(), stop, wake=object())
+        return pauses, len(polls)
+
+    def test_a_wake_delivers_at_once_then_checks_again_shortly_and_resumes_the_idle_pace(self):
+        pauses, polls = self.run_loop([False, True, False, False])
+        # Woken during the 240 s idle wait: poll at once, a 2 s follow-up, then the idle pace continues from 240
+        self.assertEqual(pauses, [120, 240, 2, 300])
+        self.assertEqual(polls, 4)
+
+    def test_a_wake_during_the_follow_up_keeps_the_saved_idle_pace(self):
+        pauses, _ = self.run_loop([True, True, False, False])
+        # Woken during the 120 s wait, then again during the 2 s follow-up: the saved 120 s pace still resumes
+        self.assertEqual(pauses, [120, 2, 2, 240])
+
+    def test_a_pending_notification_after_a_wake_returns_to_the_one_minute_cycle(self):
+        pauses, _ = self.run_loop([True, False, False], found=1)
+        self.assertEqual(pauses, [60, 2, 60])
+
+
+class RetryTimerTests(unittest.TestCase):
+    def test_the_worker_imports_the_retry_schedule_from_the_task_queue(self):
+        from services import task_queue
+        self.assertEqual(task_queue.RETRY_STEP_SECONDS, 5)
+        source = open(os.path.join(os.path.dirname(__file__), '..', 'worker.py'), encoding='utf-8').read()
+        self.assertIn('from services.task_queue import DurableTaskQueue, MAX_ATTEMPTS, RETRY_STEP_SECONDS', source)
+        self.assertIn('retry_at', source)
+
+
 if __name__ == '__main__':
     unittest.main()

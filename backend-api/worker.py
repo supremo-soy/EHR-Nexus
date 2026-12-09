@@ -166,12 +166,21 @@ def payment_loop(db, worker_id, stop=None, base=60, ceiling=600):
         stop.wait(delay)
 
 
-def notification_loop(db, stop, interval=60, ceiling=300):
-    """Deliver in-app notifications promptly; separate from the 60-second payment maintenance cycle."""
+WAKE_FOLLOW_UP = 2
+
+
+def notification_loop(db, stop, interval=60, ceiling=300, wake=None):
+    """Deliver in-app notifications promptly; separate from the 60-second payment maintenance cycle.
+
+    Saving a notification sends the wake signal (services.worker_wake), so delivery starts at once
+    even after an idle stretch. The signal can arrive before the saving transaction commits, so one
+    quick follow-up poll runs WAKE_FOLLOW_UP seconds later; then the earlier idle pace resumes."""
     from services.appointment_notification_outbox import process_pending_notifications
     from services.workflow_notifications import process_pending_notifications as process_workflow_notifications
+    from services.worker_wake import wait
     failing = set()
     delay = interval
+    woken, resume = False, None
     while not stop.is_set():
         busy = False
         if os.getenv('MAINTENANCE_MODE') != 'true':
@@ -185,13 +194,22 @@ def notification_loop(db, stop, interval=60, ceiling=300):
                     if stage not in failing:
                         failing.add(stage)
                         logging.error('notification_cycle_failed stage=%s error_type=%s next_retry_seconds=%s', stage, type(error).__name__, interval)
-        delay = idle_backoff(delay, busy or bool(failing), interval, ceiling)
-        stop.wait(delay)
+        if woken:
+            woken, pause = False, WAKE_FOLLOW_UP
+        else:
+            if resume is not None:
+                delay, resume = resume, None
+            delay = idle_backoff(delay, busy or bool(failing), interval, ceiling)
+            pause = delay
+        if wait(wake, stop, pause):
+            woken = True
+            if resume is None:
+                resume = delay
 
 
-def start_notification_worker(db):
+def start_notification_worker(db, wake=None):
     stop = threading.Event()
-    threading.Thread(target=notification_loop, args=(db, stop), daemon=True, name='notification-delivery').start()
+    threading.Thread(target=notification_loop, args=(db, stop), kwargs={'wake': wake}, daemon=True, name='notification-delivery').start()
     return stop
 
 
@@ -237,7 +255,7 @@ def main():
     from firebase_config import initialize_firebase
     initialize_firebase()
     from firebase_admin import firestore
-    from services.task_queue import DurableTaskQueue
+    from services.task_queue import DurableTaskQueue, MAX_ATTEMPTS, RETRY_STEP_SECONDS
     db, worker_id = firestore.client(), os.getenv('WORKER_ID', 'worker-' + str(os.getpid()))
     queue = DurableTaskQueue(db)
     logging.basicConfig(level=logging.INFO)
@@ -246,7 +264,7 @@ def main():
     listener = worker_wake.start_listener()
     queue_wake = listener.event() if listener else None
     start_payment_worker(db, worker_id)
-    start_notification_worker(db)
+    start_notification_worker(db, wake=listener.event() if listener else None)
     start_recovery_worker(db, wake=listener.event() if listener else None)
     from services.upload_clearance import start_scan_worker
     start_scan_worker(db, wake=listener.event() if listener else None)
@@ -255,6 +273,7 @@ def main():
     announced_ready = False
     idle_delay = 2
     last_heartbeat = None
+    retry_at = None  # when a failed job becomes due again; the worker wakes for it instead of waiting out idle_delay
 
     def heartbeat():
         nonlocal last_heartbeat
@@ -280,6 +299,9 @@ def main():
                     success, result = execute(job, timeout=LAB_READ_SECONDS if job['kind'] == 'lab-read' else 90, heartbeat=heartbeat)
                     stage = 'completion'
                     queue.finish(job, result, failed=not success)
+                    if not success and job.get('attempts', 0) < MAX_ATTEMPTS:
+                        due = time.monotonic() + RETRY_STEP_SECONDS * job.get('attempts', 0)
+                        retry_at = due if retry_at is None else min(retry_at, due)
             if time.monotonic() - last_cleanup > 1800:
                 stage = 'cleanup'
                 queue.purge_expired()
@@ -304,12 +326,17 @@ def main():
             continue
         if candidates:
             idle_delay = 2
+        pause = idle_delay
+        if retry_at is not None:
+            remaining = retry_at - time.monotonic()
+            if remaining <= idle_delay:
+                pause, retry_at = max(0.5, remaining + 0.5), None  # a moment past the due time
         # New uploads and jobs wake the worker at once (services.worker_wake); otherwise poll after idle_delay.
         if queue_wake is None:
-            time.sleep(idle_delay)
+            time.sleep(pause)
             woke = False
         else:
-            woke = worker_wake.wait(queue_wake, None, idle_delay)
+            woke = worker_wake.wait(queue_wake, None, pause)
         if woke:
             idle_delay = 2
         elif not candidates:

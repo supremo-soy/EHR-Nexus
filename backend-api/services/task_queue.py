@@ -13,6 +13,7 @@ from services.clinical_contract import atomic, read, ClinicalError
 
 KINDS = {'correlate', 'suggest', 'lab-read'}
 MAX_ATTEMPTS = 3
+RETRY_STEP_SECONDS = 5  # a failed job is due again after this many seconds x attempts
 LEASE_SECONDS = 120
 LAB_READ_LEASE_SECONDS = 660  # longer than the worker's time limit for one report
 
@@ -149,7 +150,7 @@ class DurableTaskQueue:
                     publish_read(tx, report_ref, report, row, result, db=self.db)
             tx.update(ref, {'status': 'PENDING' if retry else ('FAILED' if failed else 'SUCCESS'),
                 'result': None if failed or row.get('kind') == 'lab-read' else result, 'error': 'Task execution failed. Retry is pending.' if retry else ('Task execution failed. Submit a new request.' if failed else None),
-                'availableAt': now + timedelta(seconds=5 * row['attempts']), 'leaseUntil': None, 'leaseId': None, 'updated_at': now})
+                'availableAt': now + timedelta(seconds=RETRY_STEP_SECONDS * row['attempts']), 'leaseUntil': None, 'leaseId': None, 'updated_at': now})
             return True
         return atomic(self.db, finish)
 

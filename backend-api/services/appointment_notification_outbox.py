@@ -31,6 +31,9 @@ def prepare(row, appointment_id, actor_id=None, old=None, origin=None):
 def enqueue(db, tx, row, appointment_id, actor_id=None, old=None):
     job = prepare(row, appointment_id, actor_id, old)
     tx.create(db.collection(job.collection).document(job.key), job.data)
+    # Wake the worker so the bell message appears now, not at its next idle poll.
+    from services.worker_wake import notify
+    notify()
 
 
 def context(db, tx, job):

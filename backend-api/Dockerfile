@@ -11,6 +11,7 @@ COPY backend-api/utils /app/backend-api/utils/
 COPY backend-api/assets /app/backend-api/assets/
 COPY backend-api/config/payments.demo.json /app/backend-api/config/payments.demo.json
 COPY backend-api/config/operations.local.json /app/backend-api/config/operations.local.json
+COPY backend-api/config/subscription_plans.json /app/backend-api/config/subscription_plans.json
 COPY clinical_core /app/clinical_core/
 COPY Ai-System/models /app/models/
 RUN useradd --uid 10001 --create-home ehr && mkdir -p /data/uploads && chown -R ehr:ehr /data

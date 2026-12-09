@@ -191,5 +191,18 @@ class SecretHardeningTests(unittest.TestCase):
         for forbidden in ('create_admin.py', 'create_test_users.py', 'seed_realistic.py', 'delete_stuck.py'):
             self.assertNotIn(forbidden, docker)
 
+    def test_release_image_contains_every_config_file_the_backend_reads(self):
+        # A missing file only fails on the server (FileNotFoundError), never in local tests.
+        import re
+        docker = (ROOT/'backend-api/Dockerfile').read_text()
+        used = set()
+        for path in (ROOT/'backend-api/services').glob('*.py'):
+            text = path.read_text(encoding='utf-8')
+            used |= set(re.findall(r"'config'\s*/\s*'([\w.-]+\.json)'", text))
+            used |= set(re.findall(r"'config/([\w.-]+\.json)'", text))
+        self.assertIn('subscription_plans.json', used)
+        for name in sorted(used):
+            self.assertIn(f'COPY backend-api/config/{name} /app/backend-api/config/{name}', docker)
+
 if __name__ == '__main__':
     unittest.main()

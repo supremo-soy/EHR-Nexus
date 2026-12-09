@@ -31,6 +31,9 @@ def write_plan(db, tx, plan):
         else:
             key, value = item
             tx.create(db.collection('notifications').document(key), value)
+    # Wake the worker so the bell message appears now, not at its next idle poll.
+    from services.worker_wake import notify
+    notify()
 
 
 def context(db, tx, job):
