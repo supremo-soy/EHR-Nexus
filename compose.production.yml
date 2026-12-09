@@ -21,6 +21,11 @@ services:
       DASHBOARD_MATERIALIZED: ${DASHBOARD_MATERIALIZED:-false}
       LEGACY_QUERY_LIMIT: ${LEGACY_QUERY_LIMIT:-1000}
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
+      UPLOAD_SCANNER: clamav
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: '3310'
+    # Payments, invitation email and public origins, kept in a file outside the checkout.
+    env_file: ${BACKEND_ENV_FILE:?Set the backend settings file outside the checkout}
     secrets: [firebase, internal_ai]
     volumes: [uploads:/data/uploads]
     depends_on:
@@ -39,6 +44,7 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     environment: *gateway-env
+    env_file: ${BACKEND_ENV_FILE:?Set the backend settings file outside the checkout}
     secrets: [firebase, internal_ai]
     volumes: [uploads:/data/uploads:ro]
     healthcheck:
@@ -59,6 +65,7 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     environment: *gateway-env
+    env_file: ${BACKEND_ENV_FILE:?Set the backend settings file outside the checkout}
     secrets: [firebase, internal_ai]
     healthcheck:
       disable: true
@@ -78,6 +85,12 @@ services:
       INTERNAL_AI_SECRET_FILE: /run/secrets/internal_ai
     secrets: [internal_ai]
     networks: [private]
+  clamav:
+    # Scans every upload before it is stored. Needs about 1.5 GB of memory and internet for signature updates.
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [clamav_db:/var/lib/clamav]
+    networks: [private, outbound]
   redis:
     image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
     command: [redis-server, --appendonly, 'yes']
@@ -113,6 +126,7 @@ secrets:
 volumes:
   uploads:
   redis_data:
+  clamav_db:
 networks:
   edge:
   private:
