@@ -1,6 +1,7 @@
 """Clinics, their clinic administrator and doctor affiliations."""
 import hashlib
 import re
+from datetime import datetime, timezone
 from flask import has_request_context
 
 from services.account_settings import bounded_text
@@ -81,7 +82,7 @@ def create_clinic(db, actor, payload):
             if clinic_view(previous) != {'id': key, **row}:
                 raise ClinicalError('A clinic with this name already exists. Select it from the clinic list.', 409)
             return
-        tx.create(ref, {**row, 'subscriptionEligible': True})
+        tx.create(ref, {**row, 'subscriptionEligible': True, 'registeredAt': datetime.now(timezone.utc)})
         tx.create(db.collection('auditLogs').document(), event(actor, 'CLINIC_REGISTER', ['clinics/'+key], 'success'))
     atomic(db, create)
     return {'id': key, **row}

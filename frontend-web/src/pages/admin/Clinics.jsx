@@ -1,6 +1,7 @@
 import LoadingRows from '../../components/ui/LoadingRows';
 import { useRef, useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ChevronRight, Download, Plus, RefreshCw, Users } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import useClinicLoad from '../../hooks/useClinicLoad';
@@ -10,6 +11,7 @@ import RecordRow from '../../components/ui/RecordRow';
 import RecordTabs from '../../components/ui/RecordTabs';
 import { adminButton, adminDate, adminInput } from '../../utils/adminPresentation';
 import { clinicAdminStates, deliveryStates, invitationStates, registrationStates } from '../../utils/clinicRegistration';
+import { dayText, intervalText, peso, subscriptionStates } from '../../utils/subscriptions';
 import { Notices } from '../clinic/ClinicStaff';
 
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
@@ -37,9 +39,13 @@ export default function Clinics() {
 
 function ClinicList() {
   const { data, loading, busy, error, notice, load, perform } = useClinicLoad(async () => {
-    const [clinics, registrations, earlier] = await Promise.all([FrontendAPI.getRegisteredClinics(), FrontendAPI.getClinicRegistrations(), FrontendAPI.getDoctorInvitations()]);
+    // Plans are extra detail: if they cannot be read, the clinics still show and the payments tab is hidden.
+    const [clinics, registrations, earlier, subscriptions] = await Promise.all([FrontendAPI.getRegisteredClinics(), FrontendAPI.getClinicRegistrations(), FrontendAPI.getDoctorInvitations(),
+      Promise.resolve().then(() => FrontendAPI.getSubscriptions()).catch(() => null)]);
     if (!Array.isArray(clinics) || !Array.isArray(registrations) || !Array.isArray(earlier)) throw new Error('The clinic list could not be read. Refresh to try again.');
-    return { clinics, registrations, earlier: earlier.filter(row => !['active', 'revoked', 'blocked'].includes(row.state)) };
+    const known = Array.isArray(subscriptions?.clinics) && Array.isArray(subscriptions?.payments);
+    const plans = known ? Object.fromEntries(subscriptions.clinics.map(row => [row.clinicId, row])) : {};
+    return { clinics: clinics.map(row => ({ ...row, subscription: plans[row.id] })), registrations, payments: known ? subscriptions.payments : null, earlier: earlier.filter(row => !['active', 'revoked', 'blocked'].includes(row.state)) };
   });
   const [adding, setAdding] = useState(false);
   const [clinic, setClinic] = useState(blankClinic);
@@ -47,7 +53,8 @@ function ClinicList() {
   const [inviting, setInviting] = useState(null);
   const [refusing, setRefusing] = useState(null);
   const [reason, setReason] = useState('');
-  const [tab, setTab] = useState('');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('tab') || '');
   const command = useRef(null);
 
   const body = () => {
@@ -81,13 +88,19 @@ function ClinicList() {
 
   const waiting = (data?.registrations || []).filter(row => row.state === 'pending-review');
   const reviewed = (data?.registrations || []).filter(row => row.state !== 'pending-review');
-  const tabs = data ? [['verify', 'To verify', waiting.length], ['clinics', 'Clinics', data.clinics.length], ['reviewed', 'Reviewed', reviewed.length], ...(data.earlier.length ? [['earlier', 'Earlier invitations', data.earlier.length]] : [])] : [];
+  const receipt = id => perform(async () => {
+    const file = await FrontendAPI.adminSubscriptionReceipt(id);
+    const url = URL.createObjectURL(file);
+    Object.assign(document.createElement('a'), { href: url, download: `subscription-${id}.pdf` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'Receipt downloaded.');
+  const tabs = data ? [['verify', 'To verify', waiting.length], ['clinics', 'Clinics', data.clinics.length], ['reviewed', 'Reviewed', reviewed.length], ...(data.payments ? [['payments', 'Payments', data.payments.length]] : []), ...(data.earlier.length ? [['earlier', 'Earlier invitations', data.earlier.length]] : [])] : [];
   // Opens on the work to do, or on the clinics when nothing is waiting.
   const open = tabs.some(([key]) => key === tab) ? tab : waiting.length ? 'verify' : 'clinics';
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Clinics</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Verify registrations and add clinics. Each clinic registers its own doctors and secretaries.</p></div>
-      <div className="flex gap-2"><button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button><button type="button" className={primary} disabled={busy} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add clinic</button></div></header>
+    <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Administration</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Clinics</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Verify and add clinics. Open a clinic to see its subscription, payments and users.</p></div>
+      <div className="flex flex-wrap gap-2"><Link to="/admin/users" className={adminButton}><Users size={15} aria-hidden="true" />All accounts and recovery</Link><button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button><button type="button" className={primary} disabled={busy} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add clinic</button></div></header>
     <Notices error={error} notice={notice} />
     {loading && !data && <><p role="status" className="text-sm">Loading clinics…</p><LoadingRows /></>}
 
@@ -103,12 +116,20 @@ function ClinicList() {
 
     {open === 'clinics' && data && <PagedList key="clinics" columns={['Clinic', 'Administrator', 'Status', 'Actions']} label="Registered clinics" rows={data.clinics} empty="No clinics yet. Add the first one or approve a registration." placeholder="Search clinic or administrator" filters={clinicFilters}
       searchText={row => [row.name, row.address, row.clinicAdmin?.name, row.clinicAdmin?.email]}>{row => { const admin = row.clinicAdmin || { state: 'none' }; const [label, tone] = clinicAdminStates[admin.state] || clinicAdminStates.none; const pending = admin.state !== 'active' && admin.invitation && !['revoked', 'blocked', 'active'].includes(admin.invitation.state) ? admin.invitation : null;
-        return <RecordRow key={row.id} title={row.name} detail={[row.address, row.contact].filter(Boolean).join(' · ')} label={label} tone={tone}
+        const plan = subscriptionStates[row.subscription?.status] || subscriptionStates['not-started'];
+        return <RecordRow key={row.id} title={<Link to={`/admin/clinics/${encodeURIComponent(row.id)}`} className="hover:text-blue-700 hover:underline dark:hover:text-blue-300">{row.name}</Link>}
+          detail={[row.address, row.contact, row.subscription && (row.subscription.plan ? `${row.subscription.planLabel} plan · ${plan[0]}` : plan[0])].filter(Boolean).join(' · ')} label={label} tone={tone}
           middle={(admin.name || admin.email) && <><p className="font-medium">{admin.name || admin.email}</p><p className={muted}>{[admin.name && admin.email, pending && (invitationStates[pending.state] || invitationStates['needs-review'])[0], pending && (deliveryStates[pending.deliveryState] || 'Email status unavailable')].filter(Boolean).join(' · ')}</p></>}>
+          <Link to={`/admin/clinics/${encodeURIComponent(row.id)}`} className={adminButton}>Open clinic<ChevronRight size={14} aria-hidden="true" /></Link>
           {!pending && admin.state !== 'active' && <button type="button" disabled={busy} className={adminButton} onClick={() => setInviting(row)}>{admin.state === 'inactive' ? 'Replace administrator' : 'Invite administrator'}</button>}
           {pending?.canResend && <button type="button" disabled={busy} className={adminButton} onClick={() => manage(pending, 'resend')}>Resend invitation</button>}
           {pending?.canRevoke && <button type="button" disabled={busy} className={danger} onClick={() => manage(pending, 'revoke')}>Cancel invitation</button>}
         </RecordRow>; }}</PagedList>}
+
+    {open === 'payments' && data && <PagedList key="payments" columns={['Clinic and date', 'Plan', '', 'Amount']} label="Subscription payments" rows={data.payments} empty="No payments yet." placeholder="Search clinic" searchText={row => [row.clinicName]}>{row =>
+      <RecordRow key={row.id} title={row.clinicId ? <Link to={`/admin/clinics/${encodeURIComponent(row.clinicId)}`} className="hover:text-blue-700 hover:underline dark:hover:text-blue-300">{row.clinicName}</Link> : row.clinicName} detail={dayText(row.paidAt)}
+        middle={`${row.plan === 'pro' ? 'Pro' : 'Basic'}, ${intervalText(row.interval).toLowerCase()} · until ${dayText(row.periodEnd)}`}><strong className="text-sm">{peso(row.amountMinor)}</strong>
+        <button type="button" disabled={busy} className={adminButton} onClick={() => receipt(row.id)}><Download size={14} aria-hidden="true" />Receipt</button></RecordRow>}</PagedList>}
 
     {open === 'reviewed' && data && <PagedList key="reviewed" columns={['Clinic', 'Reason', 'Result', '']} label="Reviewed registrations" rows={reviewed} empty="No registration has been reviewed yet." placeholder="Search clinic or reference" filters={reviewFilters}
       searchText={row => [row.clinic.name, row.reference, row.adminEmail]}>{row => { const [label, tone] = registrationStates[row.state] || [row.state, 'neutral'];

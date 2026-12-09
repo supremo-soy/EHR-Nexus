@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, Bell, Building2, CheckCircle2, ClipboardCheck, ClipboardList, Clock3, CreditCard, RefreshCw, Server, ShieldCheck, Stethoscope, Users } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Bell, Building2, CheckCircle2, ClipboardCheck, ClipboardList, Clock3, RefreshCw, Server, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 import OperationalAlerts from '../../components/ui/OperationalAlerts';
 import StatusPill from '../../components/ui/StatusPill';
 import { FrontendAPI } from '../../services/api';
@@ -10,7 +10,7 @@ import { accountCounts, accountNote, adminAttention, planBreakdown } from '../..
 
 const muted = 'text-slate-500 dark:text-slate-400';
 const linkText = 'inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300';
-const shortcuts = [['/admin/clinics', 'Clinics', 'Verify and add clinics', Building2], ['/admin/subscriptions', 'Subscriptions', 'Plans and payments', CreditCard], ['/admin/users', 'User accounts', 'Access and recovery', Users], ['/admin/audit-logs', 'Audit logs', 'Access and activity', ShieldCheck]];
+const shortcuts = [['/admin/clinics', 'Clinics', 'Clinics, subscriptions and users', Building2], ['/admin/users', 'User accounts', 'Access and recovery', Users], ['/admin/audit-logs', 'Audit logs', 'Access and activity', ShieldCheck]];
 const services = [['database', 'Database'], ['worker', 'Background worker'], ['uploadStorage', 'Upload storage'], ['rateLimiter', 'Rate limiter']];
 const isList = Array.isArray;
 // Each read is checked before it replaces what is shown.
@@ -70,7 +70,7 @@ export default function AdminDashboard() {
       <span className="shrink-0 rounded-xl bg-blue-50 p-2.5 text-blue-600 max-sm:hidden dark:bg-blue-950 dark:text-blue-300"><Icon size={18} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className={'block text-xs ' + muted}>{description}</span></span><ArrowUpRight size={16} className="shrink-0 text-slate-400 group-hover:text-blue-500" aria-hidden="true" /></Link>)}</nav>
 
     <div className="grid gap-5 lg:grid-cols-5">
-      <section className={adminPanel + ' flex flex-col p-5 lg:col-span-3'} aria-label="Clinic plans"><PanelTitle title="Clinic plans" path="/admin/subscriptions" link="View subscriptions" />
+      <section className={adminPanel + ' flex flex-col p-5 lg:col-span-3'} aria-label="Clinic plans"><PanelTitle title="Clinic plans" path="/admin/clinics" link="View clinics" />
         {subscriptions ? <PlanBars rows={planBreakdown(subscriptions)} total={subscriptions.clinics.length} /> : <Missing loading={loading} />}</section>
       <section className={adminPanel + ' flex flex-col overflow-hidden lg:col-span-2'} aria-label="Registrations to verify"><div className="px-5 pt-5"><PanelTitle title="Registrations to verify" path="/admin/clinics" link="Review" /></div>
         {!waiting ? <div className="px-5 pb-5"><Missing loading={loading} /></div> : !waiting.length ? <div className={'flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm ' + muted}><ClipboardCheck size={26} className="icon-ready" aria-hidden="true" /><p>No clinic is waiting.</p></div>

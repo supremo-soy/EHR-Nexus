@@ -13,6 +13,14 @@ export const administrationAPI = {
   inviteClinicAdministrator: async (id,data) => (await write('POST', `/admin/clinics/${at(id)}/administrator`, data)).data,
   manageClinicAdministratorInvitation: async (id,data) => (await write('POST', `/admin/clinic-admin-invitations/${at(id)}/actions`, data)).data,
   getSubscriptions: async () => (await read('/admin/subscriptions')).data,
+  getClinicDetail: async id => (await read(`/admin/clinics/${at(id)}`)).data,
+  adminSubscriptionReceipt: async id => {
+    const response = await requestJson(`${BASE_URL}/admin/subscription-payments/${at(id)}/receipt`,{headers:await getAuthHeaders()});
+    if (!response.ok) await checkedJson(response);
+    const file = await response.blob();
+    if (file.type !== 'application/pdf') throw new Error('Receipt unavailable.');
+    return file;
+  },
   changeSubscription: async (id,data) => (await write('POST', `/admin/subscriptions/${at(id)}/actions`, data)).data,
   // Doctor and secretary
   getClinicSubscriptionNotices: async () => (await read('/profile/clinic-subscriptions')).data,

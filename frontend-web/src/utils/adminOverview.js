@@ -21,9 +21,9 @@ export function adminAttention({ registrations, clinics, subscriptions, problems
   const plans = subscriptions?.clinics || [];
   add('registrations', (registrations || []).filter(row => row.state === 'pending-review').length, 'clinic registration is waiting to be verified', 'clinic registrations are waiting to be verified', '/admin/clinics');
   add('services', problems, 'service check needs attention', 'service checks need attention', '#service-readiness');
-  add('readonly', plans.filter(row => row.status === 'read-only').length, 'clinic is read-only because its subscription ended', 'clinics are read-only because their subscriptions ended', '/admin/subscriptions');
-  add('grace', plans.filter(row => row.status === 'grace').length, 'clinic has a payment due', 'clinics have a payment due', '/admin/subscriptions');
-  add('ending', plans.filter(row => { const left = daysLeft(row, now); return left !== null && left <= 7; }).length, 'clinic plan ends within 7 days', 'clinic plans end within 7 days', '/admin/subscriptions');
+  add('readonly', plans.filter(row => row.status === 'read-only').length, 'clinic is read-only because its subscription ended', 'clinics are read-only because their subscriptions ended', '/admin/clinics');
+  add('grace', plans.filter(row => row.status === 'grace').length, 'clinic has a payment due', 'clinics have a payment due', '/admin/clinics');
+  add('ending', plans.filter(row => { const left = daysLeft(row, now); return left !== null && left <= 7; }).length, 'clinic plan ends within 7 days', 'clinic plans end within 7 days', '/admin/clinics');
   add('inactive', (clinics || []).filter(row => row.clinicAdmin?.state === 'inactive').length, 'clinic has a deactivated administrator', 'clinics have a deactivated administrator', '/admin/clinics');
   return items;
 }

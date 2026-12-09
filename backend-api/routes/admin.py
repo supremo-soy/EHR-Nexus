@@ -24,6 +24,24 @@ def clinics():
         return jsonify(data=list_clinics(db, request.user))
     return jsonify(data=create_clinic(db, request.user, request.get_json(silent=True))), 201
 
+@admin_bp.get('/clinics/<key>')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def clinic_detail(key):
+    from services.admin_clinics import detail
+    return jsonify(data=detail(db, request.user, key))
+
+@admin_bp.get('/subscription-payments/<payment_id>/receipt')
+@requires_auth
+@requires_role(['Administrator'])
+@clinical_errors
+def subscription_receipt(payment_id):
+    from services.clinic_registration import require_admin
+    from services.subscription_payments import receipt_response
+    require_admin(db, request.user)
+    return receipt_response(db, payment_id)
+
 @admin_bp.get('/clinic-registrations')
 @requires_auth
 @requires_role(['Administrator'])

@@ -235,7 +235,7 @@ def admin_list(db, actor):
     records = {snap.id: snap.to_dict() for snap in bounded_rows(db.collection(COLLECTION))}
     clinics = [view(db, snap.id, snap.to_dict()['name'], records.get(snap.id)) for snap in bounded_rows(db.collection('clinics'))
                if not snap.to_dict().get('pendingDoctorInvitation')]
-    payments = [{'id': snap.id, **{field: snap.to_dict().get(field) for field in ('clinicName', 'plan', 'interval', 'amountMinor', 'paidAt', 'periodEnd')}}
+    payments = [{'id': snap.id, **{field: snap.to_dict().get(field) for field in ('clinicId', 'clinicName', 'plan', 'interval', 'amountMinor', 'paidAt', 'periodEnd')}}
                 for snap in bounded_rows(db.collection('subscription_payments'))]
     payments.sort(key=lambda row: str(row['paidAt']), reverse=True)
     return {'clinics': sorted(clinics, key=lambda row: row['clinicName'].casefold()), 'payments': payments,

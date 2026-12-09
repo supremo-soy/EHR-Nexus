@@ -99,8 +99,9 @@ test('doctor main navigation is simplified while settings still contains both mo
 });
 test('administrator has direct navigation while settings retains workspace shortcuts', async () => {
   mocks.role = 'Administrator'; await render(AdminLayout); const sidebar = host.querySelector('aside');
-  expect(sidebar.querySelector('a[href="/admin/users"]')).not.toBeNull();
-  for (const path of ['feedback', 'requests', 'payments']) {
+  // Clinics, subscriptions and users are one Clinics menu; all accounts open from there and from settings.
+  expect(sidebar.querySelector('a[href="/admin/clinics"]')).not.toBeNull();
+  for (const path of ['users', 'subscriptions', 'feedback', 'requests', 'payments']) {
     expect(sidebar.querySelector(`a[href="/admin/${path}"]`)).toBeNull();
   }
   await click([...sidebar.querySelectorAll('button')].find(node => node.textContent.trim() === 'Settings'));

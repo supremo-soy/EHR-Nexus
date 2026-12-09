@@ -16,7 +16,7 @@ import Clinics from '../frontend-web/src/pages/admin/Clinics';
 import ClinicStaff from '../frontend-web/src/pages/clinic/ClinicStaff';
 import ClinicHome from '../frontend-web/src/pages/clinic/ClinicHome';
 import ClinicSubscription from '../frontend-web/src/pages/clinic/ClinicSubscription';
-import Subscriptions from '../frontend-web/src/pages/admin/Subscriptions';
+import ClinicDetail from '../frontend-web/src/pages/admin/ClinicDetail';
 import SubscriptionNotice from '../frontend-web/src/components/ui/SubscriptionNotice';
 import { peso, planAction, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
 import { attentionItems, daysLeft } from '../frontend-web/src/utils/clinicOverview';
@@ -137,6 +137,16 @@ test('each clinic shows its administrator and only the actions that apply', asyn
   expect([...host.querySelectorAll('button')].filter(node => node.textContent === 'Invite administrator')).toHaveLength(1);
   await click('Resend invitation'); expect(api.manageClinicAdministratorInvitation).toHaveBeenCalledWith('i1', { action: 'resend', expectedRevision: 2 });
   expect(button('Invite a doctor')).toBeUndefined(); expect(host.querySelector('[aria-label="Earlier doctor invitations"]')).toBeNull();
+});
+
+test('each clinic opens to its own page, shows its plan, and all payments are one tab', async () => {
+  adminReads({ clinics: [{ id: 'a', name: 'Active Clinic', clinicAdmin: { state: 'active', name: 'Casey', email: 'c@x.test' } }] });
+  api.getSubscriptions.mockResolvedValue({ clinics: [{ clinicId: 'a', clinicName: 'Active Clinic', status: 'active', plan: 'pro', planLabel: 'Pro' }],
+    payments: [{ id: 'pay_1', clinicId: 'a', clinicName: 'Active Clinic', plan: 'pro', interval: 'yearly', amountMinor: 999000, paidAt: '2026-11-25T02:00:00Z', periodEnd: '2027-11-25T02:00:00Z' }] });
+  await render(Clinics);
+  expect(host.textContent).toContain('Pro plan · Active');
+  expect([...host.querySelectorAll('a')].filter(node => node.getAttribute('href') === '/admin/clinics/a').length).toBeGreaterThan(0);
+  await click('Payments1'); expect(host.textContent).toContain('₱9,990'); expect(button('Receipt')).toBeDefined();
 });
 
 test('clinic records are tabs of searchable pages that open on the work to do', async () => {
@@ -373,26 +383,41 @@ test('checkout is disabled until the server is set up', async () => {
   expect(host.querySelector('[aria-label="Pro"] button').disabled).toBe(true); expect(host.textContent).toContain('usage limits begin when you choose a plan');
 });
 
-test('the administrator adds days with a reason and the current revision', async () => {
-  mocks.role = 'Administrator';
-  api.getSubscriptions.mockResolvedValue({ clinics: [{ clinicId: 'c1', clinicName: 'Late Clinic', status: 'read-only', plan: 'basic', planLabel: 'Basic', periodEnd: '2026-11-01T00:00:00Z', revision: 5 }, { clinicId: 'c2', clinicName: 'Old Clinic', status: 'not-started', plan: null, revision: 0 }], payments: [] });
-  api.changeSubscription.mockResolvedValue({});
-  await render(Subscriptions); await click('Add days'); await set('input[name="days"]', '14'); await set('input[name="reason"]', 'Panel demo'); await submit('form[aria-label="Add days"]');
+const renderClinic = async () => { const router = createMemoryRouter([{ path: '/admin/clinics/:clinicId', element: h(ClinicDetail) }], { initialEntries: ['/admin/clinics/c1'] }); await act(async () => root.render(h(RouterProvider, { router }))); await act(async () => {}); await act(async () => {}); };
+const clinicDetail = changes => ({ clinic: { id: 'c1', name: 'Late Clinic', address: '1 Synthetic Street', phone: '0917 000 0000', email: 'clinic@example.test', registeredAt: '2026-11-01T00:00:00Z', clinicAdmin: { state: 'active', name: 'Sample Admin', email: 'admin@example.test' } },
+  subscription: { clinicId: 'c1', clinicName: 'Late Clinic', status: 'read-only', plan: 'basic', planLabel: 'Basic', interval: 'monthly', periodEnd: '2026-11-01T00:00:00Z', revision: 5 },
+  payments: [{ id: 'pay_1', plan: 'basic', interval: 'monthly', amountMinor: 99900, paidAt: '2026-10-01T02:00:00Z', periodEnd: '2026-11-01T02:00:00Z' }],
+  accounts: [{ id: 'd1', role: 'Doctor', name: 'Doctor One', email: 'd1@example.test', specialty: 'Pediatrics', isActive: true }, { id: 'a1', role: 'ClinicAdmin', name: 'Sample Admin', email: 'admin@example.test', isActive: true },
+    { id: 's1', role: 'Secretary', name: 'Secretary One', email: 's1@example.test', isActive: false }, { id: 'p1', role: 'Patient', name: 'Patient One', email: 'p1@example.test', isActive: true, invitationPending: true }], ...changes });
+
+test('the administrator opens a clinic: profile, plan, receipts, and adds days with the current revision', async () => {
+  mocks.role = 'Administrator'; mocks.uid = 'admin';
+  api.getClinicDetail.mockResolvedValue(clinicDetail()); api.changeSubscription.mockResolvedValue({});
+  await renderClinic();
+  expect(api.getClinicDetail).toHaveBeenCalledWith('c1');
+  expect(host.textContent).toContain('1 Synthetic Street'); expect(host.textContent).toContain('Read-only'); expect(host.textContent).toContain('₱999'); expect(host.textContent).toContain('Receipt');
+  await click('Add days'); await set('input[name="days"]', '14'); await set('input[name="reason"]', 'Panel demo'); await submit('form[aria-label="Add days"]');
   expect(api.changeSubscription).toHaveBeenCalledWith('c1', { action: 'extend', days: 14, reason: 'Panel demo', expectedRevision: 5 });
-  vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-  await click('Start trial'); expect(api.changeSubscription).toHaveBeenCalledTimes(1);
-  await click('Start trial'); expect(api.changeSubscription).toHaveBeenLastCalledWith('c2', { action: 'start-trial', expectedRevision: 0 });
 });
 
-test('subscriptions are paged, filtered by status card, and payments have their own tab', async () => {
-  mocks.role = 'Administrator';
-  api.getSubscriptions.mockResolvedValue({ clinics: Array.from({ length: 25 }, (_, n) => ({ clinicId: 'c' + n, clinicName: `Clinic ${n}`, status: n ? 'not-started' : 'active', plan: n ? null : 'pro', planLabel: 'Pro', interval: 'yearly', periodEnd: '2028-06-15T02:00:00Z', revision: 0 })),
-    payments: Array.from({ length: 11 }, (_, n) => ({ id: 'p' + n, clinicName: 'Clinic 0', plan: n ? 'basic' : 'pro', interval: 'monthly', amountMinor: 99900, paidAt: '2026-11-25T02:00:00Z', periodEnd: '2026-12-25T02:00:00Z' })) });
-  await render(Subscriptions); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 25'); expect(host.textContent).toContain('StatusActions'); expect(host.textContent).not.toMatch(/\btest\b/i);
-  await click('Active1'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(host.textContent).toContain('Until June 15, 2028');
-  await click('Read-only0'); expect(host.textContent).toContain('No clinic has this status.');
-  await click('Payments11'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('₱999'); expect(host.textContent).not.toMatch(/\btest\b/i);
-  await set('section select', 'pro'); expect(host.querySelectorAll('section li')).toHaveLength(1);
+test('a clinic without a plan can start its trial after confirmation', async () => {
+  mocks.role = 'Administrator'; mocks.uid = 'admin';
+  api.getClinicDetail.mockResolvedValue(clinicDetail({ subscription: { clinicId: 'c1', clinicName: 'Late Clinic', status: 'not-started', plan: null, revision: 0 }, payments: [] }));
+  api.changeSubscription.mockResolvedValue({});
+  await renderClinic();
+  vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  await click('Start trial'); expect(api.changeSubscription).not.toHaveBeenCalled();
+  await click('Start trial'); expect(api.changeSubscription).toHaveBeenLastCalledWith('c1', { action: 'start-trial', expectedRevision: 0 });
+});
+
+test('the clinic users tab lists accounts by role with their access', async () => {
+  mocks.role = 'Administrator'; mocks.uid = 'admin';
+  api.getClinicDetail.mockResolvedValue(clinicDetail());
+  await renderClinic(); await click('Users4');
+  expect(host.querySelectorAll('section li')).toHaveLength(4);
+  await click('Doctors1'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(host.textContent).toContain('Pediatrics');
+  await click('Secretaries1'); expect(host.textContent).toContain('Inactive'); expect(host.textContent).toContain('Activate');
+  await click('Patients1'); expect(host.textContent).toContain('Awaiting setup'); expect(host.textContent).toContain('Patient records and clinical information are not shown here.');
 });
 
 test('staff see when their clinic is read-only, and a failed check stays silent', async () => {

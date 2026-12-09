@@ -58,8 +58,8 @@ const SecretarySchedules = lazy(() => import('./pages/secretary/SecretarySchedul
 // Admin Module (Lazy Loaded)
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
-const Subscriptions = lazy(() => import('./pages/admin/Subscriptions'));
 const Clinics = lazy(() => import('./pages/admin/Clinics'));
+const ClinicDetail = lazy(() => import('./pages/admin/ClinicDetail'));
 const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
 const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
 
@@ -156,7 +156,9 @@ const router = createBrowserRouter(createRoutesFromElements(
           }>
             <Route index element={<AdminDashboard />} />
             <Route path="clinics" element={<Clinics />} />
-            <Route path="subscriptions" element={<Subscriptions />} />
+            <Route path="clinics/:clinicId" element={<ClinicDetail />} />
+            {/* Subscriptions are shown on each clinic's page; all payments are a tab of Clinics. */}
+            <Route path="subscriptions" element={<Navigate to="/admin/clinics?tab=payments" replace />} />
             <Route path="users" element={<UserManagement />} />
             <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
