@@ -139,12 +139,13 @@ test('each clinic shows its administrator and only the actions that apply', asyn
   expect(button('Invite a doctor')).toBeUndefined(); expect(host.querySelector('[aria-label="Earlier doctor invitations"]')).toBeNull();
 });
 
-test('each clinic opens to its own page, shows its plan, and all payments are one tab', async () => {
+test('the clinic list shows only the name and access; each clinic opens to its own page, and all payments are one tab', async () => {
   adminReads({ clinics: [{ id: 'a', name: 'Active Clinic', clinicAdmin: { state: 'active', name: 'Casey', email: 'c@x.test' } }] });
   api.getSubscriptions.mockResolvedValue({ clinics: [{ clinicId: 'a', clinicName: 'Active Clinic', status: 'active', plan: 'pro', planLabel: 'Pro' }],
     payments: [{ id: 'pay_1', clinicId: 'a', clinicName: 'Active Clinic', plan: 'pro', interval: 'yearly', amountMinor: 999000, paidAt: '2026-11-25T02:00:00Z', periodEnd: '2027-11-25T02:00:00Z' }] });
   await render(Clinics);
-  expect(host.textContent).toContain('Pro plan · Active');
+  // Plan, address and administrator live on the clinic's own page, not in the list.
+  expect(host.textContent).not.toContain('Pro plan'); expect(host.textContent).not.toContain('Casey');
   expect([...host.querySelectorAll('a')].filter(node => node.getAttribute('href') === '/admin/clinics/a').length).toBeGreaterThan(0);
   await click('Payments1'); expect(host.textContent).toContain('₱9,990'); expect(button('Receipt')).toBeDefined();
 });
@@ -156,7 +157,7 @@ test('clinic records are tabs of searchable pages that open on the work to do', 
     clinics: Array.from({ length: 23 }, (_, n) => ({ id: 'c' + n, name: `Clinic ${n}`, clinicAdmin: { state: n === 22 ? 'none' : 'active' } })), earlier: [earlier] });
   await render(Clinics); expect(tabs()).toEqual(['To verify1', 'Clinics23', 'Reviewed12', 'Earlier invitations1']);
   expect(host.querySelector('[aria-label="Registrations to verify"]')).toBeTruthy(); expect(host.querySelectorAll('section')).toHaveLength(1);
-  await click('Clinics23'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 23'); expect(host.querySelector('section').textContent).toContain('ClinicAdministratorStatusActions');
+  await click('Clinics23'); expect(host.querySelectorAll('section li')).toHaveLength(10); expect(host.textContent).toContain('1–10 of 23'); expect(host.querySelector('section').textContent).toContain('ClinicAdministrator accessActions');
   await click('Next'); await click('Next'); expect(host.querySelectorAll('section li')).toHaveLength(3); expect(button('Next').disabled).toBe(true);
   await set('input[type="search"]', 'clinic 7'); expect(host.textContent).toContain('1–1 of 1');
   await set('input[type="search"]', ''); await set('section select', 'none'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(button('Invite administrator')).toBeTruthy();
@@ -417,7 +418,9 @@ test('a clinic without a plan can start its trial after confirmation', async () 
 test('the clinic users tab lists accounts by role with their access', async () => {
   mocks.role = 'Administrator'; mocks.uid = 'admin';
   api.getClinicDetail.mockResolvedValue(clinicDetail());
-  await renderClinic(); await click('Users4');
+  await renderClinic(); expect(host.textContent).toContain('Subscription: Read-only'); expect(host.textContent).toContain('Administrator: Active');
+  await click('Doctors1'); expect(host.querySelector('[aria-label="Clinic accounts"]').textContent).toContain('Doctor One'); expect(host.querySelectorAll('section li')).toHaveLength(1);
+  await click('Profile and subscription'); await click('Users4');
   expect(host.querySelectorAll('section li')).toHaveLength(4);
   await click('Doctors1'); expect(host.querySelectorAll('section li')).toHaveLength(1); expect(host.textContent).toContain('Pediatrics');
   await click('Secretaries1'); expect(host.textContent).toContain('Inactive'); expect(host.textContent).toContain('Activate');

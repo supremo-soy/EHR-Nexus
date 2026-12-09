@@ -1,7 +1,7 @@
 import LoadingRows from '../../components/ui/LoadingRows';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, ClipboardList, Download, MapPin, RefreshCw, Stethoscope, Users } from 'lucide-react';
 import { FrontendAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import useClinicLoad from '../../hooks/useClinicLoad';
@@ -31,7 +31,7 @@ function Detail({ clinicId, uid }) {
   const { data, loading, busy, error, notice, load, perform } = useClinicLoad(async () => {
     const result = await FrontendAPI.getClinicDetail(clinicId);
     if (!result?.clinic || !Array.isArray(result.accounts) || !Array.isArray(result.payments)) throw new Error('This clinic could not be read. Refresh to try again.');
-    return result;
+    return { ...result, loadedAt: Date.now() };
   });
   const [tab, setTab] = useState('profile');
   const [role, setRole] = useState('');
@@ -67,33 +67,54 @@ function Detail({ clinicId, uid }) {
   const accounts = data?.accounts || [];
   const shown = accounts.filter(row => !role || row.role === role);
 
+  const daysLeft = subscription?.plan && subscription.periodEnd ? Math.ceil((new Date(subscription.periodEnd).getTime() - data.loadedAt) / 86400000) : null;
+  const count = value => accounts.filter(row => row.role === value).length;
+  const openRole = value => { setRole(value); setTab('users'); };
+  const link = 'text-blue-700 hover:underline dark:text-blue-300';
+
   return <div className="space-y-5">
     <Link to="/admin/clinics" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300"><ArrowLeft size={15} aria-hidden="true" />All clinics</Link>
-    <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-300">Clinic</p>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{clinic?.name || (loading ? 'Loading clinic…' : 'Clinic')}</h1>
-      {clinic && <div className="mt-2 flex flex-wrap gap-2"><StatusPill tone={planTone}>{planLabel}</StatusPill><StatusPill tone={adminTone}>{adminLabel}</StatusPill></div>}</div>
+    <header className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0">
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{clinic?.name || (loading ? 'Loading clinic…' : 'Clinic')}</h1>
+      {clinic?.address && <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400"><MapPin size={14} aria-hidden="true" />{clinic.address}</p>}
+      {clinic && <div className="mt-3 flex flex-wrap gap-2"><StatusPill tone={planTone}>Subscription: {planLabel}</StatusPill><StatusPill tone={adminTone}>Administrator: {adminLabel}</StatusPill></div>}</div>
       <button type="button" className={adminButton} disabled={busy || loading} onClick={load}><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button></header>
     <Notices error={error} notice={notice} />
     {loading && !data && <><p role="status" className="text-sm">Loading clinic…</p><LoadingRows /></>}
-    {data && <RecordTabs label="Clinic sections" tabs={[['profile', 'Profile and subscription', data.payments.length], ['users', 'Users', accounts.length]]} open={tab} onOpen={setTab} />}
+    {data && <RecordTabs label="Clinic sections" tabs={[['profile', 'Profile and subscription'], ['users', 'Users', accounts.length]]} open={tab} onOpen={key => { setTab(key); setRole(''); }} />}
 
-    {data && tab === 'profile' && <div className="grid gap-5 lg:grid-cols-2">
-      <section aria-label="Clinic information" className={adminPanel + ' p-5'}><h2 className="text-base font-semibold">Clinic information</h2>
-        <dl className="mt-3 space-y-2 text-sm">{[['Address', clinic.address], ['Phone', clinic.phone], ['Email', clinic.email], ['Registered', clinic.registeredAt ? adminDate(clinic.registeredAt) : 'Not recorded'],
-          ['Clinic hours', clinic.hours ? `${clinic.hours.startTime} to ${clinic.hours.endTime}` : 'Standard hours'], ['Business permit', clinic.businessPermitNumber], ['DOH license', clinic.dohLicenseNumber],
-          ['Clinic administrator', [admin.name, admin.email].filter(Boolean).join(' · ') || 'None yet']].map(([label, value]) =>
-          <div key={label} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2"><dt className={muted + ' pt-0.5'}>{label}</dt><dd className="min-w-0 break-words font-medium">{value || 'Not recorded'}</dd></div>)}</dl></section>
-      <section aria-label="Subscription" className={adminPanel + ' p-5'}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Subscription</h2><StatusPill tone={planTone}>{planLabel}</StatusPill></div>
-        <dl className="mt-3 space-y-2 text-sm">{[['Current plan', subscription.plan ? subscription.planLabel : 'No plan. No limits apply.'], ['Billing', intervalText(subscription.interval) || 'None'],
-          ['Paid or trial period', subscription.plan ? `${['grace', 'read-only'].includes(subscription.status) ? 'Ended' : 'Until'} ${dayText(subscription.periodEnd)}` : 'None'],
-          ...(subscription.readOnlyOn && subscription.status !== 'read-only' ? [['Becomes read-only', dayText(subscription.readOnlyOn)]] : [])].map(([label, value]) =>
-          <div key={label} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2"><dt className={muted + ' pt-0.5'}>{label}</dt><dd className="font-medium">{value}</dd></div>)}</dl>
-        <div className="mt-4 flex flex-wrap gap-2">{subscription.status === 'not-started'
-          ? <button type="button" disabled={busy} className={adminButton} onClick={() => { if (window.confirm(`Start the free trial for ${clinic.name}? When it ends, the clinic must choose a plan or it becomes read-only.`)) act({ action: 'start-trial' }, 'Free trial started.'); }}>Start trial</button>
-          : <button type="button" disabled={busy} className={adminButton} onClick={() => setExtending(true)}>Add days</button>}</div></section>
-      <div className="lg:col-span-2"><PagedList key="payments" columns={['Paid on', 'Plan', '', 'Receipt']} label="Payments and receipts" rows={data.payments} size={5} empty="No payments yet." placeholder="Search plan" searchText={row => [row.plan, row.interval]}>{row =>
+    {data && tab === 'profile' && <div className="space-y-5">
+      <section aria-label="People at this clinic" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[['Doctor', 'Doctors', Stethoscope], ['Secretary', 'Secretaries', ClipboardList], ['Patient', 'Patient accounts', Users]].map(([value, label, Icon]) =>
+          <button key={value} type="button" onClick={() => openRole(value)} className={adminPanel + ' flex items-center justify-between gap-3 p-4 text-left hover:border-blue-300 dark:hover:border-blue-500'}>
+            <span><span className={muted}>{label}</span><span className="mt-1 block text-2xl font-semibold tabular-nums">{count(value)}</span></span><Icon size={18} className="text-slate-400" aria-hidden="true" /></button>)}
+        <div className={adminPanel + ' p-4'}><span className={muted}>{daysLeft === null ? 'Subscription' : daysLeft > 0 ? 'Plan days left' : 'Plan ended'}</span>
+          <span className="mt-1 block text-2xl font-semibold tabular-nums">{daysLeft === null ? 'None' : daysLeft > 0 ? daysLeft : dayText(subscription.periodEnd)}</span></div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section aria-label="Clinic information" className={adminPanel + ' p-5 lg:col-span-3'}><h2 className="text-base font-semibold">Clinic information</h2>
+          {[['Contact', [['Phone', clinic.phone && <a href={`tel:${clinic.phone.replace(/[^\d+]/g, '')}`} className={link}>{clinic.phone}</a>], ['Email', clinic.email && <a href={`mailto:${clinic.email}`} className={link}>{clinic.email}</a>], ['Address', clinic.address]]],
+            ['Registration', [['Registered', clinic.registeredAt && adminDate(clinic.registeredAt)], ['Business permit', clinic.businessPermitNumber], ['DOH license', clinic.dohLicenseNumber], ['Clinic hours', clinic.hours ? `${clinic.hours.startTime} to ${clinic.hours.endTime}` : 'Not set']]],
+            ['Clinic administrator', [['Name', admin.name || 'None yet'], ['Email', admin.email && <a href={`mailto:${admin.email}`} className={link}>{admin.email}</a>], ['Access', <StatusPill key="access" tone={adminTone}>{adminLabel}</StatusPill>]]]].map(([group, rows]) =>
+            <div key={group} className="mt-4 border-t border-slate-100 pt-4 first-of-type:border-0 dark:border-slate-700"><h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">{group}</h3>
+              <dl className="mt-2 space-y-2 text-sm">{rows.map(([label, value]) => <div key={label} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2"><dt className={muted + ' pt-0.5'}>{label}</dt><dd className="min-w-0 break-words font-medium">{value || 'Not recorded'}</dd></div>)}</dl></div>)}
+        </section>
+
+        <section aria-label="Subscription" className={adminPanel + ' flex flex-col p-5 lg:col-span-2'}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Subscription</h2><StatusPill tone={planTone}>{planLabel}</StatusPill></div>
+          <p className="mt-4 text-2xl font-semibold">{subscription.plan ? subscription.planLabel : 'No plan'}{subscription.plan && intervalText(subscription.interval) && <span className="ml-2 text-sm font-medium text-slate-500 dark:text-slate-400">{intervalText(subscription.interval)}</span>}</p>
+          {!subscription.plan && <p className={muted + ' mt-1'}>No limits apply until a plan starts.</p>}
+          <dl className="mt-4 space-y-2 text-sm">{(subscription.plan ? [[['grace', 'read-only'].includes(subscription.status) ? 'Ended' : 'Paid until', dayText(subscription.periodEnd)],
+            ...(subscription.readOnlyOn && subscription.status !== 'read-only' ? [['Becomes read-only', dayText(subscription.readOnlyOn)]] : [])] : []).map(([label, value]) =>
+            <div key={label} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2"><dt className={muted + ' pt-0.5'}>{label}</dt><dd className="font-medium">{value}</dd></div>)}</dl>
+          <div className="mt-auto flex flex-wrap gap-2 pt-5">{subscription.status === 'not-started'
+            ? <button type="button" disabled={busy} className={adminButton} onClick={() => { if (window.confirm(`Start the free trial for ${clinic.name}? When it ends, the clinic must choose a plan or it becomes read-only.`)) act({ action: 'start-trial' }, 'Free trial started.'); }}>Start trial</button>
+            : <button type="button" disabled={busy} className={adminButton} onClick={() => setExtending(true)}><CalendarPlus size={14} aria-hidden="true" />Add days</button>}</div></section>
+      </div>
+
+      <PagedList key="payments" columns={['Paid on', 'Plan and period', '', 'Receipt']} label="Payments and receipts" rows={data.payments} size={5} empty="No payments yet." placeholder="Search plan" searchText={row => [row.plan, row.interval]}>{row =>
         <RecordRow key={row.id} title={dayText(row.paidAt)} detail={peso(row.amountMinor)} middle={`${row.plan === 'pro' ? 'Pro' : 'Basic'}, ${intervalText(row.interval).toLowerCase()} · until ${dayText(row.periodEnd)}`}>
-          <button type="button" disabled={busy} className={adminButton} onClick={() => receipt(row.id)}><Download size={14} aria-hidden="true" />Receipt</button></RecordRow>}</PagedList></div>
+          <button type="button" disabled={busy} className={adminButton} onClick={() => receipt(row.id)}><Download size={14} aria-hidden="true" />Receipt</button></RecordRow>}</PagedList>
     </div>}
 
     {data && tab === 'users' && <div className="space-y-4">

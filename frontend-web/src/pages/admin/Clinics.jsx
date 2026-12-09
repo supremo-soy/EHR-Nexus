@@ -11,7 +11,7 @@ import RecordRow from '../../components/ui/RecordRow';
 import RecordTabs from '../../components/ui/RecordTabs';
 import { adminButton, adminDate, adminInput } from '../../utils/adminPresentation';
 import { clinicAdminStates, deliveryStates, invitationStates, registrationStates } from '../../utils/clinicRegistration';
-import { dayText, intervalText, peso, subscriptionStates } from '../../utils/subscriptions';
+import { dayText, intervalText, peso } from '../../utils/subscriptions';
 import { Notices } from '../clinic/ClinicStaff';
 
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
@@ -44,8 +44,7 @@ function ClinicList() {
       Promise.resolve().then(() => FrontendAPI.getSubscriptions()).catch(() => null)]);
     if (!Array.isArray(clinics) || !Array.isArray(registrations) || !Array.isArray(earlier)) throw new Error('The clinic list could not be read. Refresh to try again.');
     const known = Array.isArray(subscriptions?.clinics) && Array.isArray(subscriptions?.payments);
-    const plans = known ? Object.fromEntries(subscriptions.clinics.map(row => [row.clinicId, row])) : {};
-    return { clinics: clinics.map(row => ({ ...row, subscription: plans[row.id] })), registrations, payments: known ? subscriptions.payments : null, earlier: earlier.filter(row => !['active', 'revoked', 'blocked'].includes(row.state)) };
+    return { clinics, registrations, payments: known ? subscriptions.payments : null, earlier: earlier.filter(row => !['active', 'revoked', 'blocked'].includes(row.state)) };
   });
   const [adding, setAdding] = useState(false);
   const [clinic, setClinic] = useState(blankClinic);
@@ -114,12 +113,11 @@ function ClinicList() {
         <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={busy || row.sameClinicName} className={primary + ' min-h-10 text-xs'} onClick={() => review(row, 'approve')}>Approve verified clinic</button><button type="button" disabled={busy} className={danger} onClick={() => setRefusing(row)}>Refuse</button><span className="text-xs text-slate-500 dark:text-slate-400">Confirm the permit with the issuing office first.</span></div>
       </li>}</PagedList>}
 
-    {open === 'clinics' && data && <PagedList key="clinics" columns={['Clinic', 'Administrator', 'Status', 'Actions']} label="Registered clinics" rows={data.clinics} empty="No clinics yet. Add the first one or approve a registration." placeholder="Search clinic or administrator" filters={clinicFilters}
+    {open === 'clinics' && data && <PagedList key="clinics" columns={['Clinic', '', 'Administrator access', 'Actions']} label="Registered clinics" rows={data.clinics} empty="No clinics yet. Add the first one or approve a registration." placeholder="Search clinic" filters={clinicFilters}
       searchText={row => [row.name, row.address, row.clinicAdmin?.name, row.clinicAdmin?.email]}>{row => { const admin = row.clinicAdmin || { state: 'none' }; const [label, tone] = clinicAdminStates[admin.state] || clinicAdminStates.none; const pending = admin.state !== 'active' && admin.invitation && !['revoked', 'blocked', 'active'].includes(admin.invitation.state) ? admin.invitation : null;
-        const plan = subscriptionStates[row.subscription?.status] || subscriptionStates['not-started'];
+        // Name and access only; address, contact, administrator and plan are on the clinic's own page.
         return <RecordRow key={row.id} title={<Link to={`/admin/clinics/${encodeURIComponent(row.id)}`} className="hover:text-blue-700 hover:underline dark:hover:text-blue-300">{row.name}</Link>}
-          detail={[row.address, row.contact, row.subscription && (row.subscription.plan ? `${row.subscription.planLabel} plan · ${plan[0]}` : plan[0])].filter(Boolean).join(' · ')} label={label} tone={tone}
-          middle={(admin.name || admin.email) && <><p className="font-medium">{admin.name || admin.email}</p><p className={muted}>{[admin.name && admin.email, pending && (invitationStates[pending.state] || invitationStates['needs-review'])[0], pending && (deliveryStates[pending.deliveryState] || 'Email status unavailable')].filter(Boolean).join(' · ')}</p></>}>
+          detail={pending && [(invitationStates[pending.state] || invitationStates['needs-review'])[0], deliveryStates[pending.deliveryState] || 'Email status unavailable'].join(' · ')} label={label} tone={tone}>
           <Link to={`/admin/clinics/${encodeURIComponent(row.id)}`} className={adminButton}>Open clinic<ChevronRight size={14} aria-hidden="true" /></Link>
           {!pending && admin.state !== 'active' && <button type="button" disabled={busy} className={adminButton} onClick={() => setInviting(row)}>{admin.state === 'inactive' ? 'Replace administrator' : 'Invite administrator'}</button>}
           {pending?.canResend && <button type="button" disabled={busy} className={adminButton} onClick={() => manage(pending, 'resend')}>Resend invitation</button>}
