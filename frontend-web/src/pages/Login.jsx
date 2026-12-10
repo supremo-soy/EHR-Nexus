@@ -1,7 +1,7 @@
 import {reportClientFailure} from '../services/clientDiagnostics';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import './Login.css';
 import BrandLogo from '../components/ui/BrandLogo';
 import { useToast } from '../components/ui/ToastProvider';
@@ -135,7 +135,7 @@ export default function Login() {
 
           {!inAndroidApp() && <div className="login-register">
             <p>New to EHR Nexus?</p>
-            <Link to="/clinic/register">Register a clinic<ArrowRight size={15} aria-hidden="true" /></Link>
+            <Link to="/clinic/register">Register a clinic</Link>
           </div>}
         </section>
       </div>
