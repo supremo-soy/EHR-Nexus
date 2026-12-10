@@ -20,7 +20,7 @@
 .login-story-copy > p:last-child { max-width: 320px; margin: 10px 0 0; color: #eef8ff; font-size: 15px; line-height: 1.5; }
 .login-card { align-self: center; width: min(100%, 460px); margin: auto; padding: 48px 36px; }
 .login-header { margin-bottom: 32px; }
-.login-header h1 { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; }
+.login-header h1 { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; }
 .login-header > p { margin: 10px 0 0; color: var(--login-muted); font-size: 16px; line-height: 1.5; }
 .login-form { display: grid; gap: 20px; }
 .login-field label { color: var(--login-ink); font-size: 13px; font-weight: 600; }
