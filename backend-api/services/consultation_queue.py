@@ -1,4 +1,5 @@
 """Read-only appointment and private draft summaries for the consultation worklist."""
+import os
 from datetime import datetime, timezone
 from services.clinical_contract import CLINIC_TZ
 from services.consultation_history import history_date, visible_to
@@ -30,15 +31,22 @@ def consultation_queue(db, actor, now=None, params=None):
     bookings = db.collection('appointments')
     own = (uid, '', 'unknown', 'None', None)
     sources = []
+    # Older bookings may carry other date formats ("October 15, 2026", timestamps). Finding one dated
+    # today means scanning other days' bookings: up to 300 reads per load. Every booking saved now
+    # passes scheduling.normalize (YYYY-MM-DD only), so a site whose older bookings are all in the
+    # past can set QUEUE_LEGACY_DATES=false to skip that scan (Firestore read quota).
+    legacy = os.getenv('QUEUE_LEGACY_DATES', 'true').strip().lower() != 'false'
     if actor['role'] == 'Doctor':
         sources.append(('appointments', bookings.where('date', '==', today).where('doctorId', 'in', list(own)), lambda row: 'doctorId' in row))
         sources.append(('appointments', bookings.where('date', '==', today), lambda row: 'doctorId' not in row))
         sources.append(('clinical_drafts', db.collection('clinical_drafts').where('ownerId', '==', uid), lambda row: True))
-        sources.append(('appointments', bookings.where('doctorId', 'in', list(own)), lambda row: 'doctorId' in row and row.get('date') != today))
-        sources.append(('appointments', bookings, lambda row: 'doctorId' not in row and row.get('date') != today))
+        if legacy:
+            sources.append(('appointments', bookings.where('doctorId', 'in', list(own)), lambda row: 'doctorId' in row and row.get('date') != today))
+            sources.append(('appointments', bookings, lambda row: 'doctorId' not in row and row.get('date') != today))
     else:
         sources.append(('appointments', bookings.where('date', '==', today), lambda row: True))
-        sources.append(('appointments', bookings, lambda row: row.get('date') != today))
+        if legacy:
+            sources.append(('appointments', bookings, lambda row: row.get('date') != today))
     from services.clinic_registration import scoped_patient_rows
     clinics, visible = scoped_patient_rows(db, actor)
     def accept(row):

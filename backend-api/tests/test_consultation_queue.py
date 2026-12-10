@@ -75,6 +75,20 @@ class ConsultationQueueTests(unittest.TestCase):
         self.db.data['clinical_drafts'] = {'own': self.draft('record-a')}
         self.assertTrue(self.queue().json['drafts'][0]['canResume'])
 
+    def test_production_skips_the_older_date_format_scan(self):
+        # Every booking is saved as YYYY-MM-DD, so production does not scan other days (Firestore read quota).
+        import os
+        from services import operations
+        self.db.data['appointments'].update({f'past-{i}': {'patientId': 'record-a', 'doctorId': 'doctor-a', 'date': f'2026-09-{i+1:02}', 'status': 'completed'} for i in range(30)})
+        counted = []
+        original = operations.record_reads
+        with patch.dict(os.environ, {'QUEUE_LEGACY_DATES': 'false'}), patch('services.worklist_pages.record_reads', side_effect=lambda n: (counted.append(n), original(n))):
+            response = self.queue()
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual({row['id'] for row in response.json['appointments']}, {'confirmed', 'request', 'unassigned'})
+        self.assertLess(sum(counted), 15)  # today's bookings and drafts only, not the 30 older visits
+        self.assertFalse(response.json['hasMore'])
+
     def test_legacy_dates_and_case_normalization(self):
         self.db.data['appointments']['confirmed'].update(date='October 15, 2026', status=' Approved ')
         self.db.data['appointments']['request'].update(date=datetime(2026,10,14,18,tzinfo=timezone.utc), status='Pending Approval')

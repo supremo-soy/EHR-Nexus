@@ -55,7 +55,7 @@ function OrdersSession(){
     finally{pending.current=false;if(active.current&&run===generation.current)setLoading(false);}
   },[]);
   useEffect(()=>{active.current=true;load();return()=>{active.current=false;};},[load]);
-  useEffect(()=>{const refresh=()=>{if(document.visibilityState==='visible'&&!create&&!upload&&!selected&&!lab&&Date.now()-lastRead.current>10000)load();};window.addEventListener('focus',refresh);return()=>window.removeEventListener('focus',refresh);},[load,create,upload,selected,lab]);
+  useEffect(()=>{const refresh=()=>{if(document.visibilityState==='visible'&&!create&&!upload&&!selected&&!lab&&Date.now()-lastRead.current>60000)load();};window.addEventListener('focus',refresh);return()=>window.removeEventListener('focus',refresh);},[load,create,upload,selected,lab]);
   const upsert=(row,merge=false)=>{if(!active.current||!row?.id)return;generation.current++;setLoading(false);setOrders(previous=>[merge?{...previous?.find(item=>item.id===row.id),...row}:row,...(previous||[]).filter(item=>item.id!==row.id)]);};
   const run=async(row,operation,action)=>{
     if(locks.current.has(row.id))return;locks.current.add(row.id);setWorking(previous=>({...previous,[row.id]:operation}));setActionError('');

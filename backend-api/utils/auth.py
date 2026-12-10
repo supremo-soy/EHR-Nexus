@@ -86,10 +86,22 @@ def requires_auth(f):
         
         if not isinstance(uid, str) or not uid:
             return jsonify({'status': 'error', 'message': 'Invalid identity'}), 401
-        # Re-read permissions so an old JWT cannot preserve a changed role.
+        # Re-read permissions so an old JWT cannot preserve a changed role. Read-only page loads may
+        # reuse a copy for a few seconds (services.auth_cache); every check below still runs.
+        from services import auth_cache
+        session_key = request.headers.get('X-Web-Session')
+        reuse = auth_cache.cacheable(request.method, request.endpoint)
+        cached = auth_cache.get(uid, session_key) if reuse else None
+        if not reuse:
+            # A change (for example an administrator deactivating someone) drops every copy in this process.
+            auth_cache.clear()
         try:
-            user_doc = db.collection('users').document(uid).get()
-            profile = user_doc.to_dict() if user_doc.exists else {}
+            if cached:
+                profile, cached_session = cached
+            else:
+                user_doc = db.collection('users').document(uid).get()
+                profile = user_doc.to_dict() if user_doc.exists else {}
+                cached_session = None
         except Exception:
             return jsonify({'status': 'error', 'message': 'Unable to verify account permissions'}), 503
         if profile.get('pendingInvitationId'):
@@ -113,7 +125,10 @@ def requires_auth(f):
         request.user = decoded_token
         from services.application_sessions import validate,BOOTSTRAP_ENDPOINTS,SessionError
         if request.endpoint not in BOOTSTRAP_ENDPOINTS:
-            try:validate(db,uid,decoded_token,profile,request.headers.get('X-Web-Session'))
+            try:
+                _, session_row = validate(db,uid,decoded_token,profile,session_key,session=cached_session)
+                if reuse and not cached:
+                    auth_cache.put(uid, session_key, profile, session_row)
             except SessionError as error:
                 response=jsonify(status='error',message=str(error),code=error.code)
                 response.status_code=401;response.headers['X-Application-Session']=error.code

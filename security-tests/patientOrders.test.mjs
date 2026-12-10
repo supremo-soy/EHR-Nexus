@@ -110,7 +110,7 @@ test('a delayed refresh cannot erase a newly submitted laboratory file', async (
 });
 
 test('focus refresh is throttled and is suspended while choosing a laboratory file', async () => {
-  await render(); await click('Upload lab result'); vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31000);
+  await render(); await click('Upload lab result'); vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61000);
   await act(async () => window.dispatchEvent(new Event('focus'))); expect(mocks.orders).toHaveBeenCalledTimes(1);
   await click('Submit synthetic lab');
   await act(async () => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });

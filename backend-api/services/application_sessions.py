@@ -72,7 +72,7 @@ def sign_in_time(token,now,disabled=False):
         raise SessionError('Sign in again. This sign-in has expired.','SESSION_SIGN_IN_REQUIRED')
     return stamp
 
-def validate(db,uid,token,profile,key,now=None,transaction=None):
+def validate(db,uid,token,profile,key,now=None,transaction=None,session=None):
     now=time.time() if now is None else now
     disabled=timeouts_disabled(profile)
     stamp=sign_in_time(token,now,disabled)
@@ -81,7 +81,8 @@ def validate(db,uid,token,profile,key,now=None,transaction=None):
     if not key:raise SessionError('Confirm your sign-in to establish an application session.','SESSION_REQUIRED')
     try:digest=session_digest(uid,key)
     except ClinicalError:raise SessionError('The application session is invalid. Sign in again.','SESSION_INVALID') from None
-    row=read(db.collection('accountSessions').document(digest),transaction).to_dict() or {}
+    # `session` is a copy from services.auth_cache; every check below still runs on it.
+    row=session if session is not None else (read(db.collection('accountSessions').document(digest),transaction).to_dict() or {})
     active=profile.get('activeWebSessions',{})
     if (row.get('ownerId')!=uid or row.get('revoked') is not False
         or digest not in active or not active_lease(row, active.get(digest), now, disabled)):

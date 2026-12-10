@@ -63,12 +63,15 @@ export function useNotifications() {
   }, [uid, fetchNotifications]);
   useEffect(() => {
     if (!uid || sessionBlocked) return;
-    const poll = () => { if (!document.hidden) fetchNotifications(false); };
+    let last = 0;
+    const poll = () => { if (!document.hidden) { last = Date.now(); fetchNotifications(false); } };
+    // Returning to the tab checks at once, unless the last check was under 30 seconds ago.
+    const returned = () => { if (Date.now() - last >= 30000) poll(); };
     poll();
-    // Check every minute (Firestore read quota), and immediately when the user returns to the tab.
-    const interval = setInterval(poll, 60000);
-    document.addEventListener('visibilitychange', poll);
-    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', poll); };
+    // Check every 2 minutes (Firestore read quota).
+    const interval = setInterval(poll, 120000);
+    document.addEventListener('visibilitychange', returned);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', returned); };
   }, [uid, sessionBlocked, fetchNotifications]);
   const loadMore = async () => {
     if (!uid || !nextCursor || paging.current) return;

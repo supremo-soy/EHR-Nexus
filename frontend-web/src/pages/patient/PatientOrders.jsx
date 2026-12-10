@@ -96,7 +96,7 @@ function Orders() {
   }, [uid]);
   useEffect(() => {
     active.current = true; load();
-    const refresh = () => { if (!document.hidden && Date.now() - lastRead.current >= 30000) load(); };
+    const refresh = () => { if (!document.hidden && Date.now() - lastRead.current >= 60000) load(); };
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
     return () => { active.current = false; window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [load]);

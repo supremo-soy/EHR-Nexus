@@ -27,6 +27,10 @@ services:
       UPLOAD_SCANNER: clamav
       CLAMAV_HOST: clamav
       CLAMAV_PORT: '3310'
+      # Read-only page loads reuse the account and session documents for 60 s (Firestore read quota).
+      AUTH_CACHE_SECONDS: '60'
+      # Every booking is saved as YYYY-MM-DD; skip scanning older-format bookings for today's queue.
+      QUEUE_LEGACY_DATES: 'false'
     # Payments, invitation email and public origins, kept in a file outside the checkout.
     env_file: ${BACKEND_ENV_FILE:?Set the backend settings file outside the checkout}
     secrets: [firebase, internal_ai]
