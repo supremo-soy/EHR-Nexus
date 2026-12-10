@@ -14,8 +14,8 @@
 .login-shell { display: grid; grid-template-columns: minmax(0, 47fr) minmax(0, 53fr); width: min(100%, 1080px); min-height: 680px; overflow: hidden; border: 1px solid #e0e0e0; border-radius: 18px; background: #fff; }
 .login-story { display: flex; flex-direction: column; justify-content: flex-end; min-height: 680px; padding: 44px 48px; background: linear-gradient(180deg, rgba(110, 180, 220, .05) 20%, rgba(35, 105, 160, .55) 60%, rgba(12, 56, 100, .95) 100%), url('/brand/login-care.jpg') center 35% / cover no-repeat; color: #fff; }
 .login-story-content { max-width: 360px; }
-.login-story-logo { width: 230px; max-width: 100%; margin-left: -18px; }
-.login-story-copy { margin-top: 16px; }
+.login-story .login-story-logo { display: none; width: 230px; max-width: 100%; margin-left: -18px; } /* desktop shows the logo above the form; phones show it here */
+.login-story-copy { margin-top: 0; }
 .login-story-copy h2 { margin: 0; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.2; font-weight: 600; letter-spacing: -.025em; }
 .login-story-copy > p:last-child { max-width: 320px; margin: 8px 0 0; color: #eef8ff; font-size: 14px; line-height: 1.5; }
 .login-card { display: flex; flex-direction: column; justify-content: center; align-self: stretch; width: min(100%, 460px); margin: 0 auto; padding: 48px 36px; }
@@ -64,12 +64,12 @@
   .login-shell { display: block; width: 100%; min-height: 100dvh; max-width: none; border: 0; border-radius: 0; }
   .login-story { min-height: 0; height: clamp(150px, 26dvh, 220px); padding: 18px 20px; background-position: center, center 27%; }
   .dark .login-story { background-position: center, center 27%; }
-  .login-story-logo { width: 150px; margin-left: -12px; }
+  .login-story .login-story-logo { display: block; width: 150px; margin-left: -12px; }
   .login-story-copy { margin-top: 6px; }
   .login-story-copy h2 { font-size: 18px; }
   .login-story-copy > p:last-child { display: none; }
   .login-card { width: 100%; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
-  .login-form-logo { display: none; }
+  .login-card .login-form-logo { display: none; }
   .login-header { margin-bottom: 20px; }
   .login-header h1 { font-size: 28px; }
   .login-header > p { margin-top: 6px; font-size: 15px; }
