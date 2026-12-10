@@ -83,8 +83,8 @@ export default function Login() {
         </aside>
         <section className="login-card" aria-labelledby="login-title">
           <header className="login-header">
-            <h1 id="login-title">Welcome!</h1>
-            <p>Sign in to access your care workspace.</p>
+            <h1 id="login-title">Welcome back</h1>
+            <p>Sign in to EHR Nexus.</p>
           </header>
 
           {(message || signInError) && <p role="status" className="login-message">{message || signInError}</p>}
