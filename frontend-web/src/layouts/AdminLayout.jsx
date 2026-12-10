@@ -74,9 +74,7 @@ export default function AdminLayout() {
 
       <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
         <MobileNavigation items={navItems} onLogout={handleLogout} onSettings={() => setIsSettingsOpen(true)} />
-        <header className="portal-header h-20 bg-white dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between px-3 sm:px-6 z-10 shadow-xs">
-          <div className="text-lg font-bold text-slate-800 dark:text-slate-100">Administration</div>
-
+        <header className="portal-header h-20 bg-white dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-end px-3 sm:px-6 z-10 shadow-xs">
           <div className="flex items-center gap-2 sm:gap-4">
 
             <NotificationCenter />
