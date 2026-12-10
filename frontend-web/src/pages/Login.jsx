@@ -121,10 +121,9 @@ export default function Login() {
             <div className="login-device-option">
               <label className="login-remember" htmlFor="remember-me">
                 <input id="remember-me" name="remember-me" type="checkbox" checked={remember}
-                  onChange={event => setRemember(event.target.checked)} aria-describedby="login-device-help" />
+                  onChange={event => setRemember(event.target.checked)} />
                 <span>Remember this private device</span>
               </label>
-              <p id="login-device-help">Leave unchecked on a shared computer.</p>
             </div>
 
             <button type="submit" disabled={isLoading || resetting} className="login-submit">
