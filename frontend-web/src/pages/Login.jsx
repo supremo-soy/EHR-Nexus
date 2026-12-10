@@ -83,6 +83,7 @@ export default function Login() {
         </aside>
         <section className="login-card" aria-labelledby="login-title">
           <header className="login-header">
+            <BrandLogo className="login-form-logo" />
             <h1 id="login-title">Welcome back</h1>
             <p>For patients, doctors and clinic staff.</p>
           </header>
