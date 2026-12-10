@@ -57,7 +57,7 @@ test('backend connection failure survives auth-driven form remount and signs out
   mocks.profile.mockRejectedValue(Object.assign(new Error('Failed to fetch'), { status: 0 }));
   await act(async () => { mocks.auth.currentUser = { uid: 'synthetic-user' }; await mocks.callback(mocks.auth.currentUser); });
   expect(mocks.signOut).toHaveBeenCalledOnce(); expect(session.currentUser).toBeNull();
-  expect(host.querySelector('[role="status"]').textContent).toContain('Start the system with START_NEXUS.bat');
+  expect(host.querySelector('[role="status"]').textContent).toContain('EHR Nexus could not be reached');
   expect(router.state.location.pathname).toBe('/');
   await act(async () => session.login('demo@example.test', 'synthetic-password', false));
   expect(session.signInError).toBe('');
