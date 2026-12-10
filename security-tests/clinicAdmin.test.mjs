@@ -48,7 +48,7 @@ const details = { clinicName: 'Synthetic Clinic', address: '1 Sample Street', ph
 
 test('the sign-in page offers clinic registration and the role has its own portal', async () => {
   mocks.uid = undefined; await render(Login);
-  expect(host.querySelector('a[href="/clinic/register"]').textContent).toBe('Register a clinic');
+  expect(host.querySelector('a[href="/clinic/register"]').textContent).toBe('Register a clinic'); expect(host.textContent).toContain('New to EHR Nexus?');
   expect(portalForRole('ClinicAdmin')).toBe('/clinic');
 });
 

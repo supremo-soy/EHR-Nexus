@@ -133,9 +133,10 @@ export default function Login() {
             </button>
           </form>
 
-          {!inAndroidApp() && <Link to="/clinic/register" className="login-register">
-            Register a clinic
-          </Link>}
+          {!inAndroidApp() && <div className="login-register">
+            <p>New to EHR Nexus?</p>
+            <Link to="/clinic/register">Register a clinic<ArrowRight size={15} aria-hidden="true" /></Link>
+          </div>}
         </section>
       </div>
     </main>
