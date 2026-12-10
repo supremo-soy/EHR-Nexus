@@ -81,8 +81,9 @@ function Appointments() {
     if (!currentUser?.uid) return;
     let current=true;
     queueMicrotask(()=>{if(current){fetchDoctors();fetchAppointments();}});
-    const refresh=()=>{if(document.visibilityState==='visible')fetchAppointments();};
-    const timer=setInterval(refresh,30000);
+    let last=Date.now();
+    const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-last>=60000){last=Date.now();fetchAppointments();}};
+    const timer=setInterval(refresh,120000); // Firestore read quota
     window.addEventListener('focus',refresh);
     return()=>{current=false;clearInterval(timer);window.removeEventListener('focus',refresh);++reads.current;};
   }, [currentUser?.uid, fetchAppointments, fetchDoctors]);

@@ -66,7 +66,7 @@ function ConsultationSession(){
   useEffect(()=>{
     if(tab==='history')return;
     let last=Date.now();
-    const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-last>=15000){last=Date.now();refreshQueue();}};
+    const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-last>=60000){last=Date.now();refreshQueue();}};
     const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);
     return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[tab,refreshQueue]);

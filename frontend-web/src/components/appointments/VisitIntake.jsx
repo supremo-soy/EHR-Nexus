@@ -32,7 +32,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
         if (active && version===sequence.current) {setError(e.message);setRecord(null);}
       }
     }
-    load(); const timer=edit?null:setInterval(load,30000);
+    load(); const timer=edit?null:setInterval(()=>{if(document.visibilityState==='visible')load();},60000);
     return ()=>{active=false;sequence.current++;clearInterval(timer);};
   },[id,patientId,edit,retry]);
 

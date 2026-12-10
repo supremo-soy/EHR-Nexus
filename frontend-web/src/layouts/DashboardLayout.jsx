@@ -54,28 +54,30 @@ export default function DashboardLayout() {
   const openSettings = (section = 'appearance') => { setSettingsSection(section); setIsSettingsOpen(true); };
   const [searchError, setSearchError] = useState(null);
   const [patients, setPatients] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
 
+  // The header search needs the patient list only while it is in use. Loading it on every
+  // window focus re-read the whole list each time the user switched apps (Firestore read quota).
+  const patientCache = React.useRef({ uid: null, at: 0, generation: 0, pending: false });
+  const loadPatients = React.useCallback((force = false) => {
+    const cache = patientCache.current, uid = currentUser?.uid;
+    if (!uid) return;
+    if (cache.uid !== uid) { cache.uid = uid; cache.at = 0; cache.generation++; cache.pending = false; setPatients([]); }
+    if (cache.pending || (!force && Date.now() - cache.at < 120000)) return;
+    const version = ++cache.generation; cache.pending = true; setSearchLoading(true);
+    FrontendAPI.getPatients().then(res => {
+      if (version === cache.generation && cache.uid === uid) { cache.at = Date.now(); setPatients(res); setSearchError(null); }
+    }).catch(error => { if (version === cache.generation && cache.uid === uid) setSearchError(error); })
+      .finally(() => { if (version === cache.generation) { cache.pending = false; setSearchLoading(false); } });
+  }, [currentUser?.uid]);
   React.useEffect(() => {
-    let isMounted = true, generation = 0;
-    const load = () => {
-      const version = ++generation;
-      return FrontendAPI.getPatients().then(res => {
-        if (isMounted && version === generation) { setPatients(res); setSearchError(null); }
-      }).catch(error => { if (isMounted && version === generation) setSearchError(error); });
-    };
-    const refresh = () => { load(); };
-    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
-    load();
-    window.addEventListener('ehr-patients-changed', refresh);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', visible);
-    return () => {
-      isMounted = false; generation++;
-      window.removeEventListener('ehr-patients-changed', refresh);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', visible);
-    };
-  }, [currentUser]);
+    const cache = patientCache.current;
+    // A change makes the list stale; a load already under way is discarded so an older response never wins.
+    const stale = () => { const wasUsed = cache.pending || cache.at > 0; cache.at = 0; cache.generation++; cache.pending = false; if (wasUsed) loadPatients(true); };
+    window.addEventListener('ehr-patients-changed', stale);
+    return () => { window.removeEventListener('ehr-patients-changed', stale); cache.generation++; cache.pending = false; };
+  }, [loadPatients]);
+  React.useEffect(() => { if (isSearchOpen) loadPatients(); }, [isSearchOpen, loadPatients]);
 
   const filteredPatients = patients.filter(p =>
     String(p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -162,7 +164,7 @@ export default function DashboardLayout() {
             />
             {isSearchOpen && searchQuery && (
               <div className="absolute top-full left-0 w-full mt-2 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/60 rounded-xl shadow-lg z-50 overflow-hidden">
-                {searchError ? <RequestState error={searchError} onRetry={() => FrontendAPI.getPatients().then(rows => { setPatients(rows); setSearchError(null); }).catch(setSearchError)} /> : filteredPatients.length > 0 ? (
+                {searchError ? <RequestState error={searchError} onRetry={() => loadPatients(true)} /> : searchLoading && !patients.length ? <p role="status" className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Searching…</p> : filteredPatients.length > 0 ? (
                   <div className="py-2">
                     {filteredPatients.map(patient => (
                       <button

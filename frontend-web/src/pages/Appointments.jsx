@@ -61,8 +61,8 @@ function SchedulingSession() {
     return () => { active.current = false; sequence.current++; pendingRead.current = 0; };
   }, [load]);
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible' && !book && !selected && !edit && !confirmation && !locked.current && Date.now() - lastRead.current > 15000) load(); };
-    window.addEventListener('focus', refresh); const timer = window.setInterval(refresh, 60000);
+    const refresh = () => { if (document.visibilityState === 'visible' && !book && !selected && !edit && !confirmation && !locked.current && Date.now() - lastRead.current > 60000) load(); };
+    window.addEventListener('focus', refresh); const timer = window.setInterval(refresh, 120000); // Firestore read quota
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
   }, [load, book, selected, edit, confirmation]);
   const rows = orderedSchedule((records || []).map(scheduleAppointment)), today = clinicToday();

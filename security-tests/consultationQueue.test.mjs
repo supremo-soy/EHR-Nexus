@@ -61,8 +61,8 @@ test('visible queue refreshes on focus after the throttle; history focus leaves 
  const clock=vi.spyOn(Date,'now').mockReturnValue(1000),visibility=vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');
  try{
    await render();await act(async()=>window.dispatchEvent(new Event('focus')));expect(mocks.queue).toHaveBeenCalledTimes(1);
-   clock.mockReturnValue(17000);mocks.queue.mockResolvedValue(envelope({appointments:[booking({patientName:'Refreshed patient'})]}));await act(async()=>window.dispatchEvent(new Event('focus')));expect(mocks.queue).toHaveBeenCalledTimes(2);expect(queueText()).toContain('Refreshed patient');
-   await click('History');clock.mockReturnValue(40000);await act(async()=>window.dispatchEvent(new Event('focus')));expect(mocks.queue).toHaveBeenCalledTimes(2);
+   clock.mockReturnValue(62000);mocks.queue.mockResolvedValue(envelope({appointments:[booking({patientName:'Refreshed patient'})]}));await act(async()=>window.dispatchEvent(new Event('focus')));expect(mocks.queue).toHaveBeenCalledTimes(2);expect(queueText()).toContain('Refreshed patient');
+   await click('History');clock.mockReturnValue(130000);await act(async()=>window.dispatchEvent(new Event('focus')));expect(mocks.queue).toHaveBeenCalledTimes(2);
  }finally{clock.mockRestore();visibility.mockRestore();}
 });
 test('history searches and statuses are applied on the server and survive pagination',async()=>{

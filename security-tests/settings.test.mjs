@@ -127,16 +127,22 @@ test('preferences save with revision and persist after closing', async()=>{
  await click(button('Done')); expect(document.documentElement.classList.contains('dark')).toBe(true);
 });
 
-test('header search reloads after a patient change and ignores an older response',async()=>{
+test('header search loads patients only when used, reloads after a change and ignores an older response',async()=>{
  let finish;
  mocks.patients.mockImplementationOnce(()=>new Promise(resolve=>finish=resolve));
  await render(DashboardLayout);
+ // Opening a page or switching windows no longer reads the whole patient list (Firestore read quota).
+ expect(mocks.patients).not.toHaveBeenCalled();
+ await act(async()=>window.dispatchEvent(new Event('focus')));expect(mocks.patients).not.toHaveBeenCalled();
+ const search=host.querySelector('[aria-label="Search patient directory"]');
+ await act(async()=>search.focus());expect(mocks.patients).toHaveBeenCalledTimes(1);
  mocks.patients.mockResolvedValue([{id:'new-record',name:'New Synthetic Patient'}]);
  await act(async()=>window.dispatchEvent(new Event('ehr-patients-changed')));
  await act(async()=>finish([{id:'old-record',name:'Old Synthetic Patient'}]));
- const search=host.querySelector('[aria-label="Search patient directory"]');
  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,'Synthetic');search.dispatchEvent(new Event('input',{bubbles:true}));});
  expect(host.textContent).toContain('New Synthetic Patient');expect(host.textContent).not.toContain('Old Synthetic Patient');
+ // A second use within two minutes reuses the list.
+ await act(async()=>{search.blur();await new Promise(resolve=>setTimeout(resolve,250));});await act(async()=>search.focus());expect(mocks.patients).toHaveBeenCalledTimes(2);
 });
 
 
