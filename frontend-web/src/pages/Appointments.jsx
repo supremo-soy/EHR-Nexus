@@ -12,6 +12,7 @@ import { clinicalNoteText } from '../utils/patientDiagnoses';
 import { consultationPath } from '../utils/consultationQueue';
 import { calendarDays, confirmedAppointmentResponse, movePeriod, orderedSchedule, periodDays, periodLabel, scheduleAppointment, scheduleStatuses } from '../utils/doctorSchedule';
 import StatusPill from '../components/ui/StatusPill';
+import { isIdle, RESUMED } from '../utils/userActivity';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -61,9 +62,9 @@ function SchedulingSession() {
     return () => { active.current = false; sequence.current++; pendingRead.current = 0; };
   }, [load]);
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible' && !book && !selected && !edit && !confirmation && !locked.current && Date.now() - lastRead.current > 60000) load(); };
-    window.addEventListener('focus', refresh); const timer = window.setInterval(refresh, 120000); // Firestore read quota
-    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+    const refresh = () => { if (document.visibilityState === 'visible' && !isIdle() && !book && !selected && !edit && !confirmation && !locked.current && Date.now() - lastRead.current > 60000) load(); };
+    window.addEventListener('focus', refresh); window.addEventListener(RESUMED, refresh); const timer = window.setInterval(refresh, 120000); // Firestore read quota
+    return () => { window.removeEventListener('focus', refresh); window.removeEventListener(RESUMED, refresh); window.clearInterval(timer); };
   }, [load, book, selected, edit, confirmation]);
   const rows = orderedSchedule((records || []).map(scheduleAppointment)), today = clinicToday();
   const days = periodDays(day, view), periodRows = rows.filter(row => days.includes(row.dateKey));

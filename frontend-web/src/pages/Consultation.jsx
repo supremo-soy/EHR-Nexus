@@ -9,6 +9,7 @@ import RequestState from '../components/ui/RequestState';
 import {clinicalNoteText} from '../utils/patientDiagnoses';
 import {presentAppointment,displayAppointmentDate,appointmentDate} from '../utils/appointmentPresentation';
 import {queueAppointment,sortedQueue,consultationPath,savedDraftTime} from '../utils/consultationQueue';
+import { isIdle, RESUMED } from '../utils/userActivity';
 
 const panel='rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const base='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:ring-offset-slate-800';
@@ -66,9 +67,9 @@ function ConsultationSession(){
   useEffect(()=>{
     if(tab==='history')return;
     let last=Date.now();
-    const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-last>=60000){last=Date.now();refreshQueue();}};
-    const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);
-    return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};
+    const refresh=()=>{if(document.visibilityState==='visible'&&!isIdle()&&Date.now()-last>=60000){last=Date.now();refreshQueue();}};
+    const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);window.addEventListener(RESUMED,refresh);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener(RESUMED,refresh);};
   },[tab,refreshQueue]);
   const appointments=(queue.data?.appointments||[]).map(queueAppointment),drafts=(queue.data?.drafts||[]).map(row=>({...row,patientName:clinicalNoteText(row.patientName)}));
   const matched=sortedQueue(appointments,search,status,sort),page=Math.min(queuePage,Math.max(0,Math.ceil(matched.length/10)-1)),shown=matched.slice(page*10,page*10+10);

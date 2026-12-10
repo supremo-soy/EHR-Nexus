@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef} from 'react';
 import {FrontendAPI} from '../../services/api';
 import {diagnosticInputIssues,measurementConstraints} from '../../utils/diagnosticInputs';
+import { isIdle, RESUMED } from '../../utils/userActivity';
 
 const fields={bp:'Blood pressure (mmHg)',hr:'Heart rate (beats/min)',temp:'Temperature',weight:'Weight (kg)',height:'Height (cm)',measuredBy:'Measured by',measuredAt:'Measurement time (clinic local)',background:'Patient-reported medical background'};
 const numericFields = ['hr', 'weight', 'height'];
@@ -32,8 +33,9 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
         if (active && version===sequence.current) {setError(e.message);setRecord(null);}
       }
     }
-    load(); const timer=edit?null:setInterval(()=>{if(document.visibilityState==='visible')load();},60000);
-    return ()=>{active=false;sequence.current++;clearInterval(timer);};
+    const tick=()=>{if(document.visibilityState==='visible'&&!isIdle())load();};
+    load(); const timer=edit?null:setInterval(tick,60000); if(!edit)window.addEventListener(RESUMED,tick);
+    return ()=>{active=false;sequence.current++;clearInterval(timer);window.removeEventListener(RESUMED,tick);};
   },[id,patientId,edit,retry]);
 
   async function save(e){

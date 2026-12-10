@@ -10,6 +10,7 @@ import PaymentOperationModal from '../../components/appointments/PaymentOperatio
 import AppointmentCheckoutModal from '../../components/appointments/AppointmentCheckoutModal';
 import { appointmentTime, clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { patientAppointment, withinChangeWindow, noticeDays, unpaidRequest } from '../../utils/patientAppointments';
+import { isIdle, RESUMED } from '../../utils/userActivity';
 
 export default function PatientAppointments() {
   const { currentUser } = useAuth();
@@ -82,10 +83,10 @@ function Appointments() {
     let current=true;
     queueMicrotask(()=>{if(current){fetchDoctors();fetchAppointments();}});
     let last=Date.now();
-    const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-last>=60000){last=Date.now();fetchAppointments();}};
+    const refresh=()=>{if(document.visibilityState==='visible'&&!isIdle()&&Date.now()-last>=60000){last=Date.now();fetchAppointments();}};
     const timer=setInterval(refresh,120000); // Firestore read quota
-    window.addEventListener('focus',refresh);
-    return()=>{current=false;clearInterval(timer);window.removeEventListener('focus',refresh);++reads.current;};
+    window.addEventListener('focus',refresh);window.addEventListener(RESUMED,refresh);
+    return()=>{current=false;clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener(RESUMED,refresh);++reads.current;};
   }, [currentUser?.uid, fetchAppointments, fetchDoctors]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

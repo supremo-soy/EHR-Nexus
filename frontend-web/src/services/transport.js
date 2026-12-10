@@ -82,7 +82,8 @@ export const checkedJson = async response => consumeResponse(response, async () 
   if (!response.ok) {
     const supplied=typeof result?.message==='string'?result.message:'';
     const unsafe=/-----BEGIN |(?:sk|pk)_(?:test|live)_|whsk_|Bearer\s|https?:\/\/|[A-Z]:[\\/]|Traceback/i.test(supplied);
-    const message=response.status>=500?'Service unavailable. Refresh records before retrying; a submitted change may already have completed.':!unsafe&&supplied.length<=600&&supplied?supplied:'Request failed. Please retry.';
+    // The daily database limit has its own plain message from the server (services/daily_limit.py).
+    const message=result?.code==='DAILY_LIMIT'&&!unsafe&&supplied?supplied:response.status>=500?'Service unavailable. Refresh records before retrying; a submitted change may already have completed.':!unsafe&&supplied.length<=600&&supplied?supplied:'Request failed. Please retry.';
     throw Object.assign(new ApiError(message,response.status,result?.requestId||headerId), { code: result?.code });
   }
   return result;

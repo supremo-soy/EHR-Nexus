@@ -144,6 +144,10 @@ def handle_exception(e):
         response.content_type='application/json'
         return response
     # now you're handling non-HTTP exceptions only
+    from services import daily_limit
+    if daily_limit.exhausted(e):
+        logging.getLogger('operations').error('request_failed exception_type=ResourceExhausted cause=daily_quota request_id=%s', getattr(g,'request_id',''))
+        return daily_limit.response()
     logging.getLogger('operations').error('request_failed exception_type=%s request_id=%s', type(e).__name__,getattr(g,'request_id',''))
     return jsonify({
         "status": "error",

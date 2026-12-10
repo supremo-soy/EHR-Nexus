@@ -4,6 +4,7 @@ import { FrontendAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { notificationVisible } from '../utils/accountPreferences';
 import { documentNotificationTarget } from '../utils/documentNotifications';
+import { isIdle, RESUMED } from '../utils/userActivity';
 
 function notificationPage(value) {
   if (Array.isArray(value)) return {notifications:value,nextCursor:null};
@@ -64,14 +65,14 @@ export function useNotifications() {
   useEffect(() => {
     if (!uid || sessionBlocked) return;
     let last = 0;
-    const poll = () => { if (!document.hidden) { last = Date.now(); fetchNotifications(false); } };
+    const poll = () => { if (!document.hidden && !isIdle()) { last = Date.now(); fetchNotifications(false); } };
     // Returning to the tab checks at once, unless the last check was under 30 seconds ago.
     const returned = () => { if (Date.now() - last >= 30000) poll(); };
     poll();
     // Check every 2 minutes (Firestore read quota).
     const interval = setInterval(poll, 120000);
-    document.addEventListener('visibilitychange', returned);
-    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', returned); };
+    document.addEventListener('visibilitychange', returned); window.addEventListener(RESUMED, returned);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', returned); window.removeEventListener(RESUMED, returned); };
   }, [uid, sessionBlocked, fetchNotifications]);
   const loadMore = async () => {
     if (!uid || !nextCursor || paging.current) return;

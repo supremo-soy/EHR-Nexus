@@ -20,6 +20,9 @@ def clinical_errors(func):
         try:
             return func(*args, **kwargs)
         except ClinicalError as exc:
+            from services import daily_limit
+            if daily_limit.exhausted(exc):
+                return daily_limit.response()
             from services.public_errors import expected_error
             return expected_error(exc)
     return wrapped

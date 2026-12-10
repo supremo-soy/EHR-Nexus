@@ -102,7 +102,10 @@ def requires_auth(f):
                 user_doc = db.collection('users').document(uid).get()
                 profile = user_doc.to_dict() if user_doc.exists else {}
                 cached_session = None
-        except Exception:
+        except Exception as error:
+            from services import daily_limit
+            if daily_limit.exhausted(error):
+                return daily_limit.response()
             return jsonify({'status': 'error', 'message': 'Unable to verify account permissions'}), 503
         if profile.get('pendingInvitationId'):
             return deny('Complete the private invitation setup before signing in.', 403, 'pending_invitation')
@@ -133,7 +136,10 @@ def requires_auth(f):
                 response=jsonify(status='error',message=str(error),code=error.code)
                 response.status_code=401;response.headers['X-Application-Session']=error.code
                 return response
-            except Exception:
+            except Exception as error:
+                from services import daily_limit
+                if daily_limit.exhausted(error):
+                    return daily_limit.response()
                 return jsonify(status='error',message='Session verification is unavailable. Please retry.'),503
         challenge = recent_sign_in(decoded_token)
         if challenge is not None:
