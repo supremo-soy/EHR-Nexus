@@ -129,7 +129,7 @@ export default function Login() {
 
             <button type="submit" disabled={isLoading || resetting} className="login-submit">
               {isLoading ? <><LoaderCircle size={19} className="animate-spin" aria-hidden="true" /> Signing in…</>
-                : <>Sign in <ArrowRight size={19} aria-hidden="true" /></>}
+                : 'Sign in'}
             </button>
           </form>
 
