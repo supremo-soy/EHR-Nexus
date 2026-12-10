@@ -134,7 +134,7 @@ export default function Login() {
           </form>
 
           {!inAndroidApp() && <Link to="/clinic/register" className="login-register">
-            Do you own or manage a clinic? Register it here
+            Register a clinic
           </Link>}
         </section>
       </div>
