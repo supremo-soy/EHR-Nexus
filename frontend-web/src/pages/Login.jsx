@@ -1,7 +1,7 @@
 import {reportClientFailure} from '../services/clientDiagnostics';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Building2, Mail, Lock, ArrowRight, Eye, EyeOff, ShieldCheck, LoaderCircle } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import './Login.css';
 import BrandLogo from '../components/ui/BrandLogo';
 import { useToast } from '../components/ui/ToastProvider';
@@ -83,7 +83,6 @@ export default function Login() {
         </aside>
         <section className="login-card" aria-labelledby="login-title">
           <header className="login-header">
-            <div className="login-eyebrow"><span aria-hidden="true" /> EHR NEXUS PORTAL</div>
             <h1 id="login-title">Welcome!</h1>
             <p>Sign in to access your care workspace.</p>
           </header>
@@ -104,7 +103,7 @@ export default function Login() {
               <div className="login-label-row">
                 <label htmlFor="login-password">Password</label>
                 <button type="button" disabled={resetting || isLoading} onClick={handleRecovery} className="login-recovery">
-                  {resetting ? 'Sending reset link?' : 'Forgot password?'}
+                  {resetting ? 'Sending reset link…' : 'Forgot password?'}
                 </button>
               </div>
               <div className="login-input-wrap">
@@ -129,24 +128,14 @@ export default function Login() {
             </div>
 
             <button type="submit" disabled={isLoading || resetting} className="login-submit">
-              {isLoading ? <><LoaderCircle size={19} className="animate-spin" aria-hidden="true" /> Signing in?</>
+              {isLoading ? <><LoaderCircle size={19} className="animate-spin" aria-hidden="true" /> Signing in…</>
                 : <>Sign in <ArrowRight size={19} aria-hidden="true" /></>}
             </button>
           </form>
 
-          {!inAndroidApp() && <div className="login-register">
-            <p>Own or manage a clinic?</p>
-            <Link to="/clinic/register"><Building2 size={18} aria-hidden="true" /> Register your clinic</Link>
-          </div>}
-
-          <div className="login-session-note">
-            <ShieldCheck size={18} aria-hidden="true" />
-            <p>For your privacy, sessions end after 15 minutes of inactivity.</p>
-          </div>
-          <footer className="login-footer">
-            <span>Authorized access only</span>
-            <p>Protecting patient information starts with you.</p>
-          </footer>
+          {!inAndroidApp() && <Link to="/clinic/register" className="login-register">
+            Do you own or manage a clinic? Register it here
+          </Link>}
         </section>
       </div>
     </main>
