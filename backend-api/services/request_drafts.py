@@ -172,9 +172,15 @@ def _age(letter):
     today = datetime.now(CLINIC_TZ).date(); born = born.date()
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
-def _short(value, limit=600):
+def _short(value, limit=3000):
+    """The doctor's own words, in full. A history longer than the limit ends at its last complete
+    sentence, never mid-sentence: a signed certificate must not leave a phrase hanging."""
     value = str(value or '').strip()
-    return value if len(value) <= limit else value[:limit].rsplit(' ', 1)[0] + '...'
+    if len(value) <= limit:
+        return value
+    cut = value[:limit]
+    end = max(cut.rfind('. '), cut.rfind('.' + chr(10)), cut.rfind('.' + chr(13)))
+    return cut[:end + 1] if end > limit // 2 else cut.rsplit(' ', 1)[0] + '...'
 
 def _signature_image(doctor, folder):
     signature = doctor.get('signatureUrl') or ''
