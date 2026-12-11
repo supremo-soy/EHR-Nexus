@@ -306,6 +306,29 @@ class Phase2WorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.get_json(silent=True))
         return '\n'.join(page.get_text() for page in fitz.open(stream=response.data, filetype='pdf'))
 
+    def test_an_imaging_order_prints_its_own_request_and_takes_an_imaging_report(self):
+        import fitz
+        signed = self.call('doctor-a', 'post', '/consultations/complete', json={**self.command, 'labs': [{'name': 'Complete Blood Count'}]})
+        self.assertEqual(signed.status_code, 200, signed.json)
+        lab_id = next(key for key in signed.json['completion']['orderIds'] if '-lab-' in key)
+        self.db.data['orders']['imaging-1'] = {**self.db.data['orders'][lab_id], 'type': 'Imaging', 'details': 'Chest X-ray PA view'}
+        response = self.call('patient-a', 'get', '/orders/imaging-1/lab-request.pdf')
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        text = chr(10).join(page.get_text() for page in fitz.open(stream=response.data, filetype='pdf'))
+        self.assertIn('IMAGING REQUEST', text); self.assertIn('Chest X-ray PA view', text)
+        self.assertNotIn('Complete Blood Count', text)  # only the imaging study, not the visit's lab tests
+        self.assertIn('imaging center', text)
+        self.assertEqual(self.call('doctor-b', 'get', '/orders/imaging-1/lab-request.pdf').status_code, 403)
+
+    def test_order_reports_must_match_the_order_kind(self):
+        from services.lab_results import submit_result
+        from services.clinical_contract import ClinicalError
+        self.db.data.setdefault('orders', {})['imaging-2'] = {'type': 'Imaging', 'patientId': 'record-a', 'doctorId': 'doctor-a', 'status': 'pending'}
+        user = {'uid': 'doctor-a', 'role': 'Doctor'}
+        with patch('services.lab_results.atomic', side_effect=access.memory_atomic):
+            with self.assertRaisesRegex(ClinicalError, 'imaging report'):
+                submit_result(self.db, user, {'documentCategory': 'laboratory', 'biomarkers': [{'name': 'x', 'value': 1}]}, 'imaging-2')
+
     def test_lab_request_groups_tests_and_hides_impression_and_results_unless_chosen(self):
         self.db.data.setdefault('laboratory', {})['old-cbc'] = {'patientId': 'record-a', 'state': 'verified', 'reportedAt': '2026-11-01',
             'biomarkers': [{'name': 'Platelet count', 'value': 95, 'unit': 'x10^9/L', 'referenceRange': '150-400'}]}

@@ -18,22 +18,25 @@ const Badge = ({ children, tone = 'neutral' }) => <StatusPill tone={tone}>{child
 
 function OrderItem({ order, onOpen, onUpload, opening }) {
   const lab = order.kind === 'labs', prescription = order.kind === 'prescriptions';
-  const state = lab ? labPresentation(order) : null;
+  // Imaging orders get the same request PDF and result upload as lab orders.
+  const imaging = ['imaging', 'radiology', 'imaging request'].includes(String(order.type || '').trim().toLowerCase());
+  const request = lab || imaging;
+  const state = request ? labPresentation(order) : null;
   const Icon = lab ? FlaskConical : prescription ? Pill : ClipboardList;
   const medicines = Array.isArray(order.medications) ? order.medications.filter(med => med && typeof med === 'object') : [];
   return <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 transition-shadow hover:shadow-sm dark:border-slate-600 dark:bg-slate-800">
     <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><Icon size={18} /></span><div className="min-w-0"><h4 className="break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{lab ? orderText(order.details || order.name) || 'Laboratory request' : prescription ? 'Prescription' : orderText(order.type) || 'Additional order'}</h4><p className={'mt-1 text-xs ' + muted}>{displayAppointmentDate(order.day)}</p></div></div>
-      {lab ? <Badge tone={state.tone}>{state.tone === 'green' && <CheckCircle2 size={12} aria-hidden="true" />}{state.label}</Badge> : <Badge tone={/complete|dispensed|filled/i.test(orderText(order.status) || '') ? 'done' : /cancel/i.test(orderText(order.status) || '') ? 'neutral' : 'waiting'}>{capitalize(orderText(order.status)) || 'Status not recorded'}</Badge>}
+      {request ? <Badge tone={state.tone}>{state.tone === 'green' && <CheckCircle2 size={12} aria-hidden="true" />}{state.label}</Badge> : <Badge tone={/complete|dispensed|filled/i.test(orderText(order.status) || '') ? 'done' : /cancel/i.test(orderText(order.status) || '') ? 'neutral' : 'waiting'}>{capitalize(orderText(order.status)) || 'Status not recorded'}</Badge>}
     </div>
     {prescription && medicines.length > 0 ? <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-700">{medicines.map((med, index) => <li key={index} className="py-3 first:pt-0 last:pb-0"><p className="break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{orderText(med.name || med.genericName) || 'Medicine name not recorded'}</p><dl className="mt-2 flex flex-wrap gap-2">{[['Dosage', med.dosage], ['How often', med.frequency], ['Duration', med.duration]].map(([label, value]) => <div key={label} className="rounded-lg border border-slate-200 px-2.5 py-1 dark:border-slate-600"><dt className={'text-[10px] font-semibold uppercase tracking-wider ' + muted}>{label}</dt><dd className="break-words text-xs font-semibold text-slate-800 dark:text-slate-100">{orderText(value) || 'Not recorded'}</dd></div>)}</dl>{orderText(med.sig) && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed"><span className="font-medium">Instructions: </span>{orderText(med.sig)}</p>}</li>)}</ul>
       : !lab && orderText(order.details) && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{orderText(order.details)}</p>}
-    {lab && orderText(order.resultNotes) && <p className={'mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed ' + muted}><span className="font-semibold">Submitted note: </span>{orderText(order.resultNotes)}</p>}
-    {lab && state.label === 'Submitted for review' && <p className={'mt-3 text-xs ' + muted}>Your file has been submitted. The clinic still needs to review it.</p>}
-    {(order.pdfUrl || (lab && (state.canUpload || order.resultUrl))) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
-      {lab && order.id && !['cancelled', 'canceled'].includes(String(order.status || '').toLowerCase()) && <button type="button" className={button} disabled={opening} onClick={() => onOpen(`/orders/${encodeURIComponent(order.id)}/lab-request.pdf`)}><FileText size={14} aria-hidden="true" />Open lab request</button>}
+    {request && orderText(order.resultNotes) && <p className={'mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed ' + muted}><span className="font-semibold">Submitted note: </span>{orderText(order.resultNotes)}</p>}
+    {request && state.label === 'Submitted for review' && <p className={'mt-3 text-xs ' + muted}>Your file has been submitted. The clinic still needs to review it.</p>}
+    {(order.pdfUrl || (request && order.id) || (request && (state.canUpload || order.resultUrl))) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
+      {request && order.id && !['cancelled', 'canceled'].includes(String(order.status || '').toLowerCase()) && <button type="button" className={button} disabled={opening} onClick={() => onOpen(`/orders/${encodeURIComponent(order.id)}/lab-request.pdf`)}><FileText size={14} aria-hidden="true" />{imaging ? 'Open imaging request' : 'Open lab request'}</button>}
       {order.pdfUrl && <button type="button" className={button} disabled={opening} onClick={() => onOpen(order.pdfUrl)}><FileText size={14} aria-hidden="true" />Open {prescription ? 'prescription PDF' : 'order document'}</button>}
-      {lab && order.resultUrl && <button type="button" className={button} disabled={opening} onClick={() => onOpen(order.resultUrl)}><FileText size={14} aria-hidden="true" />View submitted result</button>}
-      {lab && state.canUpload && <button type="button" className={primary} onClick={() => onUpload(order)}><UploadCloud size={14} aria-hidden="true" />Upload lab result</button>}
+      {request && order.resultUrl && <button type="button" className={button} disabled={opening} onClick={() => onOpen(order.resultUrl)}><FileText size={14} aria-hidden="true" />View submitted result</button>}
+      {request && state.canUpload && <button type="button" className={primary} onClick={() => onUpload(order)}><UploadCloud size={14} aria-hidden="true" />{imaging ? 'Upload imaging result' : 'Upload lab result'}</button>}
     </div>}
   </div>;
 }

@@ -15,7 +15,7 @@ export function clinicalOrder(row){
   const status=String(row.status||'').trim().toLowerCase();
   const closed=['completed','cancelled','canceled'].includes(status);
   const attached=Boolean(row.resultUrl||row.resultId);
-  const bucket=['cancelled','canceled'].includes(status)?'cancelled':status==='completed'?'completed':status==='submitted'||kind==='laboratory'&&attached?'submitted':['pending','processing'].includes(status)?'open':'other';
+  const bucket=['cancelled','canceled'].includes(status)?'cancelled':status==='completed'?'completed':status==='submitted'||['laboratory','imaging'].includes(kind)&&attached?'submitted':['pending','processing'].includes(status)?'open':'other';
   const priority=String(row.priority||'').trim().toLowerCase();
   const medications=(Array.isArray(row.medications)?row.medications:[]).filter(item=>item&&typeof item==='object');
   const details=clinicalNoteText(row.details)||medications.map(item=>clinicalNoteText(item.name)).filter(Boolean).join(', ')||'Details not recorded';
@@ -24,7 +24,7 @@ export function clinicalOrder(row){
   return {raw:row,id:row.id,patient,details,medications,kind,type:({prescription:'Prescription',laboratory:'Laboratory request',imaging:'Imaging',referral:'Referral'})[kind]||type||'Type not recorded',status,label,bucket,closed,
     day:orderDay(row.date)||orderDay(row.created_at),time:typeof row.createdAt==='string'?row.createdAt:'',priority:({stat:'STAT',urgent:'Urgent',routine:'Routine'})[priority]||clinicalNoteText(row.priority)||'Not recorded',
     urgent:['stat','urgent'].includes(priority)&&!closed,
-    canUpload:kind==='laboratory'&&!attached&&['pending','processing'].includes(status),
+    canUpload:['laboratory','imaging'].includes(kind)&&!attached&&['pending','processing'].includes(status),
     canManage:kind!=='prescription'&&!closed&&!attached&&['pending','processing'].includes(status),
     search:[patient,details,type,label,...medications.flatMap(item=>[item.name,item.genericName,item.sig])].map(clinicalNoteText).join(' ').toLowerCase()};
 }

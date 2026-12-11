@@ -268,13 +268,14 @@ def lab_request_pdf(order_id):
     snap = db.collection('orders').document(order_id).get()
     if not snap.exists: raise ClinicalError('Laboratory request not found', 404)
     order = snap.to_dict(); user = request.user
-    if order.get('type') != 'Laboratory Request': raise ClinicalError('Laboratory request not found', 404)
+    if order.get('type') not in ('Laboratory Request', 'Imaging'): raise ClinicalError('Laboratory request not found', 404)
     require_patient_reference(db, user, order.get('patientId'))
     if user['role'] == 'Patient' and order.get('patientId') not in patient_ids_for(user): raise ClinicalError('Access denied', 403)
     if user['role'] == 'Doctor' and order.get('doctorId') not in (None, '', 'unknown', 'None', user['uid']): raise ClinicalError('Access denied', 403)
     output = render(db, order)
     log_action(user['uid'], None, user['role'], 'READ_LAB_REQUEST', 'orders/' + order_id)
-    return send_file(output, mimetype='application/pdf', download_name='laboratory-request.pdf', max_age=0)
+    name = 'imaging-request.pdf' if order.get('type') == 'Imaging' else 'laboratory-request.pdf'
+    return send_file(output, mimetype='application/pdf', download_name=name, max_age=0)
 
 
 @orders_bp.post('/prescription-draft.pdf')

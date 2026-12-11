@@ -300,7 +300,8 @@ def _labelled(label, value, styles):
 def render(db, order):
     from services.document_layout import letterhead, patient_details, safe, WIDTH
     from services.request_drafts import _signature_image
-    if order.get('type') != 'Laboratory Request':
+    imaging = order.get('type') == 'Imaging'
+    if order.get('type') != 'Laboratory Request' and not imaging:
         raise ClinicalError('Laboratory request not found', 404)
     doctor = db.collection('users').document(order.get('doctorId') or '-').get().to_dict() or {}
     if not doctor:
@@ -308,7 +309,8 @@ def render(db, order):
     patient_id = order.get('patientId')
     patient = db.collection('patients').document(patient_id).get().to_dict() or {}
     view = patient_view(patient, patient_id) if patient else {}
-    tests = lab_orders(db, order)
+    # An imaging request prints its own study; a lab request prints every test of the visit.
+    tests = [order] if imaging else lab_orders(db, order)
     styles = _styles()
     sex = patient.get('gender') or patient.get('sex')
 
@@ -316,7 +318,7 @@ def render(db, order):
     letterhead(story, doctor, clinic_for(db, doctor))
 
     # Title, request number and the one date.
-    title = Table([[Paragraph('LABORATORY REQUEST', styles['doctitle']),
+    title = Table([[Paragraph('IMAGING REQUEST' if imaging else 'LABORATORY REQUEST', styles['doctitle']),
                     Paragraph('Request No. ' + safe(request_number(order)) + '<br/>' + safe(long_date(order.get('date'))), styles['right'])]],
                   colWidths=[WIDTH * 0.6, WIDTH * 0.4], hAlign='LEFT')
     title.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'BOTTOM'), ('LEFTPADDING', (0, 0), (-1, -1), 0),
@@ -346,10 +348,10 @@ def render(db, order):
 
     # Tests, grouped by laboratory section.
     story.append(Spacer(1, 6))
-    for section, rows in grouped(tests):
+    for section, rows in ([('Imaging', tests)] if imaging else grouped(tests)):
         story.append(Paragraph(safe(section.upper()), styles['section']))
         for row in rows:
-            line = safe(row.get('details') or 'Laboratory test')
+            line = safe(row.get('details') or ('Imaging study' if imaging else 'Laboratory test'))
             if str(row.get('priority') or '').lower() in ('urgent', 'stat'):
                 line += '&nbsp;&nbsp;<b>' + safe(str(row['priority']).upper()) + '</b>'
             item = Table([[checked_box(), Paragraph(line, styles['test'])]], colWidths=[18, WIDTH - 18], hAlign='LEFT')
@@ -359,7 +361,7 @@ def render(db, order):
             story.append(item)
 
     # Recent verified results, when the doctor chose to print them.
-    if any(row.get('printRecentResults') is True for row in tests):
+    if not imaging and any(row.get('printRecentResults') is True for row in tests):
         try:
             results = recent_results(db, patient_id, tests, view.get('age'), sex)
         except ClinicalError:
@@ -385,7 +387,7 @@ def render(db, order):
     # Patient preparation on the left and the signature on the right, kept on one page.
     sign_width = 2.6 * 72
     left_width = WIDTH - sign_width - 14
-    notes = preparation_notes([row.get('details') for row in tests])
+    notes = [] if imaging else preparation_notes([row.get('details') for row in tests])
     prep = ''
     if notes:
         inner = [[Paragraph('<b>Patient preparation</b>', styles['prep'])]] +                 [[Paragraph('&bull;&nbsp;&nbsp;' + safe(note), styles['prep'])] for note in notes]
@@ -403,14 +405,14 @@ def render(db, order):
     closing.setStyle(TableStyle([('VALIGN', (0, 0), (0, 0), 'TOP'), ('VALIGN', (1, 0), (1, 0), 'BOTTOM'),
                                  ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
     story.append(KeepTogether([Spacer(1, 8), closing, Spacer(1, 6),
-                               Paragraph('Please bring this request and a valid ID to the laboratory.', styles['note'])]))
+                               Paragraph('Please bring this request and a valid ID to the ' + ('imaging center.' if imaging else 'laboratory.'), styles['note'])]))
 
     output = BytesIO()
     # Margins match the letterhead width so every block lines up on the left.
     margin = (letter_size[0] - WIDTH) / 2
     try:
         SimpleDocTemplate(output, pagesize=letter_size, leftMargin=margin, rightMargin=margin, topMargin=36, bottomMargin=36,
-                          title='Laboratory Request').build(story)
+                          title='Imaging Request' if imaging else 'Laboratory Request').build(story)
     except Exception:
         raise ClinicalError('The laboratory request could not be prepared. Try again.', 503)
     output.seek(0)

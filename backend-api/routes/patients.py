@@ -262,6 +262,12 @@ def get_patient(patient_id):
     except ClinicalError:
         raise
     except Exception as e:
+        from services import daily_limit
+        if daily_limit.exhausted(e):
+            return daily_limit.response()
+        # Log the failure type (never patient data) so a failed profile view can be traced.
+        import logging
+        logging.getLogger('operations').error('patient_read_failed exception_type=%s', type(e).__name__)
         return jsonify({"status": "error", "message": 'Service unavailable. Please retry.'}), 500
 
 @patients_bp.route('/<patient_id>', methods=['PUT'])

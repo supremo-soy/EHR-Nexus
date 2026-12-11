@@ -1,7 +1,8 @@
 @echo off
 setlocal
-rem A local launch uses the Codex-AI engine unless APP_ENV names another environment.
+rem Use the same diagnostic engine as the live server (original). Change to codex to try the research engine.
 set "NEXUS_LOCAL_LAUNCH=1"
+set "EHR_DIAGNOSTIC_ENGINE=original"
 cd /d "%~dp0"
 rem Local startup follows this checkout's saved external-file pointer. Explorer
 rem and older terminals can retain a stale NEXUS_ENV_FILE after configuration.

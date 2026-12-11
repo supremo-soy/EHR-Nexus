@@ -149,8 +149,17 @@ def apply_payment_transition(row, old, data, checkout_closed=False):
         # The patient already paid; the clinic's confirmation completes the booking.
         row.update(bookingStatus='confirmed', clinicApprovedAt=now().isoformat())
         return
+    moved_only = changing and not any(key in data and data[key] != old.get(key) for key in ('durationMinutes', 'doctorId', 'type'))
+    if old.get('paymentStatus') == 'paid' and moved_only and not closing:
+        # A paid visit keeps its payment when only its date or time moves: the fee depends on the
+        # service and its length, which stay the same. The booking keeps its status and payment.
+        return
+    if financial and changing and old.get('paymentStatus') == 'paid':
+        raise ClinicalError('The visit length cannot change after payment. Keep the same duration when rescheduling.', 409)
+    if closing and old.get('paymentStatus') == 'paid':
+        raise ClinicalError('This visit is paid. Cancel it from Payments & Refunds so the refund is handled.', 409)
     if financial and (changing or closing):
-        raise ClinicalError('A checkout or payment is attached. Payment-aware cancellation and rescheduling are not enabled yet.', 409)
+        raise ClinicalError('This booking has a payment in progress. Wait until the payment finishes or expires, then try again.', 409)
     expiry = instant(old.get('reservationExpiresAt'))
     if old.get('paymentStatus') != 'paid' and expiry and expiry <= now():
         raise ClinicalError('Reservation deadline passed. Refresh appointments.', 409)

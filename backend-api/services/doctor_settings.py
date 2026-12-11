@@ -39,6 +39,8 @@ def signature(value):
             output = BytesIO(); image.save(output, format='PNG')
             if len(output.getvalue()) > 200000: raise ClinicalError('Choose a simpler signature image')
             return 'data:image/png;base64,' + base64.b64encode(output.getvalue()).decode('ascii')
+    except ClinicalError:
+        raise  # size, format and security-scan messages stay specific
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
         raise ClinicalError('The signature image could not be read')
 

@@ -104,8 +104,12 @@ def submit_result(db, user, payload, order_id=None, standalone=False):
         order_data = order.to_dict() if order and order.exists else {}
         if order_ref and not order_data:
             raise ClinicalError('Order not found', 404)
-        if order_ref and str(order_data.get('type', '')).strip().lower() not in ('laboratory request', 'laboratory', 'lab', 'lab test'):
-            raise ClinicalError('Results require a laboratory order')
+        if order_ref:
+            # A lab report answers a lab order and an imaging report an imaging order (no lab reader for images).
+            kind = str(order_data.get('type', '')).strip().lower()
+            imaging_order = kind in ('imaging', 'radiology', 'imaging request')
+            if imaging_order != (payload.get('documentCategory') == 'imaging') or (not imaging_order and kind not in ('laboratory request', 'laboratory', 'lab', 'lab test')):
+                raise ClinicalError('Results require a laboratory order' if not imaging_order else 'Upload an imaging report for an imaging order')
         requested = order_data.get('patientId') or payload.get('patientId')
         if authorized is not None and requested not in authorized:
             raise ClinicalError('Access denied to this order', 403)
@@ -313,8 +317,8 @@ def submit_document(db, user, data):
     category = payload.get('documentCategory', 'laboratory')
     if category not in ('laboratory', 'imaging', 'other'):
         raise ClinicalError('Choose laboratory, imaging or other')
-    if payload.get('orderId') and category != 'laboratory':
-        raise ClinicalError('Only laboratory reports can be linked to a lab order')
+    if payload.get('orderId') and category == 'other':
+        raise ClinicalError('Only laboratory or imaging reports can be linked to an order')
     if payload.get('reportedAt'):
         date_value(payload['reportedAt'], 'reportedAt')
     if not payload.get('fileUrl') or not payload.get('filename'):
