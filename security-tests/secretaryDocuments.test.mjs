@@ -39,11 +39,8 @@ test('revision conflict requires reload and reconfirmation',async()=>{
 test('failed reading retries without any clinical editor',async()=>{
  mocks.list.mockResolvedValue([row({processingState:'failed'})]);await render();await click('Open intake');await click('Retry document reading');expect(mocks.retry).toHaveBeenCalledWith('private-report',{expectedRevision:1});expect(document.body.textContent).toContain('Waiting for document reading');expect(button('Retry document reading')).toBeUndefined();
 });
-test('server patient search and staff upload capture the selected patient',async()=>{
- await render();await click('Upload for patient');await tick(300);await fill('Find intake patient','Syn');await tick(300);expect(mocks.patients).toHaveBeenLastCalledWith(expect.objectContaining({paginate:true,pageSize:20,search:'Syn'}));await fill('Intake upload patient','private-patient');await click('Continue to upload');await chooseFile();await submit();expect(mocks.submit.mock.calls[0][0]).toMatchObject({patientId:'private-patient',documentCategory:'laboratory',filename:'new.pdf'});expect(document.querySelector('[role="dialog"]')).toBeNull();
-});
-test('patient lookup has independent retry and does not erase queue',async()=>{
- mocks.patients.mockRejectedValueOnce(new Error('Patient choices unavailable'));await render();await click('Upload for patient');await tick(300);expect(document.body.textContent).toContain('Patient choices unavailable');expect(button('Continue to upload').disabled).toBe(true);await click('Retry patient choices');await tick(300);expect(document.querySelector('[aria-label="Intake upload patient"]').disabled).toBe(false);
+test('the front desk reviews intake but has no upload; doctors and patients upload',async()=>{
+ await render();expect(host.textContent).not.toContain('Upload for patient');
 });
 test('refresh failure retains loaded rows',async()=>{
  await render();mocks.list.mockRejectedValueOnce(new Error('Refresh failed'));await click('Refresh documents');expect(host.textContent).toContain('Previously loaded documents');expect(host.textContent).toContain('Synthetic Patient');

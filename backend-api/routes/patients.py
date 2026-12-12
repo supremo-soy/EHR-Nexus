@@ -160,6 +160,7 @@ def create_patient():
     from services.clinical_contract import document_id
     supplied_id = document_id(data['id'], 'patient ID') if 'id' in data else None
     ref = db.collection('patients').document(supplied_id)
+    staff_email_check(row.get('email'))
     from google.api_core.exceptions import AlreadyExists
     try:
         from services.clinical_contract import atomic, read
@@ -214,6 +215,15 @@ def create_patient():
                         error = ClinicalError('A matching patient record already exists in your clinic. Search the directory, including archived records.', 409)
                         error.code = 'DUPLICATE_PATIENT'
                         raise error
+            if email:
+                # One email per patient at a clinic: the portal invitation and password reset go to it.
+                for value in dict.fromkeys((row.get('email'), email)):
+                    for snapshot in db.collection('patients').where(filter=FieldFilter('email', '==', value)).limit(20).stream(transaction=tx):
+                        existing = snapshot.to_dict()
+                        if not existing.get('mergedInto') and patient_in_clinics(existing, target_clinics):
+                            error = ClinicalError("Another patient at your clinic already uses this email. Use the patient's own email, or leave it blank.", 409)
+                            error.code = 'DUPLICATE_EMAIL'
+                            raise error
             tx.set(guard, {'updatedAt': firestore.SERVER_TIMESTAMP})
             tx.create(ref, row)
         atomic(db, create)
@@ -234,6 +244,24 @@ def create_patient():
             logging.warning('Automatic patient invitation could not be confirmed: %s', type(exc).__name__)
             invitation_status = 'unconfirmed'
     return jsonify(status='success', patient=patient_view(response, ref.id), invitationStatus=invitation_status), 201
+
+def staff_email_check(email):
+    """A patient cannot be registered with a staff member's sign-in email."""
+    if not email:
+        return
+    from firebase_admin import auth as firebase_auth
+    try:
+        record = firebase_auth.get_user_by_email(str(email).strip())
+    except firebase_auth.UserNotFoundError:
+        return
+    except Exception:
+        return  # the invitation step checks again; registration is not blocked by a lookup failure
+    role = (db.collection('users').document(record.uid).get().to_dict() or {}).get('role')
+    if role and role != 'Patient':
+        error = ClinicalError("This email belongs to a staff account. Use the patient's own email, or leave it blank.", 409)
+        error.code = 'DUPLICATE_EMAIL'
+        raise error
+
 
 @patients_bp.route('/<patient_id>', methods=['GET'])
 @requires_auth

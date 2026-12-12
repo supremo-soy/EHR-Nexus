@@ -191,6 +191,13 @@ class SecretHardeningTests(unittest.TestCase):
         for forbidden in ('create_admin.py', 'create_test_users.py', 'seed_realistic.py', 'delete_stuck.py'):
             self.assertNotIn(forbidden, docker)
 
+    def test_the_worker_can_publish_scanned_uploads(self):
+        # The upload scanner runs in the worker and writes each cleared file into uploads; read-only failed every scan.
+        compose = (ROOT/'compose.production.yml').read_text()
+        worker = compose[compose.index('  worker:'):compose.index('  reports:')]
+        self.assertIn('uploads:/data/uploads]', worker)
+        self.assertNotIn('uploads:/data/uploads:ro', worker)
+
     def test_release_image_contains_every_config_file_the_backend_reads(self):
         # A missing file only fails on the server (FileNotFoundError), never in local tests.
         import re

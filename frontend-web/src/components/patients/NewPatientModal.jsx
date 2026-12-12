@@ -57,7 +57,7 @@ function RegistrationForm({ onClose, onPatientCreated }) {
         patient = confirmedRegistration(result.patient, payload);
         invitationStatus = result.invitationStatus;
       } catch (cause) {
-        if (cause.status !== 409 || cause.code === 'DUPLICATE_PATIENT') throw cause;
+        if (cause.status !== 409 || ['DUPLICATE_PATIENT', 'DUPLICATE_EMAIL'].includes(cause.code)) throw cause;
         // A retry uses the same record ID. A prior successful create returns 409.
         try { patient = confirmedRegistration(await FrontendAPI.getPatient(payload.id), payload); }
         catch (lookupError) { throw Object.assign(new Error(lookupError.message || 'Check registration status before trying again.'), { status: 0 }); }

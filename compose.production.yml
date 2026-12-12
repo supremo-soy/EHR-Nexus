@@ -53,7 +53,8 @@ services:
     environment: *gateway-env
     env_file: ${BACKEND_ENV_FILE:?Set the backend settings file outside the checkout}
     secrets: [firebase, internal_ai]
-    volumes: [uploads:/data/uploads:ro]
+    # Writable: the upload scanner runs here and publishes each cleared file into uploads.
+    volumes: [uploads:/data/uploads]
     healthcheck:
       disable: true
     depends_on:

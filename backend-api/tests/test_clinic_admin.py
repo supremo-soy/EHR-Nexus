@@ -80,7 +80,7 @@ class ClinicAdminCase(unittest.TestCase):
 
 
 class RegistrationTests(ClinicAdminCase):
-    def test_names_only_patient_accounts_are_scoped_to_the_administrators_clinic(self):
+    def test_patient_accounts_are_scoped_to_the_administrators_clinic(self):
         key, admin = self.clinic()
         clinic = APPLICATION['clinicName']
         self.db.data['users'].update({
@@ -97,7 +97,10 @@ class RegistrationTests(ClinicAdminCase):
         })
         result = self.call(admin, 'get', '/clinic/patient-accounts')
         self.assertEqual(result.status_code, 200, result.json)
-        self.assertEqual(result.json['data'], {'names': ['Sample Name Jr.'], 'hasMore': False})
+        rows = {row['id']: row for row in result.json['data']['accounts']}
+        self.assertEqual(set(rows), {'registered', 'pending-account'})  # other clinics' patients never appear
+        self.assertEqual(rows['registered']['name'], 'Sample Name Jr.'); self.assertTrue(rows['pending-account']['invitationPending'])
+        self.assertNotIn('dob', rows['registered']); self.assertNotIn('patientId', rows['registered'])  # accounts only
         self.assertEqual(self.call('secretary', 'get', '/clinic/patient-accounts').status_code, 403)
 
     def test_role_query_returns_only_accounts_of_the_selected_role(self):
@@ -707,3 +710,38 @@ class SignInTimeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PatientAccessTests(ClinicAdminCase):
+    def change(self, admin, uid, active, revision=0):
+        with patch('routes.admin.firebase_auth.update_user'), patch('routes.admin.firebase_auth.revoke_refresh_tokens') as revoke,                 patch('services.account_recovery.transact', side_effect=fixtures.memory_atomic):
+            response = self.call(admin, 'patch', f'/clinic/patient-accounts/{uid}', json={'isActive': active, 'expectedRevision': revision})
+        return response, revoke
+
+    def setup_patients(self, key):
+        clinic = APPLICATION['clinicName']
+        self.db.data['users'].update({'own': {'role': 'Patient', 'isActive': True, 'accessRevision': 0},
+                                      'shared': {'role': 'Patient', 'isActive': True, 'accessRevision': 0},
+                                      'outside': {'role': 'Patient', 'isActive': True, 'accessRevision': 0}})
+        self.db.data['patients'].update({'own-record': {'clinicId': key, 'clinicName': clinic, 'uid': 'own', 'name': 'Own Patient'},
+                                         'shared-here': {'clinicId': key, 'clinicName': clinic, 'uid': 'shared', 'name': 'Shared Patient'},
+                                         'shared-there': {'clinicName': 'Other Clinic', 'uid': 'shared', 'name': 'Shared Patient'},
+                                         'outside-record': {'clinicName': 'Other Clinic', 'uid': 'outside', 'name': 'Outside Patient'}})
+
+    def test_clinic_deactivates_and_restores_its_own_patient(self):
+        key, admin = self.clinic(); self.setup_patients(key)
+        response, revoke = self.change(admin, 'own', False)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual((self.db.data['users']['own']['isActive'], self.db.data['users']['own']['accessDisabledByClinic']), (False, key))
+        self.assertTrue(revoke.called)
+        restored, _ = self.change(admin, 'own', True, 1)
+        self.assertEqual(restored.status_code, 200, restored.json)
+        self.assertTrue(self.db.data['users']['own']['isActive'])
+
+    def test_other_clinics_patients_and_shared_accounts_are_protected(self):
+        key, admin = self.clinic(); self.setup_patients(key)
+        self.assertEqual(self.change(admin, 'outside', False)[0].status_code, 403)
+        shared, _ = self.change(admin, 'shared', False)
+        self.assertEqual(shared.status_code, 409); self.assertIn('another clinic', shared.json['message'])
+        self.assertTrue(self.db.data['users']['shared']['isActive'])
+        self.assertEqual(self.call('secretary', 'patch', '/clinic/patient-accounts/own', json={'isActive': False, 'expectedRevision': 0}).status_code, 403)

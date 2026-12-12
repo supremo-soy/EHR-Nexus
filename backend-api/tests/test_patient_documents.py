@@ -53,10 +53,11 @@ class PatientDocumentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.json)
         self.assertEqual(self.db.data['orders']['lab-a']['resultId'], response.json['lab']['id'])
 
-    def test_secretary_submission_and_clinical_permissions(self):
+    def test_secretaries_do_not_upload_and_cannot_review(self):
+        # Doctors and patients upload documents; the front desk only checks intake.
         response = self.submit({**self.upload(owner='secretary'), 'patientId': 'record-a'}, 'secretary')
-        self.assertEqual(response.status_code, 201, response.json)
-        key = response.json['lab']['id']
+        self.assertEqual(response.status_code, 403, response.json)
+        key = self.submit({**self.upload(), 'orderId': 'lab-a'}).json['lab']['id']
         self.assertEqual(self.call('secretary', 'post', f'/laboratory/{key}/review',
                                   json={'expectedRevision': 1, 'state': 'verified'}).status_code, 403)
         self.assertEqual(self.action(key, 'reviewed', actor='secretary').status_code, 403)

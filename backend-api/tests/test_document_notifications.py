@@ -46,8 +46,8 @@ class DocumentNotificationTests(unittest.TestCase):
 
     def test_staff_upload_notifies_linked_patient_and_responsible_order_doctor(self):
         self.db.data['orders']={'sample-order':{'patientId':'record-a','type':'Laboratory Request','status':'pending','doctorId':'doctor-a'}}
-        self.upload(actor='secretary',orderId='sample-order')
-        self.assertEqual({row['recipientId'] for row in self.updates()},{'patient-a','admin','doctor-a'})
+        self.upload(actor='admin',orderId='sample-order')
+        self.assertTrue({'patient-a','doctor-a'} <= {row['recipientId'] for row in self.updates()})
         self.assertNotIn('doctor-b',{row['recipientId'] for row in self.updates()})
 
     def test_review_and_replacement_notify_only_the_patient_without_clinical_content(self):

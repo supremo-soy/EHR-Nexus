@@ -21,6 +21,7 @@ import SubscriptionNotice from '../frontend-web/src/components/ui/SubscriptionNo
 import { peso, planAction, safeCheckout, subscriptionSentence } from '../frontend-web/src/utils/subscriptions';
 import { attentionItems, daysLeft } from '../frontend-web/src/utils/clinicOverview';
 import ClinicDetails from '../frontend-web/src/pages/clinic/ClinicDetails';
+import ClinicPatientAccounts from '../frontend-web/src/pages/clinic/ClinicPatientAccounts';
 import SecretarySchedules from '../frontend-web/src/pages/secretary/SecretarySchedules';
 import SecretaryInvitations from '../frontend-web/src/components/settings/SecretaryInvitations';
 import { activateSecretary } from '../frontend-web/src/services/secretaryActivation';
@@ -448,4 +449,17 @@ test('a doctor publishes availability within the clinic hours', async () => {
   await set('input[name="startTime"]', '13:00'); await submit('form[aria-label^="Schedule for"]');
   expect(api.saveDoctorSchedule).toHaveBeenCalledWith('d1', { workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday'], startTime: '13:00', endTime: '17:00', clinicName: 'General Clinic', slotMinutes: 30, blockedDates: [], expectedRevision: 0 });
   expect(host.textContent).toContain('Mon, Tue, Wed, Thu, Sat · 1:00 PM to 5:00 PM · every 30 minutes');
+});
+
+test('the clinic administrator sees patient accounts and can switch sign-in off and on', async () => {
+  mocks.role = 'ClinicAdmin'; mocks.uid = 'clinic-admin';
+  const rows = [{ id: 'p1', name: 'Alex Patient', email: 'alex@example.test', isActive: true, accessRevision: 2, canReactivate: false },
+    { id: 'p2', name: 'Blair Patient', email: 'blair@example.test', isActive: false, accessRevision: 4, canReactivate: true },
+    { id: 'p3', name: 'Casey Patient', email: 'casey@example.test', isActive: true, invitationPending: true, accessRevision: 0 }];
+  api.getClinicPatientAccounts.mockResolvedValue({ accounts: rows }); api.updateClinicPatientAccess.mockResolvedValue({ data: { id: 'p1', isActive: false } });
+  await render(ClinicPatientAccounts);
+  expect(host.textContent).toContain('alex@example.test'); expect(host.textContent).toContain('Awaiting setup'); expect(host.textContent).toContain('Activate');
+  expect(host.textContent).toContain('Patient records and clinical information are not shown here.');
+  await click('Deactivate'); await click('Confirm deactivation');
+  expect(api.updateClinicPatientAccess).toHaveBeenCalledWith('p1', { isActive: false, expectedRevision: 2 });
 });

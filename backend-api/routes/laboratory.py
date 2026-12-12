@@ -69,7 +69,8 @@ def get_laboratory_result(result_id):
 
 @laboratory_bp.route('/submissions', methods=['POST'])
 @requires_auth
-@requires_role(STAFF_ROLES + ['Patient'])
+# Doctors and patients upload documents; the front desk reviews intake but does not upload.
+@requires_role([role for role in STAFF_ROLES if role != 'Secretary'] + ['Patient'])
 @clinical_errors
 def submit_patient_document():
     row = submit_document(firestore.client(), request.user, request.get_json(silent=True))

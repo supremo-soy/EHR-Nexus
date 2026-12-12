@@ -27,6 +27,23 @@ class PatientRegistrationTests(unittest.TestCase):
         self.assertEqual(row['gender'], 'unknown')
         self.assertEqual(row['allergyStatus'], 'unknown')
 
+    def test_a_duplicate_email_is_refused_with_a_plain_message(self):
+        from unittest.mock import patch
+        clinic = self.fixture.db.data['users']['secretary'].get('clinic') or 'General Clinic'
+        self.fixture.db.data['patients']['existing-email'] = {'name': 'Other Person', 'email': 'shared@example.test', 'clinic': clinic}
+        with patch('firebase_admin.auth.get_user_by_email', side_effect=__import__('firebase_admin').auth.UserNotFoundError('none')):
+            response = self.create({'email': 'Shared@Example.test'})
+        self.assertEqual(response.status_code, 409, response.json)
+        self.assertIn('already uses this email', response.json['message'])
+        self.assertNotIn('registration-synthetic-stable-id', self.fixture.db.data['patients'])
+
+    def test_a_staff_sign_in_email_is_refused(self):
+        from unittest.mock import patch, MagicMock
+        with patch('firebase_admin.auth.get_user_by_email', return_value=MagicMock(uid='doctor-a')):
+            response = self.create({'email': 'doctor@example.test'})
+        self.assertEqual(response.status_code, 409, response.json)
+        self.assertIn('staff account', response.json['message'])
+
     def test_same_creation_reference_cannot_create_a_second_record(self):
         self.assertEqual(self.create().status_code, 201)
         self.assertEqual(self.create().status_code, 409)

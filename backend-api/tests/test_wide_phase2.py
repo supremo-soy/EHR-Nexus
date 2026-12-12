@@ -51,8 +51,8 @@ class WideNotificationTests(unittest.TestCase):
             self.assertEqual(signed.status_code, 200, signed.json)
             name = 'wide-submission.pdf'
             (Path(self.flow.directory.name) / name).write_bytes(b'%PDF-synthetic source')
-            self.db.data.setdefault('uploaded_files', {})[name] = {'state': 'unattached', 'ownerId': 'secretary'}
-            submission = self.flow.call('secretary', 'post', '/laboratory/submissions', json={'patientId': 'record-a', 'filename': name, 'fileUrl': '/api/v1/upload/' + name, 'documentCategory': 'other'})
+            self.db.data.setdefault('uploaded_files', {})[name] = {'state': 'unattached', 'ownerId': 'doctor-a'}
+            submission = self.flow.call('doctor-a', 'post', '/laboratory/submissions', json={'patientId': 'record-a', 'filename': name, 'fileUrl': '/api/v1/upload/' + name, 'documentCategory': 'other'})
             self.assertEqual(submission.status_code, 201, submission.json)
             lookup.assert_not_called()
         self.assertFalse(self.db.data.get('notifications'))

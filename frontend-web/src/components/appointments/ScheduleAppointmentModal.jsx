@@ -22,6 +22,21 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
   const key = `${doctorId}:${form.date}:${form.duration}:${clinicName || ''}`;
   const validDate = Boolean(appointmentDate(form.date)) && form.date >= clinicToday();
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  // The visit length follows the doctor's own slot setting (My availability), and is not edited here.
+  const [slotMinutes, setSlotMinutes] = useState(null);
+  useEffect(() => {
+    let live = true;
+    if (!doctorId) return () => { live = false; };
+    FrontendAPI.getDoctorSchedules(clinicName).then(data => {
+      const minutes = data?.doctors?.find(item => item?.doctorId === doctorId)?.schedule?.slotMinutes;
+      if (live && Number.isInteger(minutes) && minutes > 0) {
+        setSlotMinutes(minutes);
+        setForm(old => old.duration === minutes ? old : { ...old, duration: minutes, time: '' });
+      }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [doctorId, clinicName]);
+  const durationLocked = fixedDuration || slotMinutes !== null;
   useEffect(() => {
     let live = true;
     if (!doctorId || !validDate) return () => { live = false; };
@@ -64,7 +79,7 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-600 dark:bg-slate-900/40"><p className="font-semibold break-words">{row.patientLabel}</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Current: {displayAppointmentDate(row.dateKey)} · {row.clock.label}</p><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{row.unassigned ? `Assigning to ${userProfile?.name || 'you'}.` : row.doctorLabel} {intent !== 'approve' && row.statusKey === 'pending' ? 'This request will remain pending.' : ''}</p></div>
         {error && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-700 dark:bg-rose-900/30 dark:text-rose-200"><AlertCircle size={18} className="shrink-0" /><p>{error}{uncertain && <span className="mt-2 block">Close this window and use Refresh appointments to review the latest booking.</span>}</p></div>}
         <fieldset disabled={busy || uncertain} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold">New appointment date<input className={input} aria-label="New appointment date" type="date" min={clinicToday()} required value={form.date} onChange={event => change('date', event.target.value)} /></label><label className="block text-sm font-semibold">Duration<select className={input} aria-label="Appointment duration" value={form.duration} onChange={event => change('duration', Number(event.target.value))}>{(fixedDuration ? [form.duration] : durationOptions).map(duration => <option key={duration} value={duration}>{duration} minutes</option>)}</select></label></div>
+          <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold">New appointment date<input className={input} aria-label="New appointment date" type="date" min={clinicToday()} required value={form.date} onChange={event => change('date', event.target.value)} /></label><label className="block text-sm font-semibold">Duration<select className={input} aria-label="Appointment duration" value={form.duration} disabled={durationLocked} title={durationLocked ? "Set by the doctor's availability" : undefined} onChange={event => change('duration', Number(event.target.value))}>{(durationLocked ? [form.duration] : durationOptions).map(duration => <option key={duration} value={duration}>{duration} minutes</option>)}</select></label></div>
           <fieldset><legend className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} className="text-blue-600" />Available start times</legend><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Asia/Manila · Checked for the selected duration.</p>
             {!validDate ? <p role="status" className="mt-3 text-sm text-slate-700 dark:text-slate-300">Choose today or a future date to continue.</p> : availability.key !== key || availability.state === 'loading' ? <p role="status" className="mt-4 flex items-center gap-2 text-sm text-slate-500"><LoaderCircle size={16} className="motion-safe:animate-spin" />Checking available times…</p> : availability.state === 'error' ? <div role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">{availability.error}<button className={`${quiet} mt-3`} type="button" onClick={() => setAttempt(value => value + 1)}>Retry availability</button></div> : !availability.slots.length ? <p role="status" className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-900">No available times. Try a different date or duration.</p> : <div className="mt-3 grid max-h-56 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">{availability.slots.map(time => <label key={time} className="cursor-pointer"><input type="radio" name="reschedule-time" aria-label={appointmentTime(time).label} checked={form.time === time} onChange={() => change('time', time)} className="peer sr-only" /><span className={`flex min-h-11 items-center justify-center gap-1 rounded-xl border px-1 text-xs font-semibold peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 ${form.time === time ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 hover:border-blue-400 dark:border-slate-600'}`}>{form.time === time && <Check size={13} />}{appointmentTime(time).label}</span></label>)}</div>}
           </fieldset>

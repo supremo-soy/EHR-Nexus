@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
-const mocks = vi.hoisted(() => ({ slots: vi.fn(), update: vi.fn(), saved: vi.fn(), close: vi.fn() }));
+const mocks = vi.hoisted(() => ({ slots: vi.fn(), update: vi.fn(), saved: vi.fn(), close: vi.fn(), schedules: vi.fn() }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'doctor-a' }, userProfile: { name: 'Dr. Synthetic' } }) }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getDoctorAvailability: mocks.slots, updateAppointment: mocks.update } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getDoctorAvailability: mocks.slots, updateAppointment: mocks.update, getDoctorSchedules: mocks.schedules } }));
 import ScheduleAppointmentModal from '../frontend-web/src/components/appointments/ScheduleAppointmentModal.jsx';
 const booking = (extra = {}) => ({ id: 'appt-a', patientId: 'patient-a', patientName: 'Alex Rivera', doctorId: 'doctor-a', date: '2099-10-16', time: '09:00', status: 'pending', revision: 2, durationMinutes: 30, reason: 'Synthetic request', ...extra });
 let host, root;
-beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.slots.mockResolvedValue(['1:00 PM', '09:00', '09:00']); mocks.update.mockResolvedValue({ status: 'success', appointment: booking({ revision: 3 }) }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { globalThis.React = React; globalThis.IS_REACT_ACT_ENVIRONMENT = true; vi.clearAllMocks(); mocks.schedules.mockResolvedValue({ doctors: [] }); mocks.slots.mockResolvedValue(['1:00 PM', '09:00', '09:00']); mocks.update.mockResolvedValue({ status: 'success', appointment: booking({ revision: 3 }) }); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 const render = (appointment = booking(), intent = 'edit') => act(async () => root.render(React.createElement(ScheduleAppointmentModal, { appointment, intent, onClose: mocks.close, onSaved: mocks.saved })));
 const button = label => [...document.querySelectorAll('button')].find(node => node.textContent.trim() === label || node.getAttribute('aria-label') === label);
@@ -63,4 +63,12 @@ test('quoted approval accepts awaiting-payment response without claiming payment
   await click('Approve for payment');
   expect(mocks.saved).toHaveBeenCalledWith(expect.objectContaining({status:'awaiting_payment'}));
   expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('the visit length follows the doctor slot setting and cannot be changed', async () => {
+  mocks.schedules.mockResolvedValue({ doctors: [{ doctorId: 'doctor-a', schedule: { slotMinutes: 45 } }] });
+  await render(); await act(async () => {});
+  const select = document.querySelector('[aria-label="Appointment duration"]');
+  expect(select.value).toBe('45'); expect(select.disabled).toBe(true);
+  expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a', '2099-10-16', { excludeAppointmentId: 'appt-a', durationMinutes: 45 });
 });

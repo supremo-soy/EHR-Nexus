@@ -59,11 +59,24 @@ def activity():
 @requires_role([CLINIC_ADMIN])
 @clinical_errors
 def patient_accounts():
-    from services.clinic_portal import patient_names
-    page = request.args.get('page', '1')
-    if not page.isascii() or not page.isdecimal() or len(page) > 6 or int(page) < 1:
-        raise ClinicalError('Choose a valid directory page')
-    return jsonify(data=patient_names(db, request.user, int(page)))
+    from services.clinic_portal import patient_accounts as accounts
+    return jsonify(data=accounts(db, request.user))
+
+
+@clinic_bp.patch('/patient-accounts/<uid>')
+@requires_auth
+@requires_role([CLINIC_ADMIN])
+@clinical_errors
+def update_patient_access(uid):
+    from routes.admin import apply_access_change
+    from services.clinic_portal import patient_access_authorization
+    data = object_payload(request.get_json(silent=True), {'isActive', 'expectedRevision'})
+    if type(data.get('isActive')) is not bool or type(data.get('expectedRevision')) is not int or data['expectedRevision'] < 0:
+        raise ClinicalError('Refresh the patient list before changing access')
+    authorize = patient_access_authorization(db, request.user, uid, data['isActive'])
+    key = authorize(None)
+    return apply_access_change(uid, {'isActive': data['isActive'], 'accessDisabledByClinic': None if data['isActive'] else key},
+                               data['expectedRevision'], authorize)
 
 
 @clinic_bp.get('/subscription')
