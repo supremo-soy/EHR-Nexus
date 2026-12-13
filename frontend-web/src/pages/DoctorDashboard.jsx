@@ -10,14 +10,16 @@ import ClinicRequests from '../components/settings/ClinicRequests';
 import Skeleton from '../components/ui/Skeleton';
 import RequestState from '../components/ui/RequestState';
 import useDashboardRefresh from '../hooks/useDashboardRefresh';
+import { readView } from '../utils/viewCache';
 
 function Overview() {
   const navigate = useNavigate();
   const { currentUser, userProfile } = useAuth();
   const uid = currentUser?.uid;
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // The last dashboard shown opens at once and refreshes in the background (utils/viewCache).
+  const [data, setData] = useState(() => { const saved = readView('getDashboardData', uid); return saved?.stats && Array.isArray(saved.alerts) && Array.isArray(saved.chartData) ? saved : null; });
+  const [loading, setLoading] = useState(() => data === null);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const active = useRef(false), pending = useRef(false);

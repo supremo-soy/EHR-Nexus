@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { clinicToday, displayAppointmentDate, presentAppointment, sortAppointments } from '../../utils/appointmentPresentation';
 import { patientName, patientVisit } from '../../utils/patientDirectory';
 import StatusPill from '../../components/ui/StatusPill';
+import { readView } from '../../utils/viewCache';
 
 const box='overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const link='inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-300';
@@ -29,7 +30,7 @@ function downloadCalendarFile(appointment){
 }
 function Dashboard(){
  const navigate=useNavigate();const {currentUser,userProfile}=useAuth();const uid=currentUser?.uid;const today=clinicToday();
- const [sources,setSources]=useState(()=>Object.fromEntries(['appointments','orders','visits'].map(key=>[key,{state:'loading',rows:[],error:''}]))),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(true);
+ const [sources,setSources]=useState(()=>Object.fromEntries(['appointments','orders','visits'].map(key=>{const saved=readView(key==='visits'?'getConsultations:'+uid:key==='orders'?'getOrders':'getAppointments',uid);return [key,Array.isArray(saved)&&saved.every(row=>row&&typeof row==='object')?{state:'ready',rows:saved,error:''}:{state:'loading',rows:[],error:''}];}))),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(true);
  const owner=useRef(uid);
  useEffect(()=>{
   const actor=owner;actor.current=uid;let live=true;setBusy(true);

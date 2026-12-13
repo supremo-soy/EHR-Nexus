@@ -9,6 +9,10 @@ import { startActivityTracking } from './utils/userActivity'
 initializeTheme()
 // Background refreshes pause after 5 idle minutes (Firestore read quota).
 startActivityTracking()
+// Program files (not patient data) are kept on the device for a fast start: see public/sw.js.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

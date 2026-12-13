@@ -11,6 +11,7 @@ import AppointmentCheckoutModal from '../../components/appointments/AppointmentC
 import { appointmentTime, clinicToday, displayAppointmentDate } from '../../utils/appointmentPresentation';
 import { patientAppointment, withinChangeWindow, noticeDays, unpaidRequest } from '../../utils/patientAppointments';
 import { isIdle, RESUMED } from '../../utils/userActivity';
+import { readView } from '../../utils/viewCache';
 
 export default function PatientAppointments() {
   const { currentUser } = useAuth();
@@ -20,7 +21,8 @@ function Appointments() {
   const { addToast } = useToast();
 
   const { currentUser, userProfile } = useAuth();
-  const [appointments, setAppointments] = useState([]);
+  // The last list shown opens at once and refreshes in the background (utils/viewCache).
+  const [appointments, setAppointments] = useState(() => { const saved = readView('getAppointments', currentUser?.uid); return Array.isArray(saved) ? saved.filter(row => row && typeof row === 'object') : []; });
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -225,7 +227,7 @@ function Appointments() {
   };
   return (
     <div>
-      <PatientAppointmentList appointments={appointments} today={todayString} loading={loading} error={loadError} busy={isSubmitting}
+      <PatientAppointmentList appointments={appointments} today={todayString} loading={loading && !appointments.length} error={loadError} busy={isSubmitting}
         onPay={setPayApt}
         onRefresh={fetchAppointments} onRequest={() => setIsModalOpen(true)}
         onReschedule={handleRescheduleClick} onCancel={row=>row.paymentStatus==='paid'?setOperation({row,kind:'refund'}):setCancelApt(row)} />

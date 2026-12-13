@@ -1,4 +1,6 @@
 import AppLoader from '../components/ui/AppLoader';
+import AppSkeleton from '../components/ui/AppSkeleton';
+import { clearViews, markSignedIn, rememberViews, wasSignedIn } from '../utils/viewCache';
 import {reportClientFailure} from '../services/clientDiagnostics';
 import { portalForRole } from '../utils/portalRoles';
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
@@ -44,6 +46,7 @@ export const AuthProvider = ({ children }) => {
   const login = useCallback((...args) => {
     setSignInError('');
     resetBrowserSession();
+    rememberViews(args[2] === true);
     return signIn(...args);
   }, []);
 
@@ -56,7 +59,7 @@ export const AuthProvider = ({ children }) => {
     }
     // A delayed sign-out acknowledgement must not clear a replacement account.
     if(auth.currentUser!==owner)return;
-    clearLegacyClinicalDrafts();
+    clearLegacyClinicalDrafts(); clearViews(); markSignedIn(false);
     if(unconfirmed)setSignInError(previous => previous
       ? `${previous} Server session revocation was not confirmed.`
       : 'Signed out locally. Server session revocation was not confirmed. Review active sessions after signing in again.');
@@ -88,6 +91,7 @@ export const AuthProvider = ({ children }) => {
       setCurrentUser(user);
 
       if (user) {
+        clearViews(user.uid); // another account's remembered screens never show
         setSignInError('');
         try {
           const key = beginBrowserSession(user.uid);
@@ -102,7 +106,7 @@ export const AuthProvider = ({ children }) => {
           applyReadingPreferences(profile.preferences);
           if (profile.preferences?.theme) setTheme(profile.preferences.theme);
           setUserRole(profile.role || 'Patient');
-          setUserProfile(profile);
+          setUserProfile(profile); markSignedIn(true);
         } catch (error) {
           reportClientFailure('AuthContext',error);
           if (generation !== authGeneration.current) return;
@@ -244,7 +248,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {loading ? <AppLoader message="Checking your sign-in..." /> : children}
+      {loading ? (wasSignedIn() ? <AppSkeleton /> : <AppLoader message="Checking your sign-in..." />) : children}
       <Modal isOpen={sessionBlocked&&Boolean(currentUser)} onClose={()=>{}} title="Confirm your sign-in" width="max-w-md"><div className="p-6 space-y-4">
         <p>{screenState.reason === 'screen' ? 'Your screen is locked due to inactivity. Confirm your sign-in to unlock.' : 'Your server session requires confirmation. This can happen after sign-out, revoked access, or a session-policy change.'} Your open form and unsaved notes are kept here. No failed action will be repeated automatically.</p>
         {recoveryError&&<p role="alert" className="text-red-700">{recoveryError}</p>}

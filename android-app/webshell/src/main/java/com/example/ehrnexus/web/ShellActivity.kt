@@ -239,6 +239,15 @@ class ShellActivity : ComponentActivity() {
                 mainFrameFailed = false
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                // Show the page at its first frame (the website's own skeleton), not after every file has loaded.
+                if (!mainFrameFailed) {
+                    offline.visibility = View.GONE
+                    web.visibility = View.VISIBLE
+                    firstPageShown = true
+                }
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!bridgeAtDocumentStart && ShellPolicy.isWebsite(url, webUrl)) view.evaluateJavascript(ShellBridge.SCRIPT, null)
                 if (!mainFrameFailed) {

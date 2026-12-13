@@ -13,6 +13,7 @@ import { consultationPath } from '../utils/consultationQueue';
 import { calendarDays, confirmedAppointmentResponse, movePeriod, orderedSchedule, periodDays, periodLabel, scheduleAppointment, scheduleStatuses } from '../utils/doctorSchedule';
 import StatusPill from '../components/ui/StatusPill';
 import { isIdle, RESUMED } from '../utils/userActivity';
+import { readView } from '../utils/viewCache';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -40,7 +41,8 @@ export default function Appointments() {
 }
 function SchedulingSession() {
   const { currentUser } = useAuth(), { addToast } = useToast(), navigate = useNavigate();
-  const [records, setRecords] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
+  // The last schedule shown opens at once and refreshes in the background (utils/viewCache).
+  const [records, setRecords] = useState(() => { const saved = readView('getAppointments', currentUser?.uid); return Array.isArray(saved) && saved.every(row => row && typeof row.id === 'string' && row.id) ? saved : null; }), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [day, setDay] = useState(clinicToday), [view, setView] = useState('daily'), [search, setSearch] = useState(''), [status, setStatus] = useState('all');
   const [page, setPage] = useState(0), [undated, setUndated] = useState(false);
   // null until known: the cancel button stays hidden unless the clinic is confirmed to have no secretary.

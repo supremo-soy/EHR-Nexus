@@ -22,6 +22,7 @@ function Status({ value }) {
 import VisitIntake from '../../components/appointments/VisitIntake';
 import ScheduleAppointmentModal from '../../components/appointments/ScheduleAppointmentModal';
 import PaymentOperationModal from '../../components/appointments/PaymentOperationModal';
+import { readView } from '../../utils/viewCache';
 
 function AppointmentRow({ appointment: app, pending, busy, processing, onApprove, onDecline, today, onIntake, onReschedule }) {
   return <li className="grid gap-4 px-4 py-4 transition-colors hover:bg-slate-50/70 sm:px-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-center dark:hover:bg-slate-700/20">
@@ -46,7 +47,8 @@ function AppointmentCalendar({ appointments, anchor, setAnchor, mode, setMode, t
 
 export default function SecretaryAppointments() {
   const { addToast } = useToast(); const { currentUser } = useAuth();
-  const [rows, setRows] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('');
+  const savedRows = () => { const saved = readView('getAppointments', currentUser?.uid); return Array.isArray(saved) ? saved : []; };
+  const [rows, setRows] = useState(savedRows), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [steadyRef, steady] = useSteadyHeight({ paused: loading, clear: Boolean(error) });
   const [rescheduling, setRescheduling] = useState(null);
   const [bookOpen, setBookOpen] = useState(false), [decline, setDecline] = useState(null), [busyId, setBusyId] = useState(null);
@@ -60,7 +62,7 @@ export default function SecretaryAppointments() {
     catch (cause) { if (owner.current === uid && run === generation.current) setError(cause.message || 'Appointments could not be loaded. Please retry.'); }
     finally { if (owner.current === uid && run === generation.current) setLoading(false); }
   }, [uid]);
-  useEffect(() => { const actor = owner, requests = generation; actor.current = uid; setRows([]); load(); return () => { actor.current = undefined; requests.current++; }; }, [load, uid]);
+  useEffect(() => { const actor = owner, requests = generation; actor.current = uid; setRows(savedRows()); load(); return () => { actor.current = undefined; requests.current++; }; }, [load, uid]);
   const update = async (app, nextStatus) => {
     if (mutation.current) return; mutation.current = true; setBusyId(app.id);
     try { const result = await FrontendAPI.updateAppointment(app.id, { status: nextStatus, expectedRevision: app.revision ?? 0 }); if (owner.current !== uid) return;

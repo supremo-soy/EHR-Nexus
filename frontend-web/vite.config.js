@@ -5,7 +5,7 @@ import { bundleReport } from './build/bundle-report.mjs'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), bundleReport({initialBudget:550000,chunkBudget:500000})],
+  plugins: [react(), tailwindcss(), bundleReport({initialBudget:560000,chunkBudget:500000}) /* +10 kB (2026-12-13): page skeleton and remembered screens must load first */],
   server: {
     proxy: {
       '/api': { target: 'http://127.0.0.1:5000', changeOrigin: true },

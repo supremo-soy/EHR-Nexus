@@ -7,6 +7,7 @@ import { FrontendAPI } from '../../services/api';
 import { appointmentDate, clinicToday, displayAppointmentDate, presentAppointment, sortAppointments } from '../../utils/appointmentPresentation';
 import { patientName } from '../../utils/patientDirectory';
 import StatusPill from '../../components/ui/StatusPill';
+import { readView } from '../../utils/viewCache';
 
 const panel='overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const quiet='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700';
@@ -21,7 +22,7 @@ function DataState({source,empty,description,icon:Icon=Inbox,onRetry,children}){
 }
 function Overview(){
  const navigate=useNavigate();const {currentUser}=useAuth();const uid=currentUser?.uid;
- const initial=()=>Object.fromEntries(['patients','appointments','requests'].map(key=>[key,{state:'loading',rows:[],error:''}]));
+ const initial=()=>Object.fromEntries(['patients','appointments','requests'].map(key=>{const saved=readView({patients:'getPatients',appointments:'getAppointments',requests:'getRequests'}[key],uid);return [key,Array.isArray(saved)?{state:'ready',rows:saved,error:''}:{state:'loading',rows:[],error:''}];}));
  const [sources,setSources]=useState(initial),[attempt,setAttempt]=useState(0),[refreshing,setRefreshing]=useState(true),[updated,setUpdated]=useState(null);
  const owner=useRef(uid);const today=clinicToday();
  useEffect(()=>{

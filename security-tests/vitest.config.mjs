@@ -20,5 +20,5 @@ config.test.include.push('passwordRules.test.mjs');
 config.test.include.push('setupChecklist.test.mjs');
 config.test.include.push('aiNotice.test.mjs');
 config.test.include.push('documentBatch.test.mjs');
-config.test.include.push('clinicAdmin.test.mjs', 'userActivity.test.mjs');
+config.test.include.push('clinicAdmin.test.mjs', 'userActivity.test.mjs', 'viewCache.test.mjs');
 export default config;

@@ -1,5 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import AppLoader from './ui/AppLoader';
+import AppSkeleton from './ui/AppSkeleton';
+import { wasSignedIn } from '../utils/viewCache';
 import { useAuth } from '../context/AuthContext';
 import { portalForRole } from '../utils/portalRoles';
 
@@ -7,7 +9,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
   const { currentUser, userRole, loading } = useAuth();
 
   if (loading) {
-    return <AppLoader message="Checking your sign-in..." />;
+    return wasSignedIn() ? <AppSkeleton /> : <AppLoader message="Checking your sign-in..." />;
   }
 
   if (!currentUser || !portalForRole(userRole)) {

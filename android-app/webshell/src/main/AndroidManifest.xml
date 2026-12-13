@@ -34,6 +34,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${shellHost}" android:path="/doctor/activate" />
                 <data android:scheme="https" android:host="${shellHost}" android:path="/patient/activate" />
+                <data android:scheme="https" android:host="${shellHost}" android:path="/clinic/activate" />
             </intent-filter>
         </activity>
 

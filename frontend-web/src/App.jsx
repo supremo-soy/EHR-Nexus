@@ -1,4 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
+import { ContentSkeleton } from './components/ui/AppSkeleton';
+import { wasSignedIn } from './utils/viewCache';
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate } from 'react-router-dom';
 const DashboardLayout = lazy(() => import('./layouts/DashboardLayout'));
 const WorkspaceLayout = lazy(() => import('./layouts/WorkspaceLayout'));
@@ -72,7 +74,8 @@ import RouteErrorBoundary from './components/ui/RouteErrorBoundary';
 import RouteAccessibility from './components/ui/RouteAccessibility';
 import AppLoader from './components/ui/AppLoader';
 
-const PageLoader = () => <AppLoader message="Loading page..." />;
+// Inside a portal the page area shows a page-shaped skeleton; elsewhere the branded loader.
+const PageLoader = () => wasSignedIn() ? <div className="p-4 sm:p-6"><ContentSkeleton /></div> : <AppLoader message="Loading page..." />;
 
 const router = createBrowserRouter(createRoutesFromElements(
   <Route errorElement={<RouteErrorBoundary />} element={<><RouteAccessibility/><Suspense fallback={<PageLoader />}><Outlet /></Suspense></>}>
