@@ -1,4 +1,4 @@
-"""One-time: add the case-insensitive emailKey to patient records saved before it existed.
+r"""One-time: add the case-insensitive emailKey to patient records saved before it existed.
 
 Dry run unless --apply is supplied. Only adds emailKey (the email in lowercase); nothing else changes.
 Run from this computer:  backend-api\venv\Scripts\python backend-api\scripts\backfill_email_keys.py
