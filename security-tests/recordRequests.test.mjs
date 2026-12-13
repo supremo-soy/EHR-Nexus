@@ -56,8 +56,9 @@ test('front desk creates a request for the selected patient, then refreshes the 
   await render(SecretaryRequests); await click(button('New request'));
   await act(async () => new Promise(resolve => setTimeout(resolve, 275)));
   await fill('Patient', 'internal-patient-key'); await fill('Reason for request', 'Synthetic record copy'); await submit();
-  expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ patientId: 'internal-patient-key', type: 'Medical Records', reason: 'Synthetic record copy', idempotencyKey: expect.any(String) }));
+  expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ patientId: 'internal-patient-key', type: 'Medical Certificate', reason: 'Synthetic record copy', idempotencyKey: expect.any(String) }));
   expect(document.querySelector('[role="dialog"]')).toBeNull(); expect(mocks.load).toHaveBeenCalledTimes(2);
+  await click(button('New request')); expect([...document.querySelectorAll('[role="dialog"] option')].map(node => node.textContent)).not.toContain('Medical Records');
 });
 test('patient submission lets the server bind its identity, without sending a guessed UID', async () => {
   await render(PatientRecords);

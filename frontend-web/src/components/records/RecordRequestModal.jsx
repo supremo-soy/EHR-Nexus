@@ -5,11 +5,11 @@ import { medicalRecordNumber } from '../../utils/recordPresentation';
 import { Loader2 } from 'lucide-react';
 import SourceRecordPicker from './SourceRecordPicker';
 
-const DOCUMENT_TYPES = ['Medical Certificate', 'Lab Report', 'Referral Letter', 'Medical Records'];
+const DOCUMENT_TYPES = ['Medical Certificate', 'Lab Report', 'Referral Letter'];
 const input = 'mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900';
 
-export default function RecordRequestModal({ staff = false, initialType = 'Medical Records', onClose, onCreated }) {
-  const [type, setType] = useState(initialType);
+export default function RecordRequestModal({ staff = false, initialType = 'Medical Certificate', onClose, onCreated }) {
+  const [type, setType] = useState(DOCUMENT_TYPES.includes(initialType) ? initialType : 'Medical Certificate');
   const [reason, setReason] = useState('');
   const [patient, setPatient] = useState(null);
   const [search, setSearch] = useState('');

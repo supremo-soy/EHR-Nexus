@@ -52,7 +52,11 @@ def application_input(payload):
     key = data.get('idempotencyKey')
     if not isinstance(key, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', key):
         raise ClinicalError('A registration request key is required')
-    return {'clinic': clinic, **person, **permits, 'adminEmail': email_input(data.get('adminEmail')),
+    admin_email = email_input(data.get('adminEmail'))
+    if clinic.get('email') and admin_email and clinic['email'].strip().casefold() == admin_email.strip().casefold():
+        # The administrator signs in with their own email; a shared clinic inbox cannot become the account.
+        raise ClinicalError("Use a different email for the clinic administrator. It cannot be the same as the clinic's email.")
+    return {'clinic': clinic, **person, **permits, 'adminEmail': admin_email,
             'adminPhone': phone_input(data.get('adminPhone'))}, key
 
 

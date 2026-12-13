@@ -60,7 +60,7 @@ class ClinicAdminCase(unittest.TestCase):
         row = next(row for row in self.waiting() if row['clinic']['name'] == name)
         done = self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review", json={'action': 'approve', 'expectedRevision': 0})
         self.assertEqual(done.status_code, 200, done.json)
-        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone=APPLICATION['adminPhone'])
         self.assertEqual(result.status_code, 200, result.json)
         self.base.fixture.seed_session(uid, force=True)
         return clinic_key({'name': name}), uid
@@ -116,7 +116,7 @@ class RegistrationTests(ClinicAdminCase):
         approved = self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review",
                              json={'action': 'approve', 'expectedRevision': 0})
         self.assertEqual(approved.status_code, 200, approved.json)
-        activated, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        activated, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone=APPLICATION['adminPhone'])
         self.assertEqual(activated.status_code, 200, activated.json)
         self.assertEqual(self.db.data['users'][uid]['name'], 'Casey Manager Jr.')
         self.assertEqual(self.db.data['users'][uid]['suffix'], 'Jr.')
@@ -131,8 +131,16 @@ class RegistrationTests(ClinicAdminCase):
         self.assertEqual(self.register(address='Another address').status_code, 409)
         self.assertEqual(len(self.db.data['clinic_registrations']), 1)
 
+    def test_the_clinic_administrator_sets_up_with_the_registered_mobile_number(self):
+        self.assertEqual(self.register().status_code, 201)
+        row = self.waiting()[0]
+        self.assertEqual(self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review", json={'action': 'approve', 'expectedRevision': 0}).status_code, 200)
+        result, _ = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone='0917 000 9999')
+        self.assertEqual(result.status_code, 400, result.json)
+        self.assertIn('mobile number you gave', result.json['message'])
+
     def test_incomplete_or_unconfirmed_registrations_are_refused(self):
-        for changes in ({'clinicName': ''}, {'address': ' '}, {'phone': '', 'email': ''}, {'f_name': ''}, {'l_name': ''}, {'adminEmail': 'no'}, {'adminPhone': '12'},
+        for changes in ({'clinicName': ''}, {'address': ' '}, {'phone': '', 'email': ''}, {'f_name': ''}, {'l_name': ''}, {'adminEmail': 'no'}, {'adminPhone': '12'}, {'adminEmail': 'FRONT@clinic.test'},
                         {'businessPermitNumber': '', 'dohLicenseNumber': ''}, {'businessPermitNumber': '<b>'}, {'confirmed': False}, {'confirmed': 'yes'},
                         {'idempotencyKey': 'short'}, {'role': 'Administrator'}, {'clinicName': 5}):
             with self.subTest(changes=changes):
@@ -215,13 +223,13 @@ class ClinicAdministratorInvitationTests(ClinicAdminCase):
         self.assertEqual(self.call('admin', 'post', actions, json={'action': 'revoke', 'expectedRevision': first['revision']}).status_code, 200)
         self.assertIsNone(self.db.data['clinics'][key]['pendingClinicAdminInvitation'])
         self.assertEqual(self.call('admin', 'post', path, json=other).status_code, 201)
-        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone=APPLICATION['adminPhone'])
         self.assertEqual(result.status_code, 200, result.json)
         self.assertEqual(self.call('admin', 'post', path, json={**PERSON, 'email': 'third@example.test', 'idempotencyKey': 'invitation-key-000003'}).status_code, 409)
         # A deactivated administrator can be replaced; the old account loses the clinic.
         self.db.data['users'][uid]['isActive'] = False
         self.assertEqual(self.call('admin', 'post', path, json={**PERSON, 'email': 'third@example.test', 'idempotencyKey': 'invitation-key-000003'}).status_code, 201)
-        result, replacement = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        result, replacement = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone=APPLICATION['adminPhone'])
         self.assertEqual(result.status_code, 200, result.json)
         self.assertEqual(self.db.data['clinics'][key]['clinicAdminId'], replacement)
         self.db.data['users'][uid]['isActive'] = True
@@ -237,7 +245,7 @@ class ClinicAdministratorInvitationTests(ClinicAdminCase):
         # A proof for one kind of account cannot open another.
         self.assertEqual(self.public('/doctors/doctor-invitations/check-setup', proof).status_code, 403)
         self.db.data['clinic_admin_invitations'][proof['invitationId']]['expiresAt'] = invitations.now() - timedelta(seconds=1)
-        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone=APPLICATION['adminPhone'])
         self.assertEqual(result.status_code, 403)
         self.assertFalse(self.db.data['users'][uid]['isActive'])
 
@@ -320,6 +328,16 @@ class ClinicTeamTests(ClinicAdminCase):
         second = self.call(admin, 'post', '/clinic/doctor-invitations', json={**PERSON, 'idempotencyKey': 'invitation-key-000009'})
         self.assertEqual((second.status_code, second.json['data']['deliveryState'], len(self.base.records)), (201, 'sent', accounts))
         self.assertEqual(self.call(admin, 'post', '/clinic/doctor-invitations', json={**PERSON, 'clinicId': 'a' * 64, 'idempotencyKey': 'invitation-key-000010'}).status_code, 400)
+
+    def test_a_secretary_cannot_reuse_a_mobile_number_already_on_an_account(self):
+        _, admin = self.clinic()  # the clinic administrator set up with 0917 000 1111
+        self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'})
+        taken, uid = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='09170001111')
+        self.assertEqual(taken.status_code, 409, taken.json)
+        self.assertIn('already used by another account', taken.json['message'])
+        self.assertFalse(self.db.data['users'][uid].get('isActive'))
+        fresh, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='0917 000 4444')
+        self.assertEqual(fresh.status_code, 200, fresh.json)
 
     def test_clinic_invites_its_secretary_who_then_registers_patients_of_that_clinic(self):
         _, admin = self.clinic()
@@ -426,7 +444,7 @@ class ClinicTeamTests(ClinicAdminCase):
         self.assertEqual(self.call('doctor-a', 'get', '/doctors/secretary-invitations').json['invitableClinics'], ['General Clinic'])
         self.assertEqual(self.base.create().status_code, 201)
         self.call('admin', 'post', f'/admin/clinics/{key}/administrator', json=PERSON)
-        result, _ = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations')
+        result, _ = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone=APPLICATION['adminPhone'])
         self.assertEqual(result.status_code, 200, result.json)
         refused = self.base.create(email='late@example.test', idempotencyKey='synthetic-command-99999')
         self.assertEqual(refused.status_code, 403)
@@ -470,19 +488,16 @@ class CheckedLicenseTests(ClinicAdminCase):
         self.assertEqual((saved['state'], saved['tokenHash']), ('active', None))
         self.assertTrue(any('ACTIVATE_CHECKED_PRC' in row['action'] for row in self.db.data['auditLogs'].values()))
 
-    def test_a_different_number_waits_for_review(self):
+    def test_a_different_number_is_refused_without_revealing_the_checked_one(self):
         _, admin = self.clinic()
-        created = self.invite(admin)
+        self.invite(admin)
         result, uid = self.setup_doctor('0099999')
-        self.assertEqual(result.json['data']['state'], 'awaiting-approval')
-        self.assertFalse(self.db.data['users'][uid]['isActive'])
+        self.assertEqual(result.status_code, 400, result.json)
+        self.assertIn('does not match the one your clinic entered', result.json['message'])
         self.assertNotIn('0012345', result.get_data(as_text=True))
-        self.assertEqual(self.notices(admin), ['Doctor waiting for approval'])
-        row = self.call(admin, 'get', '/clinic/doctor-invitations').json['data'][0]
-        self.assertEqual((row['checkedPrcNumber'], row['prcNumber']), ('0012345', '0099999'))
-        approved = self.call(admin, 'post', f"/clinic/doctor-invitations/{created.json['data']['id']}/actions", json={'action': 'approve', 'expectedRevision': row['revision']})
-        self.assertEqual(approved.status_code, 200, approved.json)
-        self.assertTrue(self.db.data['users'][uid]['isActive'])
+        self.assertFalse(self.db.data['users'][uid]['isActive'])
+        matched, _ = self.setup_doctor('0012345')  # entering it again correctly works
+        self.assertEqual(matched.status_code, 200, matched.json)
 
     def test_without_a_checked_number_the_clinic_still_approves(self):
         _, admin = self.clinic()

@@ -31,6 +31,29 @@ def phone_input(value):
         raise ClinicalError('Enter your mobile number (7-15 digits).')
     return text_value
 
+def phone_forms(phone):
+    """The ways one number is commonly written, so '0918 765 4322' and '09187654322' match."""
+    digits = re.sub(r'\D', '', phone)
+    forms = {phone, digits}
+    if len(digits) == 11:
+        forms |= {f'{digits[:4]} {digits[4:7]} {digits[7:]}', f'{digits[:4]}-{digits[4:7]}-{digits[7:]}'}
+    if digits.startswith('63') and len(digits) == 12:
+        forms |= {'0' + digits[2:], '+' + digits}
+    if digits.startswith('0') and len(digits) == 11:
+        forms |= {'+63' + digits[1:], '63' + digits[1:]}
+    return digits, sorted(forms)
+
+
+def require_unused_phone(db, tx, phone, uid):
+    """A mobile number belongs to one person: refuse one already used by another account."""
+    digits, forms = phone_forms(phone)
+    users = db.collection('users')
+    for query in (users.where('phoneDigits', '==', digits), users.where('phone', 'in', forms[:30])):
+        for snap in query.limit(5).stream(transaction=tx):
+            if snap.id != uid:
+                raise ClinicalError('This mobile number is already used by another account. Enter your own mobile number.', 409)
+    return digits
+
 def prc_key(value):
     """A PRC number without spaces, dashes or leading zeros, so the same license compares equal."""
     return re.sub(r'[\s./-]', '', value).upper().lstrip('0') if isinstance(value, str) else ''
@@ -490,6 +513,7 @@ def activate(db, decoded, payload, role='Secretary'):
             or user.get('role') != role or user.get('isActive') is not False or user.get('pendingInvitationId') != key
             or inviter.get('role') not in ('Doctor', 'Administrator', 'ClinicAdmin') or inviter.get('isActive', True) is not True):
             raise ClinicalError('Invitation is expired, changed or unavailable. Ask the clinic for help.', 403)
+        phone_digits = require_unused_phone(db, tx, phone, uid) if role in ('Secretary', 'Doctor') else re.sub(r'\D', '', phone)
         by_clinic = inviter['role'] == 'ClinicAdmin'
         inviting_clinic = registration.admin_clinic(db, {'uid': row['inviterId'], 'role': 'ClinicAdmin'}, tx) if by_clinic else None
         if role == 'ClinicAdmin':
@@ -498,6 +522,13 @@ def activate(db, decoded, payload, role='Secretary'):
             clinic_snap = read(clinic_ref, tx)
             clinic = registration.clinic_view(clinic_snap)
             require_no_clinic_admin(db, clinic_snap.to_dict(), tx)
+            # A clinic that registered itself named its administrator's mobile number; setup must use the same one.
+            registered = [snap.to_dict() or {} for snap in db.collection('clinic_registrations').where('clinicId', '==', row['clinicId']).limit(5).stream(transaction=tx)]
+            # Only the person named in the registration; a replacement administrator has their own number.
+            expected = next((item.get('adminPhone') for item in registered if item.get('state') == 'approved' and item.get('adminPhone')
+                             and str(item.get('adminEmail') or '').strip().casefold() == str(row.get('email') or '').casefold()), None)
+            if expected and re.sub(r'\D', '', expected) != re.sub(r'\D', '', phone):
+                raise ClinicalError('Enter the mobile number you gave when you registered the clinic.')
             from services.subscriptions import subscription_ref, trial_record
             plan_ref = subscription_ref(db, clinic['id'])
             # The free trial starts when the clinic can first use the system.
@@ -505,11 +536,15 @@ def activate(db, decoded, payload, role='Secretary'):
             if starts_trial: tx.create(plan_ref, trial_record(at))
             tx.update(ref, {'state': 'active', 'phone': phone, 'activationProofHash': row['tokenHash'], 'tokenHash': None,
                             'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})
-            tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key, 'phone': phone,
+            tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key, 'phone': phone, 'phoneDigits': phone_digits,
                                  'accessRevision': user.get('accessRevision', 0)+1, 'clinicAdminOf': clinic['id'], 'clinic': clinic['name']})
             tx.update(clinic_ref, {'clinicAdminId': uid, 'pendingClinicAdminInvitation': None, 'administratorAssignmentEligible': False})
             audit(tx, db, {'uid': uid, 'role': role}, key, 'ACTIVATE', 'active', role)
             return 'active'
+        if is_doctor and row.get('checkedPrcNumber') and prc_key(row['checkedPrcNumber']) != prc_key(professional['prcNumber']):
+            # The clinic already checked this doctor's PRC number; a different one is a typing mistake or the wrong person.
+            # The message never repeats the clinic's number.
+            raise ClinicalError('The PRC number does not match the one your clinic entered. Check your PRC ID and enter it again.')
         if is_doctor:
             if by_clinic:
                 if inviting_clinic[0] != row.get('clinicId'): raise ClinicalError('The inviting clinic changed. Contact the clinic.', 403)
@@ -550,7 +585,7 @@ def activate(db, decoded, payload, role='Secretary'):
         if row['clinic'] != inviting_clinic[1]['name'] if by_clinic else row['clinic'] not in clinics(inviter): raise ClinicalError('The inviting clinic changed. Contact the administrator.', 403)
         tx.update(ref, {'state': 'active', 'activationProofHash': row['tokenHash'], 'tokenHash': None, 'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})
         tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
-                            'accessRevision': user.get('accessRevision', 0)+1, 'phone': phone})
+                            'accessRevision': user.get('accessRevision', 0)+1, 'phone': phone, 'phoneDigits': phone_digits})
         audit(tx, db, {'uid': uid, 'role': 'Secretary'}, key, 'ACTIVATE', 'active')
         return 'active'
     state = atomic(db, commit)
