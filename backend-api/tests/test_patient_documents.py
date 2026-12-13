@@ -86,6 +86,16 @@ class PatientDocumentTests(unittest.TestCase):
         self.assertEqual(self.action(key, 'reviewed').status_code, 200)
         self.assertNotEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
 
+    def test_a_requested_replacement_can_be_uploaded_after_the_order_was_completed(self):
+        key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
+        self.assertEqual(self.action(key, 'reviewed').status_code, 200)
+        self.assertEqual(self.action(key, 'replacement-requested', revision=2, actor='secretary', reason='Blurred').status_code, 200)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
+        replacement = self.submit({**self.upload(name='replacement.pdf'), 'orderId': 'imaging-a', 'documentCategory': 'imaging',
+                                   'replacesId': key, 'expectedReplacementRevision': 3})
+        self.assertEqual(replacement.status_code, 201, replacement.json)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'submitted')  # the doctor reviews the new file
+
     def test_a_replacement_request_reopens_a_completed_imaging_order(self):
         key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
         self.assertEqual(self.action(key, 'reviewed').status_code, 200)

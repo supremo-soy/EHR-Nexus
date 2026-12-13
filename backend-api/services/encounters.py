@@ -179,6 +179,8 @@ def complete_encounter(db, user, payload, consultation_id=None):
         if 'temp' not in snapshot['vitals']:
             snapshot['vitals'].pop('temperatureUnit', None)
         record_update = dict(update)
+        if 'email' in record_update:  # keep the case-insensitive email key in step
+            record_update['emailKey'] = str(record_update.get('email') or '').strip().casefold() or None
         if 'vitals' in update:
             record_update['vitals'] = {**(patient.get('vitals') or {}), **snapshot['vitals']}
         outcome = {'consultationId': ref.id, 'status': 'Finalized', 'orderIds': [key for key, _ in rows],

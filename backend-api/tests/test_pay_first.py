@@ -89,6 +89,16 @@ class PayFirstTests(unittest.TestCase):
         self.assertEqual(self.pay.webhook().status_code, 200)
         self.pay.create.assert_called_once()
 
+    def test_a_doctor_without_a_secretary_cancels_a_paid_visit_with_a_full_refund(self):
+        row = self.booked_and_paid()
+        self.assertEqual(row['status'], 'confirmed')
+        self.assertEqual(self.pay.call('doctor-b', 'put', '/appointments/' + row['id'], json={'status': 'cancelled', 'expectedRevision': row['revision']}).status_code, 403)
+        response = self.pay.call('doctor-a', 'put', '/appointments/' + row['id'], json={'status': 'cancelled', 'expectedRevision': row['revision']})
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json['appointment']['status'], 'cancelled')
+        refunds = list(self.db.data['appointment_refunds'].values())
+        self.assertEqual([item['kind'] for item in refunds], ['clinic_cancellation'])
+
     def test_legacy_paid_request_can_still_be_declined_and_refunded(self):
         booking = self.pay.book()
         stored = self.db.data['appointments'][booking['id']]

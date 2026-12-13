@@ -56,14 +56,17 @@ def require_unused_phone(db, tx, phone, uid):
     digits, forms = phone_forms(phone)
     users = db.collection('users')
     for query in (users.where('phoneDigits', '==', digits), users.where('phone', 'in', forms[:30])):
-        for snap in query.limit(5).stream(transaction=tx):
-            if snap.id != uid:
+        for snap in query.limit(10).stream(transaction=tx):
+            # Staff numbers are one per person; a patient (perhaps family) may share the number.
+            if snap.id != uid and (snap.to_dict() or {}).get('role') != 'Patient':
                 raise ClinicalError('This mobile number is already used by another account. Enter your own mobile number.', 409)
     # Doctors waiting for approval keep their number on the invitation until approved.
-    for snap in db.collection('doctor_invitations').where('phone', 'in', forms[:30]).limit(5).stream(transaction=tx):
-        waiting = snap.to_dict() or {}
-        if waiting.get('state') == 'awaiting-approval' and waiting.get('uid') != uid:
-            raise ClinicalError('This mobile number is already used by another account. Enter your own mobile number.', 409)
+    invitations = db.collection('doctor_invitations')
+    for query in (invitations.where('phoneDigits', '==', digits), invitations.where('phone', 'in', forms[:30])):
+        for snap in query.limit(10).stream(transaction=tx):
+            waiting = snap.to_dict() or {}
+            if waiting.get('state') == 'awaiting-approval' and waiting.get('uid') != uid:
+                raise ClinicalError('This mobile number is already used by another account. Enter your own mobile number.', 409)
     return digits
 
 def prc_key(value):
@@ -484,7 +487,7 @@ def activate(db, decoded, payload, role='Secretary'):
                         'prcNumber': bounded_text(data.get('prcNumber'), 'PRC number', 60, True),
                         'ptrNumber': bounded_text(data.get('ptrNumber'), 'PTR number', 60, True)}
         # Reachable by the administrator; never printed on documents (they use the clinic's contact).
-        contact = {'phone': phone}
+        contact = {'phone': phone, 'phoneDigits': national_digits(phone)}
         # The signature is needed to sign prescriptions and certificates, so setup collects it.
         from services.doctor_settings import signature
         drawn = signature(data['signatureUrl']) if isinstance(data.get('signatureUrl'), str) and data['signatureUrl'] else ''

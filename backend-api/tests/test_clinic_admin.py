@@ -808,3 +808,19 @@ class ReviewFollowUpTests(PatientAccessTests):
         self.assertEqual(moved.status_code, 200, moved.json)
         self.assertEqual(self.db.data['users'][admin]['phoneDigits'], '09185556666')
 
+class SharedPhoneTests(PatientAccessTests):
+    def test_staff_may_share_a_family_phone_with_a_patient(self):
+        _, admin = self.clinic()
+        self.db.data['users']['family-patient'] = {'role': 'Patient', 'phone': '0917 000 7777', 'phoneDigits': '09170007777'}
+        self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'})
+        result, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='+63 917 000 7777')
+        self.assertEqual(result.status_code, 200, result.json)
+
+    def test_a_waiting_doctors_number_is_matched_whatever_the_format(self):
+        _, admin = self.clinic()
+        self.db.data.setdefault('doctor_invitations', {})['waiting'] = {'state': 'awaiting-approval', 'uid': 'waiting-doctor',
+                                                                       'phone': '(0917) 000-5555', 'phoneDigits': '09170005555'}
+        self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'})
+        taken, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='09170005555')
+        self.assertEqual(taken.status_code, 409, taken.json)
+

@@ -245,11 +245,13 @@ def front_desk():
     names = {item.get('name') for item in (profile.get('affiliations') or []) if isinstance(item, dict) and item.get('name')}
     names |= {profile.get('clinic')} - {None, ''}
     db = firestore.client()
+    staffed = set()
     for snap in bounded_rows(db.collection('users').where('role', '==', 'Secretary')):
         row = snap.to_dict() or {}
         if row.get('isActive', True) is True and not row.get('pendingInvitationId') and row.get('clinic') in names:
-            return jsonify(available=True), 200
-    return jsonify(available=False), 200
+            staffed.add(row['clinic'])
+    # Per clinic: a doctor at two clinics may have a secretary at one and none at the other.
+    return jsonify(available=bool(staffed), clinics=sorted(staffed)), 200
 
 
 @appointments_bp.route('/request-status', methods=['POST'])
@@ -337,6 +339,15 @@ def update_appointment(appointment_id):
                 raise ClinicalError('Access denied to another doctor booking', 403)
             from services.payment_operations import decline_paid_request
             row = decline_paid_request(db, user, appointment_id, data.get('expectedRevision'))
+            return jsonify(status='success', appointment={**{k: v for k, v in row.items() if k not in ('created_at', 'updated_at', 'creationCommandHash')}, 'id': appointment_id}), 200
+    if user['role'] == 'Doctor' and str(data.get('status', '')).strip().lower() == 'cancelled' and not set(data) - {'status', 'expectedRevision'}:
+        current = ref.get().to_dict() or {}
+        if current.get('paymentStatus') == 'paid' and current.get('status') == 'confirmed':
+            # A doctor without a secretary cancels a paid visit: the clinic cancels, so the patient is refunded in full.
+            if current.get('doctorId') != user['uid']:
+                raise ClinicalError('Access denied to another doctor booking', 403)
+            from services.payment_operations import cancel_paid_visit
+            row = cancel_paid_visit(db, user, appointment_id, data.get('expectedRevision'))
             return jsonify(status='success', appointment={**{k: v for k, v in row.items() if k not in ('created_at', 'updated_at', 'creationCommandHash')}, 'id': appointment_id}), 200
     def update(tx):
         snap = read(ref, tx)

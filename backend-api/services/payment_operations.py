@@ -267,6 +267,17 @@ def decline_paid_request(db, actor, appointment_id, expected_revision):
     return row
 
 
+def cancel_paid_visit(db, actor, appointment_id, expected_revision):
+    """The clinic cancels a confirmed, paid visit (a doctor working without a secretary): full refund."""
+    preview = cancellation_preview(db, actor, appointment_id, 'clinic_cancellation', STAFF + ('Doctor',))
+    import uuid
+    cancel_and_refund(db, actor, {'appointmentId': appointment_id, 'kind': 'clinic_cancellation', 'expectedRevision': expected_revision,
+                                  'expectedRefundMinor': preview['amountMinor'], 'reason': 'Cancelled by the clinic. Full refund.',
+                                  'idempotencyKey': str(uuid.uuid4())}, 'cancelled', STAFF + ('Doctor',))
+    _, row = booking(db, appointment_id)
+    return row
+
+
 def close_pending_checkout(db, appointment_id, expected_revision, actor):
     """Close an unpaid surcharge URL before refunding the original credit."""
     _, row = booking(db, appointment_id, actor=actor)

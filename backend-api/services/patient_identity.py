@@ -107,6 +107,8 @@ def merge_patients(db, source_id, target_id, payload, actor_id):
         # Historical references, including signed encounters, are retained exactly.
         tx.update(source_ref, {'mergedInto': target_id_resolved, 'directoryStatus': 'merged', 'mergeReason': reason,
                              'mergedBy': actor_id, 'mergedAt': firestore.SERVER_TIMESTAMP})
+        if 'email' in changes:  # keep the case-insensitive email key in step (duplicate-email checks use it)
+            changes['emailKey'] = str(changes.get('email') or '').strip().casefold() or None
         tx.update(db.collection('patients').document(target_id_resolved), {**changes, **({'uid': uid} if uid else {}),
                     'updated_at': firestore.SERVER_TIMESTAMP})
         if account and account.exists:

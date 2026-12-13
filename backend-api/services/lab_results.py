@@ -187,7 +187,9 @@ def submit_result(db, user, payload, order_id=None, standalone=False):
                 count_read()
         tx.create(ref, row)
         if order_ref:
-            if order_data.get('status') in ('completed', 'cancelled') or (order_data.get('resultId') and order_data.get('resultId') != payload.get('replacesId')):
+            # A requested replacement may follow a completed order (the doctor then reviews the new file).
+            replacing = bool(payload.get('replacesId')) and order_data.get('resultId') == payload.get('replacesId')
+            if order_data.get('status') == 'cancelled' or (order_data.get('status') == 'completed' and not replacing) or (order_data.get('resultId') and order_data.get('resultId') != payload.get('replacesId')):
                 raise ClinicalError('Order already has a result or is closed', 409)
             tx.update(order_ref, {'resultId': ref.id, 'resultUrl': row['fileUrl'], 'resultFilename': filename,
                                   'resultNotes': row['notes'], 'status': 'submitted', 'updated_at': firestore.SERVER_TIMESTAMP})

@@ -241,7 +241,8 @@ def create_patient():
 
 def refuse_duplicate_email(tx, email, same_clinic, exclude=None):
     """One email per patient at a clinic: the portal invitation and password reset go to it.
-    Matches regardless of capitals (emailKey on records saved since; older records by exact and lowercase)."""
+    Matches regardless of capitals through emailKey. Records saved before emailKey existed are matched only by
+    exact and lowercase text until scripts/backfill_email_keys.py --apply adds their key."""
     key = str(email or '').strip().casefold()
     if not key:
         return
@@ -334,7 +335,7 @@ def update_patient(patient_id):
             from services import clinic_registration as registration
             places = {value for value in (old.get('clinic'), old.get('clinicName'), old.get('clinicId')) if value}
             for value in list(places):
-                if isinstance(value, str) and len(value) == 64 and value.isalnum():
+                if isinstance(value, str) and re.fullmatch(r'[a-f0-9]{64}', value):  # the same rule as clinic_ref
                     clinic = read(registration.clinic_ref(db, value), tx).to_dict() or {}
                     if clinic.get('name'): places.add(clinic['name'])
                 elif isinstance(value, str):

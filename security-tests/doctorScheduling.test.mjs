@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ user: { uid: 'doctor-a' }, list: vi.fn(), update: vi.fn(), toast: vi.fn(), frontDesk: vi.fn(async () => true) }));
+const mocks = vi.hoisted(() => ({ user: { uid: 'doctor-a' }, list: vi.fn(), update: vi.fn(), toast: vi.fn(), frontDesk: vi.fn(async () => ({ any: true, clinics: ['Synthetic Clinic'] })) }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user, userRole: 'Doctor' }) }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAppointments: mocks.list, updateAppointment: mocks.update, getFrontDesk: mocks.frontDesk } }));
@@ -80,7 +80,7 @@ test('refresh on focus is throttled and does not interrupt an open booking form'
 });
 
 test('a doctor with no secretary cancels a confirmed visit personally', async () => {
-  mocks.frontDesk.mockResolvedValueOnce(false);
+  mocks.frontDesk.mockResolvedValueOnce({ any: false, clinics: [] });
   await render(); await click('Appointment details for Alex Rivera'); expect(button('Cancel appointment')).toBeDefined();
   mocks.update.mockResolvedValue({ status: 'success', appointment: booking({ status: 'cancelled', revision: 3 }) });
   await click('Cancel appointment'); await click('Confirm cancellation');
