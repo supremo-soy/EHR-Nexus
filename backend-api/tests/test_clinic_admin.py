@@ -339,6 +339,13 @@ class ClinicTeamTests(ClinicAdminCase):
         fresh, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='0917 000 4444')
         self.assertEqual(fresh.status_code, 200, fresh.json)
 
+    def test_a_number_held_by_a_doctor_waiting_for_approval_is_taken(self):
+        _, admin = self.clinic()
+        self.db.data.setdefault('doctor_invitations', {})['waiting'] = {'state': 'awaiting-approval', 'uid': 'waiting-doctor', 'phone': '0917 000 5555'}
+        self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'})
+        taken, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='09170005555')
+        self.assertEqual(taken.status_code, 409, taken.json)
+
     def test_clinic_invites_its_secretary_who_then_registers_patients_of_that_clinic(self):
         _, admin = self.clinic()
         body = {**PERSON, 'email': 'desk@example.test', 'position': 'receptionist'}
@@ -752,6 +759,14 @@ class PatientAccessTests(ClinicAdminCase):
         restored, _ = self.change(admin, 'own', True, 1)
         self.assertEqual(restored.status_code, 200, restored.json)
         self.assertTrue(self.db.data['users']['own']['isActive'])
+
+    def test_an_account_switched_off_by_ehr_nexus_cannot_be_claimed_and_restored_by_the_clinic(self):
+        key, admin = self.clinic(); self.setup_patients(key)
+        self.db.data['users']['own'].update(isActive=False, accessDisabledByClinic=None)
+        refused, _ = self.change(admin, 'own', False)
+        self.assertEqual(refused.status_code, 409, refused.json)
+        self.assertIsNone(self.db.data['users']['own']['accessDisabledByClinic'])
+        self.assertEqual(self.change(admin, 'own', True)[0].status_code, 403)
 
     def test_other_clinics_patients_and_shared_accounts_are_protected(self):
         key, admin = self.clinic(); self.setup_patients(key)

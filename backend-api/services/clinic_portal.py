@@ -103,6 +103,9 @@ def patient_access_authorization(db, actor, uid, activating):
         if not all(registration.patient_in_clinics(row, scope) for row in records):
             # One account, several clinics: switching it off here would lock the patient out everywhere.
             raise ClinicalError('This patient is also registered at another clinic. Ask the EHR Nexus administrator.', 409)
+        if not activating and user.get('isActive', True) is not True:
+            # Already off (perhaps by the EHR Nexus administrator): marking it as this clinic's would let the clinic restore it.
+            raise ClinicalError('This account is already switched off.', 409)
         if activating and user.get('accessDisabledByClinic') != key:
             raise ClinicalError('Only the EHR Nexus administrator can restore this account.', 403)
         return key
@@ -136,6 +139,9 @@ def access_authorization(db, actor, uid, activating):
             raise ClinicalError('Use the invitation to manage an account that is still being set up.', 409)
         if other_clinics(user, key, clinic):
             raise ClinicalError('This doctor also works at another clinic. Remove the doctor from your clinic instead.', 409)
+        if not activating and user.get('isActive', True) is not True:
+            # Already off (perhaps by the EHR Nexus administrator): marking it as this clinic's would let the clinic restore it.
+            raise ClinicalError('This account is already switched off.', 409)
         if activating and user.get('accessDisabledByClinic') != key:
             raise ClinicalError('Only the EHR Nexus administrator can restore this account.', 403)
         return key

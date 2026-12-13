@@ -363,19 +363,26 @@ def document_review(db, user, result_id, data):
                         'revision': expected + 1}
         if action == 'replacement-requested':
             changes.update(processingState='skipped', processingGeneration=row.get('processingGeneration', 0) + 1)
-        # An imaging report has no values to verify: the doctor's review completes its imaging order.
-        imaging_order = None
-        if action == 'reviewed' and row.get('documentCategory') == 'imaging' and row.get('orderId'):
+        # An imaging report has no values to verify: the doctor's review completes its imaging order, and a
+        # replacement request reopens it so the new file can be uploaded. Only an order still linked to this report.
+        imaging_order = imaging_change = None
+        if row.get('documentCategory') == 'imaging' and row.get('orderId'):
             order_ref = db.collection('orders').document(row['orderId'])
             order = read(order_ref, tx)
-            if order.exists and (order.to_dict() or {}).get('status') not in ('cancelled', 'completed'):
-                imaging_order = order_ref
+            order_data = order.to_dict() or {} if order.exists else {}
+            linked = (order.exists and order_data.get('resultId') in (None, result_id)
+                      and str(order_data.get('status') or '').lower() not in ('cancelled', 'canceled')
+                      and canonical_patient_id(db, order_data.get('patientId'), tx)[0] == canonical_patient_id(db, row.get('patientId'), tx)[0])
+            if linked and action == 'reviewed' and order_data.get('status') != 'completed':
+                imaging_order, imaging_change = order_ref, {'status': 'completed', 'reviewedBy': user['uid'], 'reviewedAt': firestore.SERVER_TIMESTAMP}
+            elif linked and action == 'replacement-requested' and order_data.get('status') == 'completed':
+                imaging_order, imaging_change = order_ref, {'status': 'submitted', 'reviewedBy': None, 'reviewedAt': None}
         from services.document_notifications import notification_plan, write_notifications
         changed = row.get('documentReviewState') != action or action == 'replacement-requested' and row.get('replacementReason') != reason
         notifications = notification_plan(db, tx, {**row, **changes}, result_id, action, user['uid']) if changed else []
         tx.update(ref, changes)
         if imaging_order is not None:
-            tx.update(imaging_order, {'status': 'completed', 'reviewedBy': user['uid'], 'reviewedAt': firestore.SERVER_TIMESTAMP})
+            tx.update(imaging_order, imaging_change)
         write_notifications(db, tx, notifications)
     atomic(db, update)
     return lab_view(ref.get().to_dict(), ref.id)

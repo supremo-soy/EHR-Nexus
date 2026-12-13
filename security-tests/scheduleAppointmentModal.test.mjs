@@ -24,7 +24,7 @@ test('approval assigns an unassigned request to the signed-in doctor and explici
   await render(booking({ doctorId: 'unknown' }), 'approve'); expect(document.querySelector('[role="dialog"]').textContent).toContain('Assigning to Dr. Synthetic'); await click('Confirm appointment'); expect(mocks.update).toHaveBeenCalledWith('appt-a', expect.objectContaining({ doctorId: 'doctor-a', status: 'confirmed', expectedRevision: 2 }));
 });
 test('date and duration changes clear the time; stale responses cannot replace current slots', async () => {
-  await render(); let finish; mocks.slots.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await change('New appointment date', '2099-10-17'); expect(button('Save changes').disabled).toBe(true); mocks.slots.mockResolvedValue(['10:30']); await change('Appointment duration', '60'); await act(async () => finish(['16:00'])); expect(document.querySelector('[aria-label="4:00 PM"]')).toBeNull(); expect(document.querySelector('input[type="radio"]:checked')).toBeNull(); expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a', '2099-10-17', { excludeAppointmentId: 'appt-a', durationMinutes: 60 }); await choose('10:30 AM'); expect(button('Save changes').disabled).toBe(false);
+  await render(booking({ durationMinutes: undefined })); let finish; mocks.slots.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); await change('New appointment date', '2099-10-17'); expect(button('Save changes').disabled).toBe(true); mocks.slots.mockResolvedValue(['10:30']); await change('Appointment duration', '60'); await act(async () => finish(['16:00'])); expect(document.querySelector('[aria-label="4:00 PM"]')).toBeNull(); expect(document.querySelector('input[type="radio"]:checked')).toBeNull(); expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a', '2099-10-17', { excludeAppointmentId: 'appt-a', durationMinutes: 60 }); await choose('10:30 AM'); expect(button('Save changes').disabled).toBe(false);
 });
 test('availability failures retry and malformed slot responses do not look empty', async () => {
   mocks.slots.mockResolvedValueOnce({ error: 'not slots' }); await render(); expect(document.querySelector('[role="alert"]').textContent).toContain('could not be read'); await click('Retry availability'); expect(button('Save changes').disabled).toBe(false); mocks.slots.mockResolvedValue([]); await change('New appointment date', '2099-10-18'); expect(document.querySelector('[role="dialog"]').textContent).toContain('No available times');
@@ -65,14 +65,24 @@ test('quoted approval accepts awaiting-payment response without claiming payment
   expect(document.querySelector('[role="alert"]')).toBeNull();
 });
 
-test('the visit length follows the doctor slot setting and cannot be changed', async () => {
+test('a booking with no recorded length takes the doctor slot length, locked', async () => {
   mocks.schedules.mockResolvedValue({ doctors: [{ doctorId: 'doctor-a', schedule: { slotMinutes: 45 } }] });
-  await render(); await act(async () => {});
+  await render(booking({ durationMinutes: undefined })); await act(async () => {});
   const select = document.querySelector('[aria-label="Appointment duration"]');
   expect(select.value).toBe('45'); expect(select.disabled).toBe(true);
-  expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a', '2099-10-16', { excludeAppointmentId: 'appt-a', durationMinutes: 45 });
 });
-
+test('an existing booking keeps its booked length even when the doctor slot differs', async () => {
+  mocks.schedules.mockResolvedValue({ doctors: [{ doctorId: 'doctor-a', schedule: { slotMinutes: 30 } }] });
+  await render(booking({ durationMinutes: 60 })); await act(async () => {});
+  const select = document.querySelector('[aria-label="Appointment duration"]');
+  expect(select.value).toBe('60'); expect(select.disabled).toBe(true); expect(mocks.schedules).not.toHaveBeenCalled();
+});
+test('an older paid booking with no recorded length is saved without changing its length', async () => {
+  mocks.update.mockResolvedValue({ status: 'success', appointment: booking({ durationMinutes: undefined, paymentStatus: 'paid', time: '13:00', revision: 3 }) });
+  await render(booking({ durationMinutes: undefined, paymentStatus: 'paid' })); await choose('1:00 PM'); await click('Save changes');
+  expect(mocks.update).toHaveBeenCalledWith('appt-a', expect.not.objectContaining({ durationMinutes: expect.anything() }));
+  expect(mocks.saved).toHaveBeenCalled();
+});
 test('a paid visit keeps the length the patient paid for', async () => {
   mocks.schedules.mockResolvedValue({ doctors: [{ doctorId: 'doctor-a', schedule: { slotMinutes: 30 } }] });
   await render(booking({ durationMinutes: 60, paymentStatus: 'paid' })); await act(async () => {});

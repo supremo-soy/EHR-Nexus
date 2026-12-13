@@ -216,14 +216,8 @@ def create_patient():
                         error.code = 'DUPLICATE_PATIENT'
                         raise error
             if email:
-                # One email per patient at a clinic: the portal invitation and password reset go to it.
-                for value in dict.fromkeys((row.get('email'), email)):
-                    for snapshot in db.collection('patients').where(filter=FieldFilter('email', '==', value)).limit(20).stream(transaction=tx):
-                        existing = snapshot.to_dict()
-                        if not existing.get('mergedInto') and patient_in_clinics(existing, target_clinics):
-                            error = ClinicalError("Another patient at your clinic already uses this email. Use the patient's own email, or leave it blank.", 409)
-                            error.code = 'DUPLICATE_EMAIL'
-                            raise error
+                refuse_duplicate_email(tx, row['email'], lambda existing: patient_in_clinics(existing, target_clinics))
+                row['emailKey'] = email
             tx.set(guard, {'updatedAt': firestore.SERVER_TIMESTAMP})
             tx.create(ref, row)
         atomic(db, create)
@@ -244,6 +238,22 @@ def create_patient():
             logging.warning('Automatic patient invitation could not be confirmed: %s', type(exc).__name__)
             invitation_status = 'unconfirmed'
     return jsonify(status='success', patient=patient_view(response, ref.id), invitationStatus=invitation_status), 201
+
+def refuse_duplicate_email(tx, email, same_clinic, exclude=None):
+    """One email per patient at a clinic: the portal invitation and password reset go to it.
+    Matches regardless of capitals (emailKey on records saved since; older records by exact and lowercase)."""
+    key = str(email or '').strip().casefold()
+    if not key:
+        return
+    patients = db.collection('patients')
+    for field, value in dict.fromkeys((('emailKey', key), ('email', str(email).strip()), ('email', key))):
+        for snapshot in patients.where(filter=FieldFilter(field, '==', value)).limit(20).stream(transaction=tx):
+            existing = snapshot.to_dict() or {}
+            if snapshot.id != exclude and not existing.get('mergedInto') and same_clinic(existing):
+                error = ClinicalError("Another patient at your clinic already uses this email. Use the patient's own email, or leave it blank.", 409)
+                error.code = 'DUPLICATE_EMAIL'
+                raise error
+
 
 def staff_email_check(email):
     """A patient cannot be registered with a staff member's sign-in email."""
@@ -316,6 +326,14 @@ def update_patient(patient_id):
         if not isinstance(expected, str) or expected != patient_version(old):
             raise ClinicalError('Patient information changed. Reload the patient before saving.', 409)
         changes = patient_input(data, old)
+        new_email = str(changes.get('email') or '').strip()
+        if 'email' in changes and new_email.casefold() != str(old.get('email') or '').strip().casefold():
+            # The same email rules as registration: not a staff sign-in, not another patient's at this clinic.
+            staff_email_check(new_email)
+            places = {value for value in (old.get('clinic'), old.get('clinicName'), old.get('clinicId')) if value}
+            refuse_duplicate_email(tx, new_email, lambda existing: bool(places & {existing.get('clinic'), existing.get('clinicName'), existing.get('clinicId')}), exclude=pid)
+        if 'email' in changes:
+            changes['emailKey'] = new_email.casefold() or None
         from services.clinical_permissions import enforce_patient_changes
         enforce_patient_changes(request.user['role'], old, changes)
         tx.update(db.collection('patients').document(pid), {**changes, 'updated_at': firestore.SERVER_TIMESTAMP})

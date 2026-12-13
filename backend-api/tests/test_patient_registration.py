@@ -44,6 +44,20 @@ class PatientRegistrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409, response.json)
         self.assertIn('staff account', response.json['message'])
 
+    def test_editing_an_email_to_another_patients_is_refused_regardless_of_capitals(self):
+        from unittest.mock import patch
+        import firebase_admin
+        with patch('firebase_admin.auth.get_user_by_email', side_effect=firebase_admin.auth.UserNotFoundError('none')):
+            first = self.create({'email': 'Juan@Mail.com'})
+            self.assertEqual(first.status_code, 201, first.json)
+            second = self.create({'id': 'registration-second-id', 'f_name': 'Other', 'contactNumber': '0917 000 0002'})
+            self.assertEqual(second.status_code, 201, second.json)
+            row = self.fixture.db.data['patients']['registration-second-id']
+            from services.clinical_contract import patient_version
+            edit = self.fixture.call('secretary', 'put', '/patients/registration-second-id', json={'email': 'JUAN@mail.com', 'expectedVersion': patient_version(row)})
+        self.assertEqual(edit.status_code, 409, edit.json)
+        self.assertIn('already uses this email', edit.json['message'])
+
     def test_same_creation_reference_cannot_create_a_second_record(self):
         self.assertEqual(self.create().status_code, 201)
         self.assertEqual(self.create().status_code, 409)

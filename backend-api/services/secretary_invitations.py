@@ -52,6 +52,11 @@ def require_unused_phone(db, tx, phone, uid):
         for snap in query.limit(5).stream(transaction=tx):
             if snap.id != uid:
                 raise ClinicalError('This mobile number is already used by another account. Enter your own mobile number.', 409)
+    # Doctors waiting for approval keep their number on the invitation until approved.
+    for snap in db.collection('doctor_invitations').where('phone', 'in', forms[:30]).limit(5).stream(transaction=tx):
+        waiting = snap.to_dict() or {}
+        if waiting.get('state') == 'awaiting-approval' and waiting.get('uid') != uid:
+            raise ClinicalError('This mobile number is already used by another account. Enter your own mobile number.', 409)
     return digits
 
 def prc_key(value):
@@ -95,7 +100,8 @@ def activate_doctor(tx, db, actor, key, row, ref, clinic_ref, clinic_snap, user_
     tx.update(user_ref, {'isActive': True, 'pendingInvitationId': None, 'activatedInvitationId': key,
               'accessRevision': user.get('accessRevision', 0)+1, 'specialty': row['specialty'],
               'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True,
-              **{field: row[field] for field in ('ptrNumber', 'phone', 'signatureUrl') if row.get(field)}, 'affiliations': [registration.affiliation(clinic)],
+              **{field: row[field] for field in ('ptrNumber', 'phone', 'signatureUrl') if row.get(field)},
+              **({'phoneDigits': re.sub(r'\D', '', row['phone'])} if row.get('phone') else {}), 'affiliations': [registration.affiliation(clinic)],
               'managedClinicIds': [clinic['id']]})
     audit(tx, db, actor, key, action, 'active', 'Doctor')
     return {**row, **changes}
@@ -544,7 +550,8 @@ def activate(db, decoded, payload, role='Secretary'):
         if is_doctor and row.get('checkedPrcNumber') and prc_key(row['checkedPrcNumber']) != prc_key(professional['prcNumber']):
             # The clinic already checked this doctor's PRC number; a different one is a typing mistake or the wrong person.
             # The message never repeats the clinic's number.
-            raise ClinicalError('The PRC number does not match the one your clinic entered. Check your PRC ID and enter it again.')
+            raise ClinicalError('The PRC number does not match the one your clinic entered. Check your PRC ID and enter it again. '
+                                'If your number is correct, ask your clinic to send a new invitation with the right PRC number.')
         if is_doctor:
             if by_clinic:
                 if inviting_clinic[0] != row.get('clinicId'): raise ClinicalError('The inviting clinic changed. Contact the clinic.', 403)
@@ -578,9 +585,9 @@ def activate(db, decoded, payload, role='Secretary'):
                             'tokenHash': None, 'revision': row['revision']+1, 'deliveryLease': None})
             audit(tx, db, {'uid': uid, 'role': role}, key, 'SUBMIT_PROFILE', 'awaiting-approval', role)
             if by_clinic:
+                # A checked PRC number that differs is refused above, so only unchecked numbers reach approval.
                 notify_clinic_admin(tx, db, row['inviterId'], key, row['revision']+1, 'Doctor waiting for approval',
-                                    f"{row['name']} entered a PRC number different from the one you checked. Review it before approving."
-                                    if row.get('checkedPrcNumber') else f"{row['name']} finished setup. Check the PRC number, then approve.")
+                                    f"{row['name']} finished setup. Check the PRC number, then approve.")
             return 'awaiting-approval'
         if row['clinic'] != inviting_clinic[1]['name'] if by_clinic else row['clinic'] not in clinics(inviter): raise ClinicalError('The inviting clinic changed. Contact the administrator.', 403)
         tx.update(ref, {'state': 'active', 'activationProofHash': row['tokenHash'], 'tokenHash': None, 'revision': row['revision']+1, 'activatedAt': at, 'deliveryLease': None})

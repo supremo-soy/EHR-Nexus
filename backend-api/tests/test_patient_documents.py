@@ -74,6 +74,19 @@ class PatientDocumentTests(unittest.TestCase):
         self.assertEqual(self.action(key, 'reviewed').status_code, 200)
         self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
 
+    def test_a_replacement_request_reopens_a_completed_imaging_order(self):
+        key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
+        self.assertEqual(self.action(key, 'reviewed').status_code, 200)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
+        self.assertEqual(self.action(key, 'replacement-requested', revision=2, reason='Blurred film').status_code, 200)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'submitted')
+
+    def test_reviewing_a_report_no_longer_linked_to_its_order_leaves_the_order_alone(self):
+        key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
+        self.db.data['orders']['imaging-a']['resultId'] = 'another-report'
+        self.assertEqual(self.action(key, 'reviewed').status_code, 200)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'submitted')
+
     def test_document_review_does_not_verify_or_complete_order(self):
         key = self.submit({**self.upload(), 'orderId': 'lab-a'}).json['lab']['id']
         response = self.action(key, 'reviewed')

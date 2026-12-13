@@ -24,10 +24,12 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   // The visit length follows the doctor's own slot setting (My availability), and is not edited here.
   const [slotMinutes, setSlotMinutes] = useState(null);
+  const hasLength = Number.isInteger(row.durationMinutes);
   useEffect(() => {
     let live = true;
-    // A paid visit keeps the length the patient paid for; the server refuses a different one.
-    if (!doctorId || appointment.paymentStatus === 'paid') return () => { live = false; };
+    // A booking keeps the length it was made (and quoted or paid) for; the doctor's slot length only
+    // fills in a booking that has none recorded. A paid visit never changes length.
+    if (!doctorId || hasLength || appointment.paymentStatus === 'paid') return () => { live = false; };
     FrontendAPI.getDoctorSchedules(clinicName).then(data => {
       const minutes = data?.doctors?.find(item => item?.doctorId === doctorId)?.schedule?.slotMinutes;
       if (live && Number.isInteger(minutes) && minutes > 0) {
@@ -36,8 +38,10 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
       }
     }).catch(() => {});
     return () => { live = false; };
-  }, [doctorId, clinicName, appointment.paymentStatus]);
-  const durationLocked = fixedDuration || slotMinutes !== null || appointment.paymentStatus === 'paid';
+  }, [doctorId, clinicName, appointment.paymentStatus, hasLength]);
+  const durationLocked = fixedDuration || hasLength || slotMinutes !== null || appointment.paymentStatus === 'paid';
+  // An older paid booking with no recorded length: leave the length out so the server keeps it unchanged.
+  const sendLength = hasLength || appointment.paymentStatus !== 'paid';
   useEffect(() => {
     let live = true;
     if (!doctorId || !validDate) return () => { live = false; };
@@ -56,9 +60,9 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
     if (locked.current || !ready) return;
     locked.current = true; setBusy(true); setError('');
     try {
-      const result = await FrontendAPI.updateAppointment(appointment.id, { doctorId, date: form.date, time: form.time, durationMinutes: form.duration, expectedRevision: appointment.revision ?? 0, ...(intent === 'approve' ? { status: 'confirmed' } : {}) });
+      const result = await FrontendAPI.updateAppointment(appointment.id, { doctorId, date: form.date, time: form.time, ...(sendLength ? { durationMinutes: form.duration } : {}), expectedRevision: appointment.revision ?? 0, ...(intent === 'approve' ? { status: 'confirmed' } : {}) });
       const saved = confirmedAppointmentResponse(result, appointment.id);
-      if (saved.doctorId !== doctorId || saved.date !== form.date || canonicalTime(saved.time) !== form.time || saved.durationMinutes !== form.duration || saved.revision <= (appointment.revision ?? 0) || (intent === 'approve' && saved.status !== 'confirmed' && !(appointment.paymentVersion === 1 && saved.status === 'awaiting_payment'))) {
+      if (saved.doctorId !== doctorId || saved.date !== form.date || canonicalTime(saved.time) !== form.time || (sendLength && saved.durationMinutes !== form.duration) || saved.revision <= (appointment.revision ?? 0) || (intent === 'approve' && saved.status !== 'confirmed' && !(appointment.paymentVersion === 1 && saved.status === 'awaiting_payment'))) {
         throw new Error('The saved booking does not match these selections. Close this window and refresh appointments.');
       }
       if (active.current) { onSaved(saved); onClose(); }
