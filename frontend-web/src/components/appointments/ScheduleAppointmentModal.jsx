@@ -26,7 +26,8 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
   const [slotMinutes, setSlotMinutes] = useState(null);
   useEffect(() => {
     let live = true;
-    if (!doctorId) return () => { live = false; };
+    // A paid visit keeps the length the patient paid for; the server refuses a different one.
+    if (!doctorId || appointment.paymentStatus === 'paid') return () => { live = false; };
     FrontendAPI.getDoctorSchedules(clinicName).then(data => {
       const minutes = data?.doctors?.find(item => item?.doctorId === doctorId)?.schedule?.slotMinutes;
       if (live && Number.isInteger(minutes) && minutes > 0) {
@@ -35,8 +36,8 @@ export default function ScheduleAppointmentModal({ appointment, intent = 'edit',
       }
     }).catch(() => {});
     return () => { live = false; };
-  }, [doctorId, clinicName]);
-  const durationLocked = fixedDuration || slotMinutes !== null;
+  }, [doctorId, clinicName, appointment.paymentStatus]);
+  const durationLocked = fixedDuration || slotMinutes !== null || appointment.paymentStatus === 'paid';
   useEffect(() => {
     let live = true;
     if (!doctorId || !validDate) return () => { live = false; };

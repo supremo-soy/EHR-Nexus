@@ -9,7 +9,8 @@ class PatientDocumentTests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         self.db = self.fixture.db
         self.db.data['uploaded_files'] = {}
-        self.db.data['orders'] = {'lab-a': {'patientId': 'record-a', 'type': 'Laboratory Request', 'status': 'pending'},
+        self.db.data['orders'] = {'imaging-a': {'patientId': 'record-a', 'type': 'Imaging', 'status': 'pending'},
+                                  'lab-a': {'patientId': 'record-a', 'type': 'Laboratory Request', 'status': 'pending'},
                                   'lab-b': {'patientId': 'record-b', 'type': 'Laboratory Request', 'status': 'pending'}}
 
     def call(self, actor, method, path, **kwargs):
@@ -62,6 +63,16 @@ class PatientDocumentTests(unittest.TestCase):
                                   json={'expectedRevision': 1, 'state': 'verified'}).status_code, 403)
         self.assertEqual(self.action(key, 'reviewed', actor='secretary').status_code, 403)
         self.assertEqual(self.action(key, 'reviewed', actor='patient-a').status_code, 403)
+
+    def test_an_imaging_report_completes_its_imaging_order_when_reviewed(self):
+        lab_report = self.submit({**self.upload(), 'orderId': 'imaging-a'})
+        self.assertEqual(lab_report.status_code, 400)  # an imaging order takes an imaging report, not a lab report
+        response = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'})
+        self.assertEqual(response.status_code, 201, response.json)
+        key = response.json['lab']['id']
+        self.assertEqual(self.db.data['laboratory'][key]['processingState'], 'not-applicable')  # no lab reader for images
+        self.assertEqual(self.action(key, 'reviewed').status_code, 200)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
 
     def test_document_review_does_not_verify_or_complete_order(self):
         key = self.submit({**self.upload(), 'orderId': 'lab-a'}).json['lab']['id']

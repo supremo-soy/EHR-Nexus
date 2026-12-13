@@ -363,10 +363,19 @@ def document_review(db, user, result_id, data):
                         'revision': expected + 1}
         if action == 'replacement-requested':
             changes.update(processingState='skipped', processingGeneration=row.get('processingGeneration', 0) + 1)
+        # An imaging report has no values to verify: the doctor's review completes its imaging order.
+        imaging_order = None
+        if action == 'reviewed' and row.get('documentCategory') == 'imaging' and row.get('orderId'):
+            order_ref = db.collection('orders').document(row['orderId'])
+            order = read(order_ref, tx)
+            if order.exists and (order.to_dict() or {}).get('status') not in ('cancelled', 'completed'):
+                imaging_order = order_ref
         from services.document_notifications import notification_plan, write_notifications
         changed = row.get('documentReviewState') != action or action == 'replacement-requested' and row.get('replacementReason') != reason
         notifications = notification_plan(db, tx, {**row, **changes}, result_id, action, user['uid']) if changed else []
         tx.update(ref, changes)
+        if imaging_order is not None:
+            tx.update(imaging_order, {'status': 'completed', 'reviewedBy': user['uid'], 'reviewedAt': firestore.SERVER_TIMESTAMP})
         write_notifications(db, tx, notifications)
     atomic(db, update)
     return lab_view(ref.get().to_dict(), ref.id)

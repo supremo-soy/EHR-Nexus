@@ -72,3 +72,10 @@ test('the visit length follows the doctor slot setting and cannot be changed', a
   expect(select.value).toBe('45'); expect(select.disabled).toBe(true);
   expect(mocks.slots).toHaveBeenLastCalledWith('doctor-a', '2099-10-16', { excludeAppointmentId: 'appt-a', durationMinutes: 45 });
 });
+
+test('a paid visit keeps the length the patient paid for', async () => {
+  mocks.schedules.mockResolvedValue({ doctors: [{ doctorId: 'doctor-a', schedule: { slotMinutes: 30 } }] });
+  await render(booking({ durationMinutes: 60, paymentStatus: 'paid' })); await act(async () => {});
+  const select = document.querySelector('[aria-label="Appointment duration"]');
+  expect(select.value).toBe('60'); expect(select.disabled).toBe(true); expect(mocks.schedules).not.toHaveBeenCalled();
+});
