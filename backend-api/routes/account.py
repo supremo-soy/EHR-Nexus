@@ -77,6 +77,13 @@ def save_account():
             raise ClinicalError('Account access changed. Sign in again.', 403)
         from services.application_sessions import validate
         validate(db, request.user['uid'], request.user, row, request.headers.get('X-Web-Session'), transaction=tx)
+        if 'phone' in changes and changes['phone'] != (row.get('phone') or ''):
+            from services.secretary_invitations import national_digits, require_unused_phone
+            # Staff numbers stay one per person (patients may share a family phone); the saved digits follow the change.
+            if row.get('role') in ('Doctor', 'Secretary', 'ClinicAdmin') and changes['phone']:
+                changes['phoneDigits'] = require_unused_phone(db, tx, changes['phone'], request.user['uid'])
+            else:
+                changes['phoneDigits'] = national_digits(changes['phone']) or None
         patient_ref = None; patient_changes = {}
         if request.user['role'] == 'Patient' and 'phone' in changes:
             pid = row.get('patientId')

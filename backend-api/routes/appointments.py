@@ -234,6 +234,24 @@ def visit_intake(appointment_id):
     return jsonify(status='success',data=atomic(db,process))
 
 
+@appointments_bp.get('/front-desk')
+@requires_auth
+@requires_role(['Doctor'])
+@clinical_errors
+def front_desk():
+    """Whether a secretary handles this doctor's appointments. Without one (solo practice, or a clinic with
+    no active secretary) the doctor cancels confirmed visits personally."""
+    profile = request.account_profile or {}
+    names = {item.get('name') for item in (profile.get('affiliations') or []) if isinstance(item, dict) and item.get('name')}
+    names |= {profile.get('clinic')} - {None, ''}
+    db = firestore.client()
+    for snap in bounded_rows(db.collection('users').where('role', '==', 'Secretary')):
+        row = snap.to_dict() or {}
+        if row.get('isActive', True) is True and not row.get('pendingInvitationId') and row.get('clinic') in names:
+            return jsonify(available=True), 200
+    return jsonify(available=False), 200
+
+
 @appointments_bp.route('/request-status', methods=['POST'])
 @requires_auth
 @clinical_errors

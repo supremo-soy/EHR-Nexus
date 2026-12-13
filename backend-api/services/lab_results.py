@@ -371,11 +371,16 @@ def document_review(db, user, result_id, data):
             order = read(order_ref, tx)
             order_data = order.to_dict() or {} if order.exists else {}
             linked = (order.exists and order_data.get('resultId') in (None, result_id)
-                      and str(order_data.get('status') or '').lower() not in ('cancelled', 'canceled')
-                      and canonical_patient_id(db, order_data.get('patientId'), tx)[0] == canonical_patient_id(db, row.get('patientId'), tx)[0])
+                      and str(order_data.get('status') or '').lower() not in ('cancelled', 'canceled'))
+            if linked:
+                try:
+                    linked = canonical_patient_id(db, order_data.get('patientId'), tx)[0] == canonical_patient_id(db, row.get('patientId'), tx)[0]
+                except ClinicalError:
+                    linked = False  # an order whose patient is gone or archived is left alone; the review still proceeds
             if linked and action == 'reviewed' and order_data.get('status') != 'completed':
                 imaging_order, imaging_change = order_ref, {'status': 'completed', 'reviewedBy': user['uid'], 'reviewedAt': firestore.SERVER_TIMESTAMP}
-            elif linked and action == 'replacement-requested' and order_data.get('status') == 'completed':
+            # Only the doctor reopens a completed order; a front-desk request never erases the doctor's sign-off.
+            elif linked and action == 'replacement-requested' and order_data.get('status') == 'completed' and user.get('role') == 'Doctor':
                 imaging_order, imaging_change = order_ref, {'status': 'submitted', 'reviewedBy': None, 'reviewedAt': None}
         from services.document_notifications import notification_plan, write_notifications
         changed = row.get('documentReviewState') != action or action == 'replacement-requested' and row.get('replacementReason') != reason

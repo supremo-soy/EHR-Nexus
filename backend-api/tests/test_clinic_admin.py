@@ -339,6 +339,20 @@ class ClinicTeamTests(ClinicAdminCase):
         fresh, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='0917 000 4444')
         self.assertEqual(fresh.status_code, 200, fresh.json)
 
+    def test_the_same_number_in_international_format_is_still_taken(self):
+        _, admin = self.clinic()  # administrator: 0917 000 1111
+        self.call(admin, 'post', '/clinic/secretary-invitations', json={**PERSON, 'email': 'desk@example.test'})
+        taken, _ = self.activate('/doctors/secretary-invitations/activate', 'secretary_invitations', phone='+63 917 000 1111')
+        self.assertEqual(taken.status_code, 409, taken.json)
+
+    def test_the_clinic_administrator_may_type_the_registered_number_in_international_format(self):
+        self.assertEqual(self.register().status_code, 201)
+        row = self.waiting()[0]
+        self.call('admin', 'post', f"/admin/clinic-registrations/{row['id']}/review", json={'action': 'approve', 'expectedRevision': 0})
+        result, uid = self.activate('/clinic/administrator/activate', 'clinic_admin_invitations', phone='+63 917 000 1111')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(self.db.data['users'][uid]['phoneDigits'], '09170001111')
+
     def test_a_number_held_by_a_doctor_waiting_for_approval_is_taken(self):
         _, admin = self.clinic()
         self.db.data.setdefault('doctor_invitations', {})['waiting'] = {'state': 'awaiting-approval', 'uid': 'waiting-doctor', 'phone': '0917 000 5555'}
@@ -775,3 +789,22 @@ class PatientAccessTests(ClinicAdminCase):
         self.assertEqual(shared.status_code, 409); self.assertIn('another clinic', shared.json['message'])
         self.assertTrue(self.db.data['users']['shared']['isActive'])
         self.assertEqual(self.call('secretary', 'patch', '/clinic/patient-accounts/own', json={'isActive': False, 'expectedRevision': 0}).status_code, 403)
+
+class ReviewFollowUpTests(PatientAccessTests):
+    def test_patients_also_at_another_clinic_are_flagged_in_the_list(self):
+        key, admin = self.clinic(); self.setup_patients(key)
+        rows = {row['id']: row for row in self.call(admin, 'get', '/clinic/patient-accounts').json['data']['accounts']}
+        self.assertTrue(rows['shared']['otherClinics']); self.assertFalse(rows['own']['otherClinics'])
+
+    def test_a_staff_phone_change_in_settings_is_checked_and_recorded(self):
+        _, admin = self.clinic()  # administrator: 0917 000 1111
+        from unittest.mock import patch
+        import test_phase1_access as base
+        self.db.data['users']['doctor-b'].update(phone='0918 222 3333', phoneDigits='09182223333')
+        revision = self.db.data['users'][admin].get('revision', 0)
+        taken = self.call(admin, 'put', '/account', json={'phone': '+63 918 222 3333', 'expectedRevision': revision})
+        self.assertEqual(taken.status_code, 409, taken.json)
+        moved = self.call(admin, 'put', '/account', json={'phone': '0918 555 6666', 'expectedRevision': revision})
+        self.assertEqual(moved.status_code, 200, moved.json)
+        self.assertEqual(self.db.data['users'][admin]['phoneDigits'], '09185556666')
+

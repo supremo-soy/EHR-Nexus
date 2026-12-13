@@ -29,6 +29,8 @@ export const schedulingAPI = {
       throw error;
     }
   },
+  // Whether a secretary handles this doctor's appointments (solo doctors cancel visits themselves).
+  getFrontDesk: async () => (await checkedJson(await requestJson(`${BASE_URL}/appointments/front-desk`, { headers: await getAuthHeaders() }))).available === true,
   updateAppointment: async (appointmentId, updateData) => {
     try {
       const headers = await getAuthHeaders();

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import React, { act } from '../frontend-web/node_modules/react/index.js';
 import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ user: { uid: 'doctor-a' }, list: vi.fn(), update: vi.fn(), toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: { uid: 'doctor-a' }, list: vi.fn(), update: vi.fn(), toast: vi.fn(), frontDesk: vi.fn(async () => true) }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user, userRole: 'Doctor' }) }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAppointments: mocks.list, updateAppointment: mocks.update } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getAppointments: mocks.list, updateAppointment: mocks.update, getFrontDesk: mocks.frontDesk } }));
 vi.mock('../frontend-web/src/components/appointments/NewAppointmentModal', () => ({ default: ({ onClose }) => React.createElement('div', { 'data-booking': true }, React.createElement('button', { onClick: onClose }, 'Close booking')) }));
 vi.mock('../frontend-web/src/components/appointments/ScheduleAppointmentModal', () => ({ default: ({ appointment, intent, onClose }) => React.createElement('div', { 'data-edit': intent, 'data-id': appointment.id }, React.createElement('button', { onClick: onClose }, 'Close editor')) }));
 import Appointments from '../frontend-web/src/pages/Appointments.jsx';
@@ -77,4 +77,12 @@ test('account change ignores in-flight responses and StrictMode keeps refresh us
 });
 test('refresh on focus is throttled and does not interrupt an open booking form', async () => {
   await render(); await act(async () => window.dispatchEvent(new Event('focus'))); expect(mocks.list).toHaveBeenCalledTimes(1); vi.setSystemTime(new Date('2026-10-15T02:01:01Z')); await act(async () => window.dispatchEvent(new Event('focus'))); expect(mocks.list).toHaveBeenCalledTimes(2); await click('Book appointment'); vi.setSystemTime(new Date('2026-10-15T02:04:00Z')); await act(async () => window.dispatchEvent(new Event('focus'))); expect(mocks.list).toHaveBeenCalledTimes(2); expect(host.querySelector('[data-booking]')).not.toBeNull();
+});
+
+test('a doctor with no secretary cancels a confirmed visit personally', async () => {
+  mocks.frontDesk.mockResolvedValueOnce(false);
+  await render(); await click('Appointment details for Alex Rivera'); expect(button('Cancel appointment')).toBeDefined();
+  mocks.update.mockResolvedValue({ status: 'success', appointment: booking({ status: 'cancelled', revision: 3 }) });
+  await click('Cancel appointment'); await click('Confirm cancellation');
+  expect(mocks.update).toHaveBeenCalledWith('appt-a', { status: 'cancelled', expectedRevision: 2 });
 });

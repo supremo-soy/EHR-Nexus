@@ -31,16 +31,23 @@ def phone_input(value):
         raise ClinicalError('Enter your mobile number (7-15 digits).')
     return text_value
 
-def phone_forms(phone):
-    """The ways one number is commonly written, so '0918 765 4322' and '09187654322' match."""
-    digits = re.sub(r'\D', '', phone)
-    forms = {phone, digits}
-    if len(digits) == 11:
-        forms |= {f'{digits[:4]} {digits[4:7]} {digits[7:]}', f'{digits[:4]}-{digits[4:7]}-{digits[7:]}'}
+def national_digits(phone):
+    """One standard form per number: Philippine numbers as 0XXXXXXXXXX, whether typed +63, 63 or 0."""
+    digits = re.sub(r'\D', '', str(phone or ''))
     if digits.startswith('63') and len(digits) == 12:
-        forms |= {'0' + digits[2:], '+' + digits}
+        digits = '0' + digits[2:]
+    return digits
+
+
+def phone_forms(phone):
+    """The standard digits and the ways that number is commonly written (for records saved before phoneDigits)."""
+    digits = national_digits(phone)
+    forms = {str(phone).strip(), digits}
     if digits.startswith('0') and len(digits) == 11:
-        forms |= {'+63' + digits[1:], '63' + digits[1:]}
+        local, intl = digits[1:], '63' + digits[1:]
+        forms |= {f'{digits[:4]} {digits[4:7]} {digits[7:]}', f'{digits[:4]}-{digits[4:7]}-{digits[7:]}',
+                  intl, '+' + intl, f'+63 {local[:3]} {local[3:6]} {local[6:]}', f'+63-{local[:3]}-{local[3:6]}-{local[6:]}',
+                  f'+63{local}', f'63 {local[:3]} {local[3:6]} {local[6:]}'}
     return digits, sorted(forms)
 
 
@@ -101,7 +108,7 @@ def activate_doctor(tx, db, actor, key, row, ref, clinic_ref, clinic_snap, user_
               'accessRevision': user.get('accessRevision', 0)+1, 'specialty': row['specialty'],
               'prcNumber': row['prcNumber'], 'doctorRegistrationReviewed': True,
               **{field: row[field] for field in ('ptrNumber', 'phone', 'signatureUrl') if row.get(field)},
-              **({'phoneDigits': re.sub(r'\D', '', row['phone'])} if row.get('phone') else {}), 'affiliations': [registration.affiliation(clinic)],
+              **({'phoneDigits': national_digits(row['phone'])} if row.get('phone') else {}), 'affiliations': [registration.affiliation(clinic)],
               'managedClinicIds': [clinic['id']]})
     audit(tx, db, actor, key, action, 'active', 'Doctor')
     return {**row, **changes}
@@ -519,7 +526,7 @@ def activate(db, decoded, payload, role='Secretary'):
             or user.get('role') != role or user.get('isActive') is not False or user.get('pendingInvitationId') != key
             or inviter.get('role') not in ('Doctor', 'Administrator', 'ClinicAdmin') or inviter.get('isActive', True) is not True):
             raise ClinicalError('Invitation is expired, changed or unavailable. Ask the clinic for help.', 403)
-        phone_digits = require_unused_phone(db, tx, phone, uid) if role in ('Secretary', 'Doctor') else re.sub(r'\D', '', phone)
+        phone_digits = require_unused_phone(db, tx, phone, uid) if role in ('Secretary', 'Doctor') else national_digits(phone)
         by_clinic = inviter['role'] == 'ClinicAdmin'
         inviting_clinic = registration.admin_clinic(db, {'uid': row['inviterId'], 'role': 'ClinicAdmin'}, tx) if by_clinic else None
         if role == 'ClinicAdmin':
@@ -533,7 +540,7 @@ def activate(db, decoded, payload, role='Secretary'):
             # Only the person named in the registration; a replacement administrator has their own number.
             expected = next((item.get('adminPhone') for item in registered if item.get('state') == 'approved' and item.get('adminPhone')
                              and str(item.get('adminEmail') or '').strip().casefold() == str(row.get('email') or '').casefold()), None)
-            if expected and re.sub(r'\D', '', expected) != re.sub(r'\D', '', phone):
+            if expected and national_digits(expected) != national_digits(phone):
                 raise ClinicalError('Enter the mobile number you gave when you registered the clinic.')
             from services.subscriptions import subscription_ref, trial_record
             plan_ref = subscription_ref(db, clinic['id'])

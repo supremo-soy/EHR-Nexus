@@ -74,6 +74,18 @@ class PatientDocumentTests(unittest.TestCase):
         self.assertEqual(self.action(key, 'reviewed').status_code, 200)
         self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
 
+    def test_only_the_doctor_reopens_a_completed_imaging_order(self):
+        key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
+        self.assertEqual(self.action(key, 'reviewed').status_code, 200)
+        self.assertEqual(self.action(key, 'replacement-requested', revision=2, actor='secretary', reason='Blurred').status_code, 200)
+        self.assertEqual(self.db.data['orders']['imaging-a']['status'], 'completed')  # the doctor's sign-off stays
+
+    def test_an_order_whose_patient_is_gone_does_not_block_the_review(self):
+        key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
+        self.db.data['orders']['imaging-a']['patientId'] = 'missing-record'
+        self.assertEqual(self.action(key, 'reviewed').status_code, 200)
+        self.assertNotEqual(self.db.data['orders']['imaging-a']['status'], 'completed')
+
     def test_a_replacement_request_reopens_a_completed_imaging_order(self):
         key = self.submit({**self.upload(), 'orderId': 'imaging-a', 'documentCategory': 'imaging'}).json['lab']['id']
         self.assertEqual(self.action(key, 'reviewed').status_code, 200)

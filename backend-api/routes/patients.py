@@ -313,7 +313,7 @@ def get_patient(patient_id):
 @requires_role(STAFF_ROLES)
 @clinical_errors
 def update_patient(patient_id):
-    from services.clinical_contract import atomic, patient_version, object_payload, PATIENT_FIELDS, ALIASES
+    from services.clinical_contract import atomic, read, patient_version, object_payload, PATIENT_FIELDS, ALIASES
     data = object_payload(request.get_json(silent=True), PATIENT_FIELDS | set(ALIASES) | {'expectedVersion'})
     expected = data.pop('expectedVersion', None)
     # Validate the supplied fields before comparing revisions; malformed payloads
@@ -330,8 +330,17 @@ def update_patient(patient_id):
         if 'email' in changes and new_email.casefold() != str(old.get('email') or '').strip().casefold():
             # The same email rules as registration: not a staff sign-in, not another patient's at this clinic.
             staff_email_check(new_email)
+            # The same clinic scope as registration: the clinic's name and registry id, as patient_in_clinics expects.
+            from services import clinic_registration as registration
             places = {value for value in (old.get('clinic'), old.get('clinicName'), old.get('clinicId')) if value}
-            refuse_duplicate_email(tx, new_email, lambda existing: bool(places & {existing.get('clinic'), existing.get('clinicName'), existing.get('clinicId')}), exclude=pid)
+            for value in list(places):
+                if isinstance(value, str) and len(value) == 64 and value.isalnum():
+                    clinic = read(registration.clinic_ref(db, value), tx).to_dict() or {}
+                    if clinic.get('name'): places.add(clinic['name'])
+                elif isinstance(value, str):
+                    places.add(registration.clinic_key({'name': value}))
+            scope = places or {None, 'General Clinic'}
+            refuse_duplicate_email(tx, new_email, lambda existing: patient_in_clinics(existing, scope), exclude=pid)
         if 'email' in changes:
             changes['emailKey'] = new_email.casefold() or None
         from services.clinical_permissions import enforce_patient_changes

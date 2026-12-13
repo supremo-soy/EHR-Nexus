@@ -46,6 +46,7 @@ function PatientAccounts() {
       empty="No patient accounts at this clinic yet." searchText={row => [row.name, row.email]}>{row => { const [label, tone] = accessOf(row);
         return <RecordRow key={row.id} title={row.name || 'Name not recorded'} detail={row.email || 'Email not recorded'} label={label} tone={tone}>
           {row.invitationPending ? <span className={muted}>Awaiting setup</span>
+            : row.otherClinics ? <span className={muted}>Also at another clinic</span>
             : row.isActive ? <button type="button" disabled={busy} className={adminButton + ' text-rose-600 dark:text-rose-300'} onClick={() => setChanging(row)}>Deactivate</button>
               : row.canReactivate ? <button type="button" disabled={busy} className={adminButton} onClick={() => setChanging(row)}>Activate</button>
                 : <span className={muted}>Restored by EHR Nexus</span>}

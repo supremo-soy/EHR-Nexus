@@ -71,6 +71,15 @@ def patient_accounts(db, actor):
     """The clinic's patient accounts: name, email and access only. No record or clinical information."""
     key, clinic = registration.admin_clinic(db, actor)
     linked = _clinic_patients(db, key, clinic)
+    # Accounts with a record at another clinic too: switching them off here is refused, so the list says so.
+    scope, elsewhere = {key, clinic['name']}, set()
+    uids = sorted(linked)
+    for start in range(0, len(uids), 30):
+        query = db.collection('patients').where('uid', 'in', uids[start:start + 30]).select(['uid', 'mergedInto', 'clinic', 'clinicId', 'clinicName'])
+        for snap in bounded_rows(query):
+            record = snap.to_dict() or {}
+            if not record.get('mergedInto') and not registration.patient_in_clinics(record, scope):
+                elsewhere.add(record.get('uid'))
     users = db.collection('users')
     profiles = db.get_all([users.document(uid) for uid in linked]) if linked else []
     rows = []
@@ -81,7 +90,7 @@ def patient_accounts(db, actor):
         rows.append({'id': snap.id, 'name': (linked[snap.id].get('name') or user.get('name') or '').strip(),
                      'email': user.get('email') or '', 'isActive': user.get('isActive', True) is True,
                      'invitationPending': bool(user.get('pendingInvitationId')), 'accessRevision': user.get('accessRevision', 0),
-                     'canReactivate': user.get('accessDisabledByClinic') == key})
+                     'canReactivate': user.get('accessDisabledByClinic') == key, 'otherClinics': snap.id in elsewhere})
     rows.sort(key=lambda row: (row['name'].casefold(), row['id']))
     return {'accounts': rows}
 

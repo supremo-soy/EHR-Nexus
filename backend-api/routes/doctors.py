@@ -22,7 +22,8 @@ def get_doctors():
         docs = bounded_rows(users_ref.where('role', '==', 'Doctor'))
         def clinics_of(row):
             names = [item.get('name') for item in (row.get('affiliations') or []) if isinstance(item, dict) and item.get('name')]
-            return set(names or [row.get('clinic') or 'General Clinic'])
+            # No clinic recorded means no colleagues, never everyone else without a clinic.
+            return set(names or ([row['clinic']] if row.get('clinic') else []))
         # A doctor books with colleagues at their own clinics only, never every doctor in EHR Nexus.
         own_clinics = clinics_of(request.account_profile or {}) if request.user.get('role') == 'Doctor' else None
         
@@ -31,7 +32,7 @@ def get_doctors():
             doc_data = doc.to_dict()
             if doc_data.get('isActive', True) is not True:
                 continue
-            if own_clinics is not None and not (clinics_of(doc_data) & own_clinics):
+            if own_clinics is not None and doc.id != request.user['uid'] and not (clinics_of(doc_data) & own_clinics):
                 continue
             if secretary_clinic is not None:
                 affiliations = [row.get('name') for row in (doc_data.get('affiliations') or [])
