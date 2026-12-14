@@ -210,6 +210,7 @@ def visit_intake(appointment_id):
         if not isinstance(values,dict) or set(values)-allowed or any(not isinstance(v,str) or len(v)>500 for v in values.values()):
             raise ClinicalError('Invalid intake fields')
         values = {k:v.strip() for k,v in values.items() if v.strip()}
+        values.pop('measuredAt', None)  # set by the server below; a typed or edited time is never accepted
         if not set(values) & {'bp','hr','temp','weight','height','background'}:
             raise ClinicalError('Enter a measurement or reported background')
         if values.get('temperatureUnit','C') not in ('C','F') or ('bp' in values and not re.fullmatch(r'[0-9]{2,3}/[0-9]{2,3}',values['bp'])):
@@ -223,6 +224,16 @@ def visit_intake(appointment_id):
             if key in values and (not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?',values[key]) or not low <= float(values[key]) <= high):
                 raise ClinicalError('Check the ' + key + ' measurement')
         stamp=datetime.datetime.now(datetime.timezone.utc).isoformat()
+        # The measurement time is the moment the vitals were saved, in clinic time, and cannot be typed or edited.
+        # It moves only when a measurement itself changes; correcting the reported background keeps it.
+        vitals = ('bp', 'hr', 'temp', 'weight', 'height', 'temperatureUnit')
+        previous = row.get('values', {}) or {}
+        if any(values.get(key) != previous.get(key) for key in vitals) or not previous.get('measuredAt'):
+            from services.clinical_contract import CLINIC_TZ
+            if any(key in values for key in vitals[:-1]):
+                values['measuredAt'] = datetime.datetime.now(CLINIC_TZ).strftime('%Y-%m-%dT%H:%M')
+        else:
+            values['measuredAt'] = previous['measuredAt']
         # The latest secretary to save the intake measured these values.
         values['measuredBy'] = recorder or row.get('values', {}).get('measuredBy') or row.get('recorder')
         updated = {'revision': row['revision'] + 1, 'values': values, 'recordedAt': row.get('recordedAt') or stamp,

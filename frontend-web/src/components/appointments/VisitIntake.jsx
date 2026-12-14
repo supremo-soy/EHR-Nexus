@@ -5,6 +5,8 @@ import { isIdle, RESUMED } from '../../utils/userActivity';
 
 const fields={bp:'Blood pressure (mmHg)',hr:'Heart rate (beats/min)',temp:'Temperature',weight:'Weight (kg)',height:'Height (cm)',measuredBy:'Measured by',measuredAt:'Measurement time (clinic local)',background:'Patient-reported medical background'};
 const numericFields = ['hr', 'weight', 'height'];
+// '2026-12-14T13:07' (clinic time, set by the server) as 'Dec 14, 2026, 1:07 PM'.
+const displayMeasuredAt=value=>{const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(value||''));if(!match)return String(value||'');const [,y,m,d,h,min]=match;const hour=Number(h);return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m)-1]} ${Number(d)}, ${y}, ${hour%12||12}:${min} ${hour<12?'AM':'PM'}`;};
 const input = 'block min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 dark:bg-slate-800';
 
 export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSaved}){
@@ -44,7 +46,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
     if(issue){setError(issue.message);return;}
     setBusy(true);
     try{const measurements = { ...values };
-      delete measurements.measuredBy;
+      delete measurements.measuredBy; delete measurements.measuredAt; // the server sets both
       await FrontendAPI.visitIntake(id,{revision:record.revision,values:measurements});
       onSaved?.();}
     catch(e){setError(e.message);}finally{setBusy(false);}
@@ -56,7 +58,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
   {!record?(error?null:<p>Loading intake...</p>):edit?<form onSubmit={save} className="space-y-3">
   <p>On file &middot; Blood type: {record.background.bloodType || 'Not recorded'} &middot; Allergies: {String(record.background.allergies || '') || 'Not recorded'} &middot; Chronic conditions: {String(record.background.chronicConditions || '') || 'Not recorded'}</p>
   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-    {Object.entries(fields).filter(([key]) => key !== 'measuredBy').map(([key, label]) => {
+    {Object.entries(fields).filter(([key]) => key !== 'measuredBy' && key !== 'measuredAt').map(([key, label]) => {
       const value = values[key] ?? '';
       const onChange = event => update(key,event.target.value);
       if (key === 'temp') return <div key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
@@ -71,6 +73,8 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
     })}
   </div>
   <p className="text-sm">Measured by {record.measuringSecretary}</p>
-  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button><button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></div></form>:<><strong>{record.revision?'Front desk intake':'Intake pending'}</strong>{record.revision>0 && <><p>Recorded by {record.recorder} · {new Date(record.recordedAt).toLocaleString()}</p>{Object.entries(fields).filter(([k])=>values[k]).map(([k,label])=><p key={k}>{label}: {values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}</>}</>}
+  {/* The server stamps the measurement time when vitals are saved; it cannot be typed or changed. */}
+  <p className="text-sm">Measurement time: {values.measuredAt ? displayMeasuredAt(values.measuredAt) : 'set automatically when you save'}</p>
+  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button><button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></div></form>:<><strong>{record.revision?'Front desk intake':'Intake pending'}</strong>{record.revision>0 && <><p>Recorded by {record.recorder} · {new Date(record.recordedAt).toLocaleString()}</p>{Object.entries(fields).filter(([k])=>values[k]).map(([k,label])=><p key={k}>{label}: {k==='measuredAt'?displayMeasuredAt(values[k]):values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}</>}</>}
   </section>;
 }
