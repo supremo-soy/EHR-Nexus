@@ -3,7 +3,7 @@ import hashlib
 import uuid
 from services.clinical_contract import ClinicalError, object_payload, text
 
-DEFAULT_PREFERENCES = {'screenTimeoutMinutes': 15, 'theme': 'system', 'textSize': 'normal', 'density': 'comfortable',
+DEFAULT_PREFERENCES = {'screenTimeoutMinutes': 15, 'theme': 'system', 'textSize': 'normal', 'density': 'compact',
                        'documents': True, 'appointments': True, 'system': True, 'reminders': True}
 
 def preferences(value):

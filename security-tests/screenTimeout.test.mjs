@@ -155,3 +155,8 @@ test('stale policy revisions and old authentication generations cannot replace c
  timer.updateLease({timeoutsDisabled:false,expiresAt:start+900,absoluteExpiresAt:start+28800,authTime:start-1,policyRevision:2});
  vi.advanceTimersByTime(9*3600000);expect(state).toMatchObject({locked:false,warning:false});
 });
+
+test('compact tables and navigation are the default layout; a saved comfortable choice is kept', () => {
+  expect(normalizePreferences({}).density).toBe('compact');
+  expect(normalizePreferences({ density: 'comfortable' }).density).toBe('comfortable');
+});
