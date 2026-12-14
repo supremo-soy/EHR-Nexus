@@ -1,3 +1,4 @@
+import { addReferenceCode } from '../../utils/diagnosisEntries';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { BrainCircuit, ArrowRight, ArrowLeft, RefreshCw, BookOpen, Search, Plus, Check, X, ShieldAlert } from 'lucide-react';
@@ -92,7 +93,7 @@ export default function DiagnosticEngine() {
         });
         if (!active || result.status === 'cancelled') return;
         setAnalysis({...result,key:requestKey});
-        if (result.status === 'success') setAiData?.({correlations:result.correlations,inputVersion});
+        if (result.status === 'success') setAiData?.({correlations:result.correlations,inputVersion,patientId:currentPatientId,reviewSignature});
       } catch(error) {
         if(active) setAnalysis({key:requestKey,status:'error',correlations:[],restartTask:error.restartTask || error.status === 409,error:error.message || 'Diagnostic support is unavailable. Please retry.'});
       }
@@ -126,8 +127,7 @@ export default function DiagnosticEngine() {
   const goTo = step => navigate(`/workspace/${currentPatientId}/${step}${location.search}`);
   const addDiagnosis = item => {
     if(chosenCodes.has(item.code)) return;
-    setFormData(previous=>({...previous,
-      finalDiagnosis:[previous.finalDiagnosis,`${item.description} [ICD-10: ${item.code}]`].filter(Boolean).join('; '),
+    setFormData(previous=>({...addReferenceCode(previous, item),
       assessment:[previous.assessment,`<p><strong>Clinician-selected diagnosis:</strong> ${escapeHtml(item.description)} (ICD-10: ${item.code})</p>`].filter(Boolean).join(''),
     }));
     addToast(`Added ${item.code} to your assessment.`, 'success');
@@ -137,6 +137,11 @@ export default function DiagnosticEngine() {
     try {
       await FrontendAPI.submitAIFeedback({patientId:currentPatientId,condition:item.condition,action,
         metadata:{taskId:item.taskId,predictionId:item.predictionId,confidence:item.confidence,snomedCode:item.snomedCode,icd10Code:item.icd10Code}});
+      if (action === 'rejected') {
+        setAiData?.(previous => previous?.correlations === analysis.correlations
+          ? { ...previous, dismissed: [...(previous.dismissed || []), item.predictionId || item.condition] }
+          : previous);
+      }
       setFeedbackMap(previous=>({...previous,[item.predictionId || item.condition]:action}));
       addToast('Review feedback recorded. No model update was performed.','success');
     } catch(error) { addToast(error.message || 'Feedback could not be saved.','error'); }

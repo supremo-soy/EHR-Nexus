@@ -1,3 +1,4 @@
+import { diagnosisIssue } from './diagnosisEntries';
 import { clinicalNoteText } from './patientDiagnoses';
 import { diagnosticInputIssues } from './diagnosticInputs';
 import { clinicToday } from './appointmentPresentation';
@@ -8,6 +9,8 @@ export const consultationNoteFields = [['subjective', 'Subjective / symptoms'], 
 // Completeness checks only. Clinical decisions and final validation remain server-side.
 export function consultationReviewIssues(data = {}, medications = [], labs = []) {
   const issues = [];
+  const issue = diagnosisIssue(data.diagnosisEntries);
+  if (issue && data.finalDiagnosis) issues.push({ section: 'diagnosis-assessment-plan', message: issue });
   for (const [key, label] of [...consultationNoteFields, ['finalDiagnosis', 'Diagnosis']]) {
     const section = ['subjective', 'objective'].includes(key) ? 'clinical-notes' : 'diagnosis-assessment-plan';
     if (!clinicalNoteText(data[key])) issues.push({ section, message: `${label} is not entered.` });

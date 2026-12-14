@@ -1,23 +1,19 @@
+import FinalDiagnosis from '../../components/workspace/FinalDiagnosis';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { Save, ClipboardList, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Save, ClipboardList, ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
 import { useToast } from '../../components/ui/ToastProvider';
 import RichTextEditor from '../../components/ui/RichTextEditor';
 import { useEffect, useRef, useState } from 'react';
 
 export default function WorkspaceAssessment() {
-  const { patient, formData, setFormData, draft } = useOutletContext();
+  const { patient, formData, setFormData, draft, aiData } = useOutletContext();
   const navigate = useNavigate();
   const location = useLocation();
   const { addToast } = useToast();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [continuing, setContinuing] = useState(false); // which button started the save
   const saving = useRef(false), mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const ready = draft.ready && !draft.recoverableDraft && !draft.conflict && !formData.completionCommand;
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(previous => ({ ...previous, [name]: value }));
-  };
 
   const handleRichTextChange = (field, htmlContent) => {
     setFormData(prev => ({ ...prev, [field]: htmlContent }));
@@ -25,7 +21,7 @@ export default function WorkspaceAssessment() {
 
   const save = async proceed => {
     if (saving.current || !ready) return;
-    saving.current = true; setBusy(true);
+    saving.current = true; setBusy(true); setContinuing(Boolean(proceed));
     try {
       const result = await draft.saveDraft();
       if (!mounted.current) return;
@@ -34,7 +30,7 @@ export default function WorkspaceAssessment() {
       if (proceed) navigate(`/workspace/${patient.id}/orders${location.search}`);
     } catch (e) {
       if (mounted.current) addToast(e.message || 'Failed to save draft.', 'error');
-    } finally { saving.current = false; if (mounted.current) setBusy(false); }
+    } finally { saving.current = false; if (mounted.current) { setBusy(false); setContinuing(false); } }
   };
 
   return (
@@ -58,19 +54,21 @@ export default function WorkspaceAssessment() {
           </button>
           <button
             onClick={() => save(false)}
+            aria-busy={busy && !continuing || undefined}
             disabled={busy || !ready}
             className="flex items-center gap-2 px-4 py-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors shadow-xs font-bold"
           >
-            <Save size={18} />
-            {busy ? 'Saving...' : 'Save Draft'}
+            {busy && !continuing
+              ? <LoaderCircle size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+              : <Save size={18} aria-hidden="true" />}
+            {busy && !continuing ? 'Saving...' : 'Save Draft'}
           </button>
-          <button
-            onClick={() => save(true)}
-            disabled={busy || !ready}
-            className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 font-bold"
-          >
-            Proceed to Orders & Labs
-            <ArrowRight size={18} />
+          <button type="button" disabled={busy || !ready} onClick={() => save(true)} aria-busy={continuing || undefined}
+            className="flex items-center gap-2 rounded-xl bg-primary px-6 py-2 font-bold text-white shadow-md transition-all duration-150 hover:bg-primary/90 active:scale-95 disabled:cursor-wait motion-reduce:transition-none motion-reduce:active:scale-100">
+            {continuing ? <>
+              <LoaderCircle size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+              <span role="status">Saving, then opening orders…</span>
+            </> : <>Proceed to Orders &amp; Labs<ArrowRight size={18} aria-hidden="true" /></>}
           </button>
         </div>
       </div>
@@ -104,21 +102,7 @@ export default function WorkspaceAssessment() {
           />
         </div>
 
-        {/* FINAL DIAGNOSIS */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-md border-l-4 border-l-emerald-500 border border-slate-100 dark:border-slate-700 p-6 flex flex-col transition-all duration-300">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 uppercase tracking-tight">FINAL DIAGNOSIS</h2>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">The official diagnosis for this consultation.</p>
-          <input
-            type="text"
-            aria-label="Final diagnosis" name="finalDiagnosis"
-            value={formData?.finalDiagnosis || ''}
-            onChange={handleChange}
-            placeholder="e.g. Community-Acquired Pneumonia"
-            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-xl p-4 text-base focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors font-semibold"
-          />
-        </div>
+        <FinalDiagnosis aiData={aiData} patientId={patient.id} formData={formData} setFormData={setFormData}/>
       </div>
     </div>
   );

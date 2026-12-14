@@ -1,4 +1,5 @@
 import {reportClientFailure} from '../../services/clientDiagnostics';
+import ContinueButton from '../../components/workspace/ContinueButton';
 import RequestState from '../../components/ui/RequestState';
 import VisitIntake from '../../components/appointments/VisitIntake';
 import ClinicalInputs from '../../components/consultations/ClinicalInputs';
@@ -6,7 +7,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Activity,
-  ArrowRight,
   Save,
   Heart,
   Thermometer,
@@ -60,7 +60,7 @@ export default function WorkspaceConsultation() {
   const hasIntake = Boolean(intake && ['bp', 'hr', 'temp', 'weight', 'height'].some(key => intake[key]));
   const intakeKnown = !formData.appointmentId || intake !== null; // walk-ins have no intake to wait for
   const inputIssues = diagnosticInputIssues(formData);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), [continuing, setContinuing] = useState(false); // which button started the save
   const savingRef = useRef(false), mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const ready = draft.ready && !draft.recoverableDraft && !draft.conflict && !formData.completionCommand;
@@ -160,7 +160,7 @@ export default function WorkspaceConsultation() {
   const handleSave = async (step) => {
     if (savingRef.current || !ready) return;
     if (step && inputIssues.length) { setShowInputErrors(true); addToast('Review the measured input errors before continuing.', 'error'); return; }
-    savingRef.current = true; setSaving(true);
+    savingRef.current = true; setSaving(true); setContinuing(Boolean(step));
     try {
       const result = await draft.saveDraft();
       if (!mounted.current) return;
@@ -169,7 +169,7 @@ export default function WorkspaceConsultation() {
       if (step) navigate(`/workspace/${patient.id}/${step}${location.search}`);
     } catch (error) {
       if (mounted.current) addToast(error.message, 'error');
-    } finally { savingRef.current = false; if (mounted.current) setSaving(false); }
+    } finally { savingRef.current = false; if (mounted.current) { setSaving(false); setContinuing(false); } }
   };
 
   return (
@@ -191,16 +191,10 @@ export default function WorkspaceConsultation() {
             className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700"
           >
             <Save size={16} />
-            {saving ? 'Saving...' : 'Save Draft'}
+            {saving && !continuing ? 'Saving...' : 'Save Draft'}
           </button>
-          <button
-            onClick={() => handleSave('diagnostic-engine')}
-            disabled={saving || !ready}
-            className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md font-bold"
-          >
-            Continue to AI Support
-            <ArrowRight size={18} />
-          </button>
+          <ContinueButton label="Continue to AI Support" busyLabel="Saving, then opening AI…" busy={continuing}
+            disabled={saving || !ready} onClick={() => handleSave('diagnostic-engine')} />
         </div>
       </div>
       <div inert={saving || !ready || undefined}>

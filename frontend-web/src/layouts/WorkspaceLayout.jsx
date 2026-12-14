@@ -119,7 +119,7 @@ function PatientWorkspace() {
   const differentDraftEncounter = Boolean(draft.recoverableDraft && savedAppointment !== (requestedAppointment || ''));
 
   return (
-    <div className="portal-frame flex h-dvh bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+    <div className="portal-frame consultation-workspace flex h-dvh bg-[#F8FAFC] dark:bg-slate-900 text-slate-800 dark:text-slate-100">
       <Modal isOpen={blocker.state === 'blocked'} onClose={() => blocker.reset?.()} title="Unsaved encounter changes" width="max-w-lg">
         <div className="p-6 space-y-4">
           <p>Your latest changes have not been saved. Save them before leaving or choose to leave without saving.</p>
@@ -179,7 +179,7 @@ function PatientWorkspace() {
             </div>
           )}
           {formData.completionCommand && !/\/(summary|follow-up)$/.test(location.pathname) && <div role="status" className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"><p className="font-semibold">A signing request is awaiting confirmation.</p><p className="mt-1">These inputs are locked until the saved request is resolved.</p><button type="button" onClick={() => navigate(`/workspace/${patient.id}/follow-up${location.search}`)} className="mt-3 rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white">Resolve signing status</button></div>}
-          <div inert={Boolean(formData.completionCommand && !/\/(summary|follow-up)$/.test(location.pathname)) || undefined}>
+          <div className="consultation-step" inert={Boolean(formData.completionCommand && !/\/(summary|follow-up)$/.test(location.pathname)) || undefined}>
             <Outlet context={{ patient, formData, setFormData, aiData, setAiData, ordersMeds, setOrdersMeds, ordersLabs, setOrdersLabs, draft }} />
           </div>
         </div>
