@@ -38,7 +38,8 @@ object ShellPolicy {
     }
 
     /** Invitation pages the app opens from a tapped link (the same paths as the manifest's App Links). */
-    val INVITATION_PATHS = listOf("/doctor/activate", "/patient/activate", "/clinic/activate")
+    // Clinic administrators and secretaries use the website: their portals are not offered in the app.
+    val INVITATION_PATHS = listOf("/doctor/activate", "/patient/activate")
 
     /**
      * The page to load for a link handed to the app, or null to open the home page instead.

@@ -86,3 +86,9 @@ test('a doctor with no secretary cancels a confirmed visit personally', async ()
   await click('Cancel appointment'); await click('Confirm cancellation');
   expect(mocks.update).toHaveBeenCalledWith('appt-a', { status: 'cancelled', expectedRevision: 2 });
 });
+
+test('in the Android app the doctor cannot start a consultation; diagnosis is done on a computer', async () => {
+  const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 EHRNexusAndroidWeb/1.6.1');
+  try { await render(); expect(button('Start consultation')).toBeUndefined(); }
+  finally { agent.mockRestore(); }
+});

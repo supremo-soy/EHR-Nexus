@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import NotificationCenter from '../components/notifications/NotificationCenter';
 import { FrontendAPI } from '../services/api';
 import { formatClinicalAge, formatDateOfBirth } from '../utils/clinicalFormatters';
+import { inAndroidApp } from '../utils/appShell';
 import {
   LayoutDashboard,
   Users,
@@ -26,6 +27,10 @@ import {
 } from 'lucide-react';
 
 const isSettingsPath = path => ['/dashboard/feedback', '/dashboard/staff'].includes(path);
+
+// Done on a computer, so left out of the Android app's menu (see App.jsx doctorOnComputer).
+const COMPUTER_ONLY = ['/dashboard/consultations', '/dashboard/laboratories', '/dashboard/requests'];
+const appMenu = item => !(inAndroidApp() && COMPUTER_ONLY.includes(item.path));
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -107,7 +112,7 @@ export default function DashboardLayout() {
         </div>
 
         <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-          {navItems.map((item) => (
+          {navItems.filter(appMenu).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -144,7 +149,7 @@ export default function DashboardLayout() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
-        <MobileNavigation items={navItems} onLogout={handleLogout} onSettings={() => openSettings()} />
+        <MobileNavigation items={navItems.filter(appMenu)} onLogout={handleLogout} onSettings={() => openSettings()} />
         <header className="portal-header h-20 shrink-0 bg-white dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-700 flex items-center justify-between px-3 sm:px-6 z-10 transition-colors duration-300">
           <div className="relative min-w-0 flex-1 max-w-96 group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" size={20} />

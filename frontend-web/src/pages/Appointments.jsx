@@ -14,6 +14,7 @@ import { calendarDays, confirmedAppointmentResponse, movePeriod, orderedSchedule
 import StatusPill from '../components/ui/StatusPill';
 import { isIdle, RESUMED } from '../utils/userActivity';
 import { readView } from '../utils/viewCache';
+import { inAndroidApp } from '../utils/appShell';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -82,7 +83,8 @@ function SchedulingSession() {
   const chooseDay = value => { setDate(value); setView('daily'); };
   const clearFilters = () => { setSearch(''); setStatus('all'); setPage(0); };
   const canEdit = row => row.open && (row.unassigned || row.doctorId === currentUser?.uid);
-  const canStart = row => row.patientId && row.id && row.statusKey === 'confirmed' && !row.unassigned && row.doctorId === currentUser?.uid;
+  // Consultations start on a computer; the Android app hides the button.
+  const canStart = row => !inAndroidApp() && row.patientId && row.id && row.statusKey === 'confirmed' && !row.unassigned && row.doctorId === currentUser?.uid;
   const saved = (row, notify = true) => {
     if (!live.current) return;
     generation.current++; fetching.current = 0; setLoading(false);

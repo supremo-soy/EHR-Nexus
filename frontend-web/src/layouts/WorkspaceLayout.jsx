@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import useDraftNavigation from '../hooks/useDraftNavigation';
 import useClinicalDraft from '../hooks/useClinicalDraft';
 import { useToast } from '../components/ui/ToastProvider';
+import { inAndroidApp } from '../utils/appShell';
 
 const restoreWorkspaceContent = content => ({ ...content, diagnosticInputVersion: content.diagnosticInputVersion || crypto.randomUUID() });
 
@@ -113,7 +114,7 @@ function PatientWorkspace() {
     { path: `/workspace/${patient.id}/orders`, label: 'Rx prescriptions & labs', icon: FlaskConical },
     { path: `/workspace/${patient.id}/summary`, label: 'Summary', icon: FileText },
     { path: `/workspace/${patient.id}/follow-up`, label: 'Follow-up', icon: CalendarCheck },
-  ];
+  ].filter((step, index) => index === 0 || !inAndroidApp()); // the app shows the record overview only
   const savedAppointment = draft.recoverableDraft?.formData?.appointmentId || draft.recoverableDraft?.formData?.completionCommand?.appointmentId || '';
   const differentDraftEncounter = Boolean(draft.recoverableDraft && savedAppointment !== (requestedAppointment || ''));
 

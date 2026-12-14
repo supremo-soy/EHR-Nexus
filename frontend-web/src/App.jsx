@@ -73,8 +73,12 @@ import ResourceBoundary from './components/ui/ResourceBoundary';
 import RouteErrorBoundary from './components/ui/RouteErrorBoundary';
 import RouteAccessibility from './components/ui/RouteAccessibility';
 import AppLoader from './components/ui/AppLoader';
+import ComputerOnly from './components/ui/ComputerOnly';
+import { inAndroidApp } from './utils/appShell';
 
 // Inside a portal the page area shows a page-shaped skeleton; elsewhere the branded loader.
+// In the Android app, consultations, AI diagnosis, the lab report reader and document signing show a note to use a computer instead.
+const doctorOnComputer = page => inAndroidApp() ? <ComputerOnly /> : page;
 const PageLoader = () => wasSignedIn() ? <div className="p-4 sm:p-6"><ContentSkeleton /></div> : <AppLoader message="Loading page..." />;
 
 const router = createBrowserRouter(createRoutesFromElements(
@@ -95,13 +99,14 @@ const router = createBrowserRouter(createRoutesFromElements(
           }>
             <Route index element={<ResourceBoundary key="DoctorDashboard" operations={['getDashboardData']}><DoctorDashboard /></ResourceBoundary>} />
             <Route path="patients" element={<PatientRecord />} />
-            <Route path="consultations" element={<Consultation />} />
+            {/* The Android app is for checking; diagnosing and AI support are done on a computer. */}
+            <Route path="consultations" element={doctorOnComputer(<Consultation />)} />
             <Route path="orders" element={<Orders />} />
-            <Route path="laboratories" element={<Laboratory />} />
+            <Route path="laboratories" element={doctorOnComputer(<Laboratory />)} />
             <Route path="appointments" element={<Appointments />} />
             <Route path="availability" element={<SecretarySchedules own />} />
-            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor']}><FeedbackReview /></ProtectedRoute>} />
-            <Route path="requests" element={<ProtectedRoute allowedRoles={['Doctor']}><DocumentApprovals /></ProtectedRoute>} />
+            <Route path="feedback" element={<ProtectedRoute allowedRoles={['Doctor']}>{doctorOnComputer(<FeedbackReview />)}</ProtectedRoute>} />
+            <Route path="requests" element={<ProtectedRoute allowedRoles={['Doctor']}>{doctorOnComputer(<DocumentApprovals />)}</ProtectedRoute>} />
             <Route path="staff" element={<ResourceBoundary key="StaffManagement" operations={['getSecretaries']}><StaffManagement /></ResourceBoundary>} />
           </Route>
 
@@ -113,12 +118,12 @@ const router = createBrowserRouter(createRoutesFromElements(
           }>
             <Route index element={<WorkspaceIndexRedirect />} />
             <Route path="overview" element={<WorkspaceOverview />} errorElement={<RouteErrorBoundary />} />
-            <Route path="consultation" element={<WorkspaceConsultation />} errorElement={<RouteErrorBoundary />} />
-            <Route path="diagnostic-engine" element={<DiagnosticEngine />} errorElement={<RouteErrorBoundary />} />
-            <Route path="assessment" element={<WorkspaceAssessment />} errorElement={<RouteErrorBoundary />} />
-            <Route path="orders" element={<WorkspaceOrders />} errorElement={<RouteErrorBoundary />} />
-            <Route path="summary" element={<WorkspaceSummary />} errorElement={<RouteErrorBoundary />} />
-            <Route path="follow-up" element={<WorkspaceFollowUp />} errorElement={<RouteErrorBoundary />} />
+            <Route path="consultation" element={doctorOnComputer(<WorkspaceConsultation />)} errorElement={<RouteErrorBoundary />} />
+            <Route path="diagnostic-engine" element={doctorOnComputer(<DiagnosticEngine />)} errorElement={<RouteErrorBoundary />} />
+            <Route path="assessment" element={doctorOnComputer(<WorkspaceAssessment />)} errorElement={<RouteErrorBoundary />} />
+            <Route path="orders" element={doctorOnComputer(<WorkspaceOrders />)} errorElement={<RouteErrorBoundary />} />
+            <Route path="summary" element={doctorOnComputer(<WorkspaceSummary />)} errorElement={<RouteErrorBoundary />} />
+            <Route path="follow-up" element={doctorOnComputer(<WorkspaceFollowUp />)} errorElement={<RouteErrorBoundary />} />
           </Route>
 
           {/* Patient Portal */}

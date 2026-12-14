@@ -55,15 +55,14 @@ class ShellPolicyTest {
         assertTrue(ShellPolicy.fileName("a".repeat(300), "application/pdf", 1).length <= 84)
     }
 
-    @Test fun doctorPatientAndClinicInvitationLinksOpenFromOutside() {
+    @Test fun onlyDoctorAndPatientInvitationLinksOpenFromOutside() {
         val doctor = "https://ehr-nexus.vercel.app/doctor/activate#invitation=abc&token=xyz"
         val patient = "https://ehr-nexus.vercel.app/patient/activate#invitation=abc&token=xyz"
         assertEquals(doctor, ShellPolicy.incomingLink(doctor, site)) // the private proof in the fragment is kept
         assertEquals(patient, ShellPolicy.incomingLink(patient, site))
-        val clinic = "https://ehr-nexus.vercel.app/clinic/activate#invitation=abc&token=xyz"
-        assertEquals(clinic, ShellPolicy.incomingLink(clinic, site)) // clinic administrators set up in the app too
         listOf(
             "https://ehr-nexus.vercel.app/staff/activate#invitation=abc", // secretary portal is website-only
+            "https://ehr-nexus.vercel.app/clinic/activate#invitation=abc", // so is the clinic administrator portal
             "https://ehr-nexus.vercel.app/dashboard",
             "https://ehr-nexus.vercel.app.evil.example/doctor/activate",
             "http://ehr-nexus.vercel.app/doctor/activate",

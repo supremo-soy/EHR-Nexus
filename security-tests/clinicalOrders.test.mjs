@@ -104,3 +104,9 @@ test('unconfirmed status responses and failed PDFs retain the original request',
 test('creating while the first read is pending refreshes authoritative orders and ignores the old read',async()=>{
  let finish;mocks.read.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));await render();await click('New order');mocks.read.mockResolvedValue([order(),order({id:'new',patient:'New patient',type:'Imaging'})]);await click('Save synthetic order');await act(async()=>finish([]));expect(document.querySelector('tbody').textContent).toContain('Alex Rivera');expect(document.querySelector('tbody').textContent).toContain('New patient');expect(buttons('Refresh orders')[0].disabled).toBe(false);
 });
+
+test('in the Android app doctors view orders but make new ones on a computer', async () => {
+  const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 EHRNexusAndroidWeb/1.6.1');
+  try { await render(); expect([...document.querySelectorAll('button')].some(node => node.textContent.trim() === 'New order')).toBe(false); }
+  finally { agent.mockRestore(); }
+});
