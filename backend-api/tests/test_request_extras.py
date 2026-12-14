@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 import base64
 import unittest
+import fitz
 from PIL import Image
 import test_phase1_access as fixture
 from services.clinical_contract import CLINIC_TZ
@@ -29,6 +30,142 @@ class RequestExtrasTests(unittest.TestCase):
         response = self.call('secretary', 'post', self.path + '/draft', json={'expectedRevision': 1, 'sourceType': 'consultation', 'sourceId': 'signed', 'doctorId': 'doctor-a'})
         self.assertEqual(response.status_code, 200, response.json)
         return response.json['request']
+    def test_preview_preserves_full_source_and_only_signs_reviewed_edits(self):
+        self.create(); self.source()
+        history = 'Long history. ' * 450 + 'Original ending.'
+        self.db.data['consultations']['signed']['soap']['subjective'] = history
+        self.action('start')
+        draft = self.call('secretary', 'post', self.path + '/draft', json={'expectedRevision': 1,
+                          'sourceType': 'consultation', 'sourceId': 'signed', 'doctorId': 'doctor-a'})
+        self.assertEqual(draft.status_code, 200, draft.json)
+        path = self.path + '/preview-draft'
+        data = {'expectedRevision': 2, 'statement': 'Reviewed.'}
+        files = set(Path(self.directory.name).iterdir())
+        for actor in ('secretary', 'patient-a', 'doctor-b'):
+            self.assertIn(self.call(actor, 'post', path, json=data).status_code, (401, 403))
+        full = self.call('doctor-a', 'post', path, json=data)
+        self.assertEqual(full.status_code, 200, full.json)
+        self.assertEqual(full.json['fields']['complaints'], history)
+        self.assertEqual(full.json['layout'], 'overflow')
+        self.assertIsNone(full.json['pdf'])
+        self.assertEqual(self.call('doctor-a', 'post', self.path + '/finalize-draft',
+                                   json={**data, 'signedAcknowledged': True}).status_code, 422)
+        data['letterEdits'] = {'complaints': 'Short summary.', 'diagnosis': 'Edited assessment.'}
+        preview = self.call('doctor-a', 'post', path, json=data)
+        self.assertEqual(preview.json['layout'], 'fits')
+        self.assertIn('no-store', preview.headers['Cache-Control'])
+        with fitz.open(stream=base64.b64decode(preview.json['pdf']), filetype='pdf') as pdf:
+            self.assertEqual(len(pdf), 1)
+            self.assertIn('UNSIGNED PREVIEW', pdf[0].get_text())
+            self.assertFalse(pdf[0].get_images())
+        self.assertEqual(files, set(Path(self.directory.name).iterdir()))
+        data.update(previewKey=preview.json['previewKey'], signedAcknowledged=True)
+        final = self.path + '/finalize-draft'
+        self.assertEqual(self.call('doctor-a', 'post', final, json={**data, 'statement': 'Changed.'}).status_code, 409)
+        response = self.call('doctor-a', 'post', final, json=data)
+        self.assertEqual(response.status_code, 200, response.json)
+        with fitz.open(Path(self.directory.name) / response.json['request']['finalFileUrl'].split('/')[-1]) as pdf:
+            self.assertEqual(len(pdf), 1)
+            self.assertIn('Short summary.', pdf[0].get_text())
+            self.assertIn('Edited assessment.', pdf[0].get_text())
+            self.assertTrue(pdf[0].get_images())
+        self.assertEqual(self.db.data['consultations']['signed']['soap']['subjective'], history)
+
+    def test_blank_letter_fields_cannot_be_previewed_or_signed(self):
+        self.draft()
+        for changes, label in [({'statement': ' \t\n '}, 'Recommendation'),
+                               ({'letterEdits': {'diagnosis': '\u00a0 '}}, 'Diagnosis')]:
+            data = {'expectedRevision': 2, 'statement': 'Ready', **changes}
+            preview = self.call('doctor-a', 'post', self.path + '/preview-draft', json=data)
+            self.assertEqual(preview.json['layout'], 'incomplete')
+            self.assertIn(label, preview.json['message'])
+            self.assertIn('diagnosis', preview.json['fields'])
+            self.assertNotIn('previewKey', preview.json)
+            final = self.call('doctor-a', 'post', self.path + '/finalize-draft',
+                              json={**data, 'signedAcknowledged': True})
+            self.assertEqual(final.status_code, 400)
+            self.assertEqual(final.json['message'], preview.json['message'])
+
+    def test_referral_blank_specialty_and_reason(self):
+        self.create('Referral Letter'); self.source()
+        self.db.data['consultations']['signed']['soap']['subjective'] = 'Original history'
+        self.action('start')
+        self.call('secretary', 'post', self.path + '/draft', json={'expectedRevision': 1,
+                  'sourceType': 'consultation', 'sourceId': 'signed', 'doctorId': 'doctor-a'})
+        for changes, label in [({'referredSpecialty': '  '}, 'Referred specialty'),
+                               ({'letterEdits': {'complaints': '\n '}}, 'Reason for referral')]:
+            data = {'expectedRevision': 2, 'referredSpecialty': 'Example', **changes}
+            preview = self.call('doctor-a', 'post', self.path + '/preview-draft', json=data)
+            self.assertEqual(preview.json['layout'], 'incomplete')
+            self.assertIn(label, preview.json['message'])
+            final = self.call('doctor-a', 'post', self.path + '/finalize-draft',
+                              json={**data, 'signedAcknowledged': True})
+            self.assertEqual(final.status_code, 400)
+            self.assertEqual(final.json['message'], preview.json['message'])
+
+    def test_verified_lab_preview_and_signed_pages_match(self):
+        from test_request_source_choice import verified_lab
+        from copy import deepcopy
+        self.create('Lab Report')
+        self.source()
+        lab = verified_lab()
+        self.db.data['clinics'] = {'a'*64: {'name': 'Example Clinic', 'address': 'Example Street', 'phone': '09123456789'}}
+        self.db.data['users']['doctor-a'].update(managedClinicIds=['a'*64], affiliations=[{'id': 'a'*64, 'name': 'Example Clinic'}])
+        self.db.data['users']['secretary'].update(clinic='Example Clinic', clinicId='a'*64)
+        self.db.data['patients']['record-a'].update(clinic='Example Clinic', clinicId='a'*64)
+        rows = [{'name': 'Hemoglobin test%03d' % n, 'value': n, 'unit': '\u00d710\u2079/L',
+                 'referenceRange': '10-30'} for n in range(65)]
+        rows.append({'name': 'Urine test065', 'value': 1, 'unit': '\u00b5g', 'referenceRange': '\u2264 2'})
+        rows.append({'name': 'Chemistry test066', 'value': 0, 'unit': 'mmol/L', 'referenceRange': '\u2265 1'})
+        lab['biomarkers'] = deepcopy(rows)
+        self.db.data['laboratory'] = {'panel': lab}
+        self.action('start')
+        draft = self.call('secretary', 'post', self.path + '/draft', json={'expectedRevision': 1,
+                          'sourceType': 'lab', 'sourceId': 'panel', 'doctorId': 'doctor-a'})
+        self.assertEqual(draft.status_code, 200, draft.json)
+        preview_path = self.path + '/preview-draft'
+        data = {'expectedRevision': 2, 'statement': 'Reviewed the verified report.'}
+        denied = self.call('doctor-a', 'post', preview_path, json={**data, 'letterEdits': {'value': 9}})
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(self.call('secretary', 'post', preview_path, json=data).status_code, 403)
+        preview = self.call('doctor-a', 'post', preview_path, json=data)
+        self.assertEqual(preview.status_code, 200, preview.json.get('message'))
+        self.assertEqual(preview.json['layout'], 'multiple')
+        self.assertGreater(preview.json['pageCount'], 1)
+        self.assertEqual(preview.json['fields'], {})
+        data.update(previewKey=preview.json['previewKey'], signedAcknowledged=True)
+        final = self.path + '/finalize-draft'
+        self.assertEqual(self.call('doctor-a', 'post', final, json={**data, 'statement': 'Changed'}).status_code, 409)
+        response = self.call('doctor-a', 'post', final, json=data)
+        self.assertEqual(response.status_code, 200, response.json)
+        signed = Path(self.directory.name) / response.json['request']['finalFileUrl'].split('/')[-1]
+        for is_signed, raw in [(False, base64.b64decode(preview.json['pdf'])), (True, signed.read_bytes())]:
+            with fitz.open(stream=raw, filetype='pdf') as pdf:
+                self.assertEqual(len(pdf), preview.json['pageCount'])
+                content = ''
+                for n, page in enumerate(pdf, 1):
+                    words = page.get_text()
+                    content += words
+                    self.assertIn('Page %d of %d' % (n, len(pdf)), words)
+                    self.assertIn('Date of test:', words)
+                    self.assertIn('Example Clinic', words)
+                    self.assertIn('Example Street', words)
+                    self.assertIn('09123456789', words)
+                    self.assertIn('Synthetic A', words)
+                    self.assertIn('Synthetic Doctor', words)
+                    self.assertIn("Physician's Signature", words)
+                    self.assertEqual(bool(page.get_images()), is_signed)
+                    self.assertEqual('UNSIGNED PREVIEW' in words, not is_signed)
+                    if 'test0' in words:
+                        self.assertIn('Reference range', words)
+                    for block in page.get_text('blocks'):
+                        self.assertTrue(page.rect.contains(fitz.Rect(block[:4])))
+                for number in range(len(rows)):
+                    self.assertEqual(content.count('test%03d' % number), 1)
+                for expected in ('\u00d710\u2079/L', '\u00b5g', '\u2264 2', '\u2265 1', '\nH\n', '\nL\n', data['statement']):
+                    self.assertIn(expected, content)
+        self.assertEqual(lab['biomarkers'], rows)
+
     def test_notifications_are_scoped_atomic_and_replays_do_not_duplicate(self):
         self.create()
         first_count = len(self.db.data['notifications'])

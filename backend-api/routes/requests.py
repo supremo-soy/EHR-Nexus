@@ -294,6 +294,20 @@ def request_sources(request_id):
 def generate_request_draft(request_id):
     return generate_request_document(request_id, False)
 
+@requests_bp.route('/<request_id>/preview-draft', methods=['POST'])
+@requires_auth
+@requires_role(['Doctor'])
+def preview_request_draft(request_id):
+    try:
+        from services.request_drafts import generate
+        result = generate(db, request.user, request_id, request.get_json(silent=True), final=True, preview=True)
+        return jsonify(result), 200, {'Cache-Control': 'private, no-store'}
+    except ClinicalError as exc:
+        return expected_error(exc)
+    except Exception:
+        return jsonify(status='error', message='The preview could not load. Please retry.'), 503
+
+
 @requests_bp.route('/<request_id>/finalize-draft', methods=['POST'])
 @requires_auth
 @requires_role(['Doctor'])

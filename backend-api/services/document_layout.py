@@ -102,7 +102,7 @@ def section(story, heading, body):
     story.append(Paragraph(safe(body if str(body or '').strip() else 'Not recorded'), STYLES['body']))
 
 
-def signature_block(story, signature_image, doctor):
+def signature_block(story, signature_image, doctor, *, spacing=28):
     """Signature over a line, 'Physician's Signature', then the doctor's name and PRC number, on the right."""
     doctor = doctor or {}
     rows = [[signature_image if signature_image is not None else Spacer(1, 0.55 * inch)],
@@ -112,5 +112,5 @@ def signature_block(story, signature_image, doctor):
     block = Table(rows, colWidths=[2.6 * inch])
     block.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
                                ('LINEABOVE', (0, 1), (0, 1), 0.8, INK), ('TOPPADDING', (0, 1), (-1, -1), 2)]))
-    story.append(Spacer(1, 28))
+    story.append(Spacer(1, spacing))
     story.append(Table([['', block]], colWidths=[WIDTH - 2.6 * inch, 2.6 * inch]))

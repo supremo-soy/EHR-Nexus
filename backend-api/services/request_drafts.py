@@ -12,12 +12,24 @@ from html.parser import HTMLParser
 from flask import current_app
 from firebase_admin import firestore
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.pagesizes import letter as letter_size
 from services.clinical_contract import ClinicalError, CLINIC_TZ, atomic, read, canonical_patient_id, object_payload, text
 from services.patient_identity import record_ids
 from services.operations import bounded_rows
 from services.consultation_history import history_date
+
+# Ship the same glyphs on desktop and the slim production image. Keep the existing
+# Latin text metrics so adding a subscript does not reflow the entire document.
+pdfmetrics.registerFont(TTFont('LetterUnicode', str(Path(__file__).resolve().parents[1] / 'assets/fonts/DejaVuSans.ttf')))
+
+
+def _letter_markup(value):
+    escaped = escape(value).replace('\n', '<br/>')
+    return re.sub(r'[^\x00-\x7f]+', r'<font name="LetterUnicode">\g<0></font>', escaped)
+
 
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
@@ -83,6 +95,7 @@ def load_source(db, row, kind, key, tx=None):
         letter = {'complaints': plain_notes(soap.get('subjective') or ''), 'diagnosis': source.get('finalDiagnosis') or soap.get('assessment') or '',
                   'plan': plain_notes(soap.get('plan') or ''), 'sex': patient.get('gender') or patient.get('sex'), 'age': patient.get('age'), 'dob': patient.get('dob'), 'civilStatus': patient.get('civilStatus')}
     return {'fingerprint': fingerprint(content), 'date': day, 'doctorId': source.get('doctorId') or (source.get('reviewedBy') if kind == 'lab' else None), 'lines': lines, 'patientName': patient_name, 'letter': letter,
+            'clinicLocations': [patient.get(k) for k in ('clinicId', 'clinicName', 'clinic') if patient.get(k)],
             'observations': content.get('observations') or []}
 
 def source_kind(document_type):
@@ -172,16 +185,6 @@ def _age(letter):
     today = datetime.now(CLINIC_TZ).date(); born = born.date()
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
-def _short(value, limit=3000):
-    """The doctor's own words, in full. A history longer than the limit ends at its last complete
-    sentence, never mid-sentence: a signed certificate must not leave a phrase hanging."""
-    value = str(value or '').strip()
-    if len(value) <= limit:
-        return value
-    cut = value[:limit]
-    end = max(cut.rfind('. '), cut.rfind('.' + chr(10)), cut.rfind('.' + chr(13)))
-    return cut[:end + 1] if end > limit // 2 else cut.rsplit(' ', 1)[0] + '...'
-
 def _signature_image(doctor, folder):
     signature = doctor.get('signatureUrl') or ''
     try:
@@ -213,7 +216,6 @@ def _flag(value, reference):
     low, high = float(found.group(1)), float(found.group(2))
     return 'H' if number > high else 'L' if number < low else ''
 
-LAB_ROWS_PER_PAGE = 18
 LAB_SECTIONS = [
     ('Hematology', re.compile(r'white blood|\bwbc\b|neutro|lympho|monocyte|eosino|basophil|red blood|\brbc\b|hemoglobin(?!\s*a1c)|\bhgb\b|hematocrit|\bhct\b|\bmcv\b|\bmchc?\b|\brdw\b|platelet|\bplt\b|\bmpv\b|segmenter|band cells|blood type|\besr\b', re.I)),
     ('Urinalysis', re.compile(r'urin|pus cells|epithelial|\bcasts?\b|crystals|specific gravity|bacteria|mucus threads|amorphous', re.I)),
@@ -231,75 +233,172 @@ def _lab_sections(observations):
     return [(label, groups[label]) for label in order if label in groups]
 
 
-def _lab_table(story, observations, legend=True):
+def _lab_table(heading, observations, compact):
     from reportlab.platypus import Table, TableStyle
     from reportlab.lib import colors
-    styles = getSampleStyleSheet()
-    cell = styles['BodyText'].clone('labcell', fontSize=9, leading=11)
+    from services.document_layout import STYLES
+    cell = STYLES['body'].clone('labcell', fontSize=9 if compact else 10, leading=11 if compact else 13)
     bold = cell.clone('labbold', fontName='Helvetica-Bold')
-    def p(value, style=cell): return Paragraph(escape(str(value if value not in (None, '') else '-')), style)
-    rows = [[p(head, bold) for head in ('Test', 'Result', 'Flag', 'Unit', 'Reference range')]]
-    flagged = []
+
+    def p(value, style=cell):
+        return Paragraph(_letter_markup(str(value if value not in (None, '') else '-')), style)
+
+    rows = [[p(heading, bold), '', '', '', ''],
+            [p(head, bold) for head in ('Test', 'Result', 'Flag', 'Unit', 'Reference range')]]
     for item in observations:
         flag = _flag(item.get('value'), item.get('referenceRange'))
-        if flag: flagged.append(len(rows))
-        rows.append([p(plain_notes(item.get('name') or 'Observation')), p(item.get('value'), bold if flag else cell), Paragraph(flag, bold),
-                     p(item.get('unit')), p(item.get('referenceRange') or 'Not recorded')])
-    table = Table(rows, colWidths=[196, 64, 36, 84, 88], repeatRows=1)
-    style = [('LINEBELOW', (0, 0), (-1, 0), 1, colors.black), ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
-             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-             ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]
-    story.append(table)
-    table.setStyle(TableStyle(style))
-    if legend:
-        story.append(Spacer(1, 8))
-        story.append(Paragraph('H = above the reference range, L = below it. Ranges are those printed on the source report.', cell))
+        rows.append([p(plain_notes(item.get('name') or 'Observation')), p(item.get('value'), bold if flag else cell),
+                     Paragraph(flag, bold), p(item.get('unit')), p(item.get('referenceRange') or 'Not recorded')])
+    padding = 2 if compact else 4
+    style = TableStyle([
+        ('SPAN', (0, 0), (-1, 0)),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+        ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#f1f5f9')),
+        ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (2, 1), (2, -1), 'CENTER'),
+        ('TOPPADDING', (0, 0), (-1, -1), padding),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), padding),
+    ])
+    return Table(rows, colWidths=[178, 68, 38, 78, 106], repeatRows=2, style=style)
 
-def render_pdf(row, source, statement='', doctor=None, referred=None):
-    from services.document_layout import letterhead, patient_line, patient_details, section, signature_block, divider, safe, STYLES
-    name = f'document_{uuid.uuid4().hex}.pdf'
-    folder = Path(current_app.config['UPLOAD_FOLDER']).resolve()
-    folder.mkdir(parents=True, exist_ok=True)
-    clinic = current_app.config.get('CLINIC_DOCUMENT_INFO', {}) or {}
-    clinical = row.get('type') in ('Medical Certificate', 'Referral Letter', 'Lab Report') and (row.get('type') != 'Lab Report' or bool(source.get('observations')))
-    story = []
-    today = datetime.now(CLINIC_TZ).strftime('%B %d, %Y').replace(' 0', ' ')
-    if clinical:
-        letter = source.get('letter') or {}
-        author = doctor
-        if author is None and source.get('doctorId'):
-            try:
-                author = firestore.client().collection('users').document(source['doctorId']).get().to_dict() or {}
-            except Exception:
-                author = {}
+
+def _lab_clinic(db, doctor, locations):
+    from services.clinic_registration import clinic_ref
+    keys = doctor.get('managedClinicIds') or []
+    for key in keys:
+        if not locations and len(keys) != 1:
+            break
+        registered = clinic_ref(db, key).get()
+        clinic = registered.to_dict() if registered.exists else {}
+        if clinic and not clinic.get('pendingDoctorInvitation') and all(
+                value in (key, clinic.get('name')) for value in locations):
+            return {field: clinic.get(field, '') for field in ('name', 'address', 'contact', 'phone', 'email')}
+    # Do not substitute a different clinic when the responsible clinic is ambiguous.
+    if keys or locations:
+        return {'name': 'Clinic details not recorded'}
+    return current_app.config.get('CLINIC_DOCUMENT_INFO') or {'name': 'Clinic details not recorded'}
+
+
+def _lab_pdf(source, statement, doctor, folder, clinic, author, today, details, preview):
+    """Measure actual wrapped rows before drawing the repeated page furniture."""
+    from reportlab.pdfgen.canvas import Canvas
+    from services.document_layout import WIDTH, STYLES, letterhead, patient_line, signature_block
+
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=letter_size)
+    width, height = letter_size
+    x = (width - WIDTH) / 2
+    top = height - 32
+    header, footer = [], []
+    letterhead(header, author or {}, clinic)
+    if not doctor:
+        header.append(Paragraph("DRAFT - Not valid until signed.", STYLES['note']))
+    header.append(Paragraph('LABORATORY RESULTS', STYLES['title']))
+    patient_line(header, source['patientName'], details, today, (f"Date of test: {source['date']}",))
+    footer.append(Paragraph('H = above the reported reference range. L = below the reported reference range.', STYLES['meta']))
+    if doctor:
+        image = _signature_image(doctor, folder)
+        if preview:
+            image = Spacer(image.drawWidth, image.drawHeight)
+        signature_block(footer, image, doctor, spacing=8)
+
+    def measure(item):
+        return item.wrapOn(canvas, WIDTH, height)[1]
+
+    def draw(items, y):
+        for item in items:
+            y -= measure(item)
+            item.drawOn(canvas, x, y)
+        return y
+
+    footer_top = 38 + sum(map(measure, footer))
+    start = top - sum(map(measure, header)) - 6
+    capacity = start - footer_top - 8
+    if capacity < 80:
+        raise ClinicalError('The letterhead leaves too little space for results. Review the clinic details.', 422)
+
+    def paginate(compact):
+        pages = [[]]
+        remaining = capacity
+        blocks = [_lab_table(label, rows, compact) for label, rows in _lab_sections(source['observations'])]
+        if doctor and statement:
+            style = STYLES['body'].clone('LabRemarks', fontSize=10, leading=12)
+            blocks.append(Paragraph('<b>Remarks</b><br/>' + _letter_markup(statement), style))
+        for block in blocks:
+            while True:
+                required = measure(block)
+                if required <= remaining:
+                    pages[-1].append(block)
+                    remaining -= required + 8
+                    break
+                if required > capacity and remaining > 0:
+                    parts = block.splitOn(canvas, WIDTH, remaining)
+                    if len(parts) == 2:
+                        pages[-1].append(parts[0])
+                        block = parts[1]
+                if not pages[-1]:
+                    raise ClinicalError('A result is too tall for one page. Review the source or upload a prepared PDF.', 422)
+                pages.append([])
+                remaining = capacity
+        return pages
+
+    pages = paginate(False)
+    layout = 'fits'
+    if len(pages) > 1:
+        pages = paginate(True)
+        layout = 'compact' if len(pages) == 1 else 'multiple'
+    for number, page in enumerate(pages, 1):
+        draw(header, top)
+        y = start
+        for block in page:
+            y = draw([block], y) - 8
+        draw(footer, footer_top)
+        canvas.setFont('Helvetica', 9)
+        canvas.drawRightString(width - x, 26, f'Page {number} of {len(pages)}')
+        if preview:
+            _preview_label(canvas, None)
+        canvas.showPage()
+    canvas.save()
+    return buffer.getvalue(), layout, len(pages)
+
+
+class _PageOverflow(Exception):
+    pass
+
+
+def _reject_second_page(canvas, doc):
+    raise _PageOverflow()
+
+
+def _preview_label(canvas, doc):
+    canvas.saveState()
+    canvas.setFont('Helvetica-Bold', 10)
+    canvas.drawCentredString(306, 15, 'UNSIGNED PREVIEW - NOT VALID FOR RELEASE')
+    canvas.restoreState()
+
+
+# Body size, leading, page margin and inter-section spacing in points.
+_LETTER_LAYOUTS = ((11, 14, 54, 6), (10, 12.5, 36, 4), (9, 11, 29, 2))
+
+
+def _letter_pdf(source, statement, doctor, referred, folder, clinic, author, referral, today, details, preview):
+    from services.document_layout import letterhead, patient_line, signature_block, safe, STYLES
+    letter = source.get('letter') or {}
+    for index, (size, leading, margin, gap) in enumerate(_LETTER_LAYOUTS):
+        story = []
         letterhead(story, author or {}, clinic)
         if not doctor:
-            story.append(Paragraph("DRAFT — for the doctor's review. Not valid until signed.", STYLES['note'])); story.append(Spacer(1, 6))
-        referral = row['type'] == 'Referral Letter'
-        details = patient_details(letter.get('sex'), _age(letter), letter.get('civilStatus'))
-        if row['type'] == 'Lab Report':
-            # A long report becomes one page per section, each a complete signed page.
-            sections = _lab_sections(source['observations'])
-            pages = [sections] if sum(len(rows) for _, rows in sections) <= LAB_ROWS_PER_PAGE else [[part] for part in sections]
-            signature = _signature_image(doctor, folder) if doctor else None
-            for number, page in enumerate(pages):
-                if number:
-                    from reportlab.platypus import PageBreak
-                    story.append(PageBreak()); letterhead(story, author or {}, clinic)
-                    if not doctor:
-                        story.append(Paragraph("DRAFT — for the doctor's review. Not valid until signed.", STYLES['note'])); story.append(Spacer(1, 6))
-                title = 'LABORATORY RESULTS' + (f' ({number + 1} of {len(pages)})' if len(pages) > 1 else '')
-                story.append(Paragraph(title, STYLES['title'])); story.append(Spacer(1, 8))
-                patient_line(story, source['patientName'], details, today, (f"Date of test: {source['date']}",))
-                for heading, rows in page:
-                    story.append(Spacer(1, 10)); story.append(Paragraph(safe(heading), STYLES['heading'])); story.append(Spacer(1, 4))
-                    _lab_table(story, rows, legend=False)
-                story.append(Spacer(1, 6)); story.append(Paragraph('H = above the reference range, L = below it. Ranges are those printed on the source report.', STYLES['meta']))
-                if doctor and statement and number == len(pages) - 1:
-                    story.append(Spacer(1, 6)); section(story, 'Remarks', statement)
-                if doctor:
-                    signature_block(story, _signature_image(doctor, folder) if number else signature, doctor)
-            return _build(story, folder, name)
+            story.append(Paragraph("DRAFT - for the doctor's review. Not valid until signed.", STYLES['note']))
+        body_style = STYLES['body'].clone('LetterBody', fontSize=size, leading=leading)
+        heading_style = STYLES['heading'].clone('LetterHeading', spaceBefore=gap, spaceAfter=2)
+
+        def letter_section(heading, body):
+            lines = (line.strip() for line in str(body or '').splitlines())
+            cleaned = '\n'.join(line for line in lines if line)
+            story.append(Paragraph(safe(heading), heading_style))
+            story.append(Paragraph(_letter_markup(cleaned or 'Not recorded'), body_style))
+
         if not referral:
             story.append(Paragraph('MEDICAL CERTIFICATE', STYLES['title'])); story.append(Spacer(1, 8))
         patient_line(story, source['patientName'], details, today)
@@ -311,23 +410,86 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
             referred = referred or {}
             if doctor:
                 lines = ([referred['doctor']] if referred.get('doctor') else []) + ['Specialty : ' + referred.get('specialty', '')]
-                section(story, 'Referred Doctor', chr(10).join(lines))
+                letter_section('Referred Doctor', chr(10).join(lines))
             else:
-                section(story, 'Referred Doctor', 'To be completed by the reviewing doctor.')
-            section(story, 'Reason for Referring', _short(letter.get('complaints')))
+                letter_section('Referred Doctor', 'To be completed by the reviewing doctor.')
+            letter_section('Reason for Referring', letter.get('complaints'))
             if doctor and statement:
-                section(story, 'Remarks', statement)
+                letter_section('Remarks', statement)
         else:
-            section(story, 'Complaints', _short(letter.get('complaints')))
-            section(story, 'Diagnosis', _short(letter.get('diagnosis'), 300))
+            letter_section('Complaints', letter.get('complaints'))
+            letter_section('Diagnosis', letter.get('diagnosis'))
             if doctor:
-                section(story, 'Recommendation', statement)
+                letter_section('Recommendation', statement)
             else:
-                section(story, 'Recorded Plan', _short(letter.get('plan')))
-                section(story, 'Recommendation', 'To be completed by the reviewing doctor: certification wording, dates and instructions are not inferred from the record.')
-        story.append(Spacer(1, 12)); story.append(Paragraph(f"Consultation date: {safe(source['date'])}", STYLES['meta']))
+                letter_section('Recorded Plan', letter.get('plan'))
+                letter_section('Recommendation', 'To be completed by the reviewing doctor: certification wording, dates and instructions are not inferred from the record.')
+        story.append(Spacer(1, 8)); story.append(Paragraph(f"Consultation date: {safe(source['date'])}", STYLES['meta']))
         if doctor:
-            signature_block(story, _signature_image(doctor, folder), doctor)
+            image = _signature_image(doctor, folder)
+            # Reserve the exact footprint without sending signature pixels before approval.
+            if preview:
+                image = Spacer(image.drawWidth, image.drawHeight)
+            signature_block(story, image, doctor, spacing=gap * 2)
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=letter_size, leftMargin=margin, rightMargin=margin,
+                                topMargin=margin, bottomMargin=margin)
+        try:
+            doc.build(story, onLaterPages=_reject_second_page, **({'onFirstPage': _preview_label} if preview else {}))
+        except _PageOverflow:
+            continue
+        return buffer.getvalue(), 'compact' if index else 'fits'
+    if not doctor:
+        # Allow the assigned doctor to edit even when the source exceeds a page.
+        story = []
+        letterhead(story, author or {}, clinic)
+        patient_line(story, source['patientName'], details, today)
+        story.append(Paragraph('DRAFT - Doctor review required', STYLES['title']))
+        story.append(Paragraph('The source exceeds one page. Open Sign generated draft in Document Approvals '
+                               'to review the full text and prepare a shorter letter. '
+                               'This notice is not a certificate or referral.', STYLES['body']))
+        buffer = BytesIO()
+        SimpleDocTemplate(buffer, pagesize=letter_size).build(story, onLaterPages=_reject_second_page)
+        return buffer.getvalue(), 'overflow'
+    if preview:
+        return None, 'overflow'
+    raise ClinicalError('This document is too long for one readable page. Shorten the document before signing.', 422)
+
+
+def render_pdf(row, source, statement='', doctor=None, referred=None, *, preview=False):
+    from services.document_layout import patient_details
+    name = f'document_{uuid.uuid4().hex}.pdf'
+    folder = Path(current_app.config['UPLOAD_FOLDER']).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    clinic = current_app.config.get('CLINIC_DOCUMENT_INFO', {}) or {}
+    clinical = row.get('type') in ('Medical Certificate', 'Referral Letter', 'Lab Report') and (row.get('type') != 'Lab Report' or bool(source.get('observations')))
+    story = []
+    today = datetime.now(CLINIC_TZ).strftime('%B %d, %Y').replace(' 0', ' ')
+    if clinical:
+        letter = source.get('letter') or {}
+        author = doctor or source.get('draftAuthor')
+        if author is None and source.get('doctorId'):
+            try:
+                author = firestore.client().collection('users').document(source['doctorId']).get().to_dict() or {}
+            except Exception:
+                author = {}
+        details = patient_details(letter.get('sex'), _age(letter), letter.get('civilStatus'))
+        if row['type'] == 'Lab Report':
+            clinic = source.get('labClinic', clinic)
+            pdf, layout, count = _lab_pdf(source, statement, doctor, folder, clinic, author, today, details, preview)
+        else:
+            pdf, layout = _letter_pdf(source, statement, doctor, referred, folder, clinic, author,
+                                      row['type'] == 'Referral Letter', today, details, preview)
+            count = 1 if pdf else None
+        if preview:
+            return {'layout': layout, 'pageCount': count, 'pdf': base64.b64encode(pdf).decode() if pdf else None}
+        path = folder / name
+        try:
+            path.write_bytes(pdf)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+        return name
     else:
         styles = getSampleStyleSheet()
         def paragraph(value, style='Normal'):
@@ -338,10 +500,7 @@ def render_pdf(row, source, statement='', doctor=None, referred=None):
         paragraph(f"Patient: {source['patientName']}")
         paragraph(f"Source record date: {source['date']}")
         paragraph(f"Prepared: {datetime.now(CLINIC_TZ).strftime('%Y-%m-%d %H:%M')} (Asia/Manila)")
-        if row['type'] == 'Lab Report' and source.get('observations'):
-            _lab_table(story, source['observations'])
-        else:
-            for line in source['lines']: paragraph(plain_notes(line))
+        for line in source['lines']: paragraph(plain_notes(line))
     return _build(story, folder, name)
 
 
@@ -353,8 +512,8 @@ def _build(story, folder, name):
         raise ClinicalError('The document could not be rendered. No request state was changed.', 503)
     return name
 
-def generate(db, actor, key, payload, final=False):
-    data = object_payload(payload, {'expectedRevision', 'sourceType', 'sourceId', 'doctorId', 'statement', 'signedAcknowledged', 'expectedDraftDigest', 'expectedProfileFingerprint', 'referredSpecialty', 'referredDoctor'})
+def generate(db, actor, key, payload, final=False, *, preview=False):
+    data = object_payload(payload, {'expectedRevision', 'sourceType', 'sourceId', 'doctorId', 'statement', 'signedAcknowledged', 'expectedDraftDigest', 'expectedProfileFingerprint', 'referredSpecialty', 'referredDoctor', 'letterEdits', 'previewKey'})
     snap = db.collection('requests').document(key).get()
     if not snap.exists: raise ClinicalError('Request not found', 404)
     row = snap.to_dict()
@@ -364,6 +523,11 @@ def generate(db, actor, key, payload, final=False):
         raise ClinicalError('Use a manually reviewed document for this legacy request type')
     if isinstance(data.get('expectedRevision'), bool) or not isinstance(data.get('expectedRevision'), int) or data['expectedRevision'] != (row.get('revision') or 0):
         raise ClinicalError('Request changed. Reload before generating a document.', 409)
+    is_letter = row.get('type') in ('Medical Certificate', 'Referral Letter')
+    if (preview or 'previewKey' in data) and not (final and (is_letter or row.get('type') == 'Lab Report')):
+        raise ClinicalError('Preview is unavailable for this request', 403)
+    if 'letterEdits' in data and not (final and is_letter):
+        raise ClinicalError('Only the assigned doctor may edit a generated clinical letter', 403)
     source_ref = row.get('draftSource') or {}
     if final and 'expectedDraftDigest' in data and data['expectedDraftDigest']!=row.get('draftDigest'):
         raise ClinicalError('Prepared document changed. Reload and review it again.',409)
@@ -374,7 +538,7 @@ def generate(db, actor, key, payload, final=False):
         if not source_id: raise ClinicalError('This request has no generated draft. Upload a signed final PDF instead.')
         referred = None
         if row.get('type') == 'Referral Letter':
-            referred = {'specialty': text(data.get('referredSpecialty'), 'Referred specialty', True),
+            referred = {'specialty': text(data.get('referredSpecialty', ''), 'Referred specialty', False),
                         'doctor': text(data.get('referredDoctor') or '', 'Referred doctor', False)}
             if len(referred['specialty']) > 120 or len(referred['doctor']) > 150:
                 raise ClinicalError('Referred doctor or specialty is too long')
@@ -382,9 +546,9 @@ def generate(db, actor, key, payload, final=False):
         elif row.get('type') == 'Lab Report':
             statement = text(data.get('statement') or '', 'Remarks', False)
         else:
-            statement = text(data.get('statement'), 'Clinician statement', True)
+            statement = text(data.get('statement', ''), 'Recommendation', False)
         if len(statement) > 6000: raise ClinicalError('Clinician statement must be 6,000 characters or fewer')
-        if data.get('signedAcknowledged') is not True: raise ClinicalError('Confirm your clinical review before signing')
+        if not preview and data.get('signedAcknowledged') is not True: raise ClinicalError('Confirm your clinical review before signing')
         profile = db.collection('users').document(actor['uid']).get().to_dict() or {}
         if 'expectedProfileFingerprint' in data and data['expectedProfileFingerprint']!=profile_fingerprint(profile):
             raise ClinicalError('Your signing profile changed. Reload before signing.',409)
@@ -406,6 +570,60 @@ def generate(db, actor, key, payload, final=False):
         raise ClinicalError('Source record changed. Return the request for a new draft.', 409)
     if not final and row.get('type') in ('Medical Certificate', 'Referral Letter') and source.get('doctorId') != data.get('doctorId'):
         raise ClinicalError('Choose the doctor who finalized this consultation')
+    if row['type'] == 'Lab Report':
+        reviewer = profile
+        if not final:
+            reviewer_id = data.get('doctorId')
+            if not isinstance(reviewer_id, str) or not reviewer_id or '/' in reviewer_id:
+                raise ClinicalError('Choose a reviewing doctor')
+            reviewer = db.collection('users').document(reviewer_id).get().to_dict() or {}
+            if reviewer.get('role') != 'Doctor':
+                raise ClinicalError('Choose a reviewing doctor')
+            source['draftAuthor'] = reviewer
+        source['labClinic'] = _lab_clinic(db, reviewer, source['clinicLocations'])
+    fields = set()
+    letter = source['letter']
+    if final and is_letter:
+        invalid = []
+
+        def required_text(value, label):
+            try:
+                return text(value, label, True)
+            except ClinicalError as exc:
+                if not preview:
+                    raise
+                invalid.append(str(exc))
+                return value
+
+        if referred is not None:
+            required_text(referred['specialty'], 'Referred specialty')
+        else:
+            required_text(statement, 'Recommendation')
+        fields = {'complaints'} if row['type'] == 'Referral Letter' else {'complaints', 'diagnosis'}
+        edits = object_payload(data.get('letterEdits', {}), fields)
+        letter = dict(source['letter'])
+        for field, value in edits.items():
+            label = 'Reason for referral' if referred is not None else field.capitalize()
+            value = text(value, label)
+            if str(letter.get(field) or '').strip():
+                required_text(value, label)
+            letter[field] = value
+        if invalid:
+            return {'layout': 'incomplete', 'message': invalid[0], 'pdf': None,
+                    'fields': {field: str(letter.get(field) or '') for field in fields}}
+        source = {**source, 'letter': letter}
+    if preview or 'letterEdits' in data or 'previewKey' in data:
+        key_data = [key, row.get('revision'), row.get('draftDigest'), source['fingerprint'], letter,
+                    statement, referred, profile_fingerprint(profile), profile.get('specialty'),
+                    profile.get('credentials'), profile.get('ptrNumber'), source.get('labClinic', current_app.config.get('CLINIC_DOCUMENT_INFO')),
+                    datetime.now(CLINIC_TZ).date()]
+        preview_key = fingerprint(key_data)
+        if preview:
+            result = render_pdf(row, source, statement, profile, referred, preview=True)
+            return {**result, 'previewKey': preview_key,
+                    'fields': {field: str(letter.get(field) or '') for field in fields}}
+        if data.get('previewKey') != preview_key:
+            raise ClinicalError('The document changed. Review the preview again before signing.', 409)
     filename = render_pdf(row, source, statement, profile, referred)
     url = '/api/v1/upload/' + filename
     from services.record_request_workflow import transition
