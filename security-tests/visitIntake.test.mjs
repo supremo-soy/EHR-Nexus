@@ -43,3 +43,13 @@ test('a typing error shows its message without a reload button; a failed load of
   mocks.visitIntake.mockRejectedValue(new Error('Unavailable'));
   await render(); expect(host.textContent).toContain('Reload saved intake');
 });
+
+test('the doctor sees a clickable front desk intake with who measured it and when', async () => {
+  mocks.visitIntake.mockResolvedValue({...initial, revision: 2, recorder: 'Robert Calmaherns', recordedAt: '2026-12-14T05:08:51Z',
+    values: {bp: '120/80', hr: '72', measuredBy: 'Robert Calmaherns', measuredAt: '2026-12-14T13:07'}});
+  await render();
+  const summary = host.querySelector('details > summary');
+  expect(summary.textContent).toContain('Front desk intake'); expect(summary.textContent).toContain('Robert Calmaherns, Dec 14, 2026, 1:07 PM');
+  expect(host.querySelector('details').open).toBe(false); // collapsed until clicked
+  expect(host.querySelector('details').textContent).toContain('Blood pressure (mmHg): 120/80');
+});

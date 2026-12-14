@@ -2,11 +2,11 @@ import {useState,useEffect,useRef} from 'react';
 import {FrontendAPI} from '../../services/api';
 import {diagnosticInputIssues,measurementConstraints} from '../../utils/diagnosticInputs';
 import { isIdle, RESUMED } from '../../utils/userActivity';
+import { displayMeasuredAt } from '../../utils/measuredAt';
+import { ChevronDown } from 'lucide-react';
 
 const fields={bp:'Blood pressure (mmHg)',hr:'Heart rate (beats/min)',temp:'Temperature',weight:'Weight (kg)',height:'Height (cm)',measuredBy:'Measured by',measuredAt:'Measurement time (clinic local)',background:'Patient-reported medical background'};
 const numericFields = ['hr', 'weight', 'height'];
-// '2026-12-14T13:07' (clinic time, set by the server) as 'Dec 14, 2026, 1:07 PM'.
-const displayMeasuredAt=value=>{const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(value||''));if(!match)return String(value||'');const [,y,m,d,h,min]=match;const hour=Number(h);return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m)-1]} ${Number(d)}, ${y}, ${hour%12||12}:${min} ${hour<12?'AM':'PM'}`;};
 const input = 'block min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 dark:bg-slate-800';
 
 export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSaved}){
@@ -54,7 +54,6 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
   const update=(key,v)=>setValues(prev=>({...prev,[key]:v}));
   return <section className="mb-4 rounded-xl border p-4">
   {error && <p role="alert">{error}{reloadable && <> <button type="button" onClick={()=>setRetry(n=>n+1)}>Reload saved intake</button></>}</p>}
-  {!edit && checkedAt && <p>Last checked {checkedAt.toLocaleTimeString()}</p>}
   {!record?(error?null:<p>Loading intake...</p>):edit?<form onSubmit={save} className="space-y-3">
   <p>On file &middot; Blood type: {record.background.bloodType || 'Not recorded'} &middot; Allergies: {String(record.background.allergies || '') || 'Not recorded'} &middot; Chronic conditions: {String(record.background.chronicConditions || '') || 'Not recorded'}</p>
   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -75,6 +74,6 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
   <p className="text-sm">Measured by {record.measuringSecretary}</p>
   {/* The server stamps the measurement time when vitals are saved; it cannot be typed or changed. */}
   <p className="text-sm">Measurement time: {values.measuredAt ? displayMeasuredAt(values.measuredAt) : 'set automatically when you save'}</p>
-  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button><button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></div></form>:<><strong>{record.revision?'Front desk intake':'Intake pending'}</strong>{record.revision>0 && <><p>Recorded by {record.recorder} · {new Date(record.recordedAt).toLocaleString()}</p>{Object.entries(fields).filter(([k])=>values[k]).map(([k,label])=><p key={k}>{label}: {k==='measuredAt'?displayMeasuredAt(values[k]):values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}</>}</>}
+  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button><button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-white">Save intake</button></div></form>:record.revision>0?<details className="group"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-blue-600"><span>Front desk intake<span className="ml-1 font-normal text-slate-500 dark:text-slate-400">· {values.measuredBy || record.recorder}{values.measuredAt ? `, ${displayMeasuredAt(values.measuredAt)}` : ''}</span></span><ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary><div className="mt-3 space-y-1 text-sm">{Object.entries(fields).filter(([k])=>values[k] && k!=='measuredBy' && k!=='measuredAt').map(([k,label])=><p key={k}>{label}: {values[k]} {k==='temp' && (values.temperatureUnit || 'C')}</p>)}<p className="pt-1 text-xs text-slate-500 dark:text-slate-400">Measured by {values.measuredBy || record.recorder}{values.measuredAt ? ` · ${displayMeasuredAt(values.measuredAt)}` : ''}{checkedAt ? ` · Last checked ${checkedAt.toLocaleTimeString()}` : ''}</p></div></details>:<strong>Intake pending</strong>}
   </section>;
 }

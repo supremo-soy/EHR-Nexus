@@ -199,3 +199,14 @@ test('saved finding corrections stay connected when navigating away from AI supp
   await waitFor(() => mocks.api.getTaskStatus.mock.calls.length >= 3);
   expect(mocks.api.correlateDiagnostics).toHaveBeenCalledTimes(2);
 });
+
+test('vitals from the front-desk intake show who recorded them and when; a doctor re-measure shows as updated', async () => {
+  mocks.api.visitIntake = vi.fn(async () => ({ appointmentId: 'synthetic-booking', patientId: 'synthetic-patient', revision: 1, recorder: 'Front Desk',
+    values: { bp: '120/80', measuredBy: 'Front Desk', measuredAt: '2026-12-14T13:07' } }));
+  await render('/workspace/synthetic-patient/consultation?appointmentId=synthetic-booking');
+  await waitFor(() => document.body.textContent.includes('Vitals (from front-desk intake)'));
+  expect(document.body.textContent).toContain('Recorded by Front Desk, Dec 14, 2026, 1:07 PM');
+  const bp = document.getElementById('clinical-bp');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(bp, '140/90'); bp.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(document.body.textContent).toContain('Updated by you');
+});

@@ -27,8 +27,20 @@ import { diagnosticInputIssues, measurementConstraints } from '../../utils/diagn
 import { labStateLabel } from '../../utils/labPresentation';
 import { clinicalNoteText } from '../../utils/patientDiagnoses';
 import { BLOOD_TYPES } from '../../utils/clinicalCommands';
+import { displayMeasuredAt } from '../../utils/measuredAt';
 
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+/** Under each vital: who recorded it at the front desk and when, or that the doctor changed it. */
+function VitalSource({ field, formData, intake }) {
+  const recorded = intake?.[field], current = formData[field];
+  const sameUnit = field !== 'temp' || (formData.temperatureUnit || 'C') === (intake?.temperatureUnit || 'C');
+  const style = 'mt-1.5 text-xs text-slate-500 dark:text-slate-400';
+  if (recorded && String(current ?? '') === String(recorded) && sameUnit)
+    return <p className={style}>Recorded by {intake.measuredBy || 'the front desk'}{intake.measuredAt ? `, ${displayMeasuredAt(intake.measuredAt)}` : ''}</p>;
+  if (recorded && current) return <p className={style}>Updated by you</p>;
+  return null;
+}
 
 export default function WorkspaceConsultation() {
   const { patient, formData, setFormData, draft } = useOutletContext();
@@ -43,6 +55,10 @@ export default function WorkspaceConsultation() {
   const [isLabsExpanded, setIsLabsExpanded] = useState(true);
   const [showInputErrors, setShowInputErrors] = useState(false);
   const previousIntake = useRef({});
+  // The front-desk intake this page filled the vitals from, to show who recorded each value and when.
+  const [intake, setIntake] = useState(null);
+  const hasIntake = Boolean(intake && ['bp', 'hr', 'temp', 'weight', 'height'].some(key => intake[key]));
+  const intakeKnown = !formData.appointmentId || intake !== null; // walk-ins have no intake to wait for
   const inputIssues = diagnosticInputIssues(formData);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false), mounted = useRef(false);
@@ -191,7 +207,7 @@ export default function WorkspaceConsultation() {
 
       {ready && formData.appointmentId && <VisitIntake key={formData.appointmentId} id={formData.appointmentId} patientId={patient.id} onUse={values=>{
         const prior = previousIntake.current;
-        previousIntake.current = values;
+        previousIntake.current = values; setIntake(values);
         setFormData(prev=>{
         const next={...prev};
         for(const key of ['bp','hr','temp','weight','height']){
@@ -208,8 +224,9 @@ export default function WorkspaceConsultation() {
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 p-6 mb-6 transition-colors duration-300">
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
           <Activity className="text-primary" size={20} />
-          Vitals & Context Updates
+          {hasIntake ? 'Vitals (from front-desk intake)' : 'Vitals & Context Updates'}
         </h2>
+        {intakeKnown && !hasIntake && <p className="-mt-2 mb-4 text-sm text-slate-600 dark:text-slate-300">No front-desk intake for this visit. Enter the vitals you measured.</p>}
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
@@ -219,7 +236,7 @@ export default function WorkspaceConsultation() {
               </span>
               Blood Pressure (mmHg)
             </label>
-            <input type="text" id="clinical-bp" pattern="^\s*\d{2,3}\s*/\s*\d{2,3}\s*$" maxLength="7" inputMode="numeric" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'bp')} name="bp" value={formData?.bp || ''} onChange={handleChange} placeholder="120/80" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
+            <input type="text" id="clinical-bp" pattern="^\s*\d{2,3}\s*/\s*\d{2,3}\s*$" maxLength="7" inputMode="numeric" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'bp')} name="bp" value={formData?.bp || ''} onChange={handleChange} placeholder="120/80" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" /><VitalSource field="bp" formData={formData} intake={intake} />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-hr" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -228,7 +245,7 @@ export default function WorkspaceConsultation() {
               </span>
               Heart Rate (beats/min)
             </label>
-            <input type="number" min="1" max="300" step="1" inputMode="numeric" id="clinical-hr" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'hr')} name="hr" value={formData?.hr || ''} onChange={handleChange} placeholder="72" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
+            <input type="number" min="1" max="300" step="1" inputMode="numeric" id="clinical-hr" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'hr')} name="hr" value={formData?.hr || ''} onChange={handleChange} placeholder="72" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" /><VitalSource field="hr" formData={formData} intake={intake} />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-temp" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -238,7 +255,7 @@ export default function WorkspaceConsultation() {
               Temperature
             </label>
             <input type="number" {...measurementConstraints('temp', formData.temperatureUnit)} inputMode="decimal" id="clinical-temp" aria-invalid={showInputErrors && inputIssues.some(issue=>issue.field === 'temp')} name="temp" value={formData?.temp || ''} onChange={handleChange} placeholder="Measured temperature" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
-            <label className="block mt-2 text-sm">Temperature unit<select name="temperatureUnit" value={formData.temperatureUnit || 'C'} onChange={handleChange} className="block w-full border rounded-sm p-2 bg-white dark:bg-slate-800"><option value="C">Celsius (C)</option><option value="F">Fahrenheit (F)</option></select></label>
+            <label className="block mt-2 text-sm">Temperature unit<select name="temperatureUnit" value={formData.temperatureUnit || 'C'} onChange={handleChange} className="block w-full border rounded-sm p-2 bg-white dark:bg-slate-800"><option value="C">Celsius (C)</option><option value="F">Fahrenheit (F)</option></select></label><VitalSource field="temp" formData={formData} intake={intake} />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-weight" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -247,7 +264,7 @@ export default function WorkspaceConsultation() {
               </span>
               Weight (kg)
             </label>
-            <input type="number" min="0.1" max="500" step="0.1" inputMode="decimal" id="clinical-weight" name="weight" value={formData?.weight || ''} onChange={handleChange} placeholder="Weight in kg" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
+            <input type="number" min="0.1" max="500" step="0.1" inputMode="decimal" id="clinical-weight" name="weight" value={formData?.weight || ''} onChange={handleChange} placeholder="Weight in kg" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" /><VitalSource field="weight" formData={formData} intake={intake} />
           </div>
           <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-600 transition-colors">
             <label htmlFor="clinical-height" className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
@@ -256,7 +273,7 @@ export default function WorkspaceConsultation() {
               </span>
               Height (cm)
             </label>
-            <input type="number" min="20" max="250" step="0.1" inputMode="decimal" id="clinical-height" name="height" value={formData?.height || ''} onChange={handleChange} placeholder="Height in cm" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" />
+            <input type="number" min="20" max="250" step="0.1" inputMode="decimal" id="clinical-height" name="height" value={formData?.height || ''} onChange={handleChange} placeholder="Height in cm" className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-primary/20 outline-hidden transition-colors" /><VitalSource field="height" formData={formData} intake={intake} />
           </div>
         </div>
 
@@ -281,15 +298,16 @@ export default function WorkspaceConsultation() {
                   <span className="text-sm text-slate-500">{patient?.allergyStatus === "none-known" ? "No known allergies (recorded)" : "Not recorded"}</span>
                 }
               </div>
+              <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">Recorded in <strong>Allergy review</strong> below.</span>
             </div>
             <div>
-              <span className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Chronic Diseases</span>
-              <div className="flex flex-wrap gap-1">
-                {patient?.chronicConditions && patient.chronicConditions.length > 0 ?
-                  patient.chronicConditions.map((d, i) => <span key={i} className="px-2 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded-sm text-xs font-bold">{d}</span>) :
-                  <span className="text-sm text-slate-500">Not recorded</span>
-                }
-              </div>
+              {/* Long-term conditions, confirmed by the doctor; saved to the patient record when the visit is signed. */}
+              <label htmlFor="clinical-chronic" className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Chronic Diseases</label>
+              <input id="clinical-chronic" type="text" maxLength={500} placeholder="e.g. Hypertension, Type 2 diabetes"
+                value={formData.chronicConditions ?? (Array.isArray(patient?.chronicConditions) ? patient.chronicConditions.join(', ') : '')}
+                onChange={event => setFormData(previous => ({ ...previous, chronicConditions: event.target.value }))}
+                className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" />
+              <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">Separate with commas. Saved to the patient record when you sign this visit.</span>
             </div>
           </div>
           {/* Removed Consultation Diagnoses field per user request */}

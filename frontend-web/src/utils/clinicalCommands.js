@@ -14,6 +14,7 @@ export function completionPatientUpdate(patient, formData) {
   if (Object.keys(vitals).length) update.vitals = vitals;
   if (typeof formData.allergies === 'string') update.allergies = formData.allergies.split(',').map(s => s.trim()).filter(Boolean);
   if (typeof formData.problems === 'string') update.activeProblems = formData.problems.split(',').map(s => s.trim()).filter(Boolean);
+  if (typeof formData.chronicConditions === 'string') update.chronicConditions = formData.chronicConditions.split(',').map(s => s.trim()).filter(Boolean);
   for (const key of ['allergyDetails', 'allergyStatus', 'cardiovascularInputs', 'sexAtBirth', 'isPregnant', 'bloodType']) {
     if (formData[key] !== undefined) update[key] = formData[key];
   }
