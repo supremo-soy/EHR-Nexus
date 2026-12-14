@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDocumentPreview, PageIndicator, LetterFields } from './LetterPreview';
 import Modal from '../ui/Modal';
 import { FrontendAPI } from '../../services/api';
 import RequestHistory from './RequestHistory';
@@ -14,6 +15,9 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
   const [referredSpecialty, setReferredSpecialty] = useState('');
   const [referredDoctor, setReferredDoctor] = useState('');
   const referral = row.type === 'Referral Letter';
+  const letter = action === 'finalize' && (referral || row.type === 'Medical Certificate');
+  const withPreview = letter || (action === 'finalize' && row.type === 'Lab Report');
+  const preview = useDocumentPreview(withPreview, row, statement, referredDoctor, referredSpecialty);
   const [file, setFile] = useState(null);
   const [doctors, setDoctors] = useState([]);
   const [doctorId, setDoctorId] = useState(row.assignedDoctorId || '');
@@ -38,7 +42,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
     return () => { active = false; };
   }, [action, clinical, row.id]);
   const submit = async event => {
-    event.preventDefault(); if (lock.current || conflict) return;
+    event.preventDefault(); if (lock.current || conflict || (withPreview && (!preview.ready || !confirmed))) return;
     if (action === 'generate' && !sourceId) { setError('Choose the record to generate the draft from.'); return; }
     lock.current = true; setBusy(true); setError('');
     try {
@@ -50,7 +54,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
       }
       let result;
       if (action === 'generate') { const source = (sources || []).find(item => item.id === sourceId); result = await FrontendAPI.generateRequestDraft(row.id, { expectedRevision: row.revision || 0, sourceType: source?.type, sourceId, ...(clinical ? { doctorId } : {}) }); }
-      else if (action === 'finalize') result = await FrontendAPI.finalizeRequestDraft(row.id, { expectedRevision: row.revision || 0, statement, signedAcknowledged: confirmed, ...(referral ? { referredSpecialty, referredDoctor } : {}) });
+      else if (action === 'finalize') result = await FrontendAPI.finalizeRequestDraft(row.id, { expectedRevision: row.revision || 0, statement, signedAcknowledged: confirmed, ...preview.signing, ...(referral ? { referredSpecialty, referredDoctor } : {}) });
       else result = await FrontendAPI.requestAction(row.id, { ...data, ...(action === 'due' ? { dueDate } : {}) });
       if (result?.request?.id !== row.id) throw new Error('The change could not be confirmed. Reload this request.');
       onSaved(result.request);
@@ -60,10 +64,13 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
     } finally { lock.current = false; setBusy(false); }
   };
   const title = { prepare: clinical ? 'Send document for doctor review' : 'Prepare record copy', approve: 'Review and approve signed document', decline: 'Decline document request', return: 'Return for changes', reopen: 'Reopen for a new reviewer', recover: 'Recover unavailable document', history: 'Request status history', due: 'Change target date', generate: 'Generate draft from records', finalize: 'Review and sign generated draft' }[action];
-  return <Modal isOpen title={title} onClose={() => { if (!lock.current) onClose(); }} width="max-w-lg">
-    <form className="space-y-4 p-6" onSubmit={submit}>
+  return <Modal isOpen title={title} onClose={() => { if (!lock.current) onClose(); }} width={withPreview ? "max-w-2xl" : "max-w-lg"}>
+    <form className="space-y-4 p-6" onSubmit={submit} onChange={event => {
+      if (withPreview && event.target.type !== 'checkbox') setConfirmed(false);
+    }}>
       <div><p className="font-semibold">{row.patient}</p><p className="text-sm text-slate-500">{row.type} · {row.reason || 'No reason provided'}</p></div>
       <RequestHistory row={row} />
+      {withPreview && <PageIndicator preview={preview} />}
       {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}{conflict && <button type="button" className="mt-2 block font-semibold underline" onClick={onReload}>Reload request</button>}</div>}
       {action !== 'history' && <fieldset disabled={busy || conflict} className="space-y-4">
         {action === 'recover' && <p className="text-sm text-slate-600 dark:text-slate-300">Use this only if the prepared file is missing, changed or blocked. Preparation restarts and any previous approval is retained in the internal audit record. A replacement document requires fresh approval before release.</p>}
@@ -82,8 +89,10 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
         </>}
         {action === 'finalize' && <>
           <button type="button" className="font-semibold text-teal-600" onClick={() => FrontendAPI.viewDocument(row.draftFileUrl)}>Open draft for clinical review</button>
-          {referral && <><label className="block text-sm font-semibold">Referred specialty<input aria-label="Referred specialty" required maxLength={120} value={referredSpecialty} onChange={event => setReferredSpecialty(event.target.value)} className={input} placeholder="e.g. Pediatrics" /></label><label className="block text-sm font-semibold">Referred doctor <span className="font-normal text-slate-500">(optional)</span><input aria-label="Referred doctor" maxLength={150} value={referredDoctor} onChange={event => setReferredDoctor(event.target.value)} className={input} placeholder="e.g. Dr. Maria Santos" /></label></>}<label className="block text-sm font-semibold">{referral || lab ? <>Remarks <span className="font-normal text-slate-500">(optional)</span></> : 'Clinician statement'}<textarea aria-label="Clinician statement" required={!referral && !lab} rows={referral ? 3 : 6} maxLength={6000} value={statement} onChange={event => setStatement(event.target.value)} className={input} placeholder="Enter the certification or referral wording, dates and instructions you have clinically confirmed." /></label>
-          <label className="flex gap-2 text-sm"><input aria-label="Confirm generated signature" required type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I have reviewed the draft and the source record, I confirm this statement, and I authorize the use of my saved signature on the final PDF.</label>
+          {lab && <p className="text-sm text-slate-600 dark:text-slate-300">Verified results are read-only. You can add remarks below. Each issued page includes your signature.</p>}
+          {letter && <LetterFields preview={preview} referral={referral} input={input} />}
+          {referral && <><label className="block text-sm font-semibold">Referred specialty<input aria-label="Referred specialty" required maxLength={120} value={referredSpecialty} onChange={event => setReferredSpecialty(event.target.value)} className={input} placeholder="e.g. Pediatrics" /></label><label className="block text-sm font-semibold">Referred doctor <span className="font-normal text-slate-500">(optional)</span><input aria-label="Referred doctor" maxLength={150} value={referredDoctor} onChange={event => setReferredDoctor(event.target.value)} className={input} placeholder="e.g. Dr. Maria Santos" /></label></>}<label className="block text-sm font-semibold">{referral || lab ? <>Remarks <span className="font-normal text-slate-500">(optional)</span></> : 'Recommendation'}<textarea aria-label={referral || lab ? 'Remarks' : 'Recommendation'} required={!referral && !lab} rows={referral ? 3 : 6} maxLength={6000} value={statement} onChange={event => setStatement(event.target.value)} className={input} placeholder="Enter the certification or referral wording, dates and instructions you have clinically confirmed." /></label>
+          <label className="flex gap-2 text-sm"><input aria-label="Confirm generated signature" disabled={withPreview && !preview.ready} required type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I have reviewed the draft and the source record, I confirm this statement, and I authorize the use of my saved signature on the final PDF.</label>
         </>}
         {['prepare', 'approve'].includes(action) && <>
           {(row.draftFileUrl || row.finalFileUrl) && <button type="button" className="font-semibold text-teal-600" onClick={() => FrontendAPI.viewDocument(row.finalFileUrl || row.draftFileUrl)}>Open document for review</button>}
@@ -93,7 +102,7 @@ export default function RequestActionModal({ row, action, onClose, onSaved, onRe
         </>}
         {!['generate', 'finalize'].includes(action) && <label className="block text-sm font-semibold">{action === 'due' ? 'Reason for changing target date' : action === 'decline' ? 'Decline reason' : action === 'return' ? 'Changes required' : ['reopen', 'recover'].includes(action) ? 'Reason for reopening' : 'Review note (optional)'}<textarea aria-label="Action reason" required={['decline', 'return', 'due', 'reopen', 'recover'].includes(action)} maxLength={3000} rows={3} value={reason} onChange={event => setReason(event.target.value)} className={input} /><span className="text-xs font-normal text-slate-500">This reason appears in the request's status history, including the patient portal.</span></label>}
       </fieldset>}
-      <div className="flex justify-end gap-3 border-t border-slate-100 pt-4"><button type="button" disabled={busy} onClick={onClose} className="rounded-xl border px-4 py-2 text-sm font-semibold">Close</button>{action !== 'history' && <button type="submit" disabled={busy || conflict || (['prepare', 'approve'].includes(action) && !file) || (['approve', 'finalize'].includes(action) && !confirmed) || (action === 'generate' && !sourceId)} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm'}</button>}</div>
+      <div className="flex justify-end gap-3 border-t border-slate-100 pt-4"><button type="button" disabled={busy} onClick={onClose} className="rounded-xl border px-4 py-2 text-sm font-semibold">Close</button>{action !== 'history' && <button type="submit" disabled={busy || conflict || (withPreview && !preview.ready) || (['prepare', 'approve'].includes(action) && !file) || (['approve', 'finalize'].includes(action) && !confirmed) || (action === 'generate' && !sourceId)} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm'}</button>}</div>
     </form>
   </Modal>;
 }

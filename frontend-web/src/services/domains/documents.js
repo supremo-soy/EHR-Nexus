@@ -65,6 +65,7 @@ export const documentsAPI = {
   },
   getRequestSources: async id => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/sources`, { headers: await getAuthHeaders() })),
   generateRequestDraft: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/draft`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),
+  previewRequestDraft: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/preview-draft`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),
   finalizeRequestDraft: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/finalize-draft`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),
   requestAction: async (id, data) => checkedJson(await requestJson(`${BASE_URL}/requests/${encodeURIComponent(id)}/actions`, { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(data) })),
   updateRequest: async (requestId, updateData) => {

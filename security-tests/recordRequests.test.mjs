@@ -4,8 +4,8 @@ import { createRoot } from '../frontend-web/node_modules/react-dom/client.js';
 import SecretaryRequests from '../frontend-web/src/pages/secretary/SecretaryRequests.jsx';
 import PatientRecords from '../frontend-web/src/pages/patient/PatientRecords.jsx';
 import RecordRequestModal from '../frontend-web/src/components/records/RecordRequestModal.jsx';
-const mocks = vi.hoisted(() => ({ pages: vi.fn(), load: vi.fn(), patients: vi.fn(), create: vi.fn(), update: vi.fn(), upload: vi.fn(), toast: vi.fn(), document: vi.fn(), action: vi.fn(), doctors: vi.fn(), sources: vi.fn(), options: vi.fn(), generate: vi.fn(), finalize: vi.fn(), user: { uid: 'internal-account-key', displayName: 'Synthetic Patient' } }));
-vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getRequestsPage: mocks.pages, getRequests: mocks.load, getPatients: mocks.patients, createRequest: mocks.create, updateRequest: mocks.update, uploadFile: mocks.upload, viewDocument: mocks.document, requestAction: mocks.action, getDoctors: mocks.doctors, getRequestSources: mocks.sources, getRequestSourceOptions: mocks.options, generateRequestDraft: mocks.generate, finalizeRequestDraft: mocks.finalize } }));
+const mocks = vi.hoisted(() => ({ pages: vi.fn(), load: vi.fn(), patients: vi.fn(), create: vi.fn(), update: vi.fn(), upload: vi.fn(), toast: vi.fn(), document: vi.fn(), action: vi.fn(), doctors: vi.fn(), sources: vi.fn(), options: vi.fn(), generate: vi.fn(), preview: vi.fn(), finalize: vi.fn(), user: { uid: 'internal-account-key', displayName: 'Synthetic Patient' } }));
+vi.mock('../frontend-web/src/services/api', () => ({ FrontendAPI: { getRequestsPage: mocks.pages, getRequests: mocks.load, getPatients: mocks.patients, createRequest: mocks.create, updateRequest: mocks.update, uploadFile: mocks.upload, viewDocument: mocks.document, requestAction: mocks.action, getDoctors: mocks.doctors, getRequestSources: mocks.sources, getRequestSourceOptions: mocks.options, generateRequestDraft: mocks.generate, previewRequestDraft: mocks.preview, finalizeRequestDraft: mocks.finalize } }));
 vi.mock('../frontend-web/src/components/ui/ToastProvider', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../frontend-web/src/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user }) }));
 let host, root;
@@ -134,10 +134,61 @@ test('generation uses the selected finalized record rather than free-text findin
 test('doctor-generated signing requires confirmed statement and source review', async () => {
   const { default: Queue } = await import('../frontend-web/src/components/records/RecordRequestQueue.jsx');
   mocks.load.mockResolvedValue([{ ...row, type: 'Medical Certificate', status: 'Awaiting Doctor Approval', revision: 2, draftSource: { id: 'source-key' }, draftFileUrl: '/api/v1/upload/draft.pdf' }]);
+  const result = { layout: 'fits', fields: { complaints: 'Full history', diagnosis: 'Diagnosis' }, previewKey: 'reviewed', pdf: 'JVBERg==' };
+  mocks.preview.mockResolvedValue(result).mockResolvedValueOnce({
+    layout: 'incomplete', fields: result.fields, message: 'Recommendation is required', pdf: null,
+  });
   await render(Queue, { doctor: true }); await click(button('Sign generated draft'));
-  expect(button('Confirm').disabled).toBe(true); await fill('Clinician statement', 'Synthetic clinician-confirmed statement');
-  await click(document.querySelector('[aria-label="Confirm generated signature"]')); await submit();
-  expect(mocks.finalize).toHaveBeenCalledWith(row.id, { expectedRevision: 2, statement: 'Synthetic clinician-confirmed statement', signedAcknowledged: true });
+  const refresh = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 620)); });
+  await refresh();
+  expect(document.body.textContent).toContain('Recommendation is required');
+  expect(document.querySelector('[aria-label="Confirm generated signature"]').disabled).toBe(true);
+  expect(button('Preview PDF')).toBeFalsy();
+  expect(document.querySelector('[aria-label="Complaints"]').value).toBe('Full history');
+  expect(button('Confirm').disabled).toBe(true);
+  await fill('Recommendation', 'Synthetic clinician-confirmed statement');
+  await refresh();
+  expect(document.body.textContent).toContain('Fits on one page');
+  const confirmation = document.querySelector('[aria-label="Confirm generated signature"]');
+  await click(confirmation);
+  mocks.preview.mockResolvedValueOnce({ ...result, layout: 'overflow', pdf: null });
+  await fill('Complaints', 'Too long');
+  expect(confirmation.checked).toBe(false);
+  expect(button('Confirm').disabled).toBe(true);
+  await refresh();
+  expect(document.body.textContent).toContain('Exceeds one page');
+  await submit();
+  expect(mocks.finalize).not.toHaveBeenCalled();
+  mocks.preview.mockResolvedValueOnce({ ...result, layout: 'compact' });
+  await fill('Complaints', 'Shorter history');
+  await refresh();
+  expect(document.body.textContent).toContain('Compact formatting');
+  await click(confirmation); await submit();
+  expect(mocks.finalize).toHaveBeenCalledWith(row.id, { expectedRevision: 2, statement: 'Synthetic clinician-confirmed statement', signedAcknowledged: true, previewKey: 'reviewed', letterEdits: { complaints: 'Shorter history' } });
+});
+
+test('verified lab results stay read-only and remarks refresh the page count before signing', async () => {
+  const { default: Queue } = await import('../frontend-web/src/components/records/RecordRequestQueue.jsx');
+  mocks.load.mockResolvedValue([{ ...row, type: 'Lab Report', status: 'Awaiting Doctor Approval', revision: 2,
+    draftSource: { id: 'verified-report' }, draftFileUrl: '/api/v1/upload/draft.pdf' }]);
+  const result = { fields: {}, layout: 'multiple', pageCount: 2, previewKey: 'first', pdf: 'JVBERg==' };
+  mocks.preview.mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, pageCount: 3, previewKey: 'updated' });
+  await render(Queue, { doctor: true }); await click(button('Sign generated draft'));
+  const refresh = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  await refresh();
+  expect(document.body.textContent).toContain('2 pages');
+  expect(document.querySelectorAll('[role="dialog"] textarea')).toHaveLength(1);
+  const confirmation = document.querySelector('[aria-label="Confirm generated signature"]');
+  await click(confirmation);
+  await fill('Remarks', 'Reviewed.');
+  expect(confirmation.checked).toBe(false);
+  expect(confirmation.disabled).toBe(true);
+  await refresh();
+  expect(document.body.textContent).toContain('3 pages');
+  expect(mocks.preview).toHaveBeenLastCalledWith(row.id, { expectedRevision: 2, statement: 'Reviewed.' });
+  await click(confirmation); await submit();
+  expect(mocks.finalize).toHaveBeenCalledWith(row.id, { expectedRevision: 2, statement: 'Reviewed.',
+    signedAcknowledged: true, previewKey: 'updated' });
 });
 
 test('tracking CSV includes human references and protects spreadsheet cells without database keys', async () => {
