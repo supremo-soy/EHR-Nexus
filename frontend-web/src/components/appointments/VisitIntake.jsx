@@ -15,7 +15,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
   useEffect(() => { useValues.current = onUse; }, [onUse]);
   const applied = useRef(null);
   const sequence = useRef(0);
-  const [checkedAt,setCheckedAt] = useState(null);
+  const [checkedAt,setCheckedAt] = useState(null), [reloadable,setReloadable] = useState(true);
   useEffect(()=>{
     let active=true;
     async function load(){
@@ -32,7 +32,7 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
         }
         setRecord(result); setValues(result.values || {}); setError(''); setCheckedAt(new Date());
       } catch(e) {
-        if (active && version===sequence.current) {setError(e.message);setRecord(null);}
+        if (active && version===sequence.current) {setError(e.message);setReloadable(true);setRecord(null);}
       }
     }
     const tick=()=>{if(document.visibilityState==='visible'&&!isIdle())load();};
@@ -43,17 +43,17 @@ export default function VisitIntake({id,patientId,edit=false,onUse,onClose,onSav
   async function save(e){
     e.preventDefault();
     const issue=diagnosticInputIssues(values)[0];
-    if(issue){setError(issue.message);return;}
+    if(issue){setError(issue.message);setReloadable(false);return;}  // a typing check: fix the field, nothing to reload
     setBusy(true);
     try{const measurements = { ...values };
       delete measurements.measuredBy; delete measurements.measuredAt; // the server sets both
       await FrontendAPI.visitIntake(id,{revision:record.revision,values:measurements});
       onSaved?.();}
-    catch(e){setError(e.message);}finally{setBusy(false);}
+    catch(e){setError(e.message);setReloadable(true);}finally{setBusy(false);}
   }
   const update=(key,v)=>setValues(prev=>({...prev,[key]:v}));
   return <section className="mb-4 rounded-xl border p-4">
-  {error && <p role="alert">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Reload saved intake</button></p>}
+  {error && <p role="alert">{error}{reloadable && <> <button type="button" onClick={()=>setRetry(n=>n+1)}>Reload saved intake</button></>}</p>}
   {!edit && checkedAt && <p>Last checked {checkedAt.toLocaleTimeString()}</p>}
   {!record?(error?null:<p>Loading intake...</p>):edit?<form onSubmit={save} className="space-y-3">
   <p>On file &middot; Blood type: {record.background.bloodType || 'Not recorded'} &middot; Allergies: {String(record.background.allergies || '') || 'Not recorded'} &middot; Chronic conditions: {String(record.background.chronicConditions || '') || 'Not recorded'}</p>

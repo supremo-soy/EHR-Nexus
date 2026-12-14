@@ -32,3 +32,14 @@ test('unavailable intake leaves the chart alone',async()=>{
   mocks.visitIntake.mockRejectedValue(new Error('Unavailable'));
   await render();expect(onUse).not.toHaveBeenCalled();
 });
+
+test('a typing error shows its message without a reload button; a failed load offers one', async () => {
+  mocks.visitIntake.mockResolvedValue({...initial, background: {}, values: {temp:'99'}});
+  await act(async()=>root.render(React.createElement(VisitIntake,{id:'a',edit:true,onClose:vi.fn()})));
+  await act(async()=>host.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(host.querySelector('[role="alert"]').textContent).toContain('Temperature');
+  expect(host.textContent).not.toContain('Reload saved intake');
+  await act(async()=>root.unmount()); root=createRoot(host);
+  mocks.visitIntake.mockRejectedValue(new Error('Unavailable'));
+  await render(); expect(host.textContent).toContain('Reload saved intake');
+});
