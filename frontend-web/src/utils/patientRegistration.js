@@ -55,7 +55,7 @@ export function registrationErrors(form, today = clinicToday()) {
   for (const [key, max] of [['address', 400], ['city', 100], ['guardian', 150], ['emergencyName', 150], ['relationship', 60], ['provider', 100], ['policy', 100], ['occupation', 100]]) {
     if ((data[key] || '').length > max) errors[key] = `Use ${max} characters or fewer.`;
   }
-  if (form.privacyConsent !== true) errors.privacyConsent = 'Confirm that the patient was informed of the privacy notice and consents.';
+  if (form.privacyConsent !== true) errors.privacyConsent = 'Confirm that the patient has been informed of the privacy notice and gives consent.';
   return errors;
 }
 export function registrationPayload(form, id) {

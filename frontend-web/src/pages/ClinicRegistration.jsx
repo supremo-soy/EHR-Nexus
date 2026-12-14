@@ -71,7 +71,7 @@ export default function ClinicRegistration() {
               {note && <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">{note}</span>}</label>)}</div>
           </fieldset>)}
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="confirmed" disabled={busy} className="mt-0.5 h-5 w-5 shrink-0" checked={form.confirmed} onChange={event => setForm({ ...form, confirmed: event.target.checked })} />
-            <span>These details are true and I am allowed to register this clinic. EHR Nexus may use them to verify the clinic and contact me.</span></label>
+            <span>I confirm that these details are true and that I am authorized to register this clinic. EHR Nexus may use them to verify the clinic and to contact me.</span></label>
           {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}</p>}
           <button disabled={busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">{busy ? <><LoaderCircle size={18} className="animate-spin" aria-hidden="true" />Sending…</> : 'Submit for verification'}</button>
         </form>

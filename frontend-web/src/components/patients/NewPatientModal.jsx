@@ -124,7 +124,7 @@ function RegistrationForm({ onClose, onPatientCreated }) {
           <label htmlFor={`${prefix}-privacyConsent`} className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${errors.privacyConsent ? 'border-rose-400 dark:border-rose-500' : 'border-slate-200 dark:border-slate-600'}`}>
             <input id={`${prefix}-privacyConsent`} name="privacyConsent" type="checkbox" aria-label="Privacy consent" checked={form.privacyConsent === true} onChange={event => change('privacyConsent', event.target.checked)} aria-invalid={Boolean(errors.privacyConsent)} aria-describedby={`${prefix}-privacyConsent-hint`} className="mt-0.5 h-5 w-5 shrink-0 accent-blue-600" />
             <span className="min-w-0"><span className="font-semibold">Privacy consent<span className="ml-1 text-blue-600 dark:text-blue-300" aria-hidden="true">*</span></span>
-              <span id={`${prefix}-privacyConsent-hint`} className={`mt-1 block text-xs leading-relaxed ${muted}`}>The patient (or their parent or guardian) was told how the clinic uses their information and agrees to have their personal and health details recorded for their care, as required by the Data Privacy Act (RA 10173).</span>
+              <span id={`${prefix}-privacyConsent-hint`} className={`mt-1 block text-xs leading-relaxed ${muted}`}>The patient (or their parent or guardian) has been told how the clinic uses their information and agrees to have their personal and health details recorded for their care, as required by the Data Privacy Act of 2012 (RA 10173).</span>
               {errors.privacyConsent && <span className="mt-1.5 block text-xs font-medium text-rose-700 dark:text-rose-300">{errors.privacyConsent}</span>}</span>
           </label>
         </fieldset>
