@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.jsx'
+import { prepareTarget } from './services/firebaseTarget'
 import AppErrorBoundary from './components/ui/AppErrorBoundary'
 import { initializeTheme } from './hooks/useTheme'
 import { startActivityTracking } from './utils/userActivity'
@@ -14,10 +14,18 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
 
-createRoot(document.getElementById('root')).render(
+async function start() {
+  await prepareTarget()
+  const { default: App } = await import('./App.jsx')
+  createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AppErrorBoundary>
       <App />
     </AppErrorBoundary>
   </StrictMode>,
 )
+
+}
+start().catch(() => {
+  document.getElementById('root').textContent = 'Workspace unavailable. Please reload to try again.'
+})

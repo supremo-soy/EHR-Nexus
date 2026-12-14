@@ -1,3 +1,4 @@
+import { target } from './firebaseTarget';
 import { auth } from '../lib/firebase';
 import { resolveApiBaseUrl, isNgrokApiRequest } from './apiBaseUrl';
 import { browserSessionHeader } from './browserSessions';
@@ -102,11 +103,19 @@ export const requestJson = async (url, options = {}) => {
   const timer = setTimeout(() => controller.abort(), options.timeoutMs || (mutation ? 60000 : 20000));
   try {
     let headers = options.headers;
+    if (target && url.startsWith(BASE_URL + '/')) {
+      headers = new Headers(headers);
+      headers.set('X-EHR-Generation', target.generation);
+    }
     if (isNgrokApiRequest(url, BASE_URL, window.location.href)) {
       headers = new Headers(headers);
       headers.set('ngrok-skip-browser-warning', '1');
     }
     let response = await fetch(url, { ...options, headers, signal: controller.signal });
+    if (target && response.status === 409 && response.headers.get('X-EHR-Changed') === '1') {
+      window.location.replace('/');
+      throw new ApiError('Workspace changed. Sign in again.', 409);
+    }
     if(response.status===401&&requestOwner&&auth.currentUser===requestOwner&&sentSession===browserSessionHeader(requestOwner.uid)&&url!==`${BASE_URL}/account/sessions`){
       window.dispatchEvent(new CustomEvent('ehr-session-expired',{detail:{uid:requestOwner.uid}}));
     }

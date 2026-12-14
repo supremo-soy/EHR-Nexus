@@ -1,3 +1,4 @@
+import { target } from '../services/firebaseTarget';
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 
@@ -12,7 +13,7 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const app = target && target.generation !== 'initialA' ? initializeApp(target.config, target.config.projectId + '-' + target.generation) : initializeApp(firebaseConfig);
 
 // Initialize Firebase Authentication and get a reference to the service
 export const auth = getAuth(app);
