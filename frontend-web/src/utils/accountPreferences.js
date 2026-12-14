@@ -12,7 +12,8 @@ export function notificationVisible(item, value = {}) {
   const preferences = normalizePreferences(value);
   if (item.priority === 'critical' || item.requiresAction === true) return true;
   if (String(item.kind || '').includes('reminder') && !preferences.reminders) return false;
-  if (item.kind === 'record-request' || item.kind === 'uploaded-document' || item.category === 'documents') return preferences.documents;
+  // Doctor's orders and prescriptions follow the documents setting (clinical paperwork for the patient).
+  if (item.kind === 'record-request' || item.kind === 'uploaded-document' || item.kind === 'doctor-order' || ['documents', 'orders'].includes(item.category)) return preferences.documents;
   if (String(item.kind || '').startsWith('appointment') || item.category === 'appointments') return preferences.appointments;
   return preferences.system;
 }

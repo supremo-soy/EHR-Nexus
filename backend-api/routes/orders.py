@@ -167,6 +167,8 @@ def create_order():
                'status': 'pending', 'revision': 1, 'schemaVersion': 2, 'commandFingerprint': fingerprint,
                'date': datetime.datetime.now(CLINIC_TZ).date().isoformat(), 'created_at': firestore.SERVER_TIMESTAMP}
         tx.create(ref, row)
+        from services.workflow_notifications import prepare as order_notice, write_plan
+        write_plan(db, tx, order_notice('order', row, ref.id, 1, 'issued', request.user['uid']))
         return row
     row = atomic(db, create)
     return jsonify(status='success', order=order_view(row, ref.id)), 201
@@ -201,6 +203,9 @@ def update_order(order_id):
             raise ClinicalError('This request cannot change status here. Reload orders to review its latest state.', 409)
         changes = {'status': data['status'], 'revision': expected + 1, 'updated_at': firestore.SERVER_TIMESTAMP}
         tx.update(ref, changes)
+        if data['status'] == 'cancelled':
+            from services.workflow_notifications import prepare as order_notice, write_plan
+            write_plan(db, tx, order_notice('order', row, ref.id, expected + 1, 'cancelled', request.user['uid']))
         return {**row, **changes}
     row = atomic(db, update)
     return jsonify(status='success', order=order_view(row, ref.id)), 200

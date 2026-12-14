@@ -15,11 +15,58 @@ def event_scope(row):
         'clinicName': (row.get('feeQuote') or {}).get('clinicName') or row.get('clinicName')}
 
 
+def change_summary(row, old=None):
+    """What changed, for the notice wording: status, date and time only (no notes, amounts or names)."""
+    pick = lambda item: {'status': str((item or {}).get('status') or '').strip().lower(),
+                         'date': (item or {}).get('date'), 'time': (item or {}).get('time')}
+    return {'now': pick(row), 'before': pick(old) if old else None}
+
+
+def when(item):
+    """'Dec 15, 2026 at 10:00 AM' from a booking's YYYY-MM-DD date and HH:MM time."""
+    try:
+        day = datetime.strptime(str(item.get('date')), '%Y-%m-%d')
+        text = f"{day.strftime('%b')} {day.day}, {day.year}"
+    except (TypeError, ValueError):
+        return 'the booked date'
+    try:
+        hour, minute = (int(part) for part in str(item.get('time')).split(':')[:2])
+        return f"{text} at {hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+    except (TypeError, ValueError):
+        return text
+
+
+def notice_text(summary, event):
+    """(title, message) for an appointment notice. Falls back to the general wording."""
+    if not summary:
+        return 'Appointment update', 'A booking status or schedule changed. Open appointments to review it.'
+    now, before = summary.get('now') or {}, summary.get('before') or {}
+    status, moved = now.get('status'), before and (now.get('date'), now.get('time')) != (before.get('date'), before.get('time'))
+    changed_status = not before or status != before.get('status')
+    if changed_status and status == 'cancelled':
+        return 'Appointment cancelled', f'The visit on {when(now)} was cancelled.'
+    if changed_status and status == 'declined':
+        return 'Appointment request declined', f'The request for {when(now)} was declined.'
+    if changed_status and status == 'expired':
+        return 'Booking expired', f'The unpaid booking for {when(now)} expired.'
+    if changed_status and status == 'awaiting_payment':
+        return 'Payment needed', f'Pay to keep the visit on {when(now)}.'
+    if moved:
+        return 'Appointment rescheduled', f'Moved from {when(before)} to {when(now)}.'
+    if changed_status and status in ('confirmed', 'approved'):
+        return 'Appointment confirmed', f'The visit on {when(now)} is confirmed.'
+    if changed_status and status == 'completed':
+        return 'Visit completed', f'The visit on {when(now)} is complete.'
+    if event == 'created':
+        return 'New appointment request', f'A visit was requested for {when(now)}.'
+    return 'Appointment update', 'A booking status or schedule changed. Open appointments to review it.'
+
+
 def prepare(row, appointment_id, actor_id=None, old=None, origin=None):
     from services.workflow_notifications import DeliveryJob
     key = hashlib.sha256(f'appointment:{appointment_id}:{row.get("revision", 0)}'.encode()).hexdigest()
     value = {'appointmentId': appointment_id, 'scope': event_scope(row),
-        'oldScope': event_scope(old) if old else None, 'actorId': actor_id,
+        'oldScope': event_scope(old) if old else None, 'actorId': actor_id, 'summary': change_summary(row, old),
         'event': 'updated' if old else 'created', 'state': 'pending', 'stage': 0,
         'cursor': None, 'nextAttemptAt': datetime.now(timezone.utc), 'failures': 0,
         'createdAt': firestore.SERVER_TIMESTAMP}
@@ -83,6 +130,7 @@ def deliver_page(db, job_id, page_size=25):
             more = len(page) > page_size
             candidates = [(item.id, item) for item in page[:page_size]]
         notices = []
+        title, message = notice_text(job.get('summary'), job.get('event'))
         for uid, user in candidates:
             profile = user.to_dict() or {}
             role = profile.get('role')
@@ -97,8 +145,7 @@ def deliver_page(db, job_id, page_size=25):
             if read(notice, tx).exists: continue
             notices.append((notice, {'recipientId': uid, 'kind': 'appointment-update', 'category': 'appointments',
                 'event': job['event'], 'appointmentId': job['appointmentId'],
-                'appointmentRevision': job['scope'].get('revision', 0), 'title': 'Appointment update',
-                'message': 'A booking status or schedule changed. Open appointments to review it.',
+                'appointmentRevision': job['scope'].get('revision', 0), 'title': title, 'message': message,
                 'href': PATHS[role], 'read': False, 'timestamp': firestore.SERVER_TIMESTAMP}))
         for notice, value in notices: tx.create(notice, value)
         next_stage = index if more else index + 1

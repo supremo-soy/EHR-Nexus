@@ -209,6 +209,10 @@ def complete_encounter(db, user, payload, consultation_id=None):
         if reviewed:
             tx.set(medication_lock, {'revision': medication_revision + 1, 'updated_at': now})
             tx.create(db.collection('prescribing_reviews').document(ref.id), {**reviewed, 'doctorId': user['uid'], 'consultationId': ref.id, 'reviewedAt': now})
+        if rows:
+            # One notice for the whole visit (prescription and tests together), to the patient only.
+            from services.workflow_notifications import prepare as order_notice, write_plan
+            write_plan(db, tx, order_notice('order', {**rows[0][1], 'patientId': pid}, rows[0][0], 1, 'issued', user['uid']))
         for order_id, row in rows:
             tx.create(db.collection('orders').document(order_id), row)
             if row['type'] == 'Prescription':

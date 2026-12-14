@@ -39,7 +39,7 @@ def write_plan(db, tx, plan):
 def context(db, tx, job):
     from services.patient_identity import retained_patient_context, record_ids
     from services.document_notifications import account_key
-    collection = 'requests' if job['kind'] == 'request' else 'laboratory'
+    collection = {'request': 'requests', 'order': 'orders'}.get(job['kind'], 'laboratory')
     snap = read(db.collection(collection).document(job['resourceId']), tx)
     if not snap.exists:
         return None
@@ -77,7 +77,15 @@ def context(db, tx, job):
 
 def notice(job, role, uid):
     key, revision, scope, event = job['resourceId'], job['revision'], job['scope'], job['event']
-    if job['kind'] == 'request':
+    if job['kind'] == 'order':
+        # Doctor's orders reach the patient only; the notice never names the medicine or test.
+        title, message = {'issued': ("New doctor's orders", "Your doctor issued new orders or a prescription. Open Doctor's Orders to see them."),
+                          'cancelled': ("Doctor's order cancelled", "An order from your doctor was cancelled. Open Doctor's Orders for details.")}.get(
+                              event, ("Doctor's orders updated", "Open Doctor's Orders to see the latest."))
+        identity = f'order:{key}:{event}:{revision}:{uid}'
+        value = {'title': title, 'message': message, 'href': '/patient/orders', 'kind': 'doctor-order', 'category': 'orders',
+                 'event': event, 'orderId': key, 'orderRevision': revision}
+    elif job['kind'] == 'request':
         messages = {'create': 'Request received for review.', 'start': 'Request is being processed.',
             'prepare': 'Document prepared for the next review step.', 'generate': 'Document draft prepared for review.',
             'recover': 'Unavailable document returned to preparation. A new document is required.',
